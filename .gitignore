@@ -4,8 +4,8 @@
 # Maven
 target/
 
-# Logs de la aplicación
-logs/
+# Configuración local de editores
+.vscode/
 
 # Datos de MongoDB, de mongot y de PostgreSQL (bind mounts). Se versiona solo la carpeta vacía.
 mongo-data/*

@@ -56,8 +56,8 @@ con Java 25, Spring Boot 4.2.0 y Spring AI 2.1.0. Por ahora es solo el esqueleto
   `ANTHROPIC_API_KEY` y `VOYAGE_API_KEY`.
 - El vector store de MongoDB está desactivado (`spring.ai.vectorstore.type: none` en
   `application.yml`) hasta que exista el modelo de embeddings de Voyage AI.
-- **Logging:** escribe en consola y en `logs/wellmart-rag.log`, con rotación a los 10 MB
-  y 7 archivos de historial. El paquete `cloud.bigfito.rag` está en DEBUG. También
+- **Logging:** escribe en consola y en `target/logs/wellmart-rag.log`, con rotación a los
+  10 MB y 7 archivos de historial. `mvnw clean` borra ese archivo. El paquete `cloud.bigfito.rag` está en DEBUG. También
   registra el SQL que va a PostgreSQL y las consultas de MongoTemplate; esos niveles
   son para desarrollo, porque incluyen el contenido de las consultas.
 
