@@ -2,6 +2,8 @@
 
 Este documento contiene las reglas completas que deben cumplir las preguntas frecuentes
 (FAQs) de Wellmart. Los requerimientos RF-12 a RF-15 del documento base lo referencian.
+Las políticas que las FAQs citan como fuente se describen en
+[reglas-politicas.md](reglas-politicas.md).
 
 ## Adaptaciones para este proyecto
 
@@ -329,9 +331,14 @@ beneficios de fidelidad.
 
 Formato de la fuente:
 
-- Para políticas: archivo de `policies/` y sección. Ejemplo: `politica-devoluciones.pdf,
-  sección 3.2`.
-- Para productos: ficha del producto en el catálogo, por su SKU.
+- Para políticas: identificador de la política y número de sección, según
+  [reglas-politicas.md](reglas-politicas.md). Ejemplo: `POL-DEVO-002, sección 3`.
+- Para productos: ficha del producto, por su SKU. Ejemplo: `Ficha de producto WM-CC-2401`.
+
+El catálogo de PostgreSQL solo tiene el nombre, la línea, el tamaño y la categoría de cada
+producto. La ficha lo amplía con descripción, fragancia, ingredientes destacados y modo de
+uso. Las fichas son material fuente: se guardan en `knowledge-base/` y no se cargan en la
+base de conocimiento.
 
 ## 17. Regla de no duplicación
 
@@ -385,12 +392,25 @@ se guarda al cargarla.
 | Condiciones | `conditions` | Restricciones aplicables | No |
 | Palabras clave | `keywords` | Conceptos relevantes | Sí |
 | Fuente | `source` | Referencia interna (ver sección 16) | Sí |
+| Sensible al tiempo | `is_time_sensitive` | `sí`, `no` | Sí |
 | Última verificación | `last_verified` | Fecha, formato `AAAA-MM-DD` | Sí |
 | Estado | `status` | `activo`, `revisión`, `obsoleto` | Sí |
 
+Reglas de escritura de los campos:
+
+- Todos los campos de la tabla aparecen siempre, en ese orden. Un campo opcional que no
+  aplica lleva la etiqueta y queda sin valor.
+- "Sensible al tiempo" es `sí` cuando la respuesta contiene precios, promociones,
+  disponibilidad, costos o plazos de envío, o beneficios temporales (sección 12).
+- "Preguntas alternativas" separa cada formulación con una barra vertical: ` | `.
+- "Palabras clave" separa los términos con comas.
+- Un valor puede ocupar varias líneas. Termina donde empieza la siguiente etiqueta.
+
 Cada categoría puede agregar los campos propios de su estructura (secciones 5 a 9), como
-Pasos, Elegibilidad, Exclusiones, Vigencia, Requisitos o Excepciones. Esos campos forman
-parte del texto de la respuesta al cargar la FAQ.
+Detalles, Pasos, Elegibilidad, Exclusiones, Vigencia, Requisitos, Funcionamiento,
+Procedimiento, Restricciones o Excepciones. Van después de "Respuesta" y antes de
+"Condiciones", solo cuando se usan, y forman parte del texto de la respuesta al cargar la
+FAQ.
 
 ## 20. Formato de los archivos PDF
 
@@ -408,8 +428,9 @@ uno:
 **Identificador.** Prefijo de la categoría y un número de tres dígitos: `FAQ-DEVO-001`. El
 identificador no cambia aunque cambie el texto de la FAQ.
 
-**Idioma.** Todas las FAQs de la demo usan `locale` = `es`. Es un dato del documento
-completo: se indica una vez en el encabezado y aplica a todas sus FAQs.
+**Encabezado del documento.** Antes de la primera FAQ, el PDF tiene dos líneas: el título
+del documento y la línea `Idioma: es`. El idioma es un dato del documento completo y aplica
+a todas sus FAQs.
 
 **Bloques.** Cada FAQ es un bloque de texto que:
 
@@ -420,3 +441,12 @@ completo: se indica una vez en el encabezado y aplica a todas sus FAQs.
 
 La carga usa la línea `ID:` para separar las FAQs: cada bloque se convierte en un fragmento.
 Por eso las etiquetas deben escribirse exactamente como en la plantilla.
+
+**Reglas de extracción.** La aplicación extrae el texto del PDF y lo lee línea por línea,
+así que el PDF debe cumplir esto:
+
+- texto seleccionable, no imágenes, con acentos y ñ correctos;
+- una sola columna, de arriba hacia abajo;
+- sin tablas, sin encabezados ni pies de página repetidos y sin números de página;
+- sin división silábica al final de línea y sin ligaduras tipográficas;
+- ninguna línea de contenido empieza con una etiqueta de la plantilla seguida de dos puntos.
