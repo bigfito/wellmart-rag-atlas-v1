@@ -10,3 +10,8 @@ mongot-data/*
 # Archivos temporales de Office
 ~$*
 ~WRL*.tmp
+
+# Archify: solo se versiona la fuente del diagrama (candidate.json)
+.archify/**
+!.archify/*/
+!.archify/*/candidate.json

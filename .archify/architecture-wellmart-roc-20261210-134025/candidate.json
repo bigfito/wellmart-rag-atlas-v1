@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Wellmart Retail Operations Copilot (RAG System)",
+    "locale": "en",
+    "output": "docs/wellmart-roc-architecture.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "cloud": {
+          "label": "Hosted AI service"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "customer",
+      "type": "external",
+      "icon": "person",
+      "label": "Customer",
+      "sublabel": "phone · email · chat",
+      "pos": [
+        40,
+        170
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "support-agent",
+      "type": "external",
+      "icon": "person",
+      "label": "Customer support human",
+      "sublabel": "support operator",
+      "pos": [
+        40,
+        343
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "frontend-app",
+      "type": "frontend",
+      "label": "Frontend Web App",
+      "sublabel": "Thymeleaf 3.1.7",
+      "pos": [
+        285,
+        343
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "backend-app",
+      "type": "backend",
+      "label": "Backend Web App",
+      "sublabel": "Spring AI 2.1.0",
+      "emphasis": true,
+      "pos": [
+        540,
+        170
+      ],
+      "size": [
+        170,
+        410
+      ]
+    },
+    {
+      "id": "mongo-store",
+      "type": "database",
+      "label": "MongoDB + MongoDB Search",
+      "sublabel": "Atlas (demo) · Community 9.0.8 (dev)",
+      "tag": "mongot 1.79.1",
+      "pos": [
+        905,
+        170
+      ],
+      "size": [
+        250,
+        130
+      ]
+    },
+    {
+      "id": "voyage-embeddings",
+      "type": "cloud",
+      "label": "Voyage AI",
+      "sublabel": "Embeddings · voyage-4",
+      "pos": [
+        905,
+        445
+      ],
+      "size": [
+        250,
+        70
+      ]
+    },
+    {
+      "id": "claude-llm",
+      "type": "cloud",
+      "label": "LLM",
+      "sublabel": "Claude Opus 5.5",
+      "pos": [
+        905,
+        335
+      ],
+      "size": [
+        250,
+        80
+      ]
+    },
+    {
+      "id": "orders-db",
+      "type": "database",
+      "label": "PostgreSQL 18.7",
+      "sublabel": "Sales Orders · read-only",
+      "pos": [
+        905,
+        535
+      ],
+      "size": [
+        250,
+        45
+      ]
+    },
+    {
+      "id": "knowledge-sources",
+      "type": "external",
+      "icon": "neutral",
+      "label": "FAQs + policies",
+      "sublabel": "source documents",
+      "pos": [
+        550,
+        40
+      ],
+      "size": [
+        150,
+        56
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Application Server · Java 25 · Spring Boot 4.2.0 · Tomcat 11.0.27",
+      "wraps": [
+        "frontend-app",
+        "backend-app"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "customer-asks",
+      "from": "customer",
+      "to": "support-agent",
+      "label": "prompt",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        160,
+        280
+      ]
+    },
+    {
+      "id": "agent-answers",
+      "from": "support-agent",
+      "to": "customer",
+      "label": "human response",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "labelAt": [
+        64,
+        300
+      ]
+    },
+    {
+      "id": "agent-prompt",
+      "from": "support-agent",
+      "to": "frontend-app",
+      "label": "prompt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "http-request",
+      "from": "frontend-app",
+      "to": "backend-app",
+      "label": "HTTP request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "session-persistence",
+      "from": "backend-app",
+      "to": "mongo-store",
+      "label": "session persistence"
+    },
+    {
+      "id": "vector-query",
+      "from": "backend-app",
+      "to": "mongo-store",
+      "label": "$vectorSearch query"
+    },
+    {
+      "id": "retrieved-context",
+      "from": "mongo-store",
+      "to": "backend-app",
+      "label": "context"
+    },
+    {
+      "id": "store-embedded-docs",
+      "from": "backend-app",
+      "to": "mongo-store",
+      "label": "documents + embeddings",
+      "variant": "dashed"
+    },
+    {
+      "id": "embed-text",
+      "from": "backend-app",
+      "to": "voyage-embeddings",
+      "label": "text"
+    },
+    {
+      "id": "embeddings-back",
+      "from": "voyage-embeddings",
+      "to": "backend-app",
+      "label": "embeddings"
+    },
+    {
+      "id": "llm-prompt",
+      "from": "backend-app",
+      "to": "claude-llm",
+      "label": "prompt + context",
+      "variant": "emphasis"
+    },
+    {
+      "id": "llm-reasoning",
+      "from": "claude-llm",
+      "to": "backend-app",
+      "label": "reasoning + tool requests"
+    },
+    {
+      "id": "order-tool",
+      "from": "backend-app",
+      "to": "orders-db",
+      "label": "tool calling: order data"
+    },
+    {
+      "id": "ingestion",
+      "from": "knowledge-sources",
+      "to": "backend-app",
+      "label": "ingestion",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "agent-response",
+      "from": "backend-app",
+      "to": "support-agent",
+      "label": "response + reasoning",
+      "fromSide": "left",
+      "toSide": "bottom",
+      "labelAt": [
+        321,
+        423
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Application",
+      "items": [
+        "Java 25 · Spring Boot 4.2.0 · Spring AI 2.1.0",
+        "Thymeleaf 3.1.7 on embedded Tomcat 11.0.27",
+        "Built with Apache Maven 3.10.3"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "AI",
+      "items": [
+        "LLM: Claude Opus 5.5 (Anthropic)",
+        "Embeddings: Voyage AI voyage-4 via a custom Spring AI EmbeddingModel",
+        "The LLM never reaches a data store: the backend runs retrieval and tools"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Data",
+      "items": [
+        "Development: MongoDB Community 9.0.8 + mongot 1.79.1 (Docker)",
+        "Demo: MongoDB Atlas, same $vectorSearch API",
+        "PostgreSQL 18.7 holds POS and e-commerce orders, queried read-only"
+      ]
+    }
+  ]
+}
