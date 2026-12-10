@@ -7,6 +7,9 @@ target/
 # Configuración local de editores
 .vscode/
 
+# Salida de graphify: caché local que se regenera
+graphify-out/
+
 # Datos de MongoDB, de mongot y de PostgreSQL (bind mounts). Se versiona solo la carpeta vacía.
 mongo-data/*
 !mongo-data/.gitkeep
