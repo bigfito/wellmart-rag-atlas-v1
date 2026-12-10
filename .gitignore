@@ -1,11 +1,19 @@
 # Secretos: copia .env.example a .env
 .env
 
-# Datos de MongoDB y de mongot (bind mounts). Se versiona solo la carpeta vacía.
+# Maven
+target/
+
+# Logs de la aplicación
+logs/
+
+# Datos de MongoDB, de mongot y de PostgreSQL (bind mounts). Se versiona solo la carpeta vacía.
 mongo-data/*
 !mongo-data/.gitkeep
 mongot-data/*
 !mongot-data/.gitkeep
+postgres-data/*
+!postgres-data/.gitkeep
 
 # Archivos temporales de Office
 ~$*

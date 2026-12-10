@@ -1,10 +1,11 @@
-# MongoDB Community 9.0 + MongoDB Search + Compass Web
+# MongoDB Community 9.0 + MongoDB Search + Compass Web + PostgreSQL 18
 
 | Servicio | Imagen | Acceso desde el host |
 |---|---|---|
 | `mongod` | `mongodb/mongodb-community-server:9.0.8-ubi9` | `127.0.0.1:27017` |
 | `mongot` (Search) | `mongodb/mongodb-community-search:1.79.1` | métricas en `127.0.0.1:9946` |
 | `compass` | `haohanyang/compass-web:0.5.2` (no oficial) | http://127.0.0.1:8080 |
+| `postgres` | `postgres:18.7` | `127.0.0.1:5432` |
 | `mongo-secrets` | igual que `mongod` (se ejecuta una vez) | — |
 
 ## Arranque
@@ -28,6 +29,37 @@ mongodb://admin:<password>@127.0.0.1:27017/?authSource=admin&directConnection=tr
 
 Usa `directConnection=true`: el miembro del replica set se anuncia como `mongod:27017`,
 un nombre que solo existe dentro de la red de Docker.
+
+## Conexión a PostgreSQL
+
+```
+postgresql://wellmart:<password>@127.0.0.1:5432/wellmart
+```
+
+La base, el usuario y la password salen de `POSTGRES_DB`, `POSTGRES_USER` y
+`POSTGRES_PASSWORD` en `.env`. Solo se usan la primera vez que arranca con la carpeta
+`postgres-data` vacía: cambiarlos después en `.env` no modifica la base existente.
+
+## Aplicación wellmart-rag
+
+Proyecto Maven en la raíz: `cloud.bigfito:wellmart-rag`, paquete base `cloud.bigfito.rag`,
+con Java 25, Spring Boot 4.2.0 y Spring AI 2.1.0. Por ahora es solo el esqueleto.
+
+```powershell
+.\mvnw.cmd verify            # compila y ejecuta las pruebas
+.\mvnw.cmd spring-boot:run   # arranca en http://127.0.0.1:8081
+```
+
+- Maven Wrapper fija Maven 3.10.3; no hace falta tenerlo instalado.
+- Usa el puerto 8081 porque Compass Web ocupa el 8080.
+- Lee las variables del `.env` de esta carpeta: `MONGODB_URI`, `POSTGRES_*`,
+  `ANTHROPIC_API_KEY` y `VOYAGE_API_KEY`.
+- El vector store de MongoDB está desactivado (`spring.ai.vectorstore.type: none` en
+  `application.yml`) hasta que exista el modelo de embeddings de Voyage AI.
+- **Logging:** escribe en consola y en `logs/wellmart-rag.log`, con rotación a los 10 MB
+  y 7 archivos de historial. El paquete `cloud.bigfito.rag` está en DEBUG. También
+  registra el SQL que va a PostgreSQL y las consultas de MongoTemplate; esos niveles
+  son para desarrollo, porque incluyen el contenido de las consultas.
 
 ## Probar Search
 
@@ -56,6 +88,9 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
   (índices de Search). Los archivos de Windows son más lentos que un volumen de Docker:
   el primer arranque de mongod tarda unos 40 s y un `up` completo, cerca de 1.5 min.
   Para borrar los datos, detén el stack y vacía esas dos carpetas.
+- **PostgreSQL guarda sus datos en `./postgres-data`.** Desde la versión 18 la imagen
+  usa `/var/lib/postgresql/<versión>/docker`, así que el compose monta
+  `/var/lib/postgresql` y no `/var/lib/postgresql/data`.
 - El keyfile y la password de mongot viven en el volumen `mongo-secrets`, porque
   necesitan permisos 400 que una carpeta de Windows no conserva. `docker compose down -v`
   lo borra, y el siguiente `up` genera un keyfile nuevo sin afectar los datos.

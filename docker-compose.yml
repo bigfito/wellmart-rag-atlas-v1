@@ -1,4 +1,4 @@
-# MongoDB Community Server + MongoDB Search (mongot) + Compass Web
+# MongoDB Community Server + MongoDB Search (mongot) + Compass Web + PostgreSQL
 #
 #   mongo-secrets : one-shot. Genera el keyfile del replica set y el archivo de
 #                   password de mongot en un volumen con permisos 400.
@@ -8,6 +8,7 @@
 #   mongot        : MongoDB Search. Sincroniza desde mongod y atiende $search /
 #                   $vectorSearch vía gRPC (27028, solo red interna).
 #   compass       : Compass Web (imagen comunitaria, no oficial de MongoDB).
+#   postgres      : PostgreSQL 18.7 con los pedidos (POS y e-commerce).
 #
 # Uso: copiar .env.example a .env, ajustar passwords y `docker compose up -d`.
 
@@ -105,7 +106,27 @@ services:
       - "127.0.0.1:${COMPASS_PORT:-8080}:8080"
     restart: unless-stopped
 
-# Datos: carpetas ./mongo-data y ./mongot-data del proyecto (bind mounts).
+  postgres:
+    image: postgres:${POSTGRES_VERSION:-18.7}
+    hostname: postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wellmart}
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Desde PostgreSQL 18 la imagen guarda los datos en /var/lib/postgresql/<versión>/docker.
+      - ./postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+# Datos: carpetas ./mongo-data, ./mongot-data y ./postgres-data del proyecto (bind mounts).
 # Los secretos siguen en un volumen con nombre porque el keyfile necesita
 # permisos 400, que una carpeta de Windows no conserva.
 volumes:

@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: wellmart-rag
+  config:
+    # Reutiliza las variables del .env del docker compose (misma carpeta raíz).
+    import: optional:file:.env[.properties]
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/wellmart?directConnection=true}
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:wellmart}
+    username: ${POSTGRES_USER:wellmart}
+    password: ${POSTGRES_PASSWORD:}
+  ai:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        model: claude-opus-5-5
+    vectorstore:
+      # Temporal: el vector store de MongoDB necesita un EmbeddingModel.
+      # Se quita cuando exista la clase de embeddings de Voyage AI.
+      type: none
+
+server:
+  # 8080 lo ocupa Compass Web en el docker compose.
+  port: 8081
+
+logging:
+  file:
+    # Además de la consola, escribe en este archivo (relativo a la carpeta de arranque).
+    name: logs/wellmart-rag.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7
+      total-size-cap: 100MB
+  level:
+    root: INFO
+    cloud.bigfito.rag: DEBUG
+    # Los tres siguientes son para desarrollo: registran contenido de las consultas.
+    # No usar con datos reales de clientes.
+    # Peticiones y respuestas del LLM. Solo aplica cuando el ChatClient use SimpleLoggerAdvisor.
+    org.springframework.ai.chat.client.advisor: DEBUG
+    # Sentencias SQL que JdbcClient ejecuta contra PostgreSQL.
+    org.springframework.jdbc.core: DEBUG
+    # Consultas que MongoTemplate ejecuta contra MongoDB.
+    org.springframework.data.mongodb.core.MongoTemplate: DEBUG
