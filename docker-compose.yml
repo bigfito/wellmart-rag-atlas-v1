@@ -1,0 +1,112 @@
+# MongoDB Community Server + MongoDB Search (mongot) + Compass Web
+#
+#   mongo-secrets : one-shot. Genera el keyfile del replica set y el archivo de
+#                   password de mongot en un volumen con permisos 400.
+#   mongod        : MongoDB Community Server 9.0, replica set de un nodo (rs0)
+#                   con keyfile + auth. Su healthcheck inicializa el replica set
+#                   y crea los usuarios (root y mongotUser) de forma idempotente.
+#   mongot        : MongoDB Search. Sincroniza desde mongod y atiende $search /
+#                   $vectorSearch vía gRPC (27028, solo red interna).
+#   compass       : Compass Web (imagen comunitaria, no oficial de MongoDB).
+#
+# Uso: copiar .env.example a .env, ajustar passwords y `docker compose up -d`.
+
+name: mongodb-search
+
+x-mongod-image: &mongod-image mongodb/mongodb-community-server:${MONGODB_VERSION:-9.0.8}-ubi9
+
+services:
+  mongo-secrets:
+    image: *mongod-image
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if [ ! -s /secrets/keyfile ]; then
+          openssl rand -base64 756 > /secrets/keyfile
+          echo "keyfile generado"
+        fi
+        chown 1000:1000 /secrets/keyfile
+        chmod 400 /secrets/keyfile
+        printf '%s' "$$MONGOT_PASSWORD" > /secrets/mongot-password
+        chown 0:0 /secrets/mongot-password
+        chmod 400 /secrets/mongot-password
+        echo "secretos listos"
+    environment:
+      MONGOT_PASSWORD: ${MONGOT_PASSWORD:?Define MONGOT_PASSWORD en .env}
+    volumes:
+      - mongo-secrets:/secrets
+    restart: "no"
+
+  mongod:
+    image: *mongod-image
+    hostname: mongod
+    command: ["mongod", "--config", "/etc/mongod.conf"]
+    depends_on:
+      mongo-secrets:
+        condition: service_completed_successfully
+    environment:
+      MONGO_REPLSET_NAME: rs0
+      MONGO_REPLSET_HOST: mongod:27017
+      MONGO_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Define MONGO_ROOT_USERNAME en .env}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Define MONGO_ROOT_PASSWORD en .env}
+      MONGOT_USERNAME: mongotUser
+      MONGOT_PASSWORD: ${MONGOT_PASSWORD:?Define MONGOT_PASSWORD en .env}
+      MONGO_ADMIN_USERNAME: ${MONGO_ADMIN_USERNAME:-}
+      MONGO_ADMIN_PASSWORD: ${MONGO_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    volumes:
+      - ./mongo-data:/data/db
+      - mongo-secrets:/secrets:ro
+      - ./config/mongod.conf:/etc/mongod.conf:ro
+      - ./scripts/mongod-init.js:/scripts/mongod-init.js:ro
+    healthcheck:
+      # Inicializa rs0 + usuarios la primera vez; después solo verifica PRIMARY.
+      test: ["CMD", "mongosh", "--quiet", "--norc", "mongodb://localhost:27017/?directConnection=true", "/scripts/mongod-init.js"]
+      interval: 10s
+      timeout: 20s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  mongot:
+    image: mongodb/mongodb-community-search:${MONGOT_VERSION:-1.79.1}
+    hostname: mongot
+    entrypoint: ["/mongot-community/mongot", "--config", "/mongot-community/config.default.yml"]
+    depends_on:
+      mongod:
+        condition: service_healthy
+    volumes:
+      - ./mongot-data:/data/mongot
+      - mongo-secrets:/secrets:ro
+      - ./config/mongot.conf:/mongot-community/config.default.yml:ro
+    ports:
+      - "127.0.0.1:${MONGOT_METRICS_PORT:-9946}:9946"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  compass:
+    image: haohanyang/compass-web:${COMPASS_WEB_VERSION:-0.5.2}
+    depends_on:
+      mongod:
+        condition: service_healthy
+    environment:
+      CW_MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongod:27017/?replicaSet=rs0&authSource=admin
+      CW_APP_NAME: Compass Web
+      CW_ENABLE_SHELL: "true"
+    ports:
+      - "127.0.0.1:${COMPASS_PORT:-8080}:8080"
+    restart: unless-stopped
+
+# Datos: carpetas ./mongo-data y ./mongot-data del proyecto (bind mounts).
+# Los secretos siguen en un volumen con nombre porque el keyfile necesita
+# permisos 400, que una carpeta de Windows no conserva.
+volumes:
+  mongo-secrets:
