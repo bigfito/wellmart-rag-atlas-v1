@@ -231,6 +231,7 @@ clave y un vector que no tenga 1024 dimensiones.
 | [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.js) | Crea las tres colecciones con sus validadores y sus índices. Se puede repetir: no borra documentos |
 | [05-consultas-memoria.js](05-consultas-memoria.js) | Define las operaciones de memoria como funciones. No ejecuta nada |
 | [06-prueba-memoria.js](06-prueba-memoria.js) | Prueba todo en la base desechable `wellmart_prueba` y la borra. Tarda cerca de un minuto |
+| [modelo-memoria.html](modelo-memoria.html) | Diagrama interactivo de las tres colecciones. Su fuente es `.archify/erd-memoria-wellmart-20261210-190509/candidate.json` |
 
 ```text
 mongosh "<uri>" 04-memoria-colecciones-e-indices.js
