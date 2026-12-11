@@ -135,7 +135,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 
 | Carpeta | Contenido principal |
 |---|---|
-| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-42, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
+| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-49, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
 | 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto, verificación y actualización automática de fechas; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
 | 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) , de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
@@ -321,8 +321,9 @@ Para cargarlos, con los valores de `.env.example`:
    ```
 
 > [!CAUTION]
-> `01-esquema.sql` borra el esquema `retail` y lo vuelve a crear. Después de ejecutarlo hay
-> que repetir los pasos 3 a 5.
+> `01-esquema.sql` borra el esquema `retail` y lo vuelve a crear. Si ya hay pedidos cargados,
+> se detiene; para borrarlos y empezar de nuevo, agrega `-v recrear_esquema=si`. Después de
+> ejecutarlo hay que repetir los pasos 3 a 5.
 
 > [!NOTE]
 > Las fechas de los pedidos recientes se actualizan solas. El servicio `fechas` corre
@@ -423,7 +424,7 @@ Con `mongod` y `mongot` levantados:
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 03-prueba-indices.js'
    ```
 
-6. Prueba la memoria. Deben pasar las 39 comprobaciones; tarda cerca de un minuto:
+6. Prueba la memoria. Deben pasar las 44 comprobaciones; tarda cerca de un minuto:
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 06-prueba-memoria.js'
@@ -567,7 +568,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales RF-01 a RF-42 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales RF-01 a RF-49 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |
