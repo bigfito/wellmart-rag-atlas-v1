@@ -9,7 +9,7 @@ spring:
     # (data-models/mongodb-model/07-usuarios-y-roles.js). El valor por omisión no lleva
     # credenciales: sin MONGODB_URI en .env, MongoDB rechaza las consultas.
     uri: ${MONGODB_URI:mongodb://localhost:27017/wellmart?directConnection=true}
-    # La base no depende de la URI: con una cadena de Atlas sin base, el driver usaría "test".
+    # La base no depende de la URI: con una cadena sin base, el driver usaría "test".
     database: ${MONGODB_DATABASE:wellmart}
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:wellmart}

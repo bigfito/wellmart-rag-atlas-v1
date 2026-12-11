@@ -41,6 +41,8 @@ El `username` es el dueño de cada conversación y quien aprueba cada memoria:
 | `metadata.principal_name` | `session` |
 | `metadata.approved_by` | `customer_memory` |
 
+El diagrama con las cuatro colecciones es [modelo-memoria.html](modelo-memoria.html).
+
 La aplicación convierte lo que escribe el operador a minúsculas y le quita los espacios de
 los extremos antes de buscarlo. MongoDB no comprueba esta relación: si se borra un operador,
 sus conversaciones siguen hasta que caducan.
@@ -90,9 +92,7 @@ comprobados. La colección está vacía.
 No comprobado todavía:
 
 - **Los hashes reales.** La prueba usa hashes inventados con la forma de BCrypt.
-- **Atlas.** Ahí los roles se crean en «Database Access».
 
 ## Pendiente
 
-- Ejecutar `08` y crear los roles en Atlas.
 - Programar el alta de operadores (RF-38) y el inicio de sesión (RF-29).

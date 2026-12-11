@@ -9,8 +9,7 @@
 const NOMBRE_BASE = process.env.WELLMART_DB || "wellmart";
 const base = db.getSiblingDB(NOMBRE_BASE);
 
-// Familia voyage-4 a 1024 dimensiones: voyage-4-large por API y voyage-4-nano en
-// local. Si cambia, hay que volver a calcular todos los vectores y recrear los dos
+// voyage-4-nano, en local y en la demo, a 1024 dimensiones. Si cambia, hay que volver a calcular todos los vectores y recrear los dos
 // índices vectoriales.
 const DIMENSIONES = 1024;
 const FECHA = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";

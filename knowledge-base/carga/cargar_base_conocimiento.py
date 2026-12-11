@@ -9,14 +9,13 @@ Orquestador completo de la carga de la base de conocimiento de Wellmart ROC en M
 Dos variables de entorno, las dos opcionales, eligen el destino y el modelo:
 
   CARGA_MONGODB_URI   Sin definir: el contenedor mongod del proyecto, con las variables
-                      que ya tiene (no abre .env). Definida: ese clúster, por ejemplo
-                      MongoDB Atlas, con un usuario que pueda crear colecciones e índices.
+                      que ya tiene (no abre .env). Definida: ese servidor,
+                      con un usuario que pueda crear colecciones e índices.
   CARGA_EMBEDDINGS    "local" (por omisión): voyage-4-nano en http://127.0.0.1:8082.
                       "voyage": voyage-4-large por la API de Voyage AI; necesita
                       VOYAGE_API_KEY en el entorno.
 
-La base de desarrollo y la de la demo deben cargarse cada una con su modelo, y la
-aplicación debe vectorizar las preguntas con el mismo modelo que cargó la base.
+La aplicación debe vectorizar las preguntas con el mismo modelo que cargó la base.
 """
 
 from __future__ import annotations

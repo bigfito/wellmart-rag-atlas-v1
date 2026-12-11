@@ -5,7 +5,7 @@
 //   mongosh "<uri>" 06-prueba-memoria.js
 //
 // Permisos: basta un usuario con readWrite y dbAdmin sobre la base desechable
-// (el rol wellmart_pruebas de 07-usuarios-y-roles.js). También corre en MongoDB Atlas.
+// (el rol wellmart_pruebas de 07-usuarios-y-roles.js).
 //
 // Tarda cerca de un minuto: espera a que MongoDB borre por sí solo un documento caducado.
 // Los vectores son sintéticos; comprueban el índice y el filtro, no a Voyage AI.

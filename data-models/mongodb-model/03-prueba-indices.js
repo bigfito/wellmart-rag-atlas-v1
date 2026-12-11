@@ -6,7 +6,7 @@
 //
 // Permisos: basta un usuario con readWrite y dbAdmin sobre la base desechable
 // (el rol wellmart_pruebas de 07-usuarios-y-roles.js). No pide permisos sobre el
-// clúster, así que también corre en MongoDB Atlas.
+// clúster.
 //
 // Los vectores de la prueba son sintéticos: cada tema ocupa un tramo distinto de
 // las 1024 dimensiones. Sirven para comprobar índices y filtros, no la calidad de

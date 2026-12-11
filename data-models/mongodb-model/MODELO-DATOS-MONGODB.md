@@ -1,7 +1,7 @@
 # Modelo de datos de MongoDB — base de conocimiento de Wellmart ROC
 
 Base `wellmart`. Dos colecciones: `faq` y `policy`. Cada documento lleva su texto, sus
-metadatos y un vector calculado con Voyage AI. Sobre cada colección hay un índice vectorial
+metadatos y un vector calculado con `voyage-4-nano`. Sobre cada colección hay un índice vectorial
 y un índice de texto, que sostienen los tres tipos de búsqueda de RF-23.
 
 Este documento cubre solo la base de conocimiento. La memoria de corto y de largo plazo
@@ -16,7 +16,7 @@ operadores que inician sesión, en [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADO
 | Un documento de `faq` | Una pregunta frecuente. Hoy son 87. |
 | Un documento de `policy` | Una sección de una política. Hoy son 227, de 55 políticas. |
 | Forma del documento | La del almacén de vectores de Spring AI: `content`, `metadata` y el vector. |
-| Vector | `faq_embedding` y `policy_embedding`. Familia `voyage-4`, 1024 dimensiones: `voyage-4-large` por API en la demo y `voyage-4-nano` en local. |
+| Vector | `faq_embedding` y `policy_embedding`. `voyage-4-nano`, 1024 dimensiones, en local y en la demo. No usa llave de API. |
 | Similitud | Coseno, sin cuantización. Son unos 300 documentos. |
 | Filtros | Estado, categoría, producto, categoría de producto, canal y origen de la compra. Idioma y mercado no son filtros: tienen un solo valor (`es` y `global`). |
 | Búsqueda | Texto, semántica e híbrida con rank fusion. Resultados en dos listas, una por colección. |
@@ -44,26 +44,24 @@ agrega por omisión: quien escriba en estas colecciones desde Java debe hacerlo 
 
 ## Cómo se calcula un vector
 
-Los dos modelos comparten el mismo espacio de vectores, pero no se llaman igual. Si una
-parte antepone el prefijo y la otra también, el prefijo queda duplicado y la búsqueda
-empeora. Este es el contrato:
+Los calcula `voyage-4-nano`, el modelo de pesos abiertos de Voyage AI, en el contenedor
+`embeddings` (llama.cpp). Es el mismo en local y en la demo. MongoDB guarda los vectores
+y los busca. Este es el contrato:
 
-| Paso | En local: `voyage-4-nano` con llama.cpp | En la demo: `voyage-4-large` por la API de Voyage AI |
-|---|---|---|
-| Texto | Normalizar a Unicode NFC | Normalizar a Unicode NFC |
-| Prefijo de un documento | Lo antepone quien llama: `Represent the document for retrieval: ` | Lo antepone la API al recibir `input_type: "document"`. **No se antepone a mano** |
-| Prefijo de una pregunta | Lo antepone quien llama: `Represent the query for retrieving supporting documents: ` | Lo antepone la API al recibir `input_type: "query"`. **No se antepone a mano** |
-| Dimensiones | El servidor entrega 2048; se toman las primeras 1024 | Se piden 1024 con `output_dimension` |
-| Norma | Se vuelve a normalizar a 1 después de recortar | Se normaliza a 1 |
+| Paso | Qué se hace |
+|---|---|
+| Texto | Normalizar a Unicode NFC |
+| Prefijo de un documento | Anteponer `Represent the document for retrieval: ` |
+| Prefijo de una pregunta | Anteponer `Represent the query for retrieving supporting documents: ` |
+| Dimensiones | El servidor entrega 2048; se toman las primeras 1024 |
+| Norma | Se vuelve a normalizar a 1 después de recortar |
 
 Reglas que se derivan:
 
-- El componente de embeddings de la aplicación tiene una sola interfaz (vectorizar un
-  documento, vectorizar una pregunta) y dos implementaciones, una por columna (RF-34).
-- Una base se carga y se consulta con el mismo modelo. La base local se carga con
-  `voyage-4-nano` y la de Atlas con `voyage-4-large`.
-- La carga (`knowledge-base/carga/`) ya sigue este contrato en las dos columnas. La columna
-  de la API no se ha probado: falta la llave.
+- El componente de embeddings de la aplicación vectoriza un documento o una pregunta, y es
+  el único que antepone el prefijo (RF-34).
+- Una base se carga y se consulta con el mismo modelo. La carga (`knowledge-base/carga/`) ya
+  sigue este contrato.
 
 ## Colección `faq`
 
@@ -296,7 +294,7 @@ el índice vectorial lo ignoraría y el documento dejaría de aparecer.
 Las consultas están en [02-consultas-busqueda.js](02-consultas-busqueda.js). Cada búsqueda se
 ejecuta por separado en `faq` y en `policy`, y el operador ve dos listas.
 
-| Tipo | Etapa de MongoDB | Qué recibe | Llama a Voyage AI |
+| Tipo | Etapa de MongoDB | Qué recibe | Calcula un vector |
 |---|---|---|:-:|
 | Texto | `$search` | Las palabras de la consulta | no |
 | Semántica | `$vectorSearch` | El vector de la consulta | sí |
@@ -361,9 +359,6 @@ variables de entorno:
 WELLMART_APP_PASSWORD=... WELLMART_PRUEBAS_PASSWORD=... WELLMART_ALTA_PASSWORD=... mongosh "<uri de administrador>" 07-usuarios-y-roles.js
 ```
 
-En MongoDB Atlas los usuarios no se crean desde mongosh: se crean los mismos tres roles en
-«Database Access», con las acciones que lista `07`.
-
 ## Qué está comprobado y qué no
 
 Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
@@ -378,16 +373,6 @@ Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
   primeros en 10 de 10 con la búsqueda semántica y en 9 de 10 con la híbrida.
 - El vector se guarda como arreglo de números de doble precisión, como exige el validador.
 
-No comprobado todavía:
-
-- **`voyage-4-large`.** La calidad de la búsqueda con el modelo de la demo, y que sus
-  vectores sean compatibles con los de `voyage-4-nano`, se comprueban al tener la llave.
-- **Atlas.** Falta comprobar que la versión del clúster de la demo admita `$rankFusion`, y
-  ejecutar ahí la carga y las pruebas. La carga acepta el clúster de destino en la variable
-  `CARGA_MONGODB_URI`; ese camino se probó contra un MongoDB local, no contra Atlas.
-
 ## Pendiente
 
-- Decidir si la carga oficial es el script de `knowledge-base/carga/` o un proceso de la
-  aplicación (RF-06). Hoy existe y está probado el script.
-- La clase que conecta Spring AI con Voyage AI, con sus dos implementaciones (RF-34).
+- La clase que conecta Spring AI con el servicio `embeddings` (RF-34).

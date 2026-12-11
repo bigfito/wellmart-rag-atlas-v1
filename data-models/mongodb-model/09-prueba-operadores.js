@@ -5,7 +5,7 @@
 //   mongosh "<uri>" 09-prueba-operadores.js
 //
 // Permisos: basta un usuario con readWrite y dbAdmin sobre la base desechable
-// (el rol wellmart_pruebas de 07-usuarios-y-roles.js). También corre en MongoDB Atlas.
+// (el rol wellmart_pruebas de 07-usuarios-y-roles.js).
 //
 // Los hashes son inventados: tienen la forma de BCrypt, pero no salen de ninguna contraseña.
 

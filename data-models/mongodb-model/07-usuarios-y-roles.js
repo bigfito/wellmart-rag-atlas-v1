@@ -18,9 +18,6 @@
 //
 // La carga de la base de conocimiento y los scripts 01, 04 y 08 crean colecciones,
 // validadores e índices: se ejecutan con un administrador, no con estos usuarios.
-//
-// MongoDB Atlas no admite createRole ni createUser desde mongosh. Ahí se crean los
-// mismos tres roles y usuarios en "Database Access", con las acciones de abajo.
 
 const BASE = process.env.WELLMART_DB || "wellmart";
 const BASE_PRUEBA = process.env.WELLMART_PRUEBA_DB || "wellmart_prueba";

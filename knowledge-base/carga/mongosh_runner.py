@@ -4,8 +4,8 @@ Dónde se ejecuta mongosh durante la carga y la verificación.
 
 - Por omisión, dentro del contenedor `mongod` del proyecto, con su usuario
   administrador. No lee `.env`: usa las variables que el contenedor ya tiene.
-- Si la variable de entorno CARGA_MONGODB_URI está definida, contra ese clúster
-  (por ejemplo MongoDB Atlas), desde un contenedor desechable con la misma imagen.
+- Si la variable de entorno CARGA_MONGODB_URI está definida, contra ese servidor,
+  desde un contenedor desechable con la misma imagen.
   La cadena de conexión pasa por variable de entorno: no se escribe en ningún
   archivo ni aparece en la línea de comandos.
 

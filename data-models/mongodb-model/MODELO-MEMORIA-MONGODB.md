@@ -29,6 +29,7 @@ El catálogo completo vive en PostgreSQL, sin vectores.
 | Conversación actual | Session Memory de Spring AI, con un almacén propio sobre MongoDB. Spring AI 2.1.0 solo trae almacén para bases SQL. |
 | Cliente de la conversación | El operador lo identifica al inicio. Una consulta general no lleva cliente y no usa memoria de largo plazo. |
 | Qué se recuerda del cliente | Datos y preferencias sueltos, y un resumen por conversación terminada. |
+| Cuándo termina una conversación | Cuando el operador pulsa «Terminar conversación». Entonces el copiloto propone el resumen. |
 | Quién decide guardar | El copiloto propone y el operador aprueba. Nada se guarda sin aprobación. |
 | Cómo se recupera | Por significado, con vector, filtrando siempre por el cliente. |
 | Caducidad de la conversación | 30 días después del último mensaje. |
@@ -215,7 +216,7 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 |---|---|:-:|---|
 | `_id` | texto | sí | |
 | `content` | texto | sí | Lo que se recuerda, en una frase. De él se calcula el vector |
-| `memory_embedding` | arreglo de 1024 números | sí | `voyage-4-large`, igual que la base de conocimiento |
+| `memory_embedding` | arreglo de 1024 números | sí | `voyage-4-nano`, igual que la base de conocimiento |
 | `metadata.customer_id` | entero largo | sí | `cliente_id` de PostgreSQL, mayor que cero |
 | `metadata.kind` | texto | sí | `fact`: dato o preferencia. `summary`: resumen de una conversación |
 | `metadata.key` | texto | solo en `fact` | Qué dato es, por ejemplo `return_preference`. Uno por cliente |
@@ -327,7 +328,7 @@ modelo en la raíz de las tres colecciones o en los metadatos de `customer_memor
 | [05-consultas-memoria.js](05-consultas-memoria.js) | Define las operaciones de memoria como funciones. No ejecuta nada |
 | [06-prueba-memoria.js](06-prueba-memoria.js) | Prueba todo en la base desechable `wellmart_prueba` y la borra. Tarda cerca de un minuto |
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
-| [modelo-memoria.html](modelo-memoria.html) | Diagrama interactivo de las tres colecciones. Su fuente es `.archify/erd-memoria-wellmart-20261210-190509/candidate.json` |
+| [modelo-memoria.html](modelo-memoria.html) | Diagrama interactivo de las tres colecciones y de `USUARIO`. Su fuente es `.archify/erd-memoria-wellmart-20261210-190509/candidate.json` |
 
 ```text
 mongosh "<uri>" 04-memoria-colecciones-e-indices.js
@@ -345,7 +346,7 @@ Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
   un turno se reúne por su `turn_id`; y MongoDB borra por sí solo una conversación caducada
   con sus eventos.
 - `06` pasa también con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
-  desechable. No necesita permisos sobre el clúster, así que puede correr en Atlas.
+  desechable.
 - Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y
   buscar memorias y eliminar los datos de un cliente. No se puede escribir en `faq` ni en
   `policy`, ni borrar colecciones, ni crear índices, ni cambiar validadores.
@@ -357,7 +358,6 @@ No comprobado todavía:
   que el evento `COMPACTION` nombra los eventos de la vista: `vistaActiva` recibe esos
   identificadores ya leídos. Los módulos `spring-ai-session` y `spring-ai-session-advisor`
   están en el BOM de Spring AI 2.1.0 y se agregan al `pom.xml` al escribir el almacén.
-- **Atlas.** Las pruebas no se han ejecutado todavía en el clúster de la demo.
 - **Vectores reales.** La prueba usa vectores sintéticos.
 - **La regla de datos sensibles.** Depende de las reglas del agente, que aún no existen.
 
@@ -365,6 +365,3 @@ No comprobado todavía:
 
 - Construir el inicio de sesión del operador (RF-29): de ahí sale `principal_name`.
 - La pantalla donde el operador aprueba o descarta una memoria propuesta (RF-04).
-- Decidir cuándo se da por terminada una conversación para proponer su resumen.
-- Ejecutar `04-memoria-colecciones-e-indices.js` y crear los roles de
-  `07-usuarios-y-roles.js` en Atlas. En la base local ya están aplicados.

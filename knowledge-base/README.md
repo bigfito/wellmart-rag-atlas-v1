@@ -69,32 +69,29 @@ Para verificar la carga directamente contra MongoDB (conteos, normas y tipos BSO
 python knowledge-base\carga\verificar_mongodb.py
 ```
 
-### Cargar otro clúster: MongoDB Atlas
+### Cargar otro servidor de MongoDB
 
-Las mismas dos órdenes cargan y verifican otro clúster si se definen estas variables de
+Las mismas dos órdenes cargan y verifican otro servidor si se definen estas variables de
 entorno en la terminal, antes de ejecutarlas. No se escriben en ningún archivo:
 
 | Variable | Para qué |
 |---|---|
-| `CARGA_MONGODB_URI` | Cadena de conexión del clúster de destino, con un usuario que pueda crear colecciones e índices. Sin ella, la carga va al contenedor `mongod` del proyecto |
-| `CARGA_EMBEDDINGS` | `local` (por omisión) usa `voyage-4-nano`. `voyage` usa `voyage-4-large` por la API de Voyage AI y necesita `VOYAGE_API_KEY` |
+| `CARGA_MONGODB_URI` | Cadena de conexión del servidor de destino, con un usuario que pueda crear colecciones e índices. Sin ella, la carga va al contenedor `mongod` del proyecto |
+| `CARGA_EMBEDDINGS` | No hace falta: por omisión es `local`, que usa `voyage-4-nano`. El valor `voyage` queda como alternativa sin probar, con la API de Voyage AI |
 | `CARGA_EMBEDDINGS_URL` | Solo si el servicio local no está en el puerto 8082: `http://127.0.0.1:<puerto>/v1/embeddings` |
 
 ```powershell
-$env:CARGA_MONGODB_URI = "mongodb+srv://<usuario>:<contraseña>@<clúster>/?retryWrites=true&w=majority"
-$env:CARGA_EMBEDDINGS = "voyage"
-$env:VOYAGE_API_KEY = "<llave>"
+$env:CARGA_MONGODB_URI = "mongodb://<usuario>:<contraseña>@<servidor>:27017/?authSource=admin"
 python knowledge-base\carga\cargar_base_conocimiento.py
 python knowledge-base\carga\verificar_mongodb.py
 ```
 
 Con `CARGA_MONGODB_URI`, `mongosh` se ejecuta en un contenedor desechable de la misma
-imagen de MongoDB. Cada base se carga y se consulta con un solo modelo: la local con
-`voyage-4-nano` y la de la demo con `voyage-4-large`. El contrato de los dos modelos está
-en `data-models/mongodb-model/MODELO-DATOS-MONGODB.md`.
+imagen de MongoDB. Todas las bases se cargan y se consultan con `voyage-4-nano`, así que el
+servicio `embeddings` debe estar levantado. El contrato del modelo está en
+`data-models/mongodb-model/MODELO-DATOS-MONGODB.md`.
 
 El camino con `CARGA_MONGODB_URI` se probó contra un MongoDB local distinto del proyecto.
-El camino con `CARGA_EMBEDDINGS=voyage` no se ha probado: falta la llave.
 
 Para detener los servicios al terminar conservando los datos cargados:
 

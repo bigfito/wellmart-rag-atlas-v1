@@ -68,14 +68,15 @@ paso 5 solo ocurre si el modelo lo pide.
 | 1 | 💬 Cargar la conversación | Código | Lee `session` y la vista activa de `session_event` |
 | 2 | 🧠 Recuperar la memoria del cliente | Código | `$vectorSearch` en `customer_memory`, filtrado por el cliente. Solo si hay cliente |
 | 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según el tipo que eligió el operador |
-| 4 | ✍️ Llamar al modelo | **Modelo** | Claude recibe la pregunta, la memoria y los pasajes. Responde, o pide datos de un pedido |
-| 5 | 🛒 Ejecutar la herramienta de pedidos | Código | Solo si el modelo la pide. Consulta fija y parametrizada en PostgreSQL, con el rol de solo lectura. Vuelve al paso 4 |
+| 4 | ✍️ Llamar al modelo | **Modelo** | Claude recibe la pregunta, la memoria y los pasajes. Responde, busca de nuevo con otras palabras o pide datos de un pedido o de un producto |
+| 5 | 🛒 Ejecutar la herramienta | Código | Solo si el modelo la pide. Es otra búsqueda en `faq` y `policy`, o una consulta fija y parametrizada en PostgreSQL, con el rol de solo lectura. Vuelve al paso 4 |
 | 6 | ✅ Comprobar la respuesta | Código | Cada dato de política lleva una fuente vigente; sin respaldo, la respuesta es «no tengo información suficiente». Marca si el caso se escala |
 | 7 | 📝 Guardar el turno | Código | Agrega a `session_event` la pregunta, las herramientas y la respuesta con su rastro, en una transacción |
 | — | 📎 Mostrar la respuesta | Código | Con sus fuentes citadas, el rastro y, si aplica, el aviso de escalamiento |
 
-Lo que **decide el modelo**: si necesita datos de un pedido y cuáles, cómo redactar la
-respuesta, si el caso debe escalarse y qué dato del cliente propone recordar.
+Lo que **decide el modelo**: si busca de nuevo y con qué palabras, si necesita datos de un
+pedido o de un producto y cuáles, cómo redactar la respuesta, si el caso debe escalarse y
+qué dato del cliente propone recordar.
 
 Lo que **nunca decide el modelo**: qué herramientas existen, el SQL que se ejecuta, los
 filtros de vigencia y de cliente, cuántas veces puede llamar herramientas en un turno y qué
@@ -107,13 +108,12 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | 🤖 | Spring AI | 2.1.0 | Orquestación del agente, herramientas y memoria |
 | 🖼️ | Thymeleaf | 3.1.7 | Pantallas del operador |
 | 📦 | Apache Maven | 3.10.3 | Compilación, fijado con Maven Wrapper |
-| 🥬 | MongoDB Community Server | 9.0.8 | Documentos, vectores y memoria (desarrollo) |
+| 🥬 | MongoDB Community Server | 9.0.8 | Documentos, vectores y memoria |
 | 🔎 | MongoDB Search (mongot) | 1.79.1 | `$search` y `$vectorSearch` |
-| ☁️ | MongoDB Atlas | M10 | Destino de la demo |
 | 🐘 | PostgreSQL | 18.7 | Pedidos de tienda y de e-commerce |
 | ✨ | Claude Opus 5.5 | `claude-opus-5-5` | Modelo de lenguaje |
-| 🧭 | Voyage AI | familia `voyage-4` | Embeddings: `voyage-4-large` por API en la demo y `voyage-4-nano` en local |
-| 🦙 | llama.cpp | `server-b13151` | Sirve `voyage-4-nano` en local, sin llave de API |
+| 🧭 | Voyage AI | `voyage-4-nano` | Embeddings en local, en el desarrollo y en la demo |
+| 🦙 | llama.cpp | `server-b13151` | Ejecuta `voyage-4-nano` en Docker, sin llave de API |
 | 🐳 | Docker Compose | — | Entorno local |
 
 ## 🗂️ Estructura del repositorio
@@ -136,7 +136,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | Carpeta | Contenido principal |
 |---|---|
 | 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-40, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
-| 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto y verificación; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
+| 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto, verificación y actualización automática de fechas; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
 | 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) , de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
 | 🎨 [`branding/`](branding/) | [BRANDING.md](branding/BRANDING.md): colores, tipografía, componentes y variables CSS |
@@ -195,6 +195,10 @@ healthcheck solo comprueba que el nodo siga siendo primario.
 > Para cambiar la contraseña del usuario root, cámbiala primero en la base
 > (`db.changeUserPassword`) y después en `.env`. Si solo cambia en `.env`, `mongod` queda
 > como no saludable y su healthcheck lo explica.
+>
+> Para cambiar `MONGOT_PASSWORD`, cámbiala en `.env`, ejecuta `docker compose up -d` y después
+> `docker compose restart mongot`. Sin el reinicio, `mongot` sigue usando la anterior y la
+> búsqueda deja de actualizarse.
 
 ## 🔌 Servicios y conexiones
 
@@ -206,6 +210,7 @@ healthcheck solo comprueba que el nodo siga siendo primario.
 | 🐘 | `postgres` | `postgres:18.7` | `127.0.0.1:5432` |
 | 🧮 | `embeddings` | `ghcr.io/ggml-org/llama.cpp:server-b13151` | http://127.0.0.1:8082 |
 | 🔐 | `mongo-secrets` | igual que `mongod`; se ejecuta una vez | — |
+| 📅 | `fechas` | igual que `postgres`; revisa cada hora | — |
 
 **MongoDB**, con mongosh, para administrar:
 
@@ -257,9 +262,6 @@ Tres cosas que la aplicación debe hacer al usarlo:
    `Represent the query for retrieving supporting documents: ` y un documento, con
    `Represent the document for retrieval: `.
 3. 🔤 **Normalizar el texto a Unicode NFC** antes de enviarlo.
-
-Los vectores de la serie 4 de Voyage comparten el mismo espacio, así que se puede desarrollar
-con `voyage-4-nano` y usar `voyage-4-large` por API en la demo sin cambiar los índices.
 
 > [!NOTE]
 > En una prueba con las 85 FAQs y las 215 secciones vigentes, y diez preguntas escritas con
@@ -322,10 +324,12 @@ Para cargarlos, con los valores de `.env.example`:
 > `01-esquema.sql` borra el esquema `retail` y lo vuelve a crear. Después de ejecutarlo hay
 > que repetir los pasos 3 a 5.
 
-> [!IMPORTANT]
-> Las fechas de los pedidos son relativas al día de carga: un pedido "enviado hace 2 días"
-> envejece con el calendario. Repite los pasos 3 y 4 el día de la demo. «Hoy» es el día de
-> la Ciudad de México, sin importar la zona del servidor.
+> [!NOTE]
+> Las fechas de los pedidos recientes se actualizan solas. El servicio `fechas` corre
+> [`06-actualizar-fechas.sql`](data-models/postgresql-model/06-actualizar-fechas.sql) al
+> levantar el stack y después cada hora: adelanta al día actual, en la zona de la Ciudad de
+> México, los pedidos de los últimos 60 días. No toca los anteriores ni pasa del
+> `2027-05-31`. Si la base todavía está vacía, espera sin error.
 
 ## 🥬 Modelo de datos en MongoDB
 
@@ -348,7 +352,7 @@ La base `wellmart` tiene seis colecciones. Dos guardan la **base de conocimiento
 </p>
 
 Cada documento guarda su texto en `content`, sus metadatos en `metadata` y un vector de 1024
-dimensiones de la familia `voyage-4`. El operador elige entre tres tipos de búsqueda:
+dimensiones de `voyage-4-nano`. El operador elige entre tres tipos de búsqueda:
 
 1. 🔤 **Texto**, con `$search` y un analizador en español: encuentra palabras y códigos exactos.
 2. 🧭 **Semántica**, con `$vectorSearch`: encuentra por significado, aunque cambien las palabras.
@@ -360,7 +364,7 @@ Las tres dejan fuera los documentos no vigentes. El detalle está en
 ### 🧠 Memoria
 
 <p align="center">
-  <img src="docs/img/modelo-memoria.png" alt="Diagrama de las colecciones de memoria" width="75%">
+  <img src="docs/img/modelo-memoria.png" alt="Diagrama de las colecciones de memoria y de operadores" width="75%">
 </p>
 
 1. 💬 **Conversación en curso.** `session_event` es una bitácora a la que solo se agregan
@@ -382,7 +386,7 @@ La colección `USUARIO` guarda el nombre de usuario de cada operador, el hash BC
 contraseña y el nombre que se muestra en pantalla. La contraseña nunca se guarda, y la
 aplicación solo puede leer esta colección.
 
-El detalle está en
+Su relación con la memoria aparece en el diagrama de arriba. El detalle está en
 [MODELO-OPERADORES-MONGODB.md](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md).
 
 ### ▶️ Crear las colecciones y probarlas
@@ -451,8 +455,7 @@ Con `mongod` y `mongot` levantados:
 > No tocan la base `wellmart`. Pueden ejecutarse con el usuario `wellmart_pruebas`, que solo
 > tiene permisos sobre esa base.
 
-La carga también sirve para MongoDB Atlas: los pasos están en
-[knowledge-base/README.md](knowledge-base/README.md).
+El detalle de la carga está en [knowledge-base/README.md](knowledge-base/README.md).
 
 ## 📚 Corpus de políticas y FAQs
 
@@ -521,13 +524,13 @@ Por ahora es solo el esqueleto.
 
 - 🔢 Usa el puerto **8081** porque Compass Web ocupa el 8080.
 - 🔑 Lee las variables del `.env` de esta carpeta: `MONGODB_URI`, `MONGODB_DATABASE`,
-  `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_COPILOT_USER`, `POSTGRES_COPILOT_PASSWORD`,
-  `ANTHROPIC_API_KEY` y `VOYAGE_API_KEY`.
+  `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_COPILOT_USER`, `POSTGRES_COPILOT_PASSWORD` y
+  `ANTHROPIC_API_KEY`.
 - 🔒 Se conecta a PostgreSQL con el rol de solo lectura `wellmart_copilot` y a MongoDB con
   el usuario `wellmart_app`. Nunca con los administradores. Si falta una contraseña, lo
   avisa al arrancar y esa conexión falla.
 - 🗄️ La base de MongoDB es siempre `wellmart` (`spring.mongodb.database`), aunque la cadena
-  de conexión no la indique. Así una cadena de Atlas sin base no escribe en `test`.
+  de conexión no la indique. Así una cadena sin base no escribe en `test`.
 - 🕒 La zona horaria es `America/Mexico_City`, definida en una sola propiedad:
   `wellmart.zona-horaria`.
 - 🧭 El almacén de vectores autoconfigurado de Spring AI está desactivado
@@ -575,7 +578,6 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | ⚪ | Los tres tipos de búsqueda dentro de la aplicación | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Reglas del agente y memoria de la conversación | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Interfaz del operador | $\color{#7B6F60}{\textsf{Pendiente}}$ |
-| ⚪ | Despliegue de la demo en MongoDB Atlas | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 
 ## ⚠️ Notas y limitaciones
 
@@ -588,7 +590,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
    1.79.1) se probó en local con `$search` y `$vectorSearch`.
 2. **Compass Web no es oficial.** Es un port comunitario de Compass que funciona en el
    navegador. Permite explorar datos, hacer agregaciones y usar el shell. La sección "Search
-   and Vector Search" de la pestaña Indexes no funciona, porque está pensada para Atlas:
+   and Vector Search" de la pestaña Indexes no funciona con MongoDB Community:
    gestiona los índices de búsqueda desde el shell (botón *Open MongoDB shell*). Compass
    Desktop oficial se conecta con la cadena de arriba y sí incluye esa interfaz.
 3. **Contraseñas en la URI.** Las contraseñas se insertan tal cual en la URI de Compass Web.

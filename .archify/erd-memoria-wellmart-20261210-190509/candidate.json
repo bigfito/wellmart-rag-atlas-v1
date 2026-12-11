@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "Wellmart — memoria en MongoDB",
+    "title": "Wellmart — memoria y operadores en MongoDB",
     "locale": "es",
     "output": "data-models/mongodb-model/modelo-memoria.html",
     "quality_profile": "showcase",
@@ -22,7 +22,7 @@
       "id": "session",
       "label": "session",
       "sublabel": "una conversación",
-      "row": 0,
+      "row": 1,
       "col": 0,
       "attributes": [
         {
@@ -48,7 +48,9 @@
         },
         {
           "name": "metadata.principal_name",
-          "type": "string"
+          "type": "string",
+          "key": "fk",
+          "references": "usuario.username"
         },
         {
           "name": "metadata.customer_id",
@@ -64,8 +66,8 @@
       "id": "session_event",
       "label": "session_event",
       "sublabel": "un evento de la bitácora",
-      "row": 0,
-      "col": 1,
+      "row": 2,
+      "col": 0,
       "attributes": [
         {
           "name": "_id",
@@ -147,7 +149,7 @@
       "label": "customer_memory",
       "sublabel": "una memoria aprobada de un cliente",
       "row": 1,
-      "col": 0,
+      "col": 1,
       "attributes": [
         {
           "name": "_id",
@@ -184,7 +186,9 @@
         },
         {
           "name": "metadata.approved_by",
-          "type": "string"
+          "type": "string",
+          "key": "fk",
+          "references": "usuario.username"
         },
         {
           "name": "metadata.approved_at",
@@ -197,6 +201,33 @@
         {
           "name": "metadata.expires_at",
           "type": "date"
+        }
+      ]
+    },
+    {
+      "id": "usuario",
+      "label": "USUARIO",
+      "sublabel": "un operador que inicia sesión",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "_id",
+          "type": "objectId",
+          "key": "pk"
+        },
+        {
+          "name": "username",
+          "type": "string",
+          "key": "uk"
+        },
+        {
+          "name": "passwordHash",
+          "type": "string"
+        },
+        {
+          "name": "displayName",
+          "type": "string"
         }
       ]
     }
@@ -221,7 +252,8 @@
       "toCardinality": "one",
       "toOptional": true,
       "identifying": false,
-      "variant": "dashed"
+      "variant": "dashed",
+      "labelDy": -16
     },
     {
       "id": "evento_usa_memoria",
@@ -234,6 +266,30 @@
       "toOptional": true,
       "identifying": false,
       "variant": "dashed"
+    },
+    {
+      "id": "sesion_de_operador",
+      "from": "session",
+      "to": "usuario",
+      "label": "atiende",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed"
+    },
+    {
+      "id": "memoria_aprobada_por",
+      "from": "customer_memory",
+      "to": "usuario",
+      "label": "aprueba",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "right"
     }
   ],
   "cards": [
@@ -263,6 +319,7 @@
       "items": [
         "La conversación caduca 30 días después del último mensaje",
         "La memoria caduca 12 meses después de su último uso",
+        "USUARIO guarda el hash BCrypt, nunca la contraseña",
         "customer_id es el cliente_id de PostgreSQL: no hay datos de contacto",
         "Un tipo con ? es opcional: sin valor, el campo no se escribe"
       ]

@@ -148,8 +148,8 @@
     {
       "id": "embeddings",
       "type": "cloud",
-      "label": "Embeddings voyage-4",
-      "sublabel": "large por API · nano en local",
+      "label": "Embeddings",
+      "sublabel": "voyage-4-nano · en local",
       "pos": [
         654,
         40
@@ -222,7 +222,7 @@
       "id": "herramienta",
       "type": "backend",
       "label": "5 · Herramienta",
-      "sublabel": "pedidos · solo lectura",
+      "sublabel": "pedidos · otra búsqueda",
       "pos": [
         1046,
         390
@@ -292,7 +292,7 @@
     },
     {
       "kind": "region",
-      "label": "MongoDB Atlas en la demo · Community 9.0.8 + mongot 1.79.1 en local",
+      "label": "MongoDB Community Server 9.0.8 + MongoDB Search (mongot 1.79.1)",
       "wraps": [
         "col-sesion",
         "col-memoria",
@@ -413,7 +413,7 @@
       "id": "pide-pedido",
       "from": "modelo",
       "to": "herramienta",
-      "label": "si pide un pedido",
+      "label": "si la pide",
       "fromSide": "bottom",
       "toSide": "top"
     },
@@ -424,6 +424,13 @@
       "label": "resultado",
       "fromSide": "top",
       "toSide": "bottom"
+    },
+    {
+      "id": "otra-busqueda",
+      "from": "herramienta",
+      "to": "col-conocimiento",
+      "fromSide": "left",
+      "toSide": "right"
     },
     {
       "id": "sql",
@@ -492,7 +499,7 @@
       "title": "Quién decide",
       "items": [
         "El código fija los pasos 1, 2, 3, 6 y 7 y su orden",
-        "El modelo solo decide en el paso 4: responder o pedir un pedido (paso 5)",
+        "En el paso 4 el modelo responde, busca de nuevo o pide un pedido (paso 5)",
         "El paso 2 se omite en una consulta general, sin cliente",
         "El modelo nunca escribe SQL ni elige filtros"
       ]
