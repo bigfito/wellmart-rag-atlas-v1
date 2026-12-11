@@ -103,7 +103,7 @@ interactiva del diagrama está en
 
 | Carpeta | Contenido principal |
 |---|---|
-| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-23, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
+| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-27, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
 | 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto y verificación; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
 | 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) y de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
@@ -417,7 +417,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales RF-01 a RF-23 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales RF-01 a RF-27 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento y memoria | $\color{#4B7D5C}{\textsf{Listo}}$ |
