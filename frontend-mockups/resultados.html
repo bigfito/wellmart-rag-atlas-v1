@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Resultados separados de preguntas frecuentes y políticas en Wellmart ROC.">
+  <title>Resultados de búsqueda | Wellmart ROC</title>
+  <link rel="stylesheet" href="css/wellmart.css">
+  <link rel="stylesheet" href="css/mockups.css">
+  <script src="js/iconos.js" defer></script>
+  <script src="js/datos.js" defer></script>
+  <script src="js/fuentes-meta.js" defer></script>
+  <script src="js/mockups.js" defer></script>
+</head>
+<body data-page="resultados">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="topbar">
+    <a class="brand" href="inicio.html" aria-label="Wellmart ROC, inicio">
+      <span class="brand-word">Wellmart</span><span class="brand-roc">ROC</span>
+    </a>
+    <div class="agent">
+      <span class="agent-name">María López</span>
+      <a class="btn btn-tertiary" href="login.html?estado=cerrada" data-icon="logout">Cerrar sesión</a>
+    </div>
+  </header>
+  <main class="page" id="contenido">
+    <a class="btn btn-secondary" id="back-home" href="inicio.html" data-icon="arrow-left">Volver a inicio</a>
+    <header class="page-header">
+      <h1>Resultados de búsqueda</h1>
+      <p>Preguntas frecuentes y políticas se presentan por separado.</p>
+    </header>
+    <section class="surface surface-lg results-header" aria-labelledby="new-search-title">
+      <h2 id="new-search-title" class="sr-only">Editar búsqueda</h2>
+      <div id="result-client-context"></div>
+      <form id="results-form" class="results-query">
+        <div class="field results-query-main">
+          <label for="results-query">Consulta del cliente</label>
+          <textarea id="results-query" aria-describedby="results-query-help results-query-error"></textarea>
+          <p class="help sr-only" id="results-query-help">Puedes editar las palabras y elegir otro modo sin volver al inicio.</p>
+          <p class="field-error" id="results-query-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="results-mode">Modo de búsqueda</label>
+          <div class="select-wrap">
+            <select id="results-mode" aria-describedby="results-mode-help">
+              <option value="texto">Texto</option>
+              <option value="semantica">Semántica</option>
+              <option value="hibrida">Híbrida</option>
+            </select>
+            <span data-icon="chevron-down"></span>
+          </div>
+          <p class="help sr-only" id="results-mode-help"></p>
+        </div>
+        <button class="btn btn-primary" id="results-submit" type="submit" data-icon="search">Buscar de nuevo</button>
+      </form>
+    </section>
+    <section id="copilot" class="copilot" aria-live="polite" aria-label="Respuesta del copiloto"></section>
+    <section id="prior-section" class="prior-section" hidden aria-labelledby="prior-title">
+      <h2 id="prior-title">Preguntas anteriores de esta conversación</h2>
+      <div class="prior-list" id="prior-list"></div>
+    </section>
+    <div id="results-feedback" aria-live="polite"></div>
+    <div class="results-grid" id="results-grid">
+      <section class="results-section" data-collection="faqs" aria-labelledby="faqs-title">
+        <div class="results-section-header">
+        <div class="between">
+          <div>
+            <h2 id="faqs-title" tabindex="-1">Preguntas frecuentes</h2>
+            <p class="muted" id="faqs-count"></p>
+          </div>
+        </div>
+        <div class="result-controls">
+          <div class="field">
+            <label for="faqs-order">Orden de preguntas frecuentes</label>
+            <div class="select-wrap"><select id="faqs-order"></select><span data-icon="chevron-down"></span></div>
+          </div>
+          <div class="field">
+            <label for="faqs-size">Resultados por página</label>
+            <div class="select-wrap"><select id="faqs-size"><option>10</option><option>25</option><option>50</option></select><span data-icon="chevron-down"></span></div>
+          </div>
+        </div>
+        </div>
+        <div id="faqs-content"></div>
+      </section>
+      <section class="results-section" data-collection="policies" aria-labelledby="policies-title">
+        <div class="results-section-header">
+        <div class="between">
+          <div>
+            <h2 id="policies-title" tabindex="-1">Políticas</h2>
+            <p class="muted" id="policies-count"></p>
+          </div>
+        </div>
+        <div class="result-controls">
+          <div class="field">
+            <label for="policies-order">Orden de políticas</label>
+            <div class="select-wrap"><select id="policies-order"></select><span data-icon="chevron-down"></span></div>
+          </div>
+          <div class="field">
+            <label for="policies-size">Resultados por página</label>
+            <div class="select-wrap"><select id="policies-size"><option>10</option><option>25</option><option>50</option></select><span data-icon="chevron-down"></span></div>
+          </div>
+        </div>
+        </div>
+        <div id="policies-content"></div>
+      </section>
+    </div>
+  </main>
+  <div id="source-dialog" class="source-dialog" hidden>
+    <div class="source-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="source-dialog-title">
+      <div class="source-dialog-top">
+        <h2 id="source-dialog-title" tabindex="-1"></h2>
+        <button class="btn btn-tertiary btn-icon" type="button" id="source-close" aria-label="Cerrar fuente">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="source-dialog-body">
+        <p id="source-identifier"></p>
+        <div id="source-fragment"></div>
+        <dl class="source-meta" id="source-meta"></dl>
+      </div>
+      <div class="source-actions">
+        <button class="btn btn-secondary" type="button" id="source-back" data-icon="arrow-left">Volver a la respuesta</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden role="status"></div>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Identifica un cliente y busca en las fuentes de Wellmart ROC.">
+  <title>Consulta de atención | Wellmart ROC</title>
+  <link rel="stylesheet" href="css/wellmart.css">
+  <link rel="stylesheet" href="css/mockups.css">
+  <script src="js/iconos.js" defer></script>
+  <script src="js/datos.js" defer></script>
+  <script src="js/mockups.js" defer></script>
+</head>
+<body data-page="inicio">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="topbar">
+    <a class="brand" href="inicio.html" aria-label="Wellmart ROC, inicio">
+      <span class="brand-word">Wellmart</span><span class="brand-roc">ROC</span>
+    </a>
+    <div class="agent">
+      <span class="agent-name" id="agent-name">María López</span>
+      <a class="btn btn-tertiary" href="login.html?estado=cerrada" data-icon="logout">Cerrar sesión</a>
+    </div>
+  </header>
+  <main class="page" id="contenido">
+    <header class="page-header">
+      <h1>Consulta de atención</h1>
+      <p>Identifica al cliente si lo necesitas y busca respuestas en las preguntas frecuentes y políticas vigentes.</p>
+    </header>
+    <div class="landing-grid">
+      <section class="surface surface-lg identify" aria-labelledby="identify-title">
+        <div class="identify-top">
+          <h2 id="identify-title">Identifica al cliente</h2>
+          <ul class="criteria" aria-label="Criterios de identificación">
+            <li class="criterion" data-icon="user">Nombre</li>
+            <li class="criterion" data-icon="mail">Correo electrónico</li>
+            <li class="criterion" data-icon="hash">Número de cliente</li>
+            <li class="criterion" data-icon="phone">Teléfono celular</li>
+          </ul>
+        </div>
+        <form id="client-form" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="client-query">Dato del cliente</label>
+              <input id="client-query" type="search" placeholder="Ejemplo: Ana Solís" autocomplete="off" aria-describedby="client-query-help client-query-error">
+              <p class="help" id="client-query-help">Escribe el dato completo o parte del nombre. Si no identificas a nadie, la consulta será general.</p>
+              <p class="field-error" id="client-query-error" hidden></p>
+            </div>
+            <button class="btn btn-secondary" id="client-submit" type="submit" data-icon="search">Identificar cliente</button>
+          </div>
+        </form>
+        <div id="client-feedback" aria-live="polite"></div>
+        <div id="client-selected" hidden></div>
+      </section>
+
+      <section class="surface surface-lg query-panel" aria-labelledby="query-title">
+        <h2 id="query-title">Consulta del cliente</h2>
+        <form class="stack" id="query-form">
+          <div class="field">
+            <label for="customer-query">Texto de la consulta</label>
+            <textarea id="customer-query" aria-describedby="customer-query-help search-disabled-help" placeholder="Ejemplo: ¿Me reembolsan el costo de envío original si devuelvo un pedido?"></textarea>
+            <p class="help" id="customer-query-help">No incluyas contraseñas, CVV ni números completos de tarjeta.</p>
+          </div>
+          <fieldset class="modes">
+            <legend>Modo de búsqueda</legend>
+            <label class="mode-option">
+              <input type="radio" name="mode" value="texto">
+              <span><span class="mode-name" data-icon="file-description">Texto</span><span class="mode-description">Busca coincidencias por palabras.</span></span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="mode" value="semantica">
+              <span><span class="mode-name" data-icon="brain">Semántica</span><span class="mode-description">Busca respuestas por significado.</span></span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="mode" value="hibrida" checked>
+              <span><span class="mode-name" data-icon="sparkles">Híbrida</span><span class="mode-description">Combina palabras y significado.</span></span>
+            </label>
+          </fieldset>
+          <div class="search-action">
+            <button class="btn btn-primary" id="search-submit" type="submit" data-icon="search" disabled>Buscar fuentes</button>
+            <p class="help" id="search-disabled-help">Escribe una consulta para activar la búsqueda.</p>
+          </div>
+        </form>
+      </section>
+
+      <aside class="surface history-panel" aria-labelledby="history-title">
+        <div class="between">
+          <h2 id="history-title" tabindex="-1">Historial del cliente</h2>
+          <span class="badge badge-neutral" data-icon="message-circle">30 días</span>
+        </div>
+        <p class="retention" data-icon="clock">Las conversaciones se conservan 30 días después de su último mensaje.</p>
+        <div id="history-content" aria-live="polite"></div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Acceso a Wellmart ROC.">
+  <title>Acceso | Wellmart ROC</title>
+  <link rel="stylesheet" href="css/wellmart.css">
+  <link rel="stylesheet" href="css/mockups.css">
+  <script src="js/iconos.js" defer></script>
+  <script src="js/datos.js" defer></script>
+  <script src="js/mockups.js" defer></script>
+</head>
+<body data-page="login">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <main class="login-page" id="contenido">
+    <div class="login-wrap">
+      <a class="brand login-brand" href="login.html" aria-label="Wellmart ROC, acceso">
+        <span class="brand-word">Wellmart</span><span class="brand-roc">ROC</span>
+      </a>
+      <section class="surface surface-lg login-card" aria-labelledby="login-title">
+        <div class="stack">
+          <h1 id="login-title">Acceso a Wellmart ROC</h1>
+          <p class="muted">Entra con tu usuario asignado de Atención a clientes.</p>
+        </div>
+        <div id="login-alert" hidden></div>
+        <form class="stack" id="login-form" novalidate>
+          <div class="field">
+            <label for="login-user">Usuario</label>
+            <input id="login-user" name="usuario" type="text" autocomplete="username" aria-describedby="login-user-help login-user-error" required>
+            <p class="help" id="login-user-help">Escribe el usuario con el que atiendes a clientes.</p>
+            <p class="field-error" id="login-user-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="login-password">Contraseña</label>
+            <input id="login-password" name="contrasena" type="password" autocomplete="current-password" aria-describedby="login-password-error" required>
+            <p class="field-error" id="login-password-error" hidden></p>
+          </div>
+          <button class="btn btn-primary full" id="login-submit" type="submit" data-icon="login">Entrar</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
