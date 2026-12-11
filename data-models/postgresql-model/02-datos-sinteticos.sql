@@ -311,7 +311,7 @@ SELECT
           ('WM-0012', 'julian.ortiz@correo.demo', 'pos', 'mostrador', 'WM-CO-CHA', 'CO', 'COP',
               'entregada', 2, 2, 2),
           ('WM-0013', 'diego.quispe@correo.demo', 'pos', 'mostrador', 'WM-PE-MIR', 'PE', 'PEN',
-              'pagada', 0, 0, NULL),
+              'pagada', 1, 1, NULL),
           ('WM-0014', 'elena.vargas@correo.demo', 'pos', 'mostrador', 'WM-CL-PRO', 'CL', 'CLP',
               'entregada', 6, 6, 6),
           ('WM-0015', 'hugo.martin@correo.demo', 'pos', 'mostrador', 'WM-ES-SAL', 'ES', 'EUR',
@@ -595,5 +595,36 @@ SELECT d.detalle_orden_id, v.cantidad, v.motivo, v.estado,
   ) AS v (numero_orden, cantidad, motivo, estado, reembolsa_linea, con_resolucion, dias_solicitud)
   JOIN retail.orden o ON o.numero_orden = v.numero_orden
   JOIN retail.detalle_orden d ON d.orden_id = o.orden_id;
+
+-- Fecha de referencia de la carga. Crea la tabla si la base es anterior a ese cambio.
+DO $$
+BEGIN
+    IF to_regclass('retail.control_fechas') IS NULL THEN
+        CREATE TABLE retail.control_fechas (
+            id                boolean PRIMARY KEY DEFAULT true,
+            fecha_referencia  date NOT NULL,
+            actualizado_en    timestamptz NOT NULL DEFAULT now(),
+            CONSTRAINT control_fechas_unica_fila_ck CHECK (id)
+        );
+
+        COMMENT ON TABLE retail.control_fechas IS
+            'Única fila con el día de la Ciudad de México para el que están hechas las fechas de los pedidos. El copiloto no tiene acceso.';
+        COMMENT ON COLUMN retail.control_fechas.fecha_referencia IS
+            'Último día (America/Mexico_City) al que se alinearon las fechas de los pedidos recientes.';
+
+        REVOKE ALL ON TABLE retail.control_fechas FROM PUBLIC;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'wellmart_copilot') THEN
+        EXECUTE 'REVOKE ALL ON TABLE retail.control_fechas FROM wellmart_copilot';
+    END IF;
+END
+$$;
+
+INSERT INTO retail.control_fechas (id, fecha_referencia, actualizado_en)
+VALUES (true, current_date, now())
+ON CONFLICT (id) DO UPDATE
+    SET fecha_referencia = EXCLUDED.fecha_referencia,
+        actualizado_en = EXCLUDED.actualizado_en;
 
 COMMIT;

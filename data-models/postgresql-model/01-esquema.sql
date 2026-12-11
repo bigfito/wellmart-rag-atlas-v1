@@ -465,6 +465,24 @@ CREATE TRIGGER devolucion_no_excede
     EXECUTE FUNCTION fn_devolucion_no_excede();
 
 -- -----------------------------------------------------------------------
+-- Control de fechas de los pedidos de ejemplo
+-- -----------------------------------------------------------------------
+
+CREATE TABLE control_fechas (
+    id                boolean PRIMARY KEY DEFAULT true,
+    fecha_referencia  date NOT NULL,
+    actualizado_en    timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT control_fechas_unica_fila_ck CHECK (id)
+);
+
+COMMENT ON TABLE control_fechas IS
+    'Única fila con el día de la Ciudad de México para el que están hechas las fechas de los pedidos. El copiloto no tiene acceso.';
+COMMENT ON COLUMN control_fechas.fecha_referencia IS
+    'Último día (America/Mexico_City) al que se alinearon las fechas de los pedidos recientes.';
+
+REVOKE ALL ON TABLE control_fechas FROM PUBLIC;
+
+-- -----------------------------------------------------------------------
 -- Vistas. El total no se guarda: subtotal - descuento + costo de envío.
 -- Impuestos ya incluidos en precios y en costo_envio.
 -- security_invoker = false: el copiloto lee la vista sin SELECT sobre las tablas.

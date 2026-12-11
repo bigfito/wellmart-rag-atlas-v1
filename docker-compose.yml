@@ -9,6 +9,9 @@
 #                   $vectorSearch vía gRPC (27028, solo red interna).
 #   compass       : Compass Web (imagen comunitaria, no oficial de MongoDB).
 #   postgres      : PostgreSQL 18.7 con los pedidos (POS y e-commerce).
+#   fechas        : al levantar el stack, y después cada hora, pone al día las fechas
+#                   de los pedidos recientes (últimos 60 días) en la zona
+#                   America/Mexico_City, con 06-actualizar-fechas.sql.
 #   embeddings    : servidor de llama.cpp con voyage-4-nano, el modelo de pesos
 #                   abiertos de Voyage AI. Calcula los vectores en local, sin llave
 #                   de API. La primera vez descarga el modelo (374 MB).
@@ -137,6 +140,43 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+    restart: unless-stopped
+
+  fechas:
+    image: postgres:${POSTGRES_VERSION:-18.7}
+    init: true
+    # Se queda encendido y revisa cada hora: así no importa dejar el stack levantado
+    # varios días. Si falla, lo marca en su healthcheck y lo reintenta en un minuto.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo iniciando > /tmp/fechas.estado
+        while true; do
+          if psql -X -q -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /scripts/06-actualizar-fechas.sql; then
+            echo listo > /tmp/fechas.estado
+            sleep 3600
+          else
+            echo error > /tmp/fechas.estado
+            sleep 60
+          fi
+        done
+    # La imagen de PostgreSQL pide SIGINT para apagar, que este bucle no atiende.
+    stop_signal: SIGTERM
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wellmart}
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes:
+      - ./data-models/postgresql-model/06-actualizar-fechas.sql:/scripts/06-actualizar-fechas.sql:ro
+    healthcheck:
+      test: ["CMD", "grep", "-qx", "listo", "/tmp/fechas.estado"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
     restart: unless-stopped
 
   embeddings:

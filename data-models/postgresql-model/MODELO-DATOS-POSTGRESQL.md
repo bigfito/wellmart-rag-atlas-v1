@@ -25,8 +25,8 @@ Reejecutar `01-esquema.sql` borra el esquema `retail`, incluidas las vistas y lo
 - **Estados de una sola fila.** `enviada` exige paquetería, guía y fecha de envío. `entregada`, `parcialmente_devuelta` y `devuelta` exigen `fecha_entrega`. `lista_para_recoger` solo aplica a `recogida`. `cancelada` no puede tener `fecha_entrega`. Si hay fecha de envío y de entrega, la entrega no es anterior al envío. Esas dos fechas son `date` y no se comparan con `fecha_orden`.
 - **Tarjeta.** No se guarda PAN, CVV ni vencimiento. `pago.referencia` es un folio de autorización.
 - **Folio.** `numero_orden` es único y es lo que el cliente dicta. `orden_id` es interno.
-- **Zona horaria.** Los tres scripts de datos (`02`, `02b` y `05`) fijan la zona `America/Mexico_City` para su sesión (RF-22). «Hoy», los días transcurridos y las horas de compra son de la Ciudad de México, sin importar la zona del servidor. Las ventas en tienda caen dentro del horario de 11:00 a 20:00 (H-056).
-- **Fechas de la demo.** Salen de `current_date`, salvo `WM-0006`, que tiene fecha fija. `WM-0004` va en tránsito con entrega estimada por delante. `WM-0016` va enviada con la fecha prometida vencida. `WM-0010` se entregó hace 4 días, dentro de un plazo de referencia de 30 días que no es una regla de la base. Los códigos tienen vigencia fija: los datos son coherentes si se cargan entre el 16 de octubre de 2026 y el 31 de mayo de 2027. Fuera de ese periodo, `05` lo señala.
+- **Zona horaria.** Los cuatro scripts de datos (`02`, `02b`, `05` y `06`) fijan la zona `America/Mexico_City` para su sesión (RF-22). «Hoy», los días transcurridos y las horas de compra son de la Ciudad de México, sin importar la zona del servidor. Las ventas en tienda caen dentro del horario de 11:00 a 20:00 (H-056).
+- **Fechas de la demo.** Salen de `current_date`, salvo `WM-0006`, que tiene fecha fija. `WM-0004` va en tránsito con entrega estimada por delante. `WM-0016` va enviada con la fecha prometida vencida. `WM-0010` se entregó hace 4 días, dentro de un plazo de referencia de 30 días que no es una regla de la base. Los códigos tienen vigencia fija: los datos son coherentes si se cargan entre el 16 de octubre de 2026 y el 31 de mayo de 2027. Después de la carga, `06-actualizar-fechas.sql` mantiene al día los pedidos recientes sin recargar la base (ver «Actualización automática de fechas»). Fuera de ese periodo, `05` lo señala.
 - **Folios.** Los 35 casos curados tienen folio fijo. Los del volumen (`WM-0036` en adelante) se numeran en orden cronológico: un folio mayor nunca es más antiguo.
 
 ## Diagrama
@@ -101,6 +101,10 @@ Varios por orden. `forma_pago`: `tarjeta`, `paypal`, `gift_card`, `efectivo_tien
 ### `devolucion`
 
 `motivo`: `producto_defectuoso`, `cambio_de_opinion`, `producto_equivocado`, `dano_en_transito`. `estado`: `solicitada`, `aprobada`, `rechazada`, `reembolsada`. El pedido pasa a `parcialmente_devuelta` o `devuelta` solo con devoluciones `reembolsada` (H-061). Solo se inserta si la orden está entregada, parcialmente devuelta o devuelta. El tope de unidades y de dinero lo aplica `fn_devolucion_no_excede`.
+
+### `control_fechas`
+
+Tabla interna de una sola fila (`id boolean PRIMARY KEY DEFAULT true` con `CHECK (id)`). Guarda `fecha_referencia` (`date`, el día en `America/Mexico_City` para el que están calculadas las fechas de los pedidos recientes) y `actualizado_en` (`timestamptz`). No pertenece al dominio comercial y `wellmart_copilot` no puede leerla.
 
 ## Índices y la consulta que los usa
 
@@ -438,9 +442,19 @@ psql -f 02b-datos-volumen.sql
 psql -v copilot_password='(fuera del repo)' -f 03-rol-solo-lectura.sql
 psql -f 04-consultas-copiloto.sql
 psql -f 05-verificar-datos.sql
+psql -f 06-actualizar-fechas.sql
 ```
 
-`01` se puede ejecutar más de una vez y después exige repetir `03`. `02` vacía las tablas y vuelve a cargar catálogos y casos curados. `02b` borra solo el volumen (`WM-0036` en adelante y los clientes `vol####@correo.demo`) y lo regenera. `03` crea el rol o le actualiza contraseña y parámetros. `05` lista 50 reglas de coherencia; cada una debe devolver 0 violaciones.
+`01` se puede ejecutar más de una vez y después exige repetir `03`. `02` vacía las tablas, vuelve a cargar catálogos y casos curados y deja `control_fechas.fecha_referencia` en el día de la carga (crea la tabla si la base es anterior a ese cambio). `02b` borra solo el volumen (`WM-0036` en adelante y los clientes `vol####@correo.demo`) y lo regenera. `03` crea el rol o le actualiza contraseña y parámetros. `05` lista 50 reglas de coherencia; cada una debe devolver 0 violaciones. `06` adelanta al día actual los pedidos recientes y lo ejecuta el servicio `fechas` del compose al levantar el stack y después cada hora.
+
+### Actualización automática de fechas
+
+`06-actualizar-fechas.sql` corre en una sola transacción con la zona `America/Mexico_City`:
+
+- **Tabla de control.** Lee `fecha_referencia` de `retail.control_fechas`. Si la tabla aún no existe (base creada antes de este cambio), la crea y revoca permisos a `PUBLIC` y `wellmart_copilot`; si está vacía, toma como valor inicial el día del pedido más reciente (`MAX(fecha_orden::date)` en la zona de México). Si el esquema `retail` o los pedidos todavía no existen, lo informa y termina con código 0.
+- **Regla de los 60 días.** Calcula `N = destino - fecha_referencia` (donde `destino` es `LEAST(current_date, DATE '2027-05-31')`). Si `N <= 0`, no modifica ninguna fila. Si `N > 0`, mueve únicamente los pedidos con `fecha_orden::date >= fecha_referencia - 60`: actualiza `orden` (`fecha_orden`, `fecha_envio`, `fecha_entrega_estimada`, `fecha_entrega`), `pago.pagado_en` y `devolucion` (`fecha_solicitud`, `fecha_resolucion`), sin cambiar `cliente.creado_en`, importes, folios, estados ni identificadores. Los pedidos de más de 60 días no se tocan para conservar dentro de su vigencia fija a los pedidos históricos con `SOL20` (incluido `WM-0006` en `2026-08-20`) y a los primeros pedidos con `TRIO3X2`, además de mantener el orden cronológico de los folios del volumen.
+- **Pedidos cuya hora aún no llega.** Si al sumar `N` días un pedido quedaría en el futuro respecto de la hora actual (`now()`), ese pedido se mueve `N - 1` días con todas sus fechas.
+- **Tope `2027-05-31`.** Ese día termina la vigencia de `TRIO3X2`; después de esa fecha `06` no mueve los pedidos más allá del `2027-05-31` y muestra un aviso.
 
 ## Casos de demostración
 
