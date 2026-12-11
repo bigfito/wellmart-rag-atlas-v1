@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Conversación de solo lectura del historial de Wellmart ROC.">
+  <title>Conversación | Wellmart ROC</title>
+  <link rel="stylesheet" href="css/wellmart.css">
+  <link rel="stylesheet" href="css/mockups.css">
+  <script src="js/iconos.js" defer></script>
+  <script src="js/ejemplo.js" defer></script>
+  <script src="js/datos.js" defer></script>
+  <script src="js/fuentes-meta.js" defer></script>
+  <script src="js/mockups.js" defer></script>
+</head>
+<body data-page="conversacion">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="topbar">
+    <a class="brand" href="inicio.html" aria-label="Wellmart ROC, inicio">
+      <span class="brand-word">Wellmart</span><span class="brand-roc">ROC</span>
+    </a>
+    <div class="agent">
+      <span class="agent-name">María López</span>
+      <a class="btn btn-tertiary" href="login.html?estado=cerrada" data-icon="logout">Cerrar sesión</a>
+    </div>
+  </header>
+  <main class="page" id="contenido">
+    <a class="btn btn-secondary" id="back-history" href="inicio.html" data-icon="arrow-left">Volver al historial</a>
+    <header class="page-header">
+      <h1>Conversación</h1>
+      <p>Lectura del historial. No se pueden enviar mensajes nuevos.</p>
+    </header>
+    <div id="conversation-status" aria-live="polite"></div>
+    <section id="conversation-meta" class="conversation-meta" hidden aria-labelledby="conversation-meta-title"></section>
+    <div id="conversation-thread"></div>
+  </main>
+  <div id="source-dialog" class="source-dialog" hidden>
+    <div class="source-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="source-dialog-title">
+      <div class="source-dialog-top">
+        <h2 id="source-dialog-title" tabindex="-1"></h2>
+        <button class="btn btn-tertiary btn-icon" type="button" id="source-close" aria-label="Cerrar fuente">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="source-dialog-body">
+        <p id="source-identifier"></p>
+        <div id="source-fragment"></div>
+        <dl class="source-meta" id="source-meta"></dl>
+      </div>
+      <div class="source-actions">
+        <button class="btn btn-secondary" type="button" id="source-back" data-icon="arrow-left"><span class="back-label">Volver a la respuesta</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden role="status"></div>
+</body>
+</html>

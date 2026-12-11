@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/wellmart.css">
   <link rel="stylesheet" href="css/mockups.css">
   <script src="js/iconos.js" defer></script>
+  <script src="js/ejemplo.js" defer></script>
   <script src="js/datos.js" defer></script>
   <script src="js/fuentes-meta.js" defer></script>
   <script src="js/mockups.js" defer></script>
@@ -31,7 +32,10 @@
     </header>
     <section class="surface surface-lg results-header" aria-labelledby="new-search-title">
       <h2 id="new-search-title" class="sr-only">Editar búsqueda</h2>
-      <div id="result-client-context"></div>
+      <div class="results-toolbar">
+        <div id="result-client-context"></div>
+        <button class="btn btn-secondary" type="button" id="end-conversation">Terminar conversación</button>
+      </div>
       <form id="results-form" class="results-query">
         <div class="field results-query-main">
           <label for="results-query">Consulta del cliente</label>
@@ -119,7 +123,27 @@
         <dl class="source-meta" id="source-meta"></dl>
       </div>
       <div class="source-actions">
-        <button class="btn btn-secondary" type="button" id="source-back" data-icon="arrow-left">Volver a la respuesta</button>
+        <button class="btn btn-secondary" type="button" id="source-back" data-icon="arrow-left"><span class="back-label">Volver a la respuesta</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="end-dialog" class="source-dialog" hidden>
+    <div class="source-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="end-dialog-title">
+      <div class="source-dialog-top">
+        <h2 id="end-dialog-title" tabindex="-1">Terminar conversación</h2>
+        <button class="btn btn-tertiary btn-icon" type="button" id="end-close" aria-label="Cerrar">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="source-dialog-body">
+        <p id="end-lead"></p>
+        <p id="end-summary"></p>
+      </div>
+      <div class="source-actions end-actions">
+        <button class="btn btn-primary" type="button" id="end-save">Guardar resumen</button>
+        <button class="btn btn-secondary" type="button" id="end-drop">Terminar sin guardar</button>
+        <button class="btn btn-secondary" type="button" id="end-confirm" hidden>Confirmar</button>
+        <button class="btn btn-tertiary" type="button" id="end-stay">Seguir conversando</button>
       </div>
     </div>
   </div>

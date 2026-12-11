@@ -56,9 +56,37 @@
   }
 
   function formatDate(iso) {
+    if (!iso) return "No registrado";
     const [year, month, day] = iso.split("-").map(Number);
     const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
     return `${day} ${months[month - 1]} ${year}`;
+  }
+
+  function formatMoney(amount) {
+    const cents = Math.round(Number(amount) * 100);
+    const sign = cents < 0 ? "−" : "";
+    const abs = Math.abs(cents);
+    const whole = Math.floor(abs / 100).toLocaleString("en-US");
+    return `${sign}${whole}.${String(abs % 100).padStart(2, "0")}\u00a0MXN`;
+  }
+
+  function stateBadge(map, value) {
+    const [label, tone, iconName] = map[value] || ["No registrado", "neutral", "alert-circle"];
+    return `<span class="badge badge-${tone}">${icon(iconName, "icon-sm")}${escapeHtml(label)}</span>`;
+  }
+
+  function ordersFor(clientId) {
+    return ORDERS.filter(order => order.clientId === String(clientId));
+  }
+
+  function clientNumber(id) {
+    return `N.º ${id}`;
+  }
+
+  function addDays(iso, days) {
+    const date = new Date(iso);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString();
   }
 
   function pagination({ page, size, total, prefix }) {
@@ -86,12 +114,45 @@
     title.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
-  const CLIENTS = [
-    { id: "CLI-1001", name: "Ana Solís", email: "ana.solis@correo.demo", phone: "+52 55 0000 1001", conversations: 128 },
-    { id: "CLI-1048", name: "Ana Solís", email: "ana.solis.m@correo.demo", phone: "+52 55 0000 1048", conversations: 3 },
-    { id: "CLI-1002", name: "Bruno Keller", email: "bruno.keller@correo.demo", phone: "+52 55 0000 1002", conversations: 0 },
-    { id: "CLI-1003", name: "Elena Vargas", email: "elena.vargas@correo.demo", phone: "+52 55 0000 1003", conversations: 1 }
-  ];
+  const CLIENTS = window.WM_EJEMPLO.clients;
+  const ORDERS = window.WM_EJEMPLO.orders;
+  const HISTORY_AGENTS = window.WM_EJEMPLO.historyAgents;
+  const MEMORY_QUERY = normalize("El cliente dice que siempre prefiere devolver en la tienda. ¿Qué tiene que llevar?");
+  const ORDER_BADGE = {
+    recibida: ["Recibida", "info", "inbox"],
+    pagada: ["Pagada", "success", "credit-card"],
+    preparando: ["Preparando", "accent", "package"],
+    enviada: ["Enviada", "primary", "truck-delivery"],
+    lista_para_recoger: ["Lista para recoger", "secondary", "shopping-bag"],
+    entregada: ["Entregada", "success", "circle-check"],
+    cancelada: ["Cancelada", "neutral", "circle-x"],
+    parcialmente_devuelta: ["Parcialmente devuelta", "warning", "arrow-back-up"],
+    devuelta: ["Devuelta", "neutral", "rotate-2"]
+  };
+  const PAYMENT_BADGE = {
+    pendiente: ["Pendiente", "warning", "clock"],
+    autorizado: ["Autorizado", "info", "shield-check"],
+    capturado: ["Capturado", "success", "credit-card"],
+    parcialmente_reembolsado: ["Parcialmente reembolsado", "accent", "arrow-back-up"],
+    reembolsado: ["Reembolsado", "neutral", "rotate-2"]
+  };
+  const RETURN_BADGE = {
+    solicitada: ["Solicitada", "info", "file-description"],
+    aprobada: ["Aprobada", "success", "circle-check"],
+    rechazada: ["Rechazada", "error", "circle-x"],
+    reembolsada: ["Reembolsada", "secondary", "cash"]
+  };
+  const DELIVERY_BADGE = {
+    envio: ["Envío a domicilio", "primary", "truck-delivery"],
+    recogida: ["Recogida en tienda", "secondary", "shopping-bag"],
+    mostrador: ["Entrega en mostrador", "accent", "building-store"]
+  };
+  const CHANNEL_BADGE = {
+    ecommerce: ["Tienda en línea", "info", "world"],
+    pos: ["Tienda física", "neutral", "building-store"]
+  };
+  const PAY_METHOD = { tarjeta: "Tarjeta", paypal: "PayPal", gift_card: "Tarjeta de regalo", efectivo_tienda: "Efectivo en tienda" };
+  const RETURN_REASON = { cambio_de_opinion: "Cambio de opinión", producto_defectuoso: "Producto defectuoso", producto_equivocado: "Producto equivocado", dano_en_transito: "Daño en tránsito" };
 
   function clientCard(client, compact = false) {
     return `<div class="cluster"><span class="badge badge-success">${icon("circle-check")}Cliente identificado</span><span class="mono">${client.id}</span></div><div class="between"><div><strong>${escapeHtml(client.name)}</strong>${compact ? "" : `<p class="small">${escapeHtml(client.email)} · ${escapeHtml(client.phone)}</p>`}</div></div>`;
@@ -130,6 +191,14 @@
       alert.hidden = false;
       password.focus();
     }
+    function showLocked() {
+      clearErrors();
+      alert.innerHTML = alertBlock("error", "Demasiados intentos.", "Espera 15 minutos y vuelve a intentarlo.", "alert-circle");
+      alert.hidden = false;
+      submit.disabled = true;
+      user.readOnly = true;
+      password.readOnly = true;
+    }
     function showClosed() {
       clearErrors();
       alert.innerHTML = `<div class="alert alert-success" role="status">${icon("circle-check")}<div><strong class="alert-title">Cerraste sesión.</strong></div></div>`;
@@ -146,6 +215,7 @@
     [user, password].forEach(input => input.addEventListener("input", clearErrors));
     form.addEventListener("submit", event => {
       event.preventDefault();
+      if (submit.disabled) return;
       if (!user.value.trim() || !password.value) { showEmpty(); return; }
       if (normalize(user.value) === "incorrecto" || normalize(password.value) === "incorrecta") { showIncorrect(); return; }
       clearErrors();
@@ -155,6 +225,7 @@
 
     if (state === "vacio") showEmpty();
     if (state === "incorrecto") { user.value = "incorrecto"; password.value = "incorrecta"; showIncorrect(); }
+    if (state === "bloqueado") showLocked();
     if (state === "cerrada") showClosed();
     if (state === "cargando") { user.value = "maria.lopez"; password.value = "demostracion"; loading(true); }
   }
@@ -194,7 +265,11 @@
         return;
       }
       selectedContainer.hidden = false;
-      selectedContainer.innerHTML = `<div class="client-card"><div class="client-data"><div class="client-name">${icon("circle-check", "icon-sm")}<strong>${escapeHtml(selected.name)}</strong></div><div><span class="mono">${selected.id}</span></div><div><span>${escapeHtml(selected.email)}</span></div><div><span>${escapeHtml(selected.phone)}</span></div></div><div class="cluster"><button class="btn btn-secondary" type="button" id="clear-client" data-icon="x">Quitar cliente</button></div></div>`;
+      const orders = new URLSearchParams({ cliente: selected.id, origen: "inicio", agente: agent });
+      if (query.value.trim()) orders.set("consulta", query.value.trim());
+      const selectedMode = $('input[name="mode"]:checked')?.value;
+      if (selectedMode) orders.set("modo", selectedMode);
+      selectedContainer.innerHTML = `<div class="client-card"><div class="client-data"><div class="client-name">${icon("circle-check", "icon-sm")}<strong>${escapeHtml(selected.name)}</strong></div><div><span class="mono">${clientNumber(selected.id)}</span></div><div><span>${escapeHtml(selected.email)}</span></div><div><span>${escapeHtml(selected.phone)}</span></div></div><div class="cluster"><a class="btn btn-secondary" data-icon="package" href="pedidos.html?${orders}">Ver pedidos</a><button class="btn btn-secondary" type="button" id="clear-client" data-icon="x">Quitar cliente</button></div></div>`;
       hydrateIcons(selectedContainer);
       $("#clear-client").addEventListener("click", () => { clearClient(); clientQuery.focus(); });
     }
@@ -223,7 +298,7 @@
       selected = null;
       renderSelected();
       renderHistory();
-      feedback.innerHTML = `<div class="stack"><div class="alert alert-info">${icon("users")}<div><strong class="alert-title">Varias coincidencias</strong><p>Encontramos ${clients.length} personas con ese nombre. Compara sus datos y elige una.</p></div></div><div class="matches">${clients.map(client => `<article class="match-row"><div><h3>${escapeHtml(client.name)}</h3><p class="small"><span class="mono">${client.id}</span> · ${escapeHtml(client.email)}</p><p class="small">${escapeHtml(client.phone)}</p></div><button class="btn btn-secondary" type="button" data-client="${client.id}" data-icon="user">Elegir cliente</button></article>`).join("")}</div></div>`;
+      feedback.innerHTML = `<div class="stack"><div class="alert alert-info">${icon("users")}<div><strong class="alert-title">Varias coincidencias</strong><p>Encontramos ${clients.length} personas con ese nombre. Compara sus datos y elige una.</p></div></div><div class="matches">${clients.map(client => `<article class="match-row"><div><h3>${escapeHtml(client.name)}</h3><p class="small"><span class="mono">${clientNumber(client.id)}</span> · ${escapeHtml(client.email)}</p><p class="small">${escapeHtml(client.phone)}</p></div><button class="btn btn-secondary" type="button" data-client="${client.id}" data-icon="user">Elegir cliente</button></article>`).join("")}</div></div>`;
       hydrateIcons(feedback);
       $$('[data-client]', feedback).forEach(button => button.addEventListener("click", () => selectClient(CLIENTS.find(client => client.id === button.dataset.client))));
     }
@@ -233,7 +308,7 @@
       if (!value) {
         clientQuery.setAttribute("aria-invalid", "true");
         const error = $("#client-query-error");
-        error.innerHTML = `${icon("alert-circle", "icon-sm")}<span>Escribe un nombre, correo, número de cliente o teléfono.</span>`;
+        error.innerHTML = `${icon("alert-circle", "icon-sm")}<span>Escribe un nombre, correo, número de cliente, teléfono o folio.</span>`;
         error.hidden = false;
         clientQuery.focus();
         return;
@@ -257,13 +332,14 @@
         const idMatch = normalize(client.id) === normalized;
         const phoneDigits = client.phone.replace(/\D/g, "");
         const phoneMatch = digits.length >= 7 && (phoneDigits === digits || phoneDigits.endsWith(digits));
-        return nameMatch || emailMatch || idMatch || phoneMatch;
+        const folioMatch = ordersFor(client.id).some(order => normalize(order.folio) === normalized);
+        return nameMatch || emailMatch || idMatch || phoneMatch || folioMatch;
       });
       if (!matches.length) {
         selected = null;
         renderSelected();
         renderHistory();
-        feedback.innerHTML = alertBlock("info", "Sin coincidencias", `No encontramos clientes para “${value}”. Revisa el dato o intenta con correo, número de cliente o teléfono.`, "search");
+        feedback.innerHTML = alertBlock("info", "Sin coincidencias", `No encontramos clientes para “${value}”. Revisa el dato o intenta con correo, número de cliente, teléfono o folio.`, "search");
         return;
       }
       showMatches(matches);
@@ -271,7 +347,7 @@
 
     function makeConversations(client) {
       const titles = ["Devolución de un pedido", "Seguimiento de envío", "Duda sobre métodos de pago", "Cambio de fragancia", "Consulta sobre recogida en tienda", "Reembolso pendiente", "Condiciones de una promoción", "Actualización de dirección"];
-      const agents = ["María López", "Diego Quispe", "Camila Restrepo", "Hugo Martín"];
+      const agents = HISTORY_AGENTS;
       return Array.from({ length: client.conversations }, (_, index) => {
         const timestamp = new Date(Date.UTC(2026, 11, 10, 20, 35, 8) - index * 5 * 60 * 60 * 1000).toISOString();
         return { id: index + 1, timestamp, agent: agents[index % agents.length], title: `${titles[index % titles.length]}${index > 7 ? ` · seguimiento ${index + 1}` : ""}` };
@@ -306,7 +382,13 @@
           <p class="meta cluster">${icon(historySort === "desc" ? "chevron-down" : "chevron-up", "icon-sm")}${all.length} conversaciones · orden ${historySort === "desc" ? "descendente" : "ascendente"}</p>
         </div>
         <div class="history-scroll" tabindex="0" aria-label="Conversaciones del cliente">
-          <ol class="history-list">${visible.map(item => `<li class="history-item"><article><h3 class="history-title">${escapeHtml(item.title)}</h3><p class="history-meta"><span>Atendió ${escapeHtml(item.agent)}</span><time datetime="${item.timestamp}">${icon("calendar", "icon-sm")}${formatMexico(item.timestamp)}</time></p></article></li>`).join("")}</ol>
+          <ol class="history-list">${visible.map(item => {
+            const href = new URLSearchParams({ cliente: selected.id, conversacion: String(item.id), agente: agent });
+            if (query.value.trim()) href.set("consulta", query.value.trim());
+            const selectedMode = $('input[name="mode"]:checked')?.value;
+            if (selectedMode) href.set("modo", selectedMode);
+            return `<li class="history-item"><a class="history-row" href="conversacion.html?${href}"><span class="history-title">${escapeHtml(item.title)}</span><span class="history-meta"><span>Atendió ${escapeHtml(item.agent)}</span><time datetime="${item.timestamp}">${icon("calendar", "icon-sm")}${formatMexico(item.timestamp)}</time></span></a></li>`;
+          }).join("")}</ol>
         </div>
         <div class="history-footer">${pagination({ page: historyPage, size: historySize, total: all.length, prefix: "history" })}</div>`;
     }
@@ -342,13 +424,20 @@
     query.value = params.get("consulta") || "";
     const requestedClient = CLIENTS.find(client => client.id === params.get("cliente"));
     if (requestedClient) selectClient(requestedClient); else clearClient();
+    const notices = {
+      resumen: ["success", "circle-check", "Resumen guardado."],
+      "sin-guardar": ["info", "info-circle", "Conversación terminada sin guardar."],
+      consulta: ["info", "info-circle", "Consulta terminada."]
+    };
+    const notice = notices[params.get("aviso")];
+    if (notice) feedback.innerHTML = `<div class="alert alert-${notice[0]}" role="status">${icon(notice[1])}<div><strong class="alert-title">${notice[2]}</strong></div></div>`;
     const state = params.get("estado") || "normal";
     if (state === "una") { clientQuery.value = "ana.solis@correo.demo"; selectClient(CLIENTS[0]); }
-    if (state === "varias") { clientQuery.value = "Ana Solís"; showMatches(CLIENTS.slice(0, 2)); }
+    if (state === "varias") { clientQuery.value = "Camila"; showMatches(CLIENTS.filter(client => normalize(client.name).includes("camila"))); }
     if (state === "sin-cliente") { clientQuery.value = "Cliente inexistente"; identify(); }
     if (state === "error-cliente") { clientQuery.value = "error"; identify(); }
     if (state === "identificado") { selectClient(CLIENTS[0]); query.value = DEFAULT_QUERY; }
-    if (state === "sin-conversaciones") selectClient(CLIENTS[2]);
+    if (state === "sin-conversaciones") selectClient(CLIENTS.find(client => client.id === "2"));
     if (state === "historial-cargando") { selectClient(CLIENTS[0]); historyStatus = "cargando"; renderHistory(); }
     if (state === "historial-error") { selectClient(CLIENTS[0]); historyStatus = "error"; renderHistory(); }
     updateSearch();
@@ -472,31 +561,48 @@
     return `<a class="cite" href="#fuente-${escapeHtml(source.key)}" data-cite="${escapeHtml(source.key)}">${icon("book-2", "icon-sm")}<span>${escapeHtml(source.label)}</span>${icon("chevron-right", "icon-sm")}</a>`;
   }
 
-  function traceMarkup(sources, query) {
-    const now = formatMexico(new Date().toISOString());
-    const folio = query.match(/WM-\d{4}/i);
-    const tool = folio
-      ? `<li><span class="aux">${escapeHtml(now)}</span><span>${icon("tool", "icon-sm")}Herramienta usada: consulta de pedido. Folio ${escapeHtml(folio[0].slice(0, 3))}••••${escapeHtml(folio[0].slice(-2))}. Sin resultados.</span></li>`
+  function maskedFolio(folio) {
+    const value = String(folio || "").toUpperCase();
+    return `${value.slice(0, 3)}••${value.slice(-2)}`;
+  }
+
+  function traceMarkup(sources, query, options = {}) {
+    const when = options.at || new Date().toISOString();
+    const stamp = formatMexico(when);
+    const found = query.match(/WM-\d{4}/i);
+    const folio = options.tool?.hideFolio ? "" : (options.tool?.folio || (found ? found[0] : "")).toUpperCase();
+    const result = options.tool?.result || (folio ? "sin resultados" : "");
+    const folioText = folio ? ` Folio ${maskedFolio(folio)}.` : "";
+    const tool = folio || options.tool
+      ? `<li><span class="aux">${escapeHtml(stamp)}</span><span>${icon("tool", "icon-sm")}Herramienta usada: consulta de pedido.${escapeHtml(folioText)} ${escapeHtml(result)}.</span></li>`
       : "";
     const memory = priorTurns.length
       ? "Memoria consultada. Alcance: historial de esta conversación."
       : "Sin memoria previa disponible.";
     const links = sources.map(source => citeLink(source)).join("");
-    const verified = sources[0] ? formatDate(sources[0].verified) : "No registrado";
+    const verified = sources[0] ? formatDate(sources[0].verified) : "";
+    const consulted = sources.length
+      ? `<li><span class="aux">${escapeHtml(stamp)}</span><span>${icon("book-2", "icon-sm")}Fuentes consultadas</span><div class="source-list">${links}</div></li>
+      <li><span class="aux">${escapeHtml(stamp)}</span><span>${icon("circle-check", "icon-sm")}Vigencia comprobada. Última verificación: ${escapeHtml(verified)}.</span></li>`
+      : "";
     return `<details class="trace"><summary>${icon("chevron-right")}Cómo se obtuvo la respuesta</summary><ol>
-      <li><span class="aux">${escapeHtml(now)}</span><span>${icon("brain", "icon-sm")}${escapeHtml(memory)}</span></li>
+      <li><span class="aux">${escapeHtml(stamp)}</span><span>${icon("brain", "icon-sm")}${escapeHtml(memory)}</span></li>
       ${tool}
-      <li><span class="aux">${escapeHtml(now)}</span><span>${icon("book-2", "icon-sm")}Fuentes consultadas</span><div class="source-list">${links}</div></li>
-      <li><span class="aux">${escapeHtml(now)}</span><span>${icon("circle-check", "icon-sm")}Vigencia comprobada. Última verificación: ${escapeHtml(verified)}.</span></li>
+      ${consulted}
     </ol></details>`;
   }
 
-  function answerCard({ query, title, body, plain, sources }) {
-    const head = `<header class="copilot-head"><h2 id="copilot-heading">${escapeHtml(title)}</h2><span class="copilot-mark">${icon("sparkles")}ROC</span><time datetime="${new Date().toISOString()}">${escapeHtml(formatMexico(new Date().toISOString()))}</time><span class="badge badge-secondary">${icon("sparkles", "icon-sm")}Respuesta generada con fuentes</span></header>`;
-    return `<article class="copilot-card" data-turn="done" data-query="${escapeHtml(query)}">${head}${body}<div class="copilot-actions"><button class="btn btn-secondary" type="button" data-copy="respuesta">${icon("copy")}Copiar respuesta</button></div><p class="copy-error" hidden>No se pudo copiar. Selecciona el resumen manualmente.</p><p class="plain-copy" aria-hidden="true">${escapeHtml(plain)}</p>${traceMarkup(sources, query)}</article>`;
+  function answerCard({ query, title, body, plain, sources, at, tool }) {
+    const when = at || new Date().toISOString();
+    const fromOrder = !sources.length && tool;
+    const badge = fromOrder
+      ? `${icon("package", "icon-sm")}Respuesta con datos del pedido`
+      : `${icon("sparkles", "icon-sm")}Respuesta generada con fuentes`;
+    const head = `<header class="copilot-head"><h2>${escapeHtml(title)}</h2><span class="copilot-mark">${icon("sparkles")}ROC</span><time datetime="${when}">${escapeHtml(formatMexico(when))}</time><span class="badge badge-secondary">${badge}</span></header>`;
+    return `<article class="copilot-card" data-turn="done" data-query="${escapeHtml(query)}">${head}${body}<div class="copilot-actions"><button class="btn btn-secondary" type="button" data-copy="respuesta">${icon("copy")}Copiar respuesta</button></div><p class="copy-error" hidden>No se pudo copiar. Selecciona el resumen manualmente.</p><p class="plain-copy" aria-hidden="true">${escapeHtml(plain)}</p>${traceMarkup(sources, query, { at: when, tool })}</article>`;
   }
 
-  function shippingAnswer(query) {
+  function shippingAnswer(query, options = {}) {
     const faq = findFaq("FAQ-DEVO-009");
     const policy = findPolicy("POL-DEVO-007", 4);
     const route = findPolicy("POL-ATEN-002", 3);
@@ -516,14 +622,70 @@
       </div>
       <button class="btn btn-tertiary" type="button" data-more aria-expanded="false"><span>Ver más</span></button>`;
     const plain = `${direct}\nFuente: ${faqSource.label}\n\n${partial}\nFuente: ${faqSource.label}\n\n${damaged}\nFuente: ${faqSource.label}; ${policySource.label}; ${routeSource.label}\n\n${condition}\nFuente: ${faqSource.label}`;
-    return answerCard({ query, title: "Respuesta del copiloto", body, plain, sources });
+    return answerCard({ query, title: "Respuesta del copiloto", body, plain, sources, at: options.at });
   }
 
-  function faqAnswer(query, faq) {
+  function isLateOrder(order) {
+    const ship = order.shipment || {};
+    return order.status === "enviada" && Boolean(ship.shipped && ship.estimated && ship.carrier && ship.guide && !ship.delivered);
+  }
+
+  function orderSentence(order) {
+    const ship = order.shipment || {};
+    if (order.delivery === "mostrador" && order.store) return `Se entregó en el mostrador de ${order.store.name}.`;
+    if (order.status === "recibida" && !ship.shipped) {
+      return ship.estimated
+        ? `Está recibido y todavía no se envía. Su entrega estimada es el ${formatDate(ship.estimated)}.`
+        : "Está recibido y todavía no se envía.";
+    }
+    if (ship.delivered && ship.carrier && ship.guide) {
+      const units = (order.returns || []).reduce((sum, item) => sum + Number(item.qty || 0), 0);
+      const returned = units === 1 ? " Se devolvió 1 unidad." : units > 1 ? ` Se devolvieron ${units} unidades.` : "";
+      return `Se entregó el ${formatDate(ship.delivered)}. Lo llevó ${ship.carrier}, con la guía ${ship.guide}.${returned}`;
+    }
+    return "No tengo información suficiente para describir ese pedido.";
+  }
+
+  function delayedOrderAnswer(query, order, options = {}) {
+    const policy = findPolicy("POL-ENVI-004", 1);
+    const source = sourceFromPolicy(policy);
+    const ship = order.shipment;
+    const direct = `Va retrasado: salió el ${formatDate(ship.shipped)} con ${ship.carrier}, guía ${ship.guide}, su entrega estimada era el ${formatDate(ship.estimated)} y no tiene entrega registrada.`;
+    const link = options.orderHref ? `<p><a class="btn btn-secondary" href="${escapeHtml(options.orderHref)}">Ver pedido</a></p>` : "";
+    const body = `<div><p>${escapeHtml(direct)}</p></div><section><h3>Qué hacer</h3><p>${escapeHtml(source.fragment)}</p>${citeLink(source)}</section>${link}<section><h3>Fuentes</h3><div class="source-list">${citeLink(source)}</div></section>`;
+    const plain = `${direct}\n\n${source.fragment}\nFuente: ${source.label}`;
+    return answerCard({ query, title: "Respuesta del copiloto", body, plain, sources: [source], at: options.at, tool: { folio: order.folio, result: "1 pedido encontrado" } });
+  }
+
+  function orderStatusAnswer(query, order, options = {}) {
+    if (isLateOrder(order)) return delayedOrderAnswer(query, order, options);
+    const direct = orderSentence(order);
+    const link = options.orderHref ? `<p><a class="btn btn-secondary" href="${escapeHtml(options.orderHref)}">Ver pedido</a></p>` : "";
+    const body = `<div><p>${escapeHtml(direct)}</p></div>${link}`;
+    return answerCard({ query, title: "Respuesta del copiloto", body, plain: direct, sources: [], at: options.at, tool: { folio: order.folio, result: "1 pedido encontrado" } });
+  }
+
+  function orderMissingAnswer(query, folio, identified) {
+    const text = identified
+      ? "No encontré ese pedido entre los del cliente identificado."
+      : `No tengo información suficiente para confirmar el estado del pedido ${folio}.`;
+    const tool = identified ? { hideFolio: true, result: "sin resultados" } : { folio, result: "sin resultados" };
+    return `<div class="alert alert-warning" role="status" data-turn="done" data-query="${escapeHtml(query)}">${icon("info-circle")}<div><strong class="alert-title">No tengo información suficiente</strong><p>${escapeHtml(text)}</p><button class="btn btn-secondary" type="button" data-reformulate>Reformular la consulta</button></div></div>${traceMarkup([], query, { tool })}`;
+  }
+
+  function storeReturnAnswer(query, options = {}) {
+    const policy = findPolicy("POL-DEVO-003", 4);
+    const source = sourceFromPolicy(policy);
+    const body = `<div><p>${escapeHtml(source.fragment)}</p>${citeLink(source)}</div><section><h3>Fuentes</h3><div class="source-list">${citeLink(source)}</div></section>`;
+    const plain = `${source.fragment}\nFuente: ${source.label}`;
+    return answerCard({ query, title: "Respuesta del copiloto", body, plain, sources: [source], at: options.at });
+  }
+
+  function faqAnswer(query, faq, options = {}) {
     const source = sourceFromFaq(faq);
     const body = `<div><p>${escapeHtml(faq.fragment)}</p>${citeLink(source)}</div><section><h3>Fuentes</h3><div class="source-list">${citeLink(source)}</div></section>`;
     const plain = `${faq.fragment}\nFuente: ${source.label}`;
-    return answerCard({ query, title: "Respuesta del copiloto", body, plain, sources: [source] });
+    return answerCard({ query, title: "Respuesta del copiloto", body, plain, sources: [source], at: options.at });
   }
 
   function insufficientMarkup(query) {
@@ -636,6 +798,8 @@
     const copilotStates = { generando: "generando", escalamiento: "escalamiento", "error-copiloto": "error", insuficiente: "insuficiente" };
     let copilotMode = copilotStates[requested] || "respuesta";
     let status = copilotStates[requested] ? "normal" : requested;
+    if (requested === "terminar") status = "normal";
+    let memoryChoice = "";
     if (requested === "insuficiente") status = "sin-faqs";
     let scored = { faqs: [], policies: [] };
     const listState = {
@@ -658,11 +822,19 @@
       const back = new URLSearchParams({ consulta: queryInput.value.trim(), modo: modeSelect.value, agente: agent });
       if (client) back.set("cliente", client.id); else back.set("general", "1");
       $("#back-home").href = `inicio.html?${back}`;
+      renderClientContext();
     }
     updateBackLink();
-    $("#result-client-context").innerHTML = client
-      ? `<p class="client-context">${icon("user")}<strong>Consulta para ${escapeHtml(client.name)}</strong><span class="mono">${client.id}</span></p>`
-      : `<p class="client-context">${icon("world")}<strong>Consulta general</strong><span>Sin cliente identificado</span></p>`;
+    function renderClientContext() {
+      if (!client) {
+        $("#result-client-context").innerHTML = `<p class="client-context">${icon("world")}<strong>Consulta general</strong><span>Sin cliente identificado</span></p>`;
+        return;
+      }
+      const orders = new URLSearchParams({ cliente: client.id, origen: "resultados", consulta: queryInput.value.trim(), modo: modeSelect.value, agente: agent });
+      $("#result-client-context").innerHTML = `<div class="client-context">${icon("user")}<strong>Consulta para ${escapeHtml(client.name)}</strong><span class="mono">${clientNumber(client.id)}</span><a class="btn btn-secondary" data-icon="package" href="pedidos.html?${orders}">Ver pedidos</a></div>`;
+      hydrateIcons($("#result-client-context"));
+    }
+    renderClientContext();
 
     function updateModeHelp() {
       $("#results-mode-help").textContent = MODE_HELP[modeSelect.value];
@@ -700,7 +872,7 @@
 
     function resultCard(item, key) {
       const [category, categoryIcon, badge] = CATEGORY[item.category] || [item.subcategory || "General", "book-2", "neutral"];
-      return `<li><article class="result-card"><div class="between"><span class="mono">${escapeHtml(key === "policies" ? item.display : item.id)}</span><span class="badge badge-${badge}">${icon(categoryIcon, "icon-sm")}${escapeHtml(category)}</span></div><h3>${escapeHtml(item.title)}</h3><p class="result-fragment">${escapeHtml(item.fragment.slice(0, 120))}${item.fragment.length > 120 ? "…" : ""}</p>${relevance(item)}<footer class="result-footer"><span class="source-state">${icon("circle-check", "icon-sm")}Vigente</span><span class="aux">Última verificación: <time datetime="${item.lastVerified}">${formatDate(item.lastVerified)}</time></span></footer></article></li>`;
+      return `<li><article class="result-card" id="resultado-${escapeHtml(item.id).replace(/[^a-zA-Z0-9_-]/g, "-")}"><div class="between"><span class="mono">${escapeHtml(key === "policies" ? item.display : item.id)}</span><span class="badge badge-${badge}">${icon(categoryIcon, "icon-sm")}${escapeHtml(category)}</span></div><h3><button class="result-title" type="button" data-cite="${escapeHtml(item.id)}" data-back="resultados">${escapeHtml(item.title)}</button></h3><p class="result-fragment">${escapeHtml(item.fragment.slice(0, 120))}${item.fragment.length > 120 ? "…" : ""}</p>${relevance(item)}<footer class="result-footer"><span class="source-state">${icon("circle-check", "icon-sm")}Vigente</span><span class="aux">Última verificación: <time datetime="${item.lastVerified}">${formatDate(item.lastVerified)}</time></span></footer></article></li>`;
     }
 
     function renderCollection(key) {
@@ -749,6 +921,53 @@
       $("#prior-list").innerHTML = priorTurns.map(turn => `<details class="prior-item"><summary>${icon("chevron-right")}<span>${escapeHtml(turn.query)}</span></summary><div class="prior-body">${turn.html}</div></details>`).join("");
     }
 
+    function memoryProposal(query) {
+      if (!client || normalize(query) !== MEMORY_QUERY || copilotMode !== "respuesta") return "";
+      if (memoryChoice === "recordar") return `<div class="alert alert-success" id="memory-confirm" tabindex="-1" role="status">${icon("circle-check")}<div><strong class="alert-title">Dato recordado</strong><p>Prefiere devolver en la tienda.</p></div></div>`;
+      if (memoryChoice === "descartar") return `<div class="alert alert-info" id="memory-confirm" tabindex="-1" role="status">${icon("info-circle")}<div><strong class="alert-title">Dato descartado</strong><p>No se guardó nada del cliente.</p></div></div>`;
+      return `<section class="memory-proposal" aria-labelledby="memory-title"><h3 id="memory-title">¿Recordar esto del cliente?</h3><p>Prefiere devolver en la tienda.</p><div class="cluster"><button class="btn btn-primary" type="button" data-memory="recordar">Recordar</button><button class="btn btn-secondary" type="button" data-memory="descartar">Descartar</button></div></section>`;
+    }
+
+    function proposedSummary(query) {
+      if (normalize(query) === SHIPPING_QUERY) return "Preguntó si se reembolsa el costo de envío original al devolver un pedido. Se le explicó que no, en devoluciones por cambio de opinión ni en devoluciones parciales.";
+      return `Preguntó: ${query}`;
+    }
+
+    function closeEnd(restore = true) {
+      const dialog = $("#end-dialog");
+      if (!dialog || dialog.hidden) return;
+      dialog.hidden = true;
+      setDialogInert(false);
+      if (restore) $("#end-conversation")?.focus();
+    }
+
+    function finishConversation(kind) {
+      window.location.href = `inicio.html?${new URLSearchParams({ agente: agent, aviso: kind })}`;
+    }
+
+    function openEnd() {
+      const dialog = $("#end-dialog");
+      if (!dialog) return;
+      const current = queryInput.value.trim();
+      if (client) {
+        $("#end-lead").textContent = "Resumen propuesto. Nada se guarda hasta que elijas.";
+        $("#end-summary").hidden = false;
+        $("#end-summary").textContent = proposedSummary(current);
+        $("#end-save").hidden = false;
+        $("#end-drop").hidden = false;
+        $("#end-confirm").hidden = true;
+      } else {
+        $("#end-lead").textContent = "¿Confirmas que quieres terminar esta consulta?";
+        $("#end-summary").hidden = true;
+        $("#end-save").hidden = true;
+        $("#end-drop").hidden = true;
+        $("#end-confirm").hidden = false;
+      }
+      dialog.hidden = false;
+      setDialogInert(true);
+      $("#end-stay").focus();
+    }
+
     function renderCopilot() {
       const region = $("#copilot");
       if (!region) return;
@@ -766,16 +985,25 @@
         return;
       }
       const faqs = scored.faqs || [];
-      if (copilotMode === "insuficiente" || !faqs.length) {
+      const folio = (query.match(/WM-\d{4}/i) || [])[0]?.toUpperCase() || "";
+      const known = folio ? ORDERS.find(item => item.folio === folio) : null;
+      if (copilotMode !== "insuficiente" && folio && known && (!client || known.clientId === client.id)) {
+        const orderHref = client ? `pedidos.html?${new URLSearchParams({ cliente: client.id, pedido: known.folio, origen: "resultados", consulta: query, modo: modeSelect.value, agente: agent })}` : "";
+        region.innerHTML = orderStatusAnswer(query, known, { orderHref });
+      } else if (copilotMode !== "insuficiente" && folio) {
+        region.innerHTML = orderMissingAnswer(query, folio, Boolean(client));
+      } else if (copilotMode !== "insuficiente" && normalize(query) === MEMORY_QUERY) {
+        region.innerHTML = storeReturnAnswer(query);
+      } else if (copilotMode === "insuficiente" || !faqs.length) {
         region.innerHTML = insufficientMarkup(query);
         return;
-      }
-      if (copilotMode === "escalamiento" || isEscalationQuery(query)) {
+      } else if (copilotMode === "escalamiento" || isEscalationQuery(query)) {
         region.innerHTML = escalationMarkup(query);
         return;
-      }
-      if (normalize(query) === SHIPPING_QUERY) region.innerHTML = shippingAnswer(query);
+      } else if (normalize(query) === SHIPPING_QUERY) region.innerHTML = shippingAnswer(query);
       else region.innerHTML = faqAnswer(query, faqs[0]);
+      region.insertAdjacentHTML("beforeend", memoryProposal(query));
+      hydrateIcons(region);
       const requestedCite = params.get("cita");
       if (requestedCite && $("#source-dialog")?.hidden) {
         const trigger = document.querySelector(`#copilot [data-cite="${CSS.escape(requestedCite)}"]`);
@@ -855,6 +1083,7 @@
       queryInput.removeAttribute("aria-invalid");
       $("#results-query-error").hidden = true;
       archiveCurrent();
+      memoryChoice = "";
       status = "normal";
       copilotMode = "respuesta";
       runSearch(false);
@@ -875,7 +1104,16 @@
       const cite = event.target.closest("[data-cite]");
       if (cite) {
         event.preventDefault();
+        const label = $("#source-back .back-label");
+        if (label) label.textContent = cite.dataset.back === "resultados" ? "Volver a los resultados" : "Volver a la respuesta";
         openSource(cite.dataset.cite, cite);
+        return;
+      }
+      const memory = event.target.closest("[data-memory]");
+      if (memory) {
+        memoryChoice = memory.dataset.memory;
+        renderCopilot();
+        $("#memory-confirm")?.focus();
         return;
       }
       const more = event.target.closest("[data-more]");
@@ -908,7 +1146,34 @@
     });
     $("#source-close")?.addEventListener("click", closeSource);
     $("#source-back")?.addEventListener("click", closeSource);
+    $("#end-conversation")?.addEventListener("click", openEnd);
+    $("#end-stay")?.addEventListener("click", () => closeEnd(true));
+    $("#end-close")?.addEventListener("click", () => closeEnd(true));
+    $("#end-save")?.addEventListener("click", () => finishConversation("resumen"));
+    $("#end-drop")?.addEventListener("click", () => finishConversation("sin-guardar"));
+    $("#end-confirm")?.addEventListener("click", () => finishConversation("consulta"));
     document.addEventListener("keydown", event => {
+      const endDialog = $("#end-dialog");
+      if (endDialog && !endDialog.hidden) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeEnd(true);
+          return;
+        }
+        if (event.key !== "Tab") return;
+        const focusable = [...endDialog.querySelectorAll("button, a[href]")].filter(element => !element.disabled && !element.hidden);
+        const first = focusable[0];
+        const last = focusable.at(-1);
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       const dialog = $("#source-dialog");
       if (!dialog || dialog.hidden) return;
       if (event.key === "Escape") {
@@ -931,7 +1196,244 @@
     });
     updateModeHelp();
     runSearch(false);
+    if (params.get("estado") === "terminar") openEnd();
   }
+
+  function originHref() {
+    const origen = params.get("origen") || "inicio";
+    const agente = params.get("agente") || "María López";
+    const cliente = params.get("cliente") || "";
+    if (origen === "resultados") {
+      const search = new URLSearchParams({ agente });
+      if (cliente) search.set("cliente", cliente);
+      ["consulta", "modo"].forEach(key => { if (params.get(key)) search.set(key, params.get(key)); });
+      return `resultados.html?${search}`;
+    }
+    if (origen === "conversacion") {
+      const search = new URLSearchParams({ agente, cliente, conversacion: params.get("conversacion") || "1" });
+      if (params.get("consulta")) search.set("consulta", params.get("consulta"));
+      if (params.get("modo")) search.set("modo", params.get("modo"));
+      return `conversacion.html?${search}`;
+    }
+    const search = new URLSearchParams({ agente });
+    if (cliente) search.set("cliente", cliente);
+    if (params.get("consulta")) search.set("consulta", params.get("consulta"));
+    if (params.get("modo")) search.set("modo", params.get("modo"));
+    return `inicio.html?${search}`;
+  }
+
+  function orderHref(folio) {
+    const search = new URLSearchParams(window.location.search);
+    search.delete("estado");
+    if (folio) search.set("pedido", folio);
+    else search.delete("pedido");
+    return `pedidos.html?${search}`;
+  }
+
+  function copyValueButton(value, label, toast) {
+    return `<button class="btn btn-secondary" type="button" data-copy-value="${escapeHtml(value)}" data-copy-toast="${escapeHtml(toast)}">${icon("copy")}${escapeHtml(label)}</button><p class="copy-error" hidden>No se pudo copiar. Selecciona el dato manualmente.</p>`;
+  }
+
+  function orderDetail(order) {
+    const address = order.address
+      ? `<p class="address-lines">${[...order.address.lines, `${order.address.locality}, ${order.address.postal}`, order.address.country].map(line => `<span>${escapeHtml(line)}</span>`).join("")}</p>`
+      : `<p>No registrado</p>`;
+    const lines = order.lines.map(line => `<tr><th scope="row">${escapeHtml(line.name)}</th><td class="mono">${escapeHtml(line.sku)}</td><td>${escapeHtml(line.size)}</td><td class="num">${line.qty}</td><td class="money">${formatMoney(line.unit)}</td><td class="money">${formatMoney(line.discount)}</td><td class="money">${formatMoney(line.amount)}</td></tr>`).join("");
+    const payments = order.payments.map(payment => `<tr><td>${escapeHtml(PAY_METHOD[payment.method] || "No registrado")}</td><td>${stateBadge(PAYMENT_BADGE, payment.status)}</td><td class="money">${formatMoney(payment.amount)}</td><td>${payment.at ? escapeHtml(formatMexico(payment.at)) : "No registrado"}</td><td class="mono">${payment.reference ? escapeHtml(payment.reference) : "No registrado"}</td></tr>`).join("");
+    const shipment = order.shipment || {};
+    const returns = order.returns.length
+      ? `<div class="table-scroll" tabindex="0" role="region" aria-label="Tabla con desplazamiento horizontal"><table class="data-table"><caption>Devoluciones</caption><thead><tr><th scope="col">Producto</th><th scope="col">Motivo</th><th scope="col">Cantidad</th><th scope="col">Estado</th><th scope="col">Importe reembolsado</th><th scope="col">Solicitud</th><th scope="col">Resolución</th></tr></thead><tbody>${order.returns.map(item => `<tr><th scope="row">${escapeHtml(item.name)} ${escapeHtml(item.size)}</th><td>${escapeHtml(RETURN_REASON[item.reason] || "No registrado")}</td><td class="num">${item.qty}</td><td>${stateBadge(RETURN_BADGE, item.status)}</td><td class="money">${formatMoney(item.amount)}</td><td><time datetime="${item.requested}">${formatDate(item.requested)}</time></td><td><time datetime="${item.resolved}">${formatDate(item.resolved)}</time></td></tr>`).join("")}</tbody></table></div>`
+      : `<p>No hay devoluciones registradas.</p>`;
+    const store = order.store ? `<div><dt>Tienda</dt><dd>${escapeHtml(order.store.name)}, ${escapeHtml(order.store.city)}</dd></div>` : "";
+    const promotion = order.promotion ? `<div><dt>Promoción</dt><dd>${escapeHtml(order.promotion)}</dd></div>` : "";
+    return `<article class="order-panel">
+      <header class="order-section"><div class="between"><h2>Pedido <span class="mono">${escapeHtml(order.folio)}</span></h2>${copyValueButton(order.folio, "Copiar folio", "Folio copiado.")}</div><div class="cluster">${stateBadge(ORDER_BADGE, order.status)}<time datetime="${order.at}">${escapeHtml(formatMexico(order.at))}</time></div></header>
+      <section class="order-section" aria-labelledby="order-context-title"><h3 id="order-context-title">Contexto</h3><dl class="meta-list"><div><dt>Canal</dt><dd>${stateBadge(CHANNEL_BADGE, order.channel)}</dd></div><div><dt>Tipo de entrega</dt><dd>${stateBadge(DELIVERY_BADGE, order.delivery)}</dd></div><div><dt>País</dt><dd>${escapeHtml(order.country)}</dd></div><div><dt>Moneda</dt><dd>${escapeHtml(order.currency)}</dd></div>${store}${promotion}</dl></section>
+      <section class="order-section" aria-labelledby="order-client-title"><h3 id="order-client-title">Cliente</h3><p>${escapeHtml(CLIENTS.find(item => item.id === order.clientId)?.name || "No registrado")} <span class="mono">${clientNumber(order.clientId)}</span></p><details class="address-details"><summary>${icon("chevron-right")}Mostrar dirección de entrega</summary>${address}</details></section>
+      <section class="order-section" aria-labelledby="order-lines-title"><h3 id="order-lines-title">Líneas</h3><div class="table-scroll" tabindex="0" role="region" aria-label="Tabla con desplazamiento horizontal"><table class="data-table"><caption>Líneas del pedido ${escapeHtml(order.folio)}</caption><thead><tr><th scope="col">Producto</th><th scope="col">SKU</th><th scope="col">Tamaño</th><th scope="col">Cantidad</th><th scope="col">Precio unitario</th><th scope="col">Descuento</th><th scope="col">Importe</th></tr></thead><tbody>${lines}</tbody></table></div></section>
+      <section class="order-section" aria-labelledby="order-totals-title"><h3 id="order-totals-title">Totales</h3><div class="totals"><div><span>Subtotal</span><span class="money">${formatMoney(order.subtotal)}</span></div><div><span>Descuento</span><span class="money">${formatMoney(order.discount)}</span></div><div><span>Envío</span><span class="money">${formatMoney(order.shipping)}</span></div><div class="totals-total"><span>Total</span><span class="money">${formatMoney(order.total)}</span></div></div><p class="aux">Impuestos incluidos</p></section>
+      <section class="order-section" aria-labelledby="order-payments-title"><h3 id="order-payments-title">Pagos</h3><div class="table-scroll" tabindex="0" role="region" aria-label="Tabla con desplazamiento horizontal"><table class="data-table"><caption>Pagos del pedido ${escapeHtml(order.folio)}</caption><thead><tr><th scope="col">Forma</th><th scope="col">Estado</th><th scope="col">Monto</th><th scope="col">Fecha</th><th scope="col">Referencia</th></tr></thead><tbody>${payments}</tbody></table></div></section>
+      <section class="order-section" aria-labelledby="order-shipping-title"><h3 id="order-shipping-title">Envío</h3><dl class="meta-list"><div><dt>Paquetería</dt><dd>${shipment.carrier ? escapeHtml(shipment.carrier) : "No registrado"}</dd></div><div><dt>Guía</dt><dd>${shipment.guide ? `<span class="mono">${escapeHtml(shipment.guide)}</span> ${copyValueButton(shipment.guide, "Copiar guía", "Guía copiada.")}` : "No registrado"}</dd></div><div><dt>Fecha de envío</dt><dd>${shipment.shipped ? `<time datetime="${shipment.shipped}">${formatDate(shipment.shipped)}</time>` : "No registrado"}</dd></div><div><dt>Entrega estimada</dt><dd>${shipment.estimated ? `<time datetime="${shipment.estimated}">${formatDate(shipment.estimated)}</time>` : "No registrado"}</dd></div><div><dt>Entrega real</dt><dd>${shipment.delivered ? `<time datetime="${shipment.delivered}">${formatDate(shipment.delivered)}</time>` : "No registrado"}</dd></div></dl></section>
+      <section class="order-section" aria-labelledby="order-returns-title"><h3 id="order-returns-title">Devoluciones</h3>${returns}</section>
+      <p><a class="btn btn-secondary" href="${orderHref()}">Volver a la lista</a></p>
+    </article>`;
+  }
+
+  function initOrders() {
+    document.addEventListener("keydown", event => {
+      const region = event.target.closest?.(".table-scroll");
+      if (!region) return;
+      const step = 48;
+      const moves = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] };
+      const move = moves[event.key];
+      if (!move) return;
+      region.scrollLeft += move[0];
+      region.scrollTop += move[1];
+      event.preventDefault();
+    });
+    const agent = params.get("agente") || "María López";
+    $(".agent-name").textContent = agent;
+    $("#back-origin").href = originHref();
+    const client = CLIENTS.find(item => item.id === params.get("cliente"));
+    const status = $("#orders-status");
+    const state = params.get("estado") || "normal";
+    if (!client) {
+      $("#orders-client").textContent = "Sin cliente identificado.";
+      status.innerHTML = emptyState("Sin cliente identificado", "Identifica a una persona para ver sus pedidos.", "user");
+      return;
+    }
+    $("#orders-client").textContent = `${client.name}. ${clientNumber(client.id)}.`;
+    if (state === "cargando") {
+      status.innerHTML = loadingState("Cargando pedidos…", 5);
+      return;
+    }
+    if (state === "error") {
+      status.innerHTML = alertBlock("error", "No pudimos cargar los pedidos", "El cliente sigue identificado. Inténtalo de nuevo.", "alert-circle", '<button class="btn btn-secondary" type="button" id="orders-retry" data-icon="refresh">Reintentar</button>');
+      hydrateIcons(status);
+      $("#orders-retry").addEventListener("click", () => {
+        const search = new URLSearchParams(window.location.search);
+        search.delete("estado");
+        window.location.search = search.toString();
+      });
+      return;
+    }
+    const orders = ordersFor(client.id);
+    const folio = (params.get("pedido") || "").toUpperCase();
+    if (!orders.length) {
+      status.innerHTML = emptyState("Sin pedidos", `${client.name} no tiene pedidos.`, "package");
+      return;
+    }
+    if (folio) {
+      const order = orders.find(item => item.folio === folio);
+      status.innerHTML = order ? orderDetail(order) : emptyState("No encontramos ese pedido", `El folio ${folio} no corresponde a ${client.name}.`, "search", `<a class="btn btn-secondary" href="${orderHref()}">Volver a la lista</a>`);
+      return;
+    }
+    const rows = orders.map(order => `<tr><th scope="row"><a class="folio-link" href="${orderHref(order.folio)}">${escapeHtml(order.folio)}</a></th><td><time datetime="${order.date}">${formatDate(order.date)}</time></td><td>${stateBadge(ORDER_BADGE, order.status)}</td><td>${stateBadge(CHANNEL_BADGE, order.channel)}</td><td>${stateBadge(DELIVERY_BADGE, order.delivery)}</td><td class="money">${formatMoney(order.total)}</td></tr>`).join("");
+    status.innerHTML = `<div class="table-scroll" tabindex="0" role="region" aria-label="Tabla con desplazamiento horizontal"><table class="data-table"><caption>Pedidos de ${escapeHtml(client.name)}, del más reciente al más antiguo</caption><thead><tr><th scope="col">Folio</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Canal</th><th scope="col">Tipo de entrega</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  function bindReadOnlyAnswer() {
+    document.addEventListener("click", async event => {
+      const cite = event.target.closest("[data-cite]");
+      if (cite) {
+        event.preventDefault();
+        const label = $("#source-back .back-label");
+        if (label) label.textContent = "Volver a la respuesta";
+        openSource(cite.dataset.cite, cite);
+        return;
+      }
+      const more = event.target.closest("[data-more]");
+      if (more) {
+        const extra = more.parentElement?.querySelector(".copilot-extra");
+        if (!extra) return;
+        const open = extra.hidden;
+        extra.hidden = !open;
+        more.setAttribute("aria-expanded", String(open));
+        const label = more.querySelector("span");
+        if (label) label.textContent = open ? "Ver menos" : "Ver más";
+        return;
+      }
+      const copyButton = event.target.closest("[data-copy]");
+      if (!copyButton) return;
+      const root = copyButton.closest("[data-turn]");
+      const plain = root?.querySelector(".plain-copy");
+      const error = root?.querySelector(".copy-error");
+      try {
+        await navigator.clipboard.writeText(plain?.textContent || "");
+        if (error) error.hidden = true;
+        showToast("Respuesta copiada.");
+      } catch {
+        if (error) error.hidden = false;
+      }
+    });
+    $("#source-close")?.addEventListener("click", closeSource);
+    $("#source-back")?.addEventListener("click", closeSource);
+    document.addEventListener("keydown", event => {
+      const dialog = $("#source-dialog");
+      if (!dialog || dialog.hidden) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSource();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = [...dialog.querySelectorAll("button, a[href]")].filter(element => !element.disabled);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
+  function initConversation() {
+    const sessionAgent = params.get("agente") || "María López";
+    $(".agent-name").textContent = sessionAgent;
+    const client = CLIENTS.find(item => item.id === params.get("cliente")) || CLIENTS[0];
+    const id = Number(params.get("conversacion") || "1");
+    const state = params.get("estado") || "normal";
+    const back = new URLSearchParams({ cliente: client.id, agente: sessionAgent });
+    if (params.get("consulta")) back.set("consulta", params.get("consulta"));
+    if (params.get("modo")) back.set("modo", params.get("modo"));
+    $("#back-history").href = `inicio.html?${back}`;
+    const status = $("#conversation-status");
+    if (state === "cargando") {
+      status.innerHTML = loadingState("Cargando conversación…", 4);
+      return;
+    }
+    if (state === "error") {
+      status.innerHTML = alertBlock("error", "No pudimos abrir la conversación", "El enlace del historial se conservó. Inténtalo de nuevo.", "alert-circle", '<button class="btn btn-secondary" type="button" id="conversation-retry" data-icon="refresh">Reintentar</button>');
+      hydrateIcons(status);
+      $("#conversation-retry").addEventListener("click", () => {
+        const search = new URLSearchParams(window.location.search);
+        search.delete("estado");
+        window.location.search = search.toString();
+      });
+      return;
+    }
+    if (state === "caducada") {
+      document.querySelector(".page-header p")?.setAttribute("hidden", "");
+      status.innerHTML = `<div class="empty-state"><span class="empty-icon">${icon("clock", "icon-lg")}</span><h2>Esta conversación ya no está disponible.</h2><p>Las conversaciones se borran 30 días después de su último mensaje.</p></div>`;
+      return;
+    }
+    const index = Math.max(0, id - 1);
+    let last = new Date(Date.UTC(2026, 11, 10, 20, 35, 8) - index * 5 * 60 * 60 * 1000).toISOString();
+    let first = new Date(new Date(last).getTime() - 20 * 60 * 1000).toISOString();
+    const expiry = addDays(last, 30);
+    const attendedBy = HISTORY_AGENTS[index % HISTORY_AGENTS.length];
+    const question = DEFAULT_QUERY;
+    const firstAnswer = shippingAnswer(question, { at: first });
+    priorTurns.push({ query: question, html: "" });
+    const ownOrder = client.id === "1";
+    const followUp = ownOrder ? "¿Dónde está el pedido WM-0016?" : "¿Puedo combinar dos métodos de pago?";
+    const orderHrefValue = `pedidos.html?${new URLSearchParams({ cliente: client.id, pedido: "WM-0016", origen: "conversacion", conversacion: String(id), agente: sessionAgent })}`;
+    const secondAnswer = ownOrder
+      ? orderStatusAnswer(followUp, ORDERS.find(item => item.folio === "WM-0016"), { at: last, orderHref: orderHrefValue })
+      : faqAnswer(followUp, findFaq("FAQ-COMP-006"), { at: last });
+    const meta = $("#conversation-meta");
+    meta.hidden = false;
+    meta.innerHTML = `<h2 id="conversation-meta-title">Datos de la conversación</h2><dl class="meta-list"><div><dt>Cliente</dt><dd>${escapeHtml(client.name)} <span class="mono">${clientNumber(client.id)}</span></dd></div><div><dt>Agente</dt><dd>${escapeHtml(attendedBy)}</dd></div><div><dt>Inicio</dt><dd><time datetime="${first}">${escapeHtml(formatMexico(first))}</time></dd></div><div><dt>Caducidad</dt><dd><time datetime="${expiry}">${escapeHtml(formatMexico(expiry))}</time></dd></div></dl>`;
+    $("#conversation-thread").innerHTML = `<ol class="thread"><li><article class="thread-question"><h2>Pregunta</h2><p>${escapeHtml(question)}</p><p class="meta">Agente: ${escapeHtml(attendedBy)} · <time datetime="${first}">${escapeHtml(formatMexico(first))}</time></p></article>${firstAnswer}</li><li><article class="thread-question"><h2>Pregunta</h2><p>${escapeHtml(followUp)}</p><p class="meta">Agente: ${escapeHtml(attendedBy)} · <time datetime="${last}">${escapeHtml(formatMexico(last))}</time></p></article>${secondAnswer}</li></ol>`;
+    bindReadOnlyAnswer();
+  }
+
+  document.addEventListener("click", async event => {
+    const button = event.target.closest("[data-copy-value]");
+    if (!button) return;
+    const error = button.nextElementSibling?.classList.contains("copy-error") ? button.nextElementSibling : null;
+    try {
+      await navigator.clipboard.writeText(button.dataset.copyValue || "");
+      if (error) error.hidden = true;
+      showToast(button.dataset.copyToast || "Copiado.");
+    } catch {
+      if (error) error.hidden = false;
+    }
+  });
 
   document.addEventListener("DOMContentLoaded", () => {
     hydrateIcons();
@@ -939,5 +1441,7 @@
     if (page === "login") initLogin();
     if (page === "inicio") initHome();
     if (page === "resultados") initResults();
+    if (page === "pedidos") initOrders();
+    if (page === "conversacion") initConversation();
   });
 })();

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/wellmart.css">
   <link rel="stylesheet" href="css/mockups.css">
   <script src="js/iconos.js" defer></script>
+  <script src="js/ejemplo.js" defer></script>
   <script src="js/datos.js" defer></script>
   <script src="js/mockups.js" defer></script>
 </head>
@@ -22,7 +23,7 @@
   <main class="page" id="contenido">
     <header class="page-header">
       <h1>Mockups de Wellmart ROC</h1>
-      <p>Tres pantallas navegables con datos de ejemplo. Abre cada estado directamente o sigue el recorrido desde el acceso.</p>
+      <p>Cinco pantallas navegables con datos de ejemplo. Abre cada estado directamente o sigue el recorrido desde el acceso.</p>
     </header>
     <div class="alert alert-info">
       <span data-icon="info-circle"></span>
@@ -36,6 +37,7 @@
           <a class="state-link" href="login.html" data-icon="circle-check">Normal</a>
           <a class="state-link" href="login.html?estado=vacio" data-icon="alert-triangle">Campos vacíos</a>
           <a class="state-link" href="login.html?estado=incorrecto" data-icon="alert-circle">Credenciales incorrectas</a>
+          <a class="state-link" href="login.html?estado=bloqueado" data-icon="alert-circle">Demasiados intentos</a>
           <a class="state-link" href="login.html?estado=cerrada" data-icon="logout">Sesión cerrada</a>
           <a class="state-link" href="login.html?estado=cargando" data-icon="loader-2">Cargando</a>
         </div>
@@ -72,6 +74,33 @@
           <a class="state-link" href="resultados.html?estado=sin-politicas" data-icon="info-circle">Sin políticas; sí FAQs</a>
           <a class="state-link" href="resultados.html?estado=sin-resultados" data-icon="search">Sin resultados en ninguna</a>
           <a class="state-link" href="resultados.html?estado=error" data-icon="alert-circle">Error de búsqueda</a>
+          <a class="state-link" href="resultados.html?consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0016%3F" data-icon="truck-delivery">Pedido retrasado</a>
+          <a class="state-link" href="resultados.html?consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0099%3F" data-icon="search">Otro folio, sin resultados</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;consulta=El%20cliente%20dice%20que%20siempre%20prefiere%20devolver%20en%20la%20tienda.%20%C2%BFQu%C3%A9%20tiene%20que%20llevar%3F" data-icon="user">Propuesta para recordar</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;estado=terminar" data-icon="message-circle">Terminar y guardar resumen</a>
+          <a class="state-link" href="resultados.html?general=1&amp;estado=terminar" data-icon="world">Terminar consulta general</a>
+        </div>
+      </section>
+      <section class="surface state-group" aria-labelledby="index-orders">
+        <div class="cluster"><span data-icon="package"></span><h2 id="index-orders">Pedidos</h2></div>
+        <p class="muted">Archivo: <span class="mono">pedidos.html</span></p>
+        <div class="state-links">
+          <a class="state-link" href="pedidos.html?cliente=1&amp;origen=inicio" data-icon="package">Lista</a>
+          <a class="state-link" href="pedidos.html?cliente=1&amp;pedido=WM-0010&amp;origen=inicio" data-icon="file-description">Resumen</a>
+          <a class="state-link" href="pedidos.html?cliente=1&amp;estado=cargando" data-icon="loader-2">Cargando</a>
+          <a class="state-link" href="pedidos.html?cliente=1&amp;estado=error" data-icon="alert-circle">Error</a>
+          <a class="state-link" href="pedidos.html?cliente=2&amp;origen=inicio" data-icon="search">Cliente sin pedidos</a>
+          <a class="state-link" href="pedidos.html?cliente=9&amp;pedido=WM-0008&amp;origen=inicio" data-icon="arrow-back-up">Pedido con devolución</a>
+        </div>
+      </section>
+      <section class="surface state-group" aria-labelledby="index-conversation">
+        <div class="cluster"><span data-icon="message-circle"></span><h2 id="index-conversation">Conversación</h2></div>
+        <p class="muted">Archivo: <span class="mono">conversacion.html</span></p>
+        <div class="state-links">
+          <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1" data-icon="message-circle">Normal</a>
+          <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1&amp;estado=cargando" data-icon="loader-2">Cargando</a>
+          <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1&amp;estado=error" data-icon="alert-circle">Error</a>
+          <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1&amp;estado=caducada" data-icon="clock">Conversación caducada</a>
         </div>
       </section>
     </div>

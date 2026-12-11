@@ -1,6 +1,6 @@
 # Mockups de Wellmart ROC
 
-Tres pantallas navegables en HTML, CSS y JavaScript, basadas en `branding/BRANDING.md` **versión 1.2**. Usan datos de demostración y el corpus real vigente de Wellmart. No hay backend, autenticación, persistencia ni consultas reales.
+Cinco pantallas navegables en HTML, CSS y JavaScript, basadas en `branding/BRANDING.md` **versión 1.2**. Usan datos de demostración y el corpus real vigente de Wellmart. No hay backend, autenticación, persistencia ni consultas reales.
 
 ## Abrir los mockups
 
@@ -33,10 +33,12 @@ Para identificar clientes:
 
 | Dato | Resultado |
 |---|---|
-| `ana.solis@correo.demo` | Una coincidencia: Ana Solís, `CLI-1001`, con 128 conversaciones. |
-| `Ana Solís` | Dos coincidencias con datos distintos para elegir. |
-| `CLI-1002` | Bruno Keller, sin conversaciones. |
-| `+52 55 0000 1001` | Ana Solís por teléfono. |
+| `ana.solis@correo.demo` o `1` | Ana Solís, número 1, con 128 conversaciones. |
+| `Camila` | Dos coincidencias: Camila Restrepo y Camila Benítez. |
+| `2` | Bruno Keller, sin conversaciones y sin pedidos. |
+| `5500010001` | Ana Solís por teléfono, sin el código de país. |
+| `WM-0010` | Ana Solís, por el folio del pedido. |
+| `WM-0008` | Irene Campos, por el folio del pedido. |
 | Un valor sin registro | Estado sin coincidencias, con el criterio visible. |
 
 La consulta de ejemplo es `¿Me reembolsan el costo de envío original cuando devuelvo un pedido?`. Sus primeros resultados son `FAQ-DEVO-009` y `POL-DEVO-002, sección 5`.
@@ -52,6 +54,7 @@ Todos los estados se abren desde `index.html`. También pueden cargarse directam
 | Normal | `login.html` |
 | Campos vacíos | `login.html?estado=vacio` |
 | Credenciales incorrectas | `login.html?estado=incorrecto` |
+| Demasiados intentos | `login.html?estado=bloqueado` |
 | Sesión cerrada | `login.html?estado=cerrada` |
 | Cargando | `login.html?estado=cargando` |
 
@@ -87,12 +90,45 @@ El historial permite orden ascendente o descendente y tamaños de 50, 75 o 100. 
 | Sin políticas; sí FAQs | `resultados.html?estado=sin-politicas` |
 | Sin resultados en ninguna lista | `resultados.html?estado=sin-resultados` |
 | Error de búsqueda | `resultados.html?estado=error` |
+| Pedido retrasado | `resultados.html?consulta=¿Dónde está el pedido WM-0016?` |
+| Otro folio, sin resultados | `resultados.html?consulta=¿Dónde está el pedido WM-0099?` |
+| Propuesta para recordar | `resultados.html?cliente=1&consulta=El cliente dice que siempre prefiere devolver en la tienda. ¿Qué tiene que llevar?` |
+| Terminar y guardar resumen | `resultados.html?cliente=1&estado=terminar` |
+| Terminar consulta general | `resultados.html?general=1&estado=terminar` |
+
+### `pedidos.html`
+
+Se abre con `Ver pedidos` desde la ficha del cliente y desde la franja de resultados. Sin cliente, ese enlace no aparece.
+
+| Estado | URL |
+|---|---|
+| Lista | `pedidos.html?cliente=1&origen=inicio` |
+| Resumen | `pedidos.html?cliente=1&pedido=WM-0010&origen=inicio` |
+| Cargando | `pedidos.html?cliente=1&estado=cargando` |
+| Error | `pedidos.html?cliente=1&estado=error` |
+| Cliente sin pedidos | `pedidos.html?cliente=2&origen=inicio` |
+| Pedido con devolución | `pedidos.html?cliente=9&pedido=WM-0008&origen=inicio` |
+
+`Volver` regresa a `origen` (`inicio`, `resultados` o `conversacion`) y conserva cliente, consulta y modo. El resumen es de solo lectura y la dirección va dentro de `Mostrar dirección de entrega`, cerrado.
+
+### `conversacion.html`
+
+Cada título del historial abre una conversación de solo lectura. No hay campo para escribir.
+
+| Estado | URL |
+|---|---|
+| Normal | `conversacion.html?cliente=1&conversacion=1` |
+| Cargando | `conversacion.html?cliente=1&conversacion=1&estado=cargando` |
+| Error | `conversacion.html?cliente=1&conversacion=1&estado=error` |
+| Caducada | `conversacion.html?cliente=1&conversacion=1&estado=caducada` |
+
+`Volver al historial` abre `inicio.html` con el mismo cliente. A los 30 días del último mensaje la conversación se borra: el estado caducado solo dice «Esta conversación ya no está disponible.» y «Las conversaciones se borran 30 días después de su último mensaje.», con el botón de volver. El número de cliente se muestra como `N.º 1`.
 
 Las listas de FAQs y políticas tienen orden, paginación y tamaño independientes: 10, 25 o 50. El corpus local contiene **85 FAQs activas y 215 secciones de políticas activas**, y los documentos no vigentes se excluyen. El resultado se corta según el modo: Texto solo incluye documentos con alguna palabra en común; Semántica devuelve los 50 más cercanos por lista; Híbrida incluye únicamente la unión de ambos conjuntos y nunca un puntaje combinado de cero.
 
 ## Decisiones de diseño
 
-- **Un solo campo para identificar:** reduce el cambio de herramienta. Los cuatro criterios permanecen visibles como etiquetas con icono. Acepta coincidencias parciales por nombre (`Ana`, `Solís`) y teléfonos con o sin código de país, espacios o guiones (`5500001001`). La identificación seleccionada ocupa una sola ficha de una o dos líneas con acción `Quitar cliente`.
+- **Un solo campo para identificar:** reduce el cambio de herramienta. Los cinco criterios permanecen visibles como etiquetas con icono: nombre, correo, número, teléfono y folio. Acepta coincidencias parciales por nombre (`Ana`, `Camila`) y teléfonos con o sin código de país (`5500010001`). El número de cliente es el entero `1`, sin prefijo. La ficha identificada ofrece `Ver pedidos` y `Quitar cliente`.
 - **Contexto por URL:** consulta, modo, agente y cliente viajan como parámetros. Nada se guarda en almacenamiento del navegador. Volver de resultados conserva el último modo buscado.
 - **Flujo identificación → consulta:** la identificación se compacta en una franja en la columna principal. La consulta queda debajo con los tres modos en una fila, mientras el historial ocupa la columna derecha desde la primera fila. Por debajo de 1024 px, todo pasa a una columna.
 - **Historial con desplazamiento propio:** a partir de 1024 px, controles y paginación permanecen visibles y solo la lista se desplaza. Cada conversación ocupa dos líneas: título y metadatos de agente/fecha. El resumen de posición permanece en una sola línea.
@@ -100,19 +136,19 @@ Las listas de FAQs y políticas tienen orden, paginación y tamaño independient
 - **Híbrida por omisión:** Texto usa una escala demostrativa de 0 a 10; Semántica usa similitud de 0 a 1; Híbrida combina posiciones con fusión recíproca de rango (`1 / (60 + posición)`). Una posición `0` significa ausencia y se explica con texto.
 - **Corte de resultados:** Texto exige coincidencia real de palabras; Semántica limita a 50 por lista; Híbrida une los conjuntos. Los botones `Probar modo…` restablecen el estado y ejecutan la nueva búsqueda.
 - **Puntajes demostrativos:** se calculan localmente con palabras, categoría y rasgos de los documentos. No representan MongoDB ni un modelo de embeddings real.
-- **Cliente y conversaciones inventados:** el formato `CLI-1001` es una decisión del mockup, no un dato normativo. Los títulos de conversación combinan un tema y, cuando aplica, un seguimiento numerado.
+- **Clientes y pedidos de ejemplo:** el número es un entero. Ana Solís (1) tiene seis pedidos y 128 conversaciones; Irene Campos (9) tiene `WM-0008` con devolución; Bruno Keller (2) no tiene pedidos ni conversaciones; Elena Vargas (5) tiene una conversación. Los títulos del historial combinan un tema y, cuando aplica, un seguimiento numerado. Los agentes del historial, aparte de María López, son Teresa Aguilar, Raúl Ceballos e Inés Molinari.
 - **Una acción primaria por contexto:** `Entrar`, `Buscar fuentes` y `Buscar de nuevo`. Identificar, reintentar y cambiar criterios usan acciones secundarias o terciarias.
 - **Estados directos:** `?estado=cargando` mantiene la demostración de carga; las acciones reales muestran una espera breve antes de continuar.
 - **Notas de demostración:** los textos sobre credenciales de prueba, ejemplos de identificación, índice y puntajes ficticios se concentran en este README o en `index.html`, no en las pantallas de producto.
 - **Respuesta del copiloto:** va a todo el ancho, entre la franja de consulta y las dos listas. El orden visible es respuesta directa, detalles, condiciones, fuentes y `Copiar respuesta`. Los detalles largos empiezan plegados en `Ver más` para que, a 1280 × 800, se vean la franja y la respuesta directa con su primera cita. `Guardar` no está: la tarea lo dejó fuera de alcance, aunque la guía lo nombra en 13.1.
 - **Simulación de la respuesta:** la pregunta de ejemplo usa el texto de `FAQ-DEVO-009` y de `POL-DEVO-007`, sección 4. Cualquier otra consulta copia el fragmento de la primera FAQ de la lista y la cita. Si esa lista queda vacía, se muestra información insuficiente. Esto no se dice en la pantalla.
 - **Escalamiento:** si todas las unidades llegaron dañadas y se pide también el envío inicial, el destino es Supervisión de Operaciones y Reembolsos, `supervision@wellmart.example`, con respuesta en 2 días hábiles. Sale de `POL-ATEN-002`, sección 3, y se cita junto con `FAQ-DEVO-009` y `POL-DEVO-007`, sección 4.
-- **Rastro:** memoria, fuentes y vigencia. La herramienta de pedido solo aparece si la consulta contiene un folio `WM-####`; el folio se ofusca y el resultado es `Sin resultados`, porque el mockup no consulta pedidos.
-- **Cita:** abre un diálogo con título, identificador, sección, fragmento, última verificación y vigencia. `Volver a la respuesta` y `Escape` devuelven el foco a la cita. `?cita=FAQ-DEVO-009` lo abre al cargar, solo para enlace directo.
+- **Rastro:** memoria y, si hubo fuentes, fuentes y vigencia. Si no se consultó ninguna, esas dos líneas no aparecen. Un folio conocido responde con su estado y, cuando existen, paquetería, guía y fechas. Con cliente, solo entre sus pedidos; si el folio es de otra persona, el texto es «No encontré ese pedido entre los del cliente identificado.» y el rastro dice `sin resultados`, sin decir de quién es. En consulta general se busca entre todos. `Ver pedido` solo aparece con cliente identificado.
+- **Cita:** abre un diálogo con título, identificador, sección, fragmento, última verificación y vigencia. Desde la respuesta, el botón dice `Volver a la respuesta`. Desde el título de una tarjeta, dice `Volver a los resultados` y el foco vuelve a esa tarjeta. `Escape` cierra igual. `?cita=FAQ-DEVO-009` lo abre al cargar, solo para enlace directo.
 - **Misma conversación:** buscar de nuevo en esta página pliega la respuesta anterior bajo `Preguntas anteriores de esta conversación`. Ordenar o paginar una lista no vuelve a generar la respuesta.
 - **Generación:** al llegar desde el inicio, y al buscar de nuevo, las listas se muestran primero y la respuesta aparece después. Mientras tanto se lee `Consultando pedidos y fuentes…` en una región `aria-live="polite"`. `?estado=generando` deja ese estado fijo.
 - **Panel de cita:** una FAQ muestra Respuesta y, si constan, Condiciones y Excepciones, con el idioma. No muestra versión, mercado ni sección. Una política muestra versión, mercado e idioma tomados del encabezado del archivo.
-- **Historial:** desde 1024 px la línea de agente y fecha se parte y se lee completa, con segundos. El panel cabe en el alto visible y muestra al menos tres conversaciones; Anterior, páginas y Siguiente quedan en un solo renglón. Las tarjetas de las dos listas empiezan a la misma altura aunque un título ocupe dos renglones.
+- **Historial:** toda la fila es el enlace y mide al menos 44 px. A 1280 × 800 se ven cinco filas completas, de 56 px, y el paginador termina en 767. Anterior, páginas y Siguiente quedan en un solo renglón.
 
 ## Recursos incluidos
 
@@ -130,9 +166,9 @@ Los siete archivos WOFF2 se conservan sin modificar. No se añadieron pesos que 
 
 ### Iconos
 
-Se incluyen 37 SVG de **Tabler Icons, variante outline**, desde `tabler/tabler-icons`, carpeta `icons/outline`, etiqueta `v3.35.0`: `alert-circle`, `alert-triangle`, `arrow-back-up`, `arrow-left`, `arrow-up-right`, `book-2`, `brain`, `calendar`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle-check`, `clock`, `copy`, `discount`, `file-description`, `hash`, `home`, `info-circle`, `loader-2`, `login`, `logout`, `mail`, `message-circle`, `package`, `phone`, `refresh`, `search`, `shopping-bag`, `sparkles`, `tool`, `truck-delivery`, `user`, `users`, `world` y `x`.
+Se incluyen 44 SVG de **Tabler Icons, variante outline**, desde `tabler/tabler-icons`, carpeta `icons/outline`, etiqueta `v3.35.0`: `alert-circle`, `alert-triangle`, `arrow-back-up`, `arrow-left`, `arrow-up-right`, `book-2`, `brain`, `building-store`, `calendar`, `cash`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle-check`, `circle-x`, `clock`, `copy`, `credit-card`, `discount`, `file-description`, `hash`, `home`, `inbox`, `info-circle`, `loader-2`, `login`, `logout`, `mail`, `message-circle`, `package`, `phone`, `refresh`, `rotate-2`, `search`, `shield-check`, `shopping-bag`, `sparkles`, `tool`, `truck-delivery`, `user`, `users`, `world` y `x`.
 
-`arrow-up-right`, `copy` y `tool` se añadieron en esta entrega. Licencia MIT, igual que el resto.
+`building-store`, `cash`, `circle-x`, `credit-card`, `inbox`, `rotate-2` y `shield-check` se añadieron para los estados de pedido, pago, devolución, canal y entrega. Licencia MIT, igual que el resto.
 
 Licencia MIT en `assets/icons/LICENSE`. Los trazos se incorporan localmente con `currentColor`; no se descargan iconos al abrir las páginas.
 
@@ -163,28 +199,23 @@ También se comprobó `prefers-reduced-motion`: elimina animaciones, transicione
 
 ## Capturas
 
-La carpeta `capturas/` contiene diez PNG:
+La carpeta `capturas/` contiene:
 
-- `login-normal.png`
-- `login-incorrecto.png`
-- `login-normal-375.png`
-- `inicio-identificado.png`
-- `inicio-varias.png`
-- `inicio-identificado-375.png`
-- `resultados-hibrida.png`
-- `resultados-error.png`
-- `resultados-hibrida-375.png`
-- `resultados-cita.png`
+- `login-normal.png`, `login-incorrecto.png`, `login-bloqueado.png`, `login-normal-375.png`
+- `inicio-identificado.png`, `inicio-varias.png`, `inicio-identificado-375.png`, `inicio-aviso.png`
+- `resultados-hibrida.png`, `resultados-hibrida-375.png`, `resultados-error.png`, `resultados-cita.png`, `resultados-pedido.png`, `resultados-recordar.png`, `resultados-terminar.png`
+- `pedidos-lista.png`, `pedidos-resumen.png`, `pedidos-devolucion.png`
+- `conversacion.png`, `conversacion-caducada.png`
 
 ## Puntos fuera del alcance
 
-No se diseñó el resumen de pedido ni la acción `Guardar`. El resumen sigue fuera de estas tres pantallas. `Guardar` sí está en la guía (13.1) y la tarea pidió omitirlo.
+`Copiar respuesta` sigue sin el botón `Guardar` de la sección 13.1. `Guardar resumen` sí está, y solo en la ventana de terminar conversación.
 
 ## Contradicciones con la guía
 
 - La sección 13.1 dice que `Copiar respuesta` y `Guardar` están siempre visibles. La tarea manda omitir `Guardar`. Se siguió la tarea y quedó registrado aquí.
 - La sección 14 pide hora con segundos. El historial los omitía; ahora los incluye y la línea se parte para que quepan.
-- La herramienta de pedido no puede devolver un pedido real. El rastro dice `Sin resultados` y ofusca el folio.
+- La herramienta de pedido solo conoce los siete folios de `js/ejemplo.js`. Si el folio no es del cliente identificado, no se revela nada más que «No encontré ese pedido entre los del cliente identificado.». El folio se ofusca como `WM-••16`.
 
 ## Comprobación de esta entrega
 
@@ -237,3 +268,70 @@ Comprobado en Chrome sobre `http://127.0.0.1:7100/`.
 | Panel a 768 × 800 | **Pasa.** Título 32–100, cerrar 32–76, volver 724–768. Siguen fijos. Recorrido del cuerpo: 48 px. |
 | Panel a 375 × 700 | **Pasa.** Título 32–168, cerrar 32–76, volver 624–668. Siguen fijos. Recorrido del cuerpo: 432 px. |
 | Panel a 320 × 700 | **Pasa.** Título 32–236, cerrar 32–76, volver 624–668. Siguen fijos. Recorrido del cuerpo: 644 px. Sin desplazamiento horizontal. |
+
+## Pedidos, conversación y memoria
+
+Comprobado en Chrome sobre `http://127.0.0.1:7100/`. Al empezar, a) a i) seguían en el estado de la entrega anterior. El teléfono `5500010001` no podía coincidir todavía, porque los clientes seguían con el prefijo `CLI-` y los teléfonos viejos.
+
+| Comprobación | Resultado |
+|---|---|
+| a) Inicio 1280 × 800 | **Pasa.** Identificación en 478, botón de búsqueda en 689, consulta en 799. Cuatro conversaciones completas. El paginador, en un renglón, termina en 767. |
+| b) Historial | **Pasa.** Sin desplazamiento horizontal. Tamaños 50, 75 y 100. |
+| c) Nombre, teléfono y folio | **Pasa.** `Camila` muestra a Restrepo y Benítez. `5500010001`, `WM-0010` y `1` identifican a Ana Solís. `WM-0008` identifica a Irene Campos. |
+| d) Resultados 1280 × 800 | **Pasa.** La franja termina en 391, la respuesta directa en 557 y la primera cita en 609. |
+| e) Listas | **Pasa.** Durante «Consultando pedidos y fuentes…» las listas ya están. Las primeras tarjetas empiezan las dos en 986. Ordenar no cambia la hora de la respuesta. El foco queda en `faqs-order`; al paginar, en `faqs-title`. |
+| f) `xyzzy qwerty` en Texto | **Pasa.** Dos estados sin resultados. |
+| g) Panel desde una tarjeta | **Pasa.** El botón dice «Volver a los resultados» y el foco vuelve al título. A 320 × 700 el título queda en 32–236 y el botón en 624–668, con el cuerpo desplazable. |
+| h) Foco de lista | **Pasa.** Igual que e). |
+| i) Sin notas de demostración | **Pasa.** |
+| 4.3 Pedido WM-0016 | **Pasa.** Con cliente hay «Ver pedido». Sin cliente, no. El rastro dice `WM-••16` y `1 pedido encontrado`. `WM-0099` es información insuficiente y `sin resultados`. |
+| 4.4 Acceso bloqueado | **Pasa.** «Demasiados intentos.» y «Espera 15 minutos y vuelve a intentarlo.». |
+| 5.1 Pedidos | **Pasa.** Lista de Ana del más reciente al más antiguo. `WM-0010` muestra las ocho partes y la dirección cerrada. `WM-0008` muestra la devolución. Bruno no tiene pedidos. `Volver` conserva cliente y consulta. |
+| 5.2 Conversación | **Pasa.** Dos preguntas, citas y rastro plegado. Sin campo de escritura. Caducidad 30 días después del último mensaje. El estado caducado se abre desde el índice. |
+| 5.3 Memoria | **Pasa.** La propuesta «Prefiere devolver en la tienda.» se confirma y desaparece. Con cliente, la ventana ofrece guardar, terminar sin guardar y seguir. Sin cliente, solo confirmar. Escape actúa como seguir y devuelve el foco al botón. |
+| Importes | **Pasa.** En los siete pedidos, subtotal − descuento + envío = total, y los pagos suman el total. |
+| Anchos | **Pasa.** 1280, 1024, 768, 375 y 320 en inicio, resultados, pedidos y conversación, sin desplazamiento horizontal de la página. La tabla de pedidos se desplaza dentro de su contenedor. |
+| Controles y contraste | **Pasa.** Botones y enlaces visibles miden al menos 44 × 44 px. El círculo nativo del modo de búsqueda mide 20 px y la opción completa mide más de 44. Los colores nuevos usan variables de `wellmart.css`. |
+| Consola y red | **Pasa** en los recorridos medidos, salvo un error corregido durante la prueba (`agente is not defined` al armar el enlace del pedido). Después de la corrección, `WM-0016` responde sin error. No hubo peticiones fuera de `127.0.0.1`. |
+
+Decisiones propias: el subtotal de `WM-0035` es 987.00 para que 3 × 329.00 − 329.00 cuadre con 658.00. La promoción se muestra en el contexto, como texto. El resumen de pedido usa el ancho de la página, no el panel estrecho de la sección 13.4, para que la tabla se lea. En el resumen no se repiten correo ni teléfono: ya están en la ficha del cliente. El quinto criterio visible dice «Folio»; la ayuda aclara que es el folio del pedido, para que los cinco quepan en una fila a 1280 × 800.
+
+## Correcciones de alcance, foco y lectura
+
+Medido en Chrome a 1280 × 800, salvo donde se indica otro ancho.
+
+| Punto | Resultado |
+|---|---|
+| Pedidos de otro cliente | **Pasa.** Con Elena Vargas los siete folios responden «No encontré ese pedido entre los del cliente identificado.», sin «Ver pedido» y con `sin resultados`. Con Irene, solo `WM-0008` es suyo; los otros seis usan ese mismo texto. |
+| Pedidos que existen | **Pasa.** Con Ana se encuentran sus seis y `WM-0008` no. En consulta general los siete se encuentran, sin «Ver pedido». `WM-0016`: Enviada, Centro Envíos, CE-1016, envío 2 dic 2026, estimada 8 dic 2026. `WM-0008` y `WM-0032` incluyen la entrega estimada nueva. |
+| Conversación caducada | **Pasa.** Solo el aviso de que ya no está disponible, la frase de los 30 días y «Volver al historial». Con Elena, la segunda pregunta es «¿Puedo combinar dos métodos de pago?» y cita `FAQ-COMP-006`. |
+| Confirmación al terminar | **Pasa.** `inicio.html?aviso=resumen` muestra «Resumen guardado.» y no deja cliente identificado. |
+| Rastro sin fuentes | **Pasa.** `WM-0099` muestra la herramienta y `sin resultados`, sin «Fuentes consultadas» ni «Vigencia comprobada». |
+| Historial | **Pasa.** Cinco filas completas de 56 px, todas de al menos 44 px. La consulta termina en 799 y el paginador en 767. |
+| Foco de recordar | **Pasa.** Después de «Recordar», el foco está en `memory-confirm` y la propuesta ya no está. |
+| Dirección | **Pasa.** «Mostrar dirección de entrega» mide 44 px de alto. |
+| Qué tiene que llevar | **Pasa.** La respuesta empieza con el texto de `POL-DEVO-003`, sección 4, y la cita. |
+| Número | **Pasa.** La ficha dice `N.º 1`. |
+| Entrar bloqueado | **Pasa.** El botón queda deshabilitado. |
+| Fechas | **Pasa.** El pago de `WM-0010` lleva la fecha del pedido. El de `WM-0001` sigue en «No registrado». |
+| Lectura y teclado | **Pasa.** Etiqueta y valor quedan a 12 px. Desde 1024 px los datos van en dos columnas. «Volver» queda a 24 px del título. En 320 px la tabla se desplaza 48 px con Flecha derecha y la página no se desplaza en horizontal. |
+| Anchos | **Pasa.** Inicio en 1280, 1024, 768, 375 y 320, y el resumen de pedido en 1280 y 320, sin desplazamiento horizontal de la página. |
+
+## Frases de pedido y folio ajeno
+
+Un pedido enviado, con entrega estimada vencida y sin entrega registrada, vuelve a decir que va retrasado y cita `POL-ENVI-004`, sección 1. Los demás se responden con una frase. Con cliente identificado, un folio ajeno y uno inexistente usan el mismo texto y el mismo rastro, sin folio: `Herramienta usada: consulta de pedido. sin resultados.` La etiqueta «Respuesta generada con fuentes» solo aparece si hay citas; si la respuesta sale solo del pedido, dice «Respuesta con datos del pedido».
+
+Textos medidos en Chrome:
+
+| Consulta | Ana Solís | Irene Campos | Elena Vargas | Consulta general |
+|---|---|---|---|---|
+| WM-0001 | Está recibido y todavía no se envía. Su entrega estimada es el 16 dic 2026. | No encontré ese pedido entre los del cliente identificado. | Igual que Irene. | Igual que Ana, sin «Ver pedido». |
+| WM-0034 | Se entregó en el mostrador de Wellmart Reforma. | No encontré ese pedido entre los del cliente identificado. | Igual que Irene. | Igual que Ana, sin «Ver pedido». |
+| WM-0010 | Se entregó el 6 dic 2026. Lo llevó Centro Envíos, con la guía CE-1010. | No encontré ese pedido entre los del cliente identificado. | Igual que Irene. | Igual que Ana, sin «Ver pedido». |
+| WM-0016 | Va retrasado: salió el 2 dic 2026 con Centro Envíos, guía CE-1016, su entrega estimada era el 8 dic 2026 y no tiene entrega registrada. Cita `POL-ENVI-004`, sección 1. | No encontré ese pedido entre los del cliente identificado. | Igual que Irene. | La misma frase de retraso, sin «Ver pedido». |
+| WM-0032 | Se entregó el 2 dic 2026. Lo llevó Centro Envíos, con la guía CE-0032. | No encontré ese pedido entre los del cliente identificado. | Igual que Irene. | Igual que Ana, sin «Ver pedido». |
+| WM-0035 | Se entregó en el mostrador de Wellmart Reforma. | No encontré ese pedido entre los del cliente identificado. | Igual que Irene. | Igual que Ana, sin «Ver pedido». |
+| WM-0008 | No encontré ese pedido entre los del cliente identificado. | Se entregó el 28 nov 2026. Lo llevó Centro Envíos, con la guía CE-1008. Se devolvió 1 unidad. | No encontré ese pedido entre los del cliente identificado. | Igual que Irene, sin «Ver pedido». |
+| WM-9999 | No encontré ese pedido entre los del cliente identificado. | Igual. | Igual. | No tengo información suficiente para confirmar el estado del pedido WM-9999. |
+
+Con Ana, el rastro de `WM-0008` y el de `WM-9999` dicen los dos `Herramienta usada: consulta de pedido. sin resultados.` La conversación del historial de Ana repite la frase de retraso, «Qué hacer» y «Ver pedido». El aviso caducado es un `h2`. «Mostrar dirección de entrega» lleva `chevron-right` y, al abrir, el icono rota 90 grados; el control sigue midiendo 44 px.

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/wellmart.css">
   <link rel="stylesheet" href="css/mockups.css">
   <script src="js/iconos.js" defer></script>
+  <script src="js/ejemplo.js" defer></script>
   <script src="js/datos.js" defer></script>
   <script src="js/mockups.js" defer></script>
 </head>
@@ -36,6 +37,7 @@
             <li class="criterion" data-icon="mail">Correo electrónico</li>
             <li class="criterion" data-icon="hash">Número de cliente</li>
             <li class="criterion" data-icon="phone">Teléfono celular</li>
+            <li class="criterion" data-icon="hash">Folio</li>
           </ul>
         </div>
         <form id="client-form" novalidate>
@@ -43,7 +45,7 @@
             <div class="field">
               <label for="client-query">Dato del cliente</label>
               <input id="client-query" type="search" placeholder="Ejemplo: Ana Solís" autocomplete="off" aria-describedby="client-query-help client-query-error">
-              <p class="help" id="client-query-help">Escribe el dato completo o parte del nombre. Si no identificas a nadie, la consulta será general.</p>
+              <p class="help" id="client-query-help">Escribe el dato completo, parte del nombre o el folio de un pedido. Si no identificas a nadie, la consulta será general.</p>
               <p class="field-error" id="client-query-error" hidden></p>
             </div>
             <button class="btn btn-secondary" id="client-submit" type="submit" data-icon="search">Identificar cliente</button>
