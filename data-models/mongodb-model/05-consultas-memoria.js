@@ -6,6 +6,8 @@
 //
 // Corto plazo (RF-03): son las operaciones que debe ofrecer el almacén de Session
 // Memory de Spring AI sobre MongoDB.
+// Historial (RF-30): las conversaciones de un cliente, por página o buscadas por su
+// título de tres formas: texto, semántica e híbrida, como las fuentes (RF-23).
 // Largo plazo (RF-04): memorias aprobadas por un operador, recuperadas por significado.
 //
 // Vigencia (MDB-07): el borrado físico por TTL en MongoDB no es instantáneo (corre cada
@@ -41,6 +43,11 @@ const DIAS_DE_SESION = 30;
 const MESES_DE_MEMORIA = 12;
 // Tamaños de página del historial de conversaciones de un cliente.
 const TAMANOS_DE_PAGINA = [50, 75, 100];
+// Resultados que devuelve una búsqueda en el historial: 50 por omisión, 100 como máximo.
+const RESULTADOS_DE_HISTORIAL = 50;
+const MAXIMO_DE_HISTORIAL = 100;
+// Resultados que cada búsqueda aporta a la fusión de la híbrida del historial.
+const POR_BUSQUEDA_DE_HISTORIAL = 100;
 
 function caducidadDeSesion(desde) {
   return new Date(desde.getTime() + DIAS_DE_SESION * 24 * 60 * 60 * 1000);
@@ -208,12 +215,122 @@ function sesionesDeCliente(base, clienteId, opciones) {
     pagina: pagina,
     tamano: tamano,
     sesiones: base.session
-      .find(filtro)
+      .find(filtro, { title_embedding: 0 })
       .sort({ created_at: o.orden === "asc" ? 1 : -1, _id: 1 })
       .skip((pagina - 1) * tamano)
       .limit(tamano)
       .toArray(),
   };
+}
+
+// Pone el título a una conversación vigente, junto con su vector. El título es el inicio
+// de la primera pregunta; el vector se calcula con él como documento, igual que los de
+// faq y policy (RF-34). Solo se pone una vez: devuelve false si la conversación ya
+// tenía título o ya caducó.
+function ponerTitulo(base, sesionId, titulo, vector) {
+  if (typeof titulo !== "string" || titulo.trim() === "") throw new Error("Se requiere un título.");
+  const ahora = new Date();
+  return (
+    base.session.updateOne(
+      { _id: sesionId, expires_at: { $gt: ahora }, "metadata.title": { $exists: false } },
+      { $set: { "metadata.title": titulo.trim(), title_embedding: vector } }
+    ).modifiedCount === 1
+  );
+}
+
+function limiteDeHistorial(limite) {
+  const n = limite === undefined || limite === null ? RESULTADOS_DE_HISTORIAL : limite;
+  if (!Number.isInteger(n) || n < 1 || n > MAXIMO_DE_HISTORIAL) throw new Error("El límite debe ser un entero de 1 a 100.");
+  return n;
+}
+
+function consultaDeHistorial(consulta) {
+  if (typeof consulta !== "string" || consulta.trim() === "") throw new Error("Se requiere el texto a buscar.");
+  return consulta.trim();
+}
+
+// Etapa $search sobre el título, solo de ese cliente y de conversaciones vigentes.
+function etapaTextoDeHistorial(idCliente, consulta, ahora) {
+  return {
+    $search: {
+      index: "session_text_index",
+      compound: {
+        must: [{ text: { query: consulta, path: "metadata.title" } }],
+        filter: [{ equals: { path: "metadata.customer_id", value: idCliente } }, { range: { path: "expires_at", gt: ahora } }],
+      },
+    },
+  };
+}
+
+// Etapa $vectorSearch sobre el vector del título. Búsqueda exacta: el filtro deja solo
+// las conversaciones de un cliente, que son pocas.
+function etapaVectorialDeHistorial(idCliente, vectorConsulta, ahora, limite) {
+  return {
+    $vectorSearch: {
+      index: "session_vector_index",
+      path: "title_embedding",
+      queryVector: vectorConsulta,
+      exact: true,
+      limit: limite,
+      filter: { $and: [{ "metadata.customer_id": idCliente }, { expires_at: { $gt: ahora } }] },
+    },
+  };
+}
+
+// Después de buscar se vuelve a filtrar por cliente y vigencia (MDB-06, MDB-07), y no
+// se devuelve el vector.
+function cierreDeHistorial(idCliente, ahora, puntaje) {
+  return [
+    { $match: { "metadata.customer_id": idCliente, expires_at: { $gt: ahora } } },
+    { $set: { score: { $meta: puntaje } } },
+    { $project: { title_embedding: 0 } },
+  ];
+}
+
+// 1. Texto: palabras del título. No necesita vector.
+function busquedaTextoDeHistorial(base, clienteId, consulta, limite) {
+  const idCliente = idClienteValido(clienteId);
+  const ahora = new Date();
+  return base.session.aggregate(
+    [etapaTextoDeHistorial(idCliente, consultaDeHistorial(consulta), ahora), { $limit: limiteDeHistorial(limite) }].concat(
+      cierreDeHistorial(idCliente, ahora, "searchScore")
+    )
+  );
+}
+
+// 2. Semántica: el sentido del título. vectorConsulta se calcula como consulta, no como
+// documento. Devuelve las más cercanas aunque ninguna se parezca mucho.
+function busquedaSemanticaDeHistorial(base, clienteId, vectorConsulta, limite) {
+  const idCliente = idClienteValido(clienteId);
+  const ahora = new Date();
+  return base.session.aggregate(
+    [etapaVectorialDeHistorial(idCliente, vectorConsulta, ahora, limiteDeHistorial(limite))].concat(
+      cierreDeHistorial(idCliente, ahora, "vectorSearchScore")
+    )
+  );
+}
+
+// 3. Híbrida: fusiona las dos anteriores por posición (reciprocal rank fusion), como
+// busquedaHibrida de 02-consultas-busqueda.js.
+function busquedaHibridaDeHistorial(base, clienteId, consulta, vectorConsulta, limite) {
+  const idCliente = idClienteValido(clienteId);
+  const ahora = new Date();
+  return base.session.aggregate(
+    [
+      {
+        $rankFusion: {
+          input: {
+            pipelines: {
+              semantica: [etapaVectorialDeHistorial(idCliente, vectorConsulta, ahora, POR_BUSQUEDA_DE_HISTORIAL)],
+              texto: [etapaTextoDeHistorial(idCliente, consultaDeHistorial(consulta), ahora), { $limit: POR_BUSQUEDA_DE_HISTORIAL }],
+            },
+          },
+          combination: { weights: { semantica: 1, texto: 1 } },
+        },
+      },
+      { $limit: limiteDeHistorial(limite) },
+    ].concat(cierreDeHistorial(idCliente, ahora, "score"))
+  );
 }
 
 // ---------------------------------------------------------------- largo plazo

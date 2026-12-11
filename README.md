@@ -424,7 +424,7 @@ Con `mongod` y `mongot` levantados:
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 03-prueba-indices.js'
    ```
 
-6. Prueba la memoria. Deben pasar las 44 comprobaciones; tarda cerca de un minuto:
+6. Prueba la memoria. Deben pasar las 57 comprobaciones; tarda cerca de un minuto:
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 06-prueba-memoria.js'

@@ -6322,8 +6322,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
         <!-- Relationship paths (before entities for correct z-order) -->
-        <path data-edge-from="session_event" data-edge-to="session" data-edge-label="bitácora" data-edge-key="0" data-edge-id="evento_de_sesion" data-er-ends="many one optional" data-composition-points="164.5,572;164.5,432" d="M 164.5 572 L 164.5 432" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="customer_memory" data-edge-to="session" data-edge-label="se propuso en" data-edge-key="1" data-edge-id="memoria_de_sesion" data-er-ends="many one optional" data-composition-points="447,352;368.75,352;368.75,334;290.5,334" d="M 447 352 L 376.75 352 Q 368.75 352 368.75 344 L 368.75 342 Q 368.75 334 360.75 334 L 290.5 334" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-optional-end)"/>
+        <path data-edge-from="session_event" data-edge-to="session" data-edge-label="bitácora" data-edge-key="0" data-edge-id="evento_de_sesion" data-er-ends="many one optional" data-composition-points="164.5,572;164.5,452" d="M 164.5 572 L 164.5 452" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="customer_memory" data-edge-to="session" data-edge-label="se propuso en" data-edge-key="1" data-edge-id="memoria_de_sesion" data-er-ends="many one optional" data-composition-points="447,352;290.5,352" d="M 447 352 L 290.5 352" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-optional-end)"/>
         <path data-edge-from="session_event" data-edge-to="customer_memory" data-edge-label="usa" data-edge-key="2" data-edge-id="evento_usa_memoria" data-er-ends="many optional" data-composition-points="297,750;372,750;372,376;447,376" d="M 297 750 L 364 750 Q 372 750 372 742 L 372 384 Q 372 376 380 376 L 447 376" class="a-dashed" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-many-optional-end)"/>
         <path data-edge-from="session" data-edge-to="usuario" data-edge-label="atiende" data-edge-key="3" data-edge-id="sesion_de_operador" data-er-ends="many one optional" data-composition-points="164.5,236;164.5,156" d="M 164.5 236 L 164.5 156" class="a-dashed" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
         <path data-edge-from="customer_memory" data-edge-to="usuario" data-edge-label="aprueba" data-edge-key="4" data-edge-id="memoria_aprobada_por" data-er-ends="many one optional" data-composition-points="569,236;569,98;284.5,98" d="M 569 236 L 569 106 Q 569 98 561 98 L 284.5 98" class="a-dashed" data-animate="edge" style="--step:4" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
@@ -6331,8 +6331,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <!-- Entities -->
         <g id="node-session" data-node-id="session" data-node-label="session" tabindex="0" role="button" aria-label="Enfocar session, una conversación, Entidad" aria-pressed="false" data-node-kind="database" data-node-sublabel="una conversación" data-node-context="Entidad" class="er-hue-database">
           <title>session · una conversación · Entidad</title>
-          <rect x="38.5" y="236" width="252" height="196" rx="8" class="c-mask"/>
-          <rect x="38.5" y="236" width="252" height="196" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
+          <rect x="38.5" y="236" width="252" height="216" rx="8" class="c-mask"/>
+          <rect x="38.5" y="236" width="252" height="216" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
           <path class="er-table-header" d="M 46.5 236 H 282.5 A 8 8 0 0 1 290.5 244 V 266 H 38.5 V 244 A 8 8 0 0 1 46.5 236 Z"/>
           <path class="er-table-cap" d="M 50.5 237.4 H 278.5" stroke-width="2.6" stroke-linecap="round" fill="none"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(46.5 243) scale(0.875)">
@@ -6396,6 +6396,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
             <text data-detail="context" x="80.5" y="421" class="t-primary" font-size="11">metadata.title</text>
             <text data-detail="context" x="278.5" y="421" class="er-type" font-size="10.5" text-anchor="end">string?</text>
+          </g>
+          <g data-detail="context" data-er-row="8">
+            <line x1="38.5" y1="426" x2="290.5" y2="426" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="80.5" y="441" class="t-primary" font-size="11">title_embedding</text>
+            <text data-detail="context" x="278.5" y="441" class="er-type" font-size="10.5" text-anchor="end">double[1024]?</text>
           </g>
         </g>
 
@@ -6660,12 +6667,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Relationship labels -->
         <g data-detail="context" data-edge-from="session_event" data-edge-to="session" data-edge-label="bitácora" data-edge-key="0" data-edge-id="evento_de_sesion" data-er-ends="many one optional">
-          <rect x="103.86000000000001" y="495" width="54.64" height="14" rx="3" class="c-mask"/>
-          <text x="131.18" y="505" class="t-muted" font-size="9" text-anchor="middle">bitácora</text>
+          <rect x="103.86000000000001" y="505" width="54.64" height="14" rx="3" class="c-mask"/>
+          <text x="131.18" y="515" class="t-muted" font-size="9" text-anchor="middle">bitácora</text>
         </g>
         <g data-detail="context" data-edge-from="customer_memory" data-edge-to="session" data-edge-label="se propuso en" data-edge-key="1" data-edge-id="memoria_de_sesion" data-er-ends="many one optional">
-          <rect x="327.48" y="307" width="82.54" height="14" rx="3" class="c-mask"/>
-          <text x="368.75" y="317" class="t-messagebus" font-size="9" text-anchor="middle">se propuso en</text>
+          <rect x="327.48" y="316" width="82.54" height="14" rx="3" class="c-mask"/>
+          <text x="368.75" y="326" class="t-messagebus" font-size="9" text-anchor="middle">se propuso en</text>
         </g>
         <g data-detail="context" data-edge-from="session_event" data-edge-to="customer_memory" data-edge-label="usa" data-edge-key="2" data-edge-id="evento_usa_memoria" data-er-ends="many optional">
           <rect x="357" y="543" width="30" height="14" rx="3" class="c-mask"/>

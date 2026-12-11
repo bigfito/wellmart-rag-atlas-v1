@@ -5,7 +5,8 @@
 //
 // La base se toma de la variable de entorno WELLMART_DB (por omisión, "wellmart").
 //
-//   session          una conversación (corto plazo, RF-03)
+//   session          una conversación (corto plazo, RF-03) y su título, que se busca
+//                    por texto, por significado o de las dos formas (RF-30)
 //   session_event    la bitácora de esa conversación: solo se agregan eventos
 //   customer_memory  lo que se recuerda de un cliente entre conversaciones (RF-04)
 //
@@ -33,6 +34,14 @@ const validadorSession = {
       expires_at: { bsonType: "date", description: "30 días después del último mensaje" },
       event_version: { bsonType: "long", minimum: 0, description: "Sube en cada escritura a la bitácora" },
       last_seq: { bsonType: "long", minimum: 0, description: "Último número de orden entregado" },
+      // Solo cuando la conversación ya tiene título: se guardan juntos (ponerTitulo).
+      title_embedding: {
+        bsonType: "array",
+        minItems: DIMENSIONES_MEMORIA,
+        maxItems: DIMENSIONES_MEMORIA,
+        items: { bsonType: "double" },
+        description: "Vector de metadata.title, calculado como documento (RF-34)",
+      },
       metadata: {
         bsonType: "object",
         required: ["principal_name"],
@@ -207,7 +216,40 @@ baseMemoria.customer_memory.createIndex(
   { name: "memoria_cliente" }
 );
 
-// La búsqueda por significado siempre filtra por cliente y por vigencia (expires_at > ahora).
+// ---------------------------------------------------------------- índices de búsqueda
+
+// Toda búsqueda filtra por cliente y por vigencia (expires_at > ahora).
+
+// Historial (RF-30): el título de la conversación, por palabras. Texto en español, como
+// en faq y policy: "devoluciones" encuentra "devolución".
+const textoSesion = {
+  analyzer: "lucene.spanish",
+  searchAnalyzer: "lucene.spanish",
+  mappings: {
+    dynamic: false,
+    fields: {
+      expires_at: { type: "date" },
+      metadata: {
+        type: "document",
+        fields: {
+          title: { type: "string" },
+          customer_id: { type: "number" },
+        },
+      },
+    },
+  },
+};
+
+// Historial (RF-30): el título de la conversación, por significado.
+const vectorSesion = {
+  fields: [
+    { type: "vector", path: "title_embedding", numDimensions: DIMENSIONES_MEMORIA, similarity: "cosine" },
+    { type: "filter", path: "metadata.customer_id" },
+    { type: "filter", path: "expires_at" },
+  ],
+};
+
+// Memoria del cliente (RF-04), por significado.
 const vectorMemoria = {
   fields: [
     { type: "vector", path: "memory_embedding", numDimensions: DIMENSIONES_MEMORIA, similarity: "cosine" },
@@ -217,19 +259,32 @@ const vectorMemoria = {
   ],
 };
 
-if (baseMemoria.customer_memory.getSearchIndexes().some((i) => i.name === "memory_vector_index")) {
-  baseMemoria.customer_memory.updateSearchIndex("memory_vector_index", vectorMemoria);
-} else {
-  baseMemoria.customer_memory.createSearchIndex("memory_vector_index", "vectorSearch", vectorMemoria);
+function asegurarIndiceDeMemoria(coleccion, nombre, tipo, definicion) {
+  if (coleccion.getSearchIndexes().some((i) => i.name === nombre)) {
+    coleccion.updateSearchIndex(nombre, definicion);
+  } else {
+    coleccion.createSearchIndex(nombre, tipo, definicion);
+  }
 }
 
+asegurarIndiceDeMemoria(baseMemoria.session, "session_text_index", "search", textoSesion);
+asegurarIndiceDeMemoria(baseMemoria.session, "session_vector_index", "vectorSearch", vectorSesion);
+asegurarIndiceDeMemoria(baseMemoria.customer_memory, "memory_vector_index", "vectorSearch", vectorMemoria);
+
+// Los índices de búsqueda se construyen en segundo plano.
+const INDICES_DE_MEMORIA = { session: ["session_text_index", "session_vector_index"], customer_memory: ["memory_vector_index"] };
+function indicesDeMemoriaListos() {
+  return Object.keys(INDICES_DE_MEMORIA).every((c) => {
+    const ix = baseMemoria.getCollection(c).getSearchIndexes();
+    return INDICES_DE_MEMORIA[c].every((n) => ix.some((x) => x.name === n && x.queryable && x.status === "READY"));
+  });
+}
 let indiceDeMemoriaListo = false;
 for (let i = 0; i < 90 && !indiceDeMemoriaListo; i++) {
-  const ix = baseMemoria.customer_memory.getSearchIndexes().filter((x) => x.name === "memory_vector_index");
-  indiceDeMemoriaListo = ix.length === 1 && ix[0].queryable && ix[0].status === "READY";
+  indiceDeMemoriaListo = indicesDeMemoriaListos();
   if (!indiceDeMemoriaListo) sleep(2000);
 }
 
 print("Base: " + NOMBRE_BASE_MEMORIA);
 print("Colecciones de memoria: " + baseMemoria.getCollectionNames().filter((n) => ["session", "session_event", "customer_memory"].includes(n)).sort().join(", "));
-print("Índice vectorial de memoria consultable: " + (indiceDeMemoriaListo ? "sí" : "todavía no"));
+print("Índices de búsqueda de memoria consultables: " + (indiceDeMemoriaListo ? "sí" : "todavía no; vuelve a revisar con getSearchIndexes()"));

@@ -159,6 +159,58 @@ comprobarM(
   "resucitó la conversación"
 );
 
+print("\nHistorial: búsqueda por título (RF-30)");
+crearSesion(pm, "t-dev", "ana.operadora", 10);
+crearSesion(pm, "t-env", "ana.operadora", 10);
+crearSesion(pm, "t-pro", "luis.operador", 10);
+crearSesion(pm, "t-sin-titulo", "ana.operadora", 10);
+crearSesion(pm, "t-otro", "ana.operadora", 11);
+const puso = ponerTitulo(pm, "t-dev", "Devolución de unos tenis", vectorTema("devolucion", 1));
+ponerTitulo(pm, "t-env", "¿Cuándo llega mi pedido?", vectorTema("envio", 1));
+ponerTitulo(pm, "t-pro", "¿La crema sirve para piel seca?", vectorTema("producto", 1));
+ponerTitulo(pm, "t-otro", "Devolución de una chamarra", vectorTema("devolucion", 2));
+const tDev = pm.session.findOne({ _id: "t-dev" });
+comprobarM("pone el título y su vector a una conversación", puso && tDev.metadata.title === "Devolución de unos tenis" && tDev.title_embedding.length === 1024, JSON.stringify(tDev.metadata));
+comprobarM("el título se pone una sola vez", ponerTitulo(pm, "t-dev", "Otro título", vectorTema("envio", 3)) === false && pm.session.findOne({ _id: "t-dev" }).metadata.title === "Devolución de unos tenis", "lo cambió");
+comprobarM("rechaza un título vacío", codigoDe(() => ponerTitulo(pm, "t-sin-titulo", "  ", vectorTema("envio", 1))) !== 0, "lo aceptó");
+comprobarM("rechaza un vector de título que no tiene 1024 dimensiones", codigoDe(() => ponerTitulo(pm, "t-sin-titulo", "Título", [0.1, 0.2])) === 121, "lo aceptó");
+comprobarM("el historial por página no devuelve el vector del título", sesionesDeCliente(pm, 10).sesiones.every((x) => !("title_embedding" in x)) && sesionesDeCliente(pm, 10).total === 4, "trae el vector");
+// Una conversación del cliente 10 ya caducada, pero todavía en disco antes del barrido TTL.
+const tVencida = new Date(Date.now() - 1000);
+pm.session.insertOne({ _id: "t-vencida", created_at: tVencida, expires_at: tVencida, event_version: largo(0), last_seq: largo(0), title_embedding: vectorTema("devolucion", 3), metadata: { principal_name: "ana.operadora", customer_id: largo(10), title: "Devolución vencida" } });
+
+const idsH = (cursor) => cursor.toArray().map((x) => x._id);
+comprobarM(
+  "los índices del historial tienen las conversaciones con título",
+  esperarM(() => idsH(busquedaSemanticaDeHistorial(pm, 10, vectorTema("envio", 9), 10)).length === 3 && idsH(busquedaTextoDeHistorial(pm, 11, "chamarra")).length === 1, 120),
+  "no se pusieron al día en 120 s"
+);
+let h = idsH(busquedaTextoDeHistorial(pm, 10, "devoluciones"));
+comprobarM("texto: encuentra el título por sus palabras, en español", JSON.stringify(h) === '["t-dev"]', JSON.stringify(h));
+h = idsH(busquedaTextoDeHistorial(pm, 10, "garantía"));
+comprobarM("texto: sin coincidencias no devuelve nada", h.length === 0, JSON.stringify(h));
+h = idsH(busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 9), 1));
+comprobarM("semántica: encuentra el título con el mismo sentido", JSON.stringify(h) === '["t-dev"]', JSON.stringify(h));
+h = idsH(busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 9), 10));
+comprobarM("semántica: solo conversaciones vigentes del cliente y con título", JSON.stringify(h.slice().sort()) === '["t-dev","t-env","t-pro"]', JSON.stringify(h));
+h = idsH(busquedaHibridaDeHistorial(pm, 10, "devoluciones", vectorTema("envio", 9), 10));
+comprobarM("híbrida: combina las dos y pone primero la que sale en ambas", h.length === 3 && h[0] === "t-dev" && h.includes("t-env") && !h.includes("t-otro") && !h.includes("t-vencida"), JSON.stringify(h));
+comprobarM(
+  "ninguna de las tres devuelve conversaciones de otro cliente, caducadas ni el vector",
+  [busquedaTextoDeHistorial(pm, 10, "devolución"), busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 2), 10), busquedaHibridaDeHistorial(pm, 10, "devolución chamarra", vectorTema("devolucion", 2), 10)].every((c) =>
+    c.toArray().every((x) => Number(x.metadata.customer_id) === 10 && x._id !== "t-vencida" && !("title_embedding" in x) && typeof x.score === "number")
+  ),
+  "devolvió datos de más"
+);
+comprobarM(
+  "rechaza una búsqueda sin cliente válido, sin texto o con más de 100 resultados",
+  codigoDe(() => busquedaTextoDeHistorial(pm, 0, "devolución")) !== 0 &&
+    codigoDe(() => busquedaSemanticaDeHistorial(pm, { $ne: 1 }, vectorTema("envio", 1))) !== 0 &&
+    codigoDe(() => busquedaTextoDeHistorial(pm, 10, "  ")) !== 0 &&
+    codigoDe(() => busquedaHibridaDeHistorial(pm, 10, "devolución", vectorTema("envio", 1), 101)) !== 0,
+  "la aceptó"
+);
+
 print("\nMemoria del cliente (largo plazo)");
 const m1 = guardarMemoria(pm, { id: "m1", clienteId: 7, kind: "fact", key: "return_preference", content: "Prefiere devolver por paquetería.", vector: vectorTema("devolucion", 1), sesionId: "s1", aprobadaPor: "ana.operadora" });
 guardarMemoria(pm, { id: "m2", clienteId: 7, kind: "fact", key: "delivery_preference", content: "Pide que los envíos lleguen a la recepción de su edificio.", vector: vectorTema("envio", 1), sesionId: "s1", aprobadaPor: "ana.operadora" });

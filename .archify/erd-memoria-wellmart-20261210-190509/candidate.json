@@ -59,6 +59,10 @@
         {
           "name": "metadata.title",
           "type": "string?"
+        },
+        {
+          "name": "title_embedding",
+          "type": "double[1024]?"
         }
       ]
     },

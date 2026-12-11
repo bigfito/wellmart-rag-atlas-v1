@@ -18,6 +18,7 @@ La base de conocimiento (`faq` y `policy`) está en
 | Recordar la conversación actual | `session` y `session_event` | RF-03 |
 | Conservar información útil del cliente entre sesiones | `customer_memory` | RF-04 |
 | Recuperar conocimiento por su significado | `faq` y `policy`, con `$vectorSearch` | RF-05 y RF-23 |
+| Buscar las conversaciones anteriores de un cliente | `session`, por su título: texto, semántica o híbrida | RF-30 |
 
 Del conocimiento de productos hoy existen 20 FAQs sobre 4 de los 15 productos del catálogo.
 El catálogo completo vive en PostgreSQL, sin vectores.
@@ -53,7 +54,8 @@ bitácora.
 | `last_seq` | entero largo | sí | Último número de orden entregado a un evento |
 | `metadata.principal_name` | texto | sí | Operador dueño de la conversación: el `username` de `USUARIO` |
 | `metadata.customer_id` | entero largo | no | `cliente_id` de PostgreSQL, mayor que cero. Se omite en una consulta general. En Java es siempre `Long`: el validador rechaza un entero de 32 bits |
-| `metadata.title` | texto | no | |
+| `metadata.title` | texto | no | El inicio de la primera pregunta. Se pone una sola vez, con `ponerTitulo` |
+| `title_embedding` | arreglo de 1024 números | no | Vector del título, calculado como documento (RF-34). Se guarda junto con el título |
 
 La raíz del documento es cerrada: no admite otros campos. `metadata` queda abierto, porque
 Spring AI puede agregar ahí sus propias marcas.
@@ -62,6 +64,24 @@ El historial de conversaciones de un cliente sale de esta colección, con el ín
 `session_cliente`: se ordena por `created_at`, ascendente o descendente, y se pagina de 50,
 75 o 100 en 100 (`sesionesDeCliente`).
 
+El operador también puede buscar en el historial por el título, con el mismo selector que
+las fuentes (RF-23 y RF-30):
+
+| Búsqueda | Función | Cómo |
+|---|---|---|
+| Texto | `busquedaTextoDeHistorial` | `$search` sobre `metadata.title`, en español: «devoluciones» encuentra «Devolución» |
+| Semántica | `busquedaSemanticaDeHistorial` | `$vectorSearch` exacta sobre `title_embedding`. La pregunta se vectoriza como consulta |
+| Híbrida | `busquedaHibridaDeHistorial` | `$rankFusion` de las dos, con el mismo peso, como `busquedaHibrida` de las fuentes |
+
+Las tres filtran dentro de la búsqueda por `customer_id` y `expires_at > ahora`, lo vuelven a
+exigir después con `$match` y no devuelven el vector. Devuelven 50 resultados por omisión y
+100 como máximo, ordenados por `score`. Solo encuentran conversaciones que ya tienen título.
+La semántica siempre devuelve las más cercanas, aunque ninguna se parezca mucho: el puntaje
+mínimo para mostrar un resultado se decide al probar con vectores reales.
+
+La búsqueda usa solo el título, no el texto de todos los mensajes: es lo que el operador ve
+en la lista, y así cada conversación tiene un solo vector.
+
 ```json
 {
   "_id": "9f2c6a1e-5b7d-4c13-8a40-2e6f0d3b7c11",
@@ -69,7 +89,8 @@ El historial de conversaciones de un cliente sale de esta colección, con el ín
   "expires_at": "2027-01-09T23:44:52Z",
   "event_version": 2,
   "last_seq": 4,
-  "metadata": { "principal_name": "ana.operadora", "customer_id": 7 }
+  "title_embedding": [0.0213, -0.0087, "… 1024 números"],
+  "metadata": { "principal_name": "ana.operadora", "customer_id": 7, "title": "¿Dónde está el pedido WM-0016?" }
 }
 ```
 
@@ -315,6 +336,8 @@ Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.
 | `session` | `session_caducidad`, TTL sobre `expires_at` | Borrar la conversación caducada |
 | `session` | `session_cliente`: `customer_id` + `created_at` | Conversaciones de un cliente; solo indexa las que tienen cliente |
 | `session` | `session_operador`: `principal_name` + `created_at` | Conversaciones de un operador |
+| `session` | `session_text_index`: de texto, español, sobre `title`; filtros `customer_id` y `expires_at` | Buscar en el historial por palabras del título |
+| `session` | `session_vector_index`: vectorial, 1024, coseno, filtros `customer_id` y `expires_at` | Buscar en el historial por el sentido del título |
 | `session_event` | `evento_orden`: `session_id` + `seq`, único | Leer la bitácora en orden e impedir dos eventos con el mismo orden |
 | `session_event` | `evento_caducidad`, TTL sobre `expires_at` | Borrar los eventos junto con su conversación |
 | `session_event` | `evento_compactacion`: `session_id` + `seq`, solo eventos `COMPACTION` | Encontrar la compactación más reciente, de donde parte la vista activa |
@@ -348,15 +371,19 @@ mongosh "<uri>" 06-prueba-memoria.js
 
 Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 
-- `04` se ejecuta dos veces sin error, junto con `01`, y deja el índice vectorial consultable.
-- `06` pasa sus 44 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
+- `04` se ejecuta dos veces sin error, junto con `01`, y deja consultables sus tres índices de
+  búsqueda.
+- `06` pasa sus 57 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
   nada; un turno posterior no cambia un evento ya escrito; una conversación o memoria ya
   caducada no puede leerse ni resucitarse aunque siga en disco antes del barrido TTL; la
   búsqueda y la renovación nunca tocan memorias de otro cliente; un dato con la misma clave
   reemplaza al anterior; el rastro de un turno se reúne por su `turn_id`; y MongoDB borra por
   sí solo una conversación caducada con sus eventos.
+- Las 13 comprobaciones del historial (RF-30): el título se pone una sola vez; las tres
+  búsquedas encuentran lo esperado y nunca devuelven conversaciones de otro cliente,
+  caducadas ni sin título; la híbrida pone primero la que sale en las dos búsquedas.
 - `06` pasa también con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
-  desechable.
+  desechable. Las comprobaciones del historial se ejecutaron con el usuario administrador.
 - Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y
   buscar memorias y eliminar los datos de un cliente. No se puede escribir en `faq` ni en
   `policy`, ni borrar colecciones, ni crear índices, ni cambiar validadores.
