@@ -3,12 +3,16 @@ package cloud.bigfito.rag.controller.conversacion;
 import java.time.ZoneId;
 import java.util.List;
 
+import cloud.bigfito.rag.controller.cliente.ClienteController;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.FormularioConsulta;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
+import cloud.bigfito.rag.service.pedido.PresentadorEstados;
+import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
@@ -33,10 +37,19 @@ public class ConversacionController {
     private static final Logger log = LoggerFactory.getLogger(ConversacionController.class);
 
     private final CopilotoService copilotoService;
+    private final ClienteService clienteService;
+    private final PresentadorEstados presentadorEstados;
     private final ZoneId zonaHoraria;
 
-    public ConversacionController(CopilotoService copilotoService, ZoneId zonaHoraria) {
+    public ConversacionController(
+            CopilotoService copilotoService,
+            ClienteService clienteService,
+            PresentadorEstados presentadorEstados,
+            ZoneId zonaHoraria
+    ) {
         this.copilotoService = copilotoService;
+        this.clienteService = clienteService;
+        this.presentadorEstados = presentadorEstados;
         this.zonaHoraria = zonaHoraria;
     }
 
@@ -46,8 +59,9 @@ public class ConversacionController {
     }
 
     @GetMapping("/home")
-    public String mostrarPantallaPrincipal(Model model) {
+    public String mostrarPantallaPrincipal(Model model, HttpSession session) {
         prepararCatalogos(model);
+        prepararCliente(model, session);
         model.addAttribute("formulario", FormularioConsulta.vacio());
         return "home";
     }
@@ -56,9 +70,11 @@ public class ConversacionController {
     public String procesarConsulta(
             @RequestParam(name = "consulta", required = false) String consulta,
             @RequestParam(name = "modo", required = false) String modo,
-            Model model
+            Model model,
+            HttpSession session
     ) {
         prepararCatalogos(model);
+        prepararCliente(model, session);
 
         TipoBusqueda modalidad = resolverModalidadSegura(modo);
         if (consulta == null || consulta.isBlank()) {
@@ -69,7 +85,10 @@ public class ConversacionController {
 
         String consultaLimpia = consulta.trim();
         try {
-            RespuestaCopiloto respuesta = copilotoService.responder(consultaLimpia, modalidad);
+            Long clienteId = session.getAttribute(ClienteController.CLIENTE_SESION) instanceof Long id ? id : null;
+            RespuestaCopiloto respuesta = clienteId == null
+                    ? copilotoService.responder(consultaLimpia, modalidad)
+                    : copilotoService.responder(consultaLimpia, modalidad, clienteId);
             VistaTurno vista = VistaTurno.desde(respuesta, zonaHoraria);
             model.addAttribute("vista", vista);
 
@@ -88,7 +107,23 @@ public class ConversacionController {
         return "home";
     }
 
-    private static void prepararCatalogos(Model model) {
+    private void prepararCliente(Model model, HttpSession session) {
+        Object atributo = session.getAttribute(ClienteController.CLIENTE_SESION);
+        if (!(atributo instanceof Long clienteId)) {
+            model.addAttribute("clienteSeleccionado", null);
+            return;
+        }
+        clienteService.revalidar(clienteId).ifPresentOrElse(
+                cliente -> model.addAttribute("clienteSeleccionado", cliente),
+                () -> {
+                    session.removeAttribute(ClienteController.CLIENTE_SESION);
+                    model.addAttribute("clienteSeleccionado", null);
+                }
+        );
+    }
+
+    private void prepararCatalogos(Model model) {
+        model.addAttribute("presentador", presentadorEstados);
         model.addAttribute("modalidades", List.of(
                 TipoBusqueda.TEXTO,
                 TipoBusqueda.SEMANTICA,

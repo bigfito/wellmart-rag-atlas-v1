@@ -16,7 +16,20 @@ public record FraseRespuesta(String texto, TipoFrase tipo, ResultadoFuente fuent
         return new FraseRespuesta(texto, TipoFrase.ENLACE, null, null);
     }
 
+    /** En DATO, citaTextual contiene la referencia pedido:... o producto:.... */
+    public static FraseRespuesta dato(String texto, String referencia) {
+        return new FraseRespuesta(texto, TipoFrase.DATO, null, referencia);
+    }
+
     public boolean esFuente() {
         return tipo == TipoFrase.FUENTE;
+    }
+
+    public boolean esDato() {
+        return tipo == TipoFrase.DATO;
+    }
+
+    public String referenciaDato() {
+        return esDato() ? citaTextual : null;
     }
 }

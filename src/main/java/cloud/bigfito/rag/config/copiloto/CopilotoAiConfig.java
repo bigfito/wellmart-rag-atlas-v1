@@ -3,10 +3,18 @@ package cloud.bigfito.rag.config.copiloto;
 import java.util.Locale;
 
 import com.anthropic.models.messages.OutputConfig;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
+import org.springframework.ai.chat.client.advisor.observation.DefaultAdvisorObservationConvention;
+import org.springframework.ai.chat.client.observation.DefaultChatClientObservationConvention;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.model.tool.DefaultToolCallingManager;
+import org.springframework.ai.model.tool.ToolCallLimitBehavior;
+import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -22,8 +30,23 @@ import org.springframework.context.annotation.Configuration;
 public class CopilotoAiConfig {
 
     @Bean
-    public ChatClient copilotoChatClient(ChatModel chatModel, CopilotoProperties properties) {
-        ChatClient.Builder builder = ChatClient.builder(chatModel)
+    public ChatClient copilotoChatClient(
+            ChatModel chatModel,
+            CopilotoProperties properties,
+            @Value("${wellmart.copiloto.maximo-herramientas:3}") int maximoHerramientas
+    ) {
+        ToolCallingManager administrador = DefaultToolCallingManager.builder()
+                .maxCallsPerTool(maximoHerramientas)
+                .maxTotalToolCalls(maximoHerramientas)
+                .onLimitExceeded(ToolCallLimitBehavior.THROW)
+                .build();
+        ChatClient.Builder builder = ChatClient.builder(
+                        chatModel,
+                        ObservationRegistry.NOOP,
+                        new DefaultChatClientObservationConvention(),
+                        new DefaultAdvisorObservationConvention(),
+                        ToolCallingAdvisor.builder().toolCallingManager(administrador)
+                )
                 .defaultAdvisors(new SimpleLoggerAdvisor());
 
         if (chatModel.getOptions() instanceof AnthropicChatOptions opcionesAnthropic) {

@@ -60,11 +60,10 @@ public class VerificadorRespuesta {
             String cifraSinRespaldo
     ) {
 
-        /** Hay al menos una frase respaldada por una fuente y la conclusión no quedó vacía. */
+        /** Hay al menos una frase documental o transaccional en la conclusión. */
         public boolean tieneRespaldo() {
             return cifraSinRespaldo == null
-                    && !respuestaDirecta.isEmpty()
-                    && !citas.isEmpty();
+                    && respuestaDirecta.stream().anyMatch(frase -> frase.esFuente() || frase.esDato());
         }
     }
 
@@ -74,6 +73,16 @@ public class VerificadorRespuesta {
             List<ResultadoFuente> fuentesEnviadas,
             Predicate<ResultadoFuente> esVigente
     ) {
+        return verificar(salida, consulta, fuentesEnviadas, Map.of(), esVigente);
+    }
+
+    public Resultado verificar(
+            SalidaModelo salida,
+            String consulta,
+            List<ResultadoFuente> fuentesEnviadas,
+            Map<String, String> resultadosHerramientas,
+            Predicate<ResultadoFuente> esVigente
+    ) {
         Map<String, ResultadoFuente> enviadas = new LinkedHashMap<>();
         for (ResultadoFuente fuente : fuentesEnviadas) {
             enviadas.put(fuente.id(), fuente);
@@ -81,13 +90,19 @@ public class VerificadorRespuesta {
 
         List<String> descartes = new ArrayList<>();
         Map<String, ResultadoFuente> citas = new LinkedHashMap<>();
-        List<FraseRespuesta> directa = revisarSeccion(salida.respuestaDirecta(), "respuesta", enviadas, esVigente, citas, descartes);
-        List<FraseRespuesta> detalles = revisarSeccion(salida.detalles(), "detalles", enviadas, esVigente, citas, descartes);
-        List<FraseRespuesta> condiciones = revisarSeccion(salida.condiciones(), "condiciones", enviadas, esVigente, citas, descartes);
+        Map<String, String> datosCitados = new LinkedHashMap<>();
+        List<FraseRespuesta> directa = revisarSeccion(salida.respuestaDirecta(), "respuesta", enviadas,
+                resultadosHerramientas, esVigente, citas, datosCitados, descartes);
+        List<FraseRespuesta> detalles = revisarSeccion(salida.detalles(), "detalles", enviadas,
+                resultadosHerramientas, esVigente, citas, datosCitados, descartes);
+        List<FraseRespuesta> condiciones = revisarSeccion(salida.condiciones(), "condiciones", enviadas,
+                resultadosHerramientas, esVigente, citas, datosCitados, descartes);
 
-        String cifraSinRespaldo = buscarCifraSinRespaldo(consulta, citas.values(), directa, detalles, condiciones);
+        String cifraSinRespaldo = buscarCifraSinRespaldo(
+                consulta, citas.values(), datosCitados.values(), directa, detalles, condiciones
+        );
         if (cifraSinRespaldo != null) {
-            descartes.add("cifra sin respaldo en la pregunta ni en las fuentes citadas");
+            descartes.add("cifra sin respaldo en la pregunta, las fuentes o las herramientas citadas");
         }
 
         return new Resultado(directa, detalles, condiciones, List.copyOf(citas.values()), List.copyOf(descartes), cifraSinRespaldo);
@@ -97,8 +112,10 @@ public class VerificadorRespuesta {
             List<SalidaModelo.FraseModelo> frases,
             String seccion,
             Map<String, ResultadoFuente> enviadas,
+            Map<String, String> resultadosHerramientas,
             Predicate<ResultadoFuente> esVigente,
             Map<String, ResultadoFuente> citas,
+            Map<String, String> datosCitados,
             List<String> descartes
     ) {
         if (frases == null || frases.isEmpty()) {
@@ -127,6 +144,27 @@ public class VerificadorRespuesta {
             }
 
             String fuenteId = frase.fuenteId() == null ? "" : frase.fuenteId().trim();
+            if (tipo == TipoFrase.DATO) {
+                String resultado = resultadosHerramientas.get(fuenteId);
+                if (resultado == null) {
+                    descartes.add(donde + ": referencia DATO " + (fuenteId.isEmpty() ? "ausente" : fuenteId)
+                            + " no salió de una herramienta en este turno");
+                    continue;
+                }
+                Set<String> cifrasHerramienta = cifras(resultado);
+                if (!cifrasHerramienta.containsAll(cifras(texto))) {
+                    descartes.add(donde + ": cifra ausente en el resultado de " + fuenteId);
+                    continue;
+                }
+                datosCitados.put(fuenteId, resultado);
+                aprobadas.add(FraseRespuesta.dato(texto, fuenteId));
+                continue;
+            }
+
+            if (tipo != TipoFrase.FUENTE) {
+                descartes.add(donde + ": tipo de frase no admitido");
+                continue;
+            }
             ResultadoFuente fuente = enviadas.get(fuenteId);
             if (fuente == null) {
                 descartes.add(donde + ": cita " + (fuenteId.isEmpty() ? "ausente" : fuenteId) + " no se envió en este turno");
@@ -156,11 +194,15 @@ public class VerificadorRespuesta {
     private String buscarCifraSinRespaldo(
             String consulta,
             Iterable<ResultadoFuente> fuentesCitadas,
+            Iterable<String> datosCitados,
             List<FraseRespuesta>... secciones
     ) {
         Set<String> permitidas = new HashSet<>(cifras(consulta));
         for (ResultadoFuente fuente : fuentesCitadas) {
             permitidas.addAll(cifras(textoDeFuente(fuente)));
+        }
+        for (String dato : datosCitados) {
+            permitidas.addAll(cifras(dato));
         }
         for (List<FraseRespuesta> seccion : secciones) {
             for (FraseRespuesta frase : seccion) {

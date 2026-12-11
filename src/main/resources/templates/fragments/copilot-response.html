@@ -53,6 +53,14 @@
       class="cite cite-inline"
       th:href="'#fuente-' + ${fr.claveDom}"
       th:attr="data-cite=${fr.claveDom},data-cita-textual=${fr.citaTextual},aria-label='Ver fuente ' + ${fr.etiquetaCita}"
-      th:text="${fr.etiquetaCita}">POL-DEVO-002, sección 5</a></th:block>
+      th:text="${fr.etiquetaCita}">POL-DEVO-002, sección 5</a><a
+      th:if="${fr.esDato and fr.enlaceDato != null}"
+      class="cite cite-inline"
+      th:href="${fr.enlaceDato}"
+      th:attr="aria-label='Ver ' + ${fr.etiquetaCita}"
+      th:text="${fr.etiquetaCita}">pedido:WM-0010</a><span
+      th:if="${fr.esDato and fr.enlaceDato == null}"
+      class="cite cite-inline"
+      th:text="${fr.etiquetaCita}">producto:SKU-001</span></th:block>
 </body>
 </html>

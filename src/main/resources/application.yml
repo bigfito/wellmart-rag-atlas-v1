@@ -71,6 +71,8 @@ wellmart:
       hibrida: 0.66
     # RF-08: palabras mínimas de la frase que el modelo copia de la fuente.
     palabras-minimas-cita: 3
+    # RF-35: máximo compartido por todas las herramientas transaccionales de un turno.
+    maximo-herramientas: 3
 
 server:
   # 8080 lo ocupa Compass Web en el docker compose.
