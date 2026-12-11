@@ -19,7 +19,10 @@ import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.TipoFrase;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings.Codigo;
+import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
+import cloud.bigfito.rag.service.pedido.PresentadorEstados;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -47,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(ConversacionController.class)
 @WithMockUser(username = "maria.lopez")
+@Import(PresentadorEstados.class)
 class ConversacionControllerTests {
 
     private static final Pattern COLOR_LITERAL_EN_VALOR_CSS =
@@ -57,6 +61,9 @@ class ConversacionControllerTests {
 
     @MockitoBean
     private CopilotoService copilotoService;
+
+    @MockitoBean
+    private ClienteService clienteService;
 
     @TestConfiguration
     static class ZonaTestConfig {

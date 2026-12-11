@@ -560,6 +560,48 @@ Recorrido completo de un turno sobre la base de conocimiento:
   clientes, consulta de pedidos en PostgreSQL, memoria y guardado de conversaciones. Cada
   pregunta se responde de forma independiente.
 
+### 👥 Clientes y pedidos
+
+La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
+
+- **Identificación en `/home`:** nombre o apellido parcial, correo, teléfono con o sin formato,
+  número de cliente o folio. Sin `+`, una sola consulta `= ANY` prueba los prefijos de los siete
+  países; con `+`, conserva el número indicado. Las coincidencias múltiples exigen una selección
+  explícita y cada botón incluye nombre completo y número de cliente. La
+  sesión conserva únicamente `wellmart.clienteId` como `Long`; cada selección y cada lectura se
+  revalidan en PostgreSQL. Cambiar o quitar cliente vuelve a la consulta general. Todos los
+  formularios usan POST y recarga completa, sin `fetch`.
+- **Pedidos en `/pedidos` y `/pedidos/{folio}`:** lista descendente, líneas, totales con
+  impuestos incluidos, pagos, envío, devoluciones y dirección dentro de un `<details>` cerrado.
+  Cada consulta de detalle filtra por folio **y** cliente; un folio ajeno se presenta igual que
+  uno inexistente. Las horas se convierten a `America/Mexico_City` y las fechas sin hora no se
+  convierten. Los importes usan coma de miles, punto decimal y dos decimales, incluido CLP;
+  los descuentos llevan U+2212. `PresentadorEstados` centraliza texto, clase e icono de todos
+  los estados, canales, entregas, pagos y devoluciones. Las fechas usan día sin cero inicial y
+  los botones «Copiar folio» y «Copiar guía» anuncian el resultado con `aria-live`.
+- **Separación de datos:** `PantallaClienteRepository` y `PantallaPedidoRepository` sirven a la
+  interfaz. Las herramientas del modelo usan exclusivamente `CopilotoPedidoRepository` y no
+  reciben nombre, correo, teléfono ni dirección. El `clienteId` se inyecta desde el servidor
+  mediante `ToolContext`, nunca como argumento del modelo.
+- **Herramientas Spring AI:** detalle de pedido, pedidos del cliente, precio por SKU/país y
+  catálogo por país. Pedidos exige cliente; precio y catálogo también funcionan en consulta
+  general. `DefaultToolCallingManager` aplica `maxTotalToolCalls(3)` con `THROW` para detener
+  el ciclo; el contador propio permanece como segunda defensa. El aviso no contiene detalles
+  técnicos y el log INFO resume nombres y cantidad usados sin folios ni parámetros. Un fallo de
+  PostgreSQL deja continuar las respuestas documentales.
+- **Frases `DATO` (RF-08):** solo se aceptan referencias `pedido:WM-número` o `producto:SKU`
+  obtenidas por una herramienta del mismo turno. Cada cifra de la frase debe aparecer en ese
+  resultado concreto. Los pedidos citados enlazan a su detalle; las fuentes documentales y las
+  respuestas exclusivamente transaccionales usan el mismo esquema estructurado. Los resultados
+  entregan las fechas ya formateadas y las pruebas por reflexión y JSON comprueban que no haya
+  componentes personales ni anidados.
+
+Verificación de esta etapa: **132 pruebas unitarias y 18 de integración**, todas aprobadas con
+`.\mvnw.cmd -Pintegracion verify`. El volumen real cargado difiere del guion de ejemplos:
+«Camila» produce 9 coincidencias («Camila Benítez», 2), Bruno tiene 4 pedidos y no hay clientes
+sin pedidos. El estado vacío se comprueba con pruebas unitarias; no se modifican los datos para
+forzar esos escenarios.
+
 ### 🧪 Cómo ejecutar las suites de pruebas
 
 1. **Suite normal (pruebas unitarias y de capa web, sin Docker ni llamadas a Claude):**

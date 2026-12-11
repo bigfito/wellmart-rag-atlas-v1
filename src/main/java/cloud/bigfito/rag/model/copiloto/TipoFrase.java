@@ -6,6 +6,8 @@ package cloud.bigfito.rag.model.copiloto;
 public enum TipoFrase {
     /** Habla de una política o de una FAQ: lleva su cita y la frase copiada de la fuente. */
     FUENTE,
+    /** Dato transaccional obtenido por una herramienta en este turno. */
+    DATO,
     /** Une la respuesta: un saludo, una pregunta al operador o el paso siguiente. Sin datos ni cifras. */
     ENLACE
 }

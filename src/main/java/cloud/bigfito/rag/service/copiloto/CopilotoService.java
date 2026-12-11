@@ -19,6 +19,11 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
+import org.springframework.ai.model.tool.ToolCallLimitExceededException;
+import cloud.bigfito.rag.service.copiloto.herramientas.EjecutorHerramientas;
+import cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas;
+import cloud.bigfito.rag.service.copiloto.herramientas.ProductoHerramientas;
+import cloud.bigfito.rag.service.copiloto.herramientas.RegistroHerramientas;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -54,6 +59,10 @@ public class CopilotoService {
             "No pudimos generar la respuesta del copiloto en este momento. "
             + "Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas o intentarlo de nuevo.";
 
+    static final String MENSAJE_LIMITE_HERRAMIENTAS =
+            "Se alcanzó el límite de consultas transaccionales para este turno. "
+            + "No se generó una respuesta con información incompleta; reformula la consulta en pasos más pequeños.";
+
     private static final Pattern DIGITO = Pattern.compile("\\d");
     private static final Logger log = LoggerFactory.getLogger(CopilotoService.class);
 
@@ -64,6 +73,9 @@ public class CopilotoService {
     private final Supplier<Boolean> proveedorClaveConfigurada;
     private final String instruccionesSistema;
     private final VerificadorRespuesta verificador;
+    private final PedidoHerramientas pedidoHerramientas;
+    private final ProductoHerramientas productoHerramientas;
+    private final EjecutorHerramientas ejecutorHerramientas;
     private final BeanOutputConverter<SalidaModelo> convertidor = new BeanOutputConverter<>(SalidaModelo.class);
 
     @Autowired
@@ -72,7 +84,10 @@ public class CopilotoService {
             ChatClient chatClient,
             CopilotoProperties properties,
             Clock clock,
-            @Value("${spring.ai.anthropic.api-key:}") String anthropicApiKey
+            @Value("${spring.ai.anthropic.api-key:}") String anthropicApiKey,
+            PedidoHerramientas pedidoHerramientas,
+            ProductoHerramientas productoHerramientas,
+            EjecutorHerramientas ejecutorHerramientas
     ) {
         this(
                 busquedaService,
@@ -80,7 +95,10 @@ public class CopilotoService {
                 properties,
                 clock,
                 () -> anthropicApiKey != null && !anthropicApiKey.isBlank(),
-                new ClassPathResource(RUTA_INSTRUCCIONES)
+                new ClassPathResource(RUTA_INSTRUCCIONES),
+                pedidoHerramientas,
+                productoHerramientas,
+                ejecutorHerramientas
         );
     }
 
@@ -92,6 +110,21 @@ public class CopilotoService {
             Supplier<Boolean> proveedorClaveConfigurada,
             Resource recursoInstrucciones
     ) {
+        this(busquedaService, chatClient, properties, clock, proveedorClaveConfigurada,
+                recursoInstrucciones, null, null, null);
+    }
+
+    public CopilotoService(
+            BusquedaConocimientoService busquedaService,
+            ChatClient chatClient,
+            CopilotoProperties properties,
+            Clock clock,
+            Supplier<Boolean> proveedorClaveConfigurada,
+            Resource recursoInstrucciones,
+            PedidoHerramientas pedidoHerramientas,
+            ProductoHerramientas productoHerramientas,
+            EjecutorHerramientas ejecutorHerramientas
+    ) {
         this.busquedaService = busquedaService;
         this.chatClient = chatClient;
         this.properties = properties;
@@ -99,9 +132,16 @@ public class CopilotoService {
         this.proveedorClaveConfigurada = proveedorClaveConfigurada;
         this.instruccionesSistema = leerRecursoUtf8(recursoInstrucciones);
         this.verificador = new VerificadorRespuesta(properties.palabrasMinimasCita());
+        this.pedidoHerramientas = pedidoHerramientas;
+        this.productoHerramientas = productoHerramientas;
+        this.ejecutorHerramientas = ejecutorHerramientas;
     }
 
     public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado) {
+        return responder(consulta, tipoSolicitado, null);
+    }
+
+    public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado, Long clienteId) {
         if (consulta == null || consulta.isBlank()) {
             throw new IllegalArgumentException("La consulta del operador no puede estar vacía.");
         }
@@ -119,7 +159,7 @@ public class CopilotoService {
         fuentesEnviadas.addAll(politicasSeleccionadas);
         fuentesEnviadas.addAll(faqsSeleccionadas);
 
-        if (fuentesEnviadas.isEmpty()) {
+        if (fuentesEnviadas.isEmpty() && !herramientasDisponibles()) {
             log.info("Turno sin fuentes vigentes recuperadas (modalidad={}). Se devuelve aviso de información insuficiente.",
                     modalidad.codigo());
             return sinInformacion(consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
@@ -128,7 +168,7 @@ public class CopilotoService {
         // RF-08: si ningún resultado alcanza el puntaje mínimo, no se llama al modelo.
         double umbral = properties.umbralRelevancia().para(modalidad);
         double mejorPuntaje = mejorPuntaje(modalidad, fuentesEnviadas);
-        if (umbral > 0 && mejorPuntaje < umbral) {
+        if (!fuentesEnviadas.isEmpty() && umbral > 0 && mejorPuntaje < umbral) {
             log.info("Turno sin fuentes relevantes: el mejor puntaje {} no alcanza el umbral {} (modalidad={}). No se llama al modelo.",
                     String.format(Locale.ROOT, "%.4f", mejorPuntaje), umbral, modalidad.codigo());
             return sinInformacion(consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
@@ -141,24 +181,37 @@ public class CopilotoService {
         }
 
         String mensajeUsuario = armarMensajeConFuentes(consulta, politicasSeleccionadas, faqsSeleccionadas)
+                + instruccionesHerramientas(clienteId)
                 + "\n" + convertidor.getFormat();
+        RegistroHerramientas registroHerramientas = new RegistroHerramientas();
         SalidaModelo salida;
         try {
-            ChatResponse chatResponse = chatClient.prompt()
+            ChatClient.ChatClientRequestSpec solicitud = chatClient.prompt()
                     .system(instruccionesSistema)
-                    .user(mensajeUsuario)
-                    .call()
-                    .chatResponse();
+                    .user(mensajeUsuario);
+            if (herramientasDisponibles()) {
+                solicitud.tools(pedidoHerramientas, productoHerramientas)
+                        .toolContext(ejecutorHerramientas.nuevoContexto(clienteId, registroHerramientas).getContext());
+            }
+            ChatResponse chatResponse = solicitud.call().chatResponse();
 
+            if (esTopeHerramientas(chatResponse)) {
+                return sinInformacion(consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados);
+            }
             String motivo = motivoDeFallo(chatResponse);
             if (motivo != null) {
                 log.warn("Respuesta del modelo no utilizable: {}. Se trata como fallo del modelo.", motivo);
                 return falloModelo(consulta, modalidad, fuentesEnviadas, resultados);
             }
             salida = convertidor.convert(chatResponse.getResult().getOutput().getText());
+        } catch (ToolCallLimitExceededException ex) {
+            log.info("Tope del ciclo de herramientas alcanzado; se cierra el turno sin inventar una respuesta.");
+            return sinInformacion(consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados);
         } catch (RuntimeException ex) {
             log.error("Fallo al invocar al modelo de lenguaje o al leer su respuesta: {}", ex.getMessage());
             return falloModelo(consulta, modalidad, fuentesEnviadas, resultados);
+        } finally {
+            registrarUsoHerramientas(registroHerramientas);
         }
 
         if (salida == null || salida.informacionSuficiente() == null) {
@@ -172,7 +225,8 @@ public class CopilotoService {
 
         LocalDate hoyCiudadDeMexico = LocalDate.now(clock);
         VerificadorRespuesta.Resultado verificacion = verificador.verificar(
-                salida, consulta, fuentesEnviadas, fuente -> busquedaService.esFuenteVigente(fuente, hoyCiudadDeMexico)
+                salida, consulta, fuentesEnviadas, registroHerramientas.resultados(),
+                fuente -> busquedaService.esFuenteVigente(fuente, hoyCiudadDeMexico)
         );
         verificacion.descartes().forEach(motivo -> log.warn("Comprobación de la respuesta (RF-08): {}.", motivo));
 
@@ -202,6 +256,32 @@ public class CopilotoService {
                 fuentesEnviadas,
                 resultados
         );
+    }
+
+    private void registrarUsoHerramientas(RegistroHerramientas registro) {
+        int maximo = ejecutorHerramientas != null ? ejecutorHerramientas.maximo() : 0;
+        if (registro.llamadas().isEmpty()) {
+            log.info("Herramientas usadas en el turno: ninguna (0 de {}).", maximo);
+            return;
+        }
+        log.info("Herramientas usadas en el turno: {}: {} de {}.",
+                String.join(", ", registro.llamadas()), registro.llamadas().size(), maximo);
+    }
+
+    private boolean herramientasDisponibles() {
+        return pedidoHerramientas != null && productoHerramientas != null && ejecutorHerramientas != null;
+    }
+
+    private String instruccionesHerramientas(Long clienteId) {
+        if (!herramientasDisponibles()) {
+            return "";
+        }
+        return "\nHERRAMIENTAS TRANSACCIONALES DISPONIBLES\n"
+                + (clienteId == null
+                ? "No hay cliente identificado: no uses herramientas de pedidos.\n"
+                : "Hay un cliente identificado y validado por el servidor; puedes usar herramientas de sus pedidos.\n")
+                + "Para cada dato obtenido con una herramienta usa tipo DATO y en fuenteId la referencia "
+                + "pedido:WM-número o producto:SKU devuelta por ella. No incluyas datos personales.\n";
     }
 
     /**
@@ -325,6 +405,18 @@ public class CopilotoService {
                 fuentesEnviadas,
                 resultados
         );
+    }
+
+    private static boolean esTopeHerramientas(ChatResponse chatResponse) {
+        if (chatResponse == null || chatResponse.getResults() == null) {
+            return false;
+        }
+        return chatResponse.getResults().stream()
+                .map(Generation::getMetadata)
+                .filter(java.util.Objects::nonNull)
+                .map(ChatGenerationMetadata::getFinishReason)
+                .filter(java.util.Objects::nonNull)
+                .anyMatch(ToolCallLimitExceededException.FINISH_REASON::equalsIgnoreCase);
     }
 
     /**

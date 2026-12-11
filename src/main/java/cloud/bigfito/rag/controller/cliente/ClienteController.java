@@ -1,0 +1,81 @@
+package cloud.bigfito.rag.controller.cliente;
+
+import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
+import cloud.bigfito.rag.service.cliente.ClienteService;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/** Acciones POST de identificación y cambio del cliente activo (RF-25). */
+@Controller
+public class ClienteController {
+
+    public static final String CLIENTE_SESION = "wellmart.clienteId";
+    public static final String ERROR_SELECCION =
+            "No pudimos confirmar ese cliente. Vuelve a identificarlo.";
+
+    private final ClienteService clienteService;
+
+    public ClienteController(ClienteService clienteService) {
+        this.clienteService = clienteService;
+    }
+
+    @PostMapping("/clientes/identificar")
+    public String identificar(
+            @RequestParam(name = "criterio", required = false) String criterio,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        session.removeAttribute(CLIENTE_SESION);
+        ResultadoIdentificacionCliente resultado = clienteService.identificar(criterio);
+        if (resultado.esUnico()) {
+            session.setAttribute(CLIENTE_SESION, resultado.unico().clienteId());
+        } else {
+            redirectAttributes.addFlashAttribute("resultadoIdentificacion", resultado);
+            redirectAttributes.addFlashAttribute("criterioCliente", criterio == null ? "" : criterio.trim());
+        }
+        return "redirect:/home";
+    }
+
+    @PostMapping("/clientes/seleccionar")
+    public String seleccionar(
+            @RequestParam(name = "clienteId", required = false) String clienteId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        session.removeAttribute(CLIENTE_SESION);
+        Long numero = numeroValido(clienteId);
+        if (numero != null) {
+            clienteService.revalidar(numero).ifPresentOrElse(
+                    cliente -> session.setAttribute(CLIENTE_SESION, cliente.clienteId()),
+                    () -> redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION)
+            );
+        } else {
+            redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION);
+        }
+        return "redirect:/home";
+    }
+
+    @PostMapping("/clientes/cambiar")
+    public String cambiar(HttpSession session) {
+        session.removeAttribute(CLIENTE_SESION);
+        return "redirect:/home";
+    }
+
+    @PostMapping("/clientes/quitar")
+    public String quitar(HttpSession session) {
+        session.removeAttribute(CLIENTE_SESION);
+        return "redirect:/home";
+    }
+
+    private static Long numeroValido(String valor) {
+        try {
+            long numero = Long.parseLong(valor == null ? "" : valor);
+            return numero > 0 ? numero : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+}

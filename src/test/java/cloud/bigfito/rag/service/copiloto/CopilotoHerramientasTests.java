@@ -1,0 +1,204 @@
+package cloud.bigfito.rag.service.copiloto;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+
+import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
+import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
+import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
+import cloud.bigfito.rag.model.conversacion.VistaFrase;
+import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.pedido.PedidoDetalle;
+import cloud.bigfito.rag.model.pedido.ProductoPrecio;
+import cloud.bigfito.rag.repository.copiloto.herramientas.CopilotoPedidoRepository;
+import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
+import cloud.bigfito.rag.service.copiloto.herramientas.EjecutorHerramientas;
+import cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas;
+import cloud.bigfito.rag.service.copiloto.herramientas.ProductoHerramientas;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.metadata.FinishReasonCategory;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.core.io.ClassPathResource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CopilotoHerramientasTests {
+
+    private static final Clock RELOJ = Clock.fixed(
+            Instant.parse("2026-12-11T18:00:00Z"), ZoneId.of("America/Mexico_City")
+    );
+
+    @Mock
+    private BusquedaConocimientoService busquedaService;
+
+    @Mock
+    private CopilotoPedidoRepository repository;
+
+    private EjecutorHerramientas ejecutor;
+    private PedidoHerramientas pedidoHerramientas;
+    private ProductoHerramientas productoHerramientas;
+
+    @BeforeEach
+    void preparar() {
+        ejecutor = new EjecutorHerramientas(3);
+        pedidoHerramientas = new PedidoHerramientas(repository, ejecutor);
+        productoHerramientas = new ProductoHerramientas(repository, ejecutor);
+        when(busquedaService.buscar(any(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of()));
+    }
+
+    @Test
+    void pedidoPropioGeneraDatoConCitaYEnlaceSinFuentesDocumentales() {
+        when(repository.pedidoPorFolio("WM-0010", 1)).thenReturn(Optional.of(pedido()));
+        CopilotoService servicio = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return jsonDato("El pedido WM-0010 está enviado y totaliza 1,250.00 MXN.", "pedido:WM-0010");
+        });
+
+        RespuestaCopiloto respuesta = servicio.responder("¿Cómo va WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.esDato()).isTrue();
+            assertThat(VistaFrase.desde(frase).enlaceDato()).isEqualTo("/pedidos/WM-0010");
+        });
+        verify(repository).pedidoPorFolio("WM-0010", 1);
+    }
+
+    @Test
+    void pedidoAjenoNoPuedeConvertirseEnDatoCitado() {
+        when(repository.pedidoPorFolio("WM-0004", 1)).thenReturn(Optional.empty());
+        CopilotoService servicio = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-0004", contexto);
+            return jsonDato("El pedido WM-0004 está entregado.", "pedido:WM-0004");
+        });
+
+        RespuestaCopiloto respuesta = servicio.responder("¿Cómo va WM-0004?", TipoBusqueda.HIBRIDA, 1L);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void cifraInventadaDescartaLaFraseTransaccional() {
+        when(repository.pedidoPorFolio("WM-0010", 1)).thenReturn(Optional.of(pedido()));
+        CopilotoService servicio = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return jsonDato("El pedido WM-0010 totaliza 9,999.00 MXN.", "pedido:WM-0010");
+        });
+
+        RespuestaCopiloto respuesta = servicio.responder("¿Cómo va WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.textoParaCopiar()).doesNotContain("9,999");
+    }
+
+    @Test
+    void limiteDeTresSeAplicaDentroDelTurnoRealDelServicio() {
+        when(repository.precioPorSkuYPais("SKU-001", "MX")).thenReturn(Optional.of(producto()));
+        CopilotoService servicio = servicio(contexto -> {
+            for (int i = 0; i < 4; i++) {
+                productoHerramientas.precioProducto("SKU-001", "MX", contexto);
+            }
+            return jsonDato("El producto SKU-001 cuesta 1,250.00 MXN.", "producto:SKU-001");
+        });
+
+        RespuestaCopiloto respuesta = servicio.responder("precio", TipoBusqueda.HIBRIDA, null);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        verify(repository, times(3)).precioPorSkuYPais("SKU-001", "MX");
+    }
+
+    @Test
+    void consultaGeneralDePedidoPideIdentificacionSinConsultarPostgresql() {
+        CopilotoService servicio = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return """
+                    {"informacionSuficiente":false,"respuestaDirecta":[],"detalles":[],"condiciones":[],
+                     "explicacion":"Primero identifica al cliente para consultar sus pedidos."}
+                    """;
+        });
+
+        RespuestaCopiloto respuesta = servicio.responder("¿Dónde está WM-0010?", TipoBusqueda.HIBRIDA, null);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.mensaje()).contains("identifica al cliente");
+        verifyNoInteractions(repository);
+    }
+
+    private CopilotoService servicio(Function<ToolContext, String> respuestaModelo) {
+        ChatModel modelo = new ChatModel() {
+            @Override
+            public ChatResponse call(org.springframework.ai.chat.prompt.Prompt prompt) {
+                ToolCallingChatOptions opciones = (ToolCallingChatOptions) prompt.getOptions();
+                ToolContext contexto = new ToolContext(opciones.getToolContext());
+                String json = respuestaModelo.apply(contexto);
+                ChatGenerationMetadata metadata = ChatGenerationMetadata.builder()
+                        .finishReason("end_turn").finishReasonCategory(FinishReasonCategory.COMPLETED).build();
+                return new ChatResponse(List.of(new Generation(new AssistantMessage(json), metadata)));
+            }
+
+            @Override
+            public org.springframework.ai.chat.prompt.ChatOptions getOptions() {
+                return ToolCallingChatOptions.builder().build();
+            }
+        };
+        return new CopilotoService(
+                busquedaService,
+                ChatClient.builder(modelo).defaultOptions(ToolCallingChatOptions.builder()).build(),
+                CopilotoProperties.basicas(5, Duration.ofSeconds(30)), RELOJ, () -> true,
+                new ClassPathResource(CopilotoService.RUTA_INSTRUCCIONES),
+                pedidoHerramientas, productoHerramientas, ejecutor
+        );
+    }
+
+    private static String jsonDato(String texto, String referencia) {
+        return """
+                {"informacionSuficiente":true,"respuestaDirecta":[
+                  {"texto":"%s","tipo":"DATO","fuenteId":"%s","citaTextual":""}
+                ],"detalles":[],"condiciones":[],"explicacion":""}
+                """.formatted(texto, referencia);
+    }
+
+    private static PedidoDetalle pedido() {
+        return new PedidoDetalle(
+                "WM-0010", 1L, "enviado", "web", "MX", "MXN", "domicilio",
+                OffsetDateTime.parse("2026-12-10T18:00:00Z"), "STORE-1", "Wellmart Centro", "CDMX",
+                new BigDecimal("1200.00"), new BigDecimal("0.00"), new BigDecimal("50.00"),
+                new BigDecimal("1250.00"), null, "pagado", "Paquetería Demo", "CE-00042",
+                null, null, null, 0L, 0L, new BigDecimal("0.00")
+        );
+    }
+
+    private static ProductoPrecio producto() {
+        return new ProductoPrecio(
+                "SKU-001", "Producto Demo", "Cuidado", "100 ml", 100, "demo", "MX", "MXN", new BigDecimal("1250.00")
+        );
+    }
+}

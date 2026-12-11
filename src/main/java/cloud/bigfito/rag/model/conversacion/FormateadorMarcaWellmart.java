@@ -2,6 +2,7 @@ package cloud.bigfito.rag.model.conversacion;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
@@ -36,6 +37,19 @@ public final class FormateadorMarcaWellmart {
                 zdt.getMinute(),
                 zdt.getSecond()
         );
+    }
+
+    /** Sobrecarga para los instantes transaccionales de PostgreSQL. */
+    public static String formatearInstante(OffsetDateTime instante, ZoneId zonaHoraria) {
+        return instante == null ? "No registrado" : formatearInstante(instante.toInstant(), zonaHoraria);
+    }
+
+    /** Fecha de negocio sin conversión de zona y con día sin cero inicial. */
+    public static String formatearFecha(LocalDate fecha) {
+        if (fecha == null) {
+            return "No registrado";
+        }
+        return fecha.getDayOfMonth() + " " + MESES[fecha.getMonthValue() - 1] + " " + fecha.getYear();
     }
 
     /**

@@ -29,9 +29,9 @@ public record SalidaModelo(
      * Una frase tal como la escribe el modelo, antes de comprobarla.
      *
      * @param texto       la frase para el operador
-     * @param tipo        {@code FUENTE} o {@code ENLACE}
-     * @param fuenteId    identificador exacto de la fuente, solo en una frase {@code FUENTE}
-     * @param citaTextual frase copiada tal cual de esa fuente, solo en una frase {@code FUENTE}
+     * @param tipo        {@code FUENTE}, {@code DATO} o {@code ENLACE}
+     * @param fuenteId    ID documental o referencia {@code pedido:...}/{@code producto:...}
+     * @param citaTextual frase copiada de una fuente; vacía en {@code DATO} y {@code ENLACE}
      */
     public record FraseModelo(String texto, TipoFrase tipo, String fuenteId, String citaTextual) {
     }

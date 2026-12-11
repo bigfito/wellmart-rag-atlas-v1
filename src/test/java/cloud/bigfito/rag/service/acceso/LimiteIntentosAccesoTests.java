@@ -1,5 +1,7 @@
 package cloud.bigfito.rag.service.acceso;
 
+import cloud.bigfito.rag.service.pedido.PresentadorEstados;
+import cloud.bigfito.rag.service.cliente.ClienteService;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -56,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * </ul>
  */
 @WebMvcTest({LoginController.class, ConversacionController.class, OperadorVistaAdvice.class})
-@Import({
+@Import({PresentadorEstados.class, 
         SeguridadConfig.class,
         OperadorUserDetailsService.class,
         OperadorAutenticadoService.class,
@@ -82,6 +84,9 @@ class LimiteIntentosAccesoTests {
 
     @MockitoBean
     private CopilotoService copilotoService;
+
+    @MockitoBean
+    private ClienteService clienteService;
 
     @TestConfiguration
     static class RelojYZonaTestConfig {

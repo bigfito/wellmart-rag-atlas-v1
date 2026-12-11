@@ -1,5 +1,7 @@
 package cloud.bigfito.rag.controller.acceso;
 
+import cloud.bigfito.rag.service.pedido.PresentadorEstados;
+import cloud.bigfito.rag.service.cliente.ClienteService;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * barra superior con {@code displayName} y navegación de las cuatro áreas (T4: RF-29, RF-37 y RF-24).
  */
 @WebMvcTest({LoginController.class, ConversacionController.class, OperadorVistaAdvice.class})
-@Import({SeguridadConfig.class, OperadorUserDetailsService.class, OperadorAutenticadoService.class})
+@Import({PresentadorEstados.class, SeguridadConfig.class, OperadorUserDetailsService.class, OperadorAutenticadoService.class})
 class AccesoPantallaYNavegacionTests {
 
     private static final Pattern COLOR_LITERAL_EN_VALOR_CSS =
@@ -69,6 +71,9 @@ class AccesoPantallaYNavegacionTests {
 
     @MockitoBean
     private CopilotoService copilotoService;
+
+    @MockitoBean
+    private ClienteService clienteService;
 
     @TestConfiguration
     static class ZonaTestConfig {
