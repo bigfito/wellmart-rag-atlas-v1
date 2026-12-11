@@ -155,7 +155,7 @@ Producto:
 Pregunta: ¿Cuánto cuesta el envío estándar a domicilio en cada país donde opera Wellmart?
 Preguntas alternativas: ¿Cuáles son las tarifas de envío estándar a domicilio por país? | ¿Cuál es el precio del envío a domicilio según el país de compra en Wellmart?
 Respuesta: Cuando tu pedido no alcanza el umbral de envío gratuito, la tarifa de envío estándar con impuestos incluidos es de 99.00 MXN en México, 12000.00 COP en Colombia, 15.00 PEN en Perú, 3990.00 CLP en Chile y 4500.00 ARS en Argentina; en España y Portugal es de 3.95 EUR para envíos ligeros de hasta 300 g sin velas ni difusores y de 4.50 EUR para pedidos mayores a 300 g o que incluyan velas de hogar o difusores de ambiente.
-Condiciones: Solo se realizan envíos nacionales dentro del mismo país de compra, tanto en pedidos de tienda.wellmart.example como en envíos contratados desde una tienda física.
+Condiciones: Solo se realizan envíos nacionales dentro del mismo país de compra, tanto en pedidos de tienda.wellmart.example como en envíos contratados desde una tienda física. En España y Portugal el peso del pedido suma el peso neto de sus productos: 1 g por cada mililitro y 90 g el juego de 3 sachets de cajón.
 Palabras clave: costo de envío, tarifas por país, España, Portugal, tramo ligero, envío estándar
 Fuente: POL-ENVI-001, sección 1; POL-ENVI-001, sección 3
 Sensible al tiempo: sí

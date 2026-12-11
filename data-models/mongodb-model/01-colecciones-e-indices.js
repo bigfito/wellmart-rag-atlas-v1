@@ -9,10 +9,25 @@
 const NOMBRE_BASE = process.env.WELLMART_DB || "wellmart";
 const base = db.getSiblingDB(NOMBRE_BASE);
 
-// voyage-4-large con su dimensión por omisión. Si cambia, hay que volver a
-// calcular todos los vectores y recrear los dos índices vectoriales.
+// Familia voyage-4 a 1024 dimensiones: voyage-4-large por API y voyage-4-nano en
+// local. Si cambia, hay que volver a calcular todos los vectores y recrear los dos
+// índices vectoriales.
 const DIMENSIONES = 1024;
 const FECHA = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
+
+// Los validadores son cerrados: "additionalProperties: false" rechaza un campo que
+// no esté en la lista, por ejemplo una clave de metadatos mal escrita o el campo
+// "_class" que agrega MongoTemplate. Un campo opcional sin valor no se escribe:
+// por eso un texto opcional no puede ir vacío ni un arreglo opcional sin elementos.
+const texto = { bsonType: "string", minLength: 1 };
+const listaDeTextos = { bsonType: "array", minItems: 1, items: texto };
+
+// Las 15 categorías del catálogo de políticas (docs/reglas-politicas.md, sección 30).
+const CATEGORIAS_DE_POLITICA = [
+  "returns", "shipping", "orders", "payments", "gift_cards", "discounts", "loyalty",
+  "product_ingredients", "product_safety", "product_availability", "customer_care",
+  "privacy", "security", "terms", "accessibility",
+];
 
 const vector = {
   bsonType: "array",
@@ -28,6 +43,7 @@ const validadorFaq = {
   $jsonSchema: {
     bsonType: "object",
     required: ["_id", "content", "metadata", "faq_embedding"],
+    additionalProperties: false,
     properties: {
       _id: { bsonType: "string", pattern: "^FAQ-(PROD|COMP|DEVO|DESC|FIDE)-[0-9]{3}$" },
       content: { bsonType: "string", minLength: 1 },
@@ -38,25 +54,31 @@ const validadorFaq = {
           "faq_id", "category", "subcategory", "intent", "scope", "question", "answer",
           "keywords", "source", "locale", "is_time_sensitive", "last_verified", "status",
         ],
+        additionalProperties: false,
         properties: {
-          faq_id: { bsonType: "string" },
+          faq_id: { bsonType: "string", pattern: "^FAQ-(PROD|COMP|DEVO|DESC|FIDE)-[0-9]{3}$" },
           category: { enum: ["product", "purchase", "returns", "discounts", "loyalty"] },
-          subcategory: { bsonType: "string" },
+          subcategory: texto,
           intent: { bsonType: "string", pattern: "^[a-z0-9_]+$" },
           scope: { enum: ["general", "categoría", "producto"] },
-          product_name: { bsonType: "string" },
-          question: { bsonType: "string", minLength: 1 },
-          alt_questions: { bsonType: "array", items: { bsonType: "string" } },
-          answer: { bsonType: "string", minLength: 1 },
-          conditions: { bsonType: "string" },
-          keywords: { bsonType: "array", minItems: 1, items: { bsonType: "string" } },
-          source: { bsonType: "string", minLength: 1 },
-          source_refs: { bsonType: "array", items: { bsonType: "string" } },
+          product_name: texto,
+          question: texto,
+          alt_questions: listaDeTextos,
+          answer: texto,
+          conditions: texto,
+          keywords: listaDeTextos,
+          source: texto,
+          source_refs: listaDeTextos,
           locale: { enum: ["es"] },
           is_time_sensitive: { bsonType: "bool" },
           last_verified: { bsonType: "string", pattern: FECHA },
           status: { enum: ["activo", "revisión", "obsoleto"] },
         },
+        // El producto se indica solo cuando el ámbito es "producto", y entonces es obligatorio.
+        oneOf: [
+          { properties: { scope: { enum: ["producto"] } }, required: ["product_name"] },
+          { properties: { scope: { enum: ["general", "categoría"] } }, not: { required: ["product_name"] } },
+        ],
       },
     },
   },
@@ -68,6 +90,7 @@ const validadorPolicy = {
   $jsonSchema: {
     bsonType: "object",
     required: ["_id", "content", "metadata", "policy_embedding"],
+    additionalProperties: false,
     properties: {
       _id: { bsonType: "string", pattern: "^POL-[A-Z]{3,4}-[0-9]{3}#[0-9]+$" },
       content: { bsonType: "string", minLength: 1 },
@@ -80,33 +103,34 @@ const validadorPolicy = {
           "is_time_sensitive", "requires_human_escalation", "status",
           "section_number", "section_title",
         ],
+        additionalProperties: false,
         properties: {
           policy_id: { bsonType: "string", pattern: "^POL-[A-Z]{3,4}-[0-9]{3}$" },
-          policy_name: { bsonType: "string", minLength: 1 },
+          policy_name: texto,
           policy_type: { enum: ["policy", "terms", "promotion", "operational"] },
-          category: { bsonType: "string" },
-          subcategory: { bsonType: "string" },
+          category: { enum: CATEGORIAS_DE_POLITICA },
+          subcategory: texto,
           market: { enum: ["global"] },
           locale: { enum: ["es"] },
           channel: { enum: ["online", "store", "all"] },
-          customer_type: { bsonType: "string" },
+          customer_type: texto,
           purchase_origin: { enum: ["online", "store", "authorized_seller"] },
-          product_category: { bsonType: "string" },
+          product_category: texto,
           effective_date: { bsonType: "string", pattern: FECHA },
           expiration_date: { bsonType: "string", pattern: FECHA },
           last_verified: { bsonType: "string", pattern: FECHA },
           version: { bsonType: "int", minimum: 1 },
-          supersedes: { bsonType: "string" },
-          source: { bsonType: "string", minLength: 1 },
+          supersedes: { bsonType: "string", pattern: "^POL-[A-Z]{3,4}-[0-9]{3}$" },
+          source: texto,
           source_type: { enum: ["official_policy"] },
           authority_level: { bsonType: "int", minimum: 1, maximum: 4 },
           is_time_sensitive: { bsonType: "bool" },
           requires_human_escalation: { bsonType: "bool" },
-          related_policy_ids: { bsonType: "array", items: { bsonType: "string" } },
-          related_faq_ids: { bsonType: "array", items: { bsonType: "string" } },
+          related_policy_ids: listaDeTextos,
+          related_faq_ids: listaDeTextos,
           status: { enum: ["active", "under_review", "expired", "superseded", "archived"] },
           section_number: { bsonType: "int", minimum: 1 },
-          section_title: { bsonType: "string", minLength: 1 },
+          section_title: texto,
         },
       },
     },
@@ -161,6 +185,7 @@ const vectorPolicy = {
 
 // Texto en español: "devoluciones" encuentra "devolución". Los campos "token"
 // son valores exactos, para filtrar y para buscar un identificador completo.
+// En policy, section_number permite encontrar una sección exacta: "POL-DEVO-002#5".
 const textoFaq = {
   analyzer: "lucene.spanish",
   searchAnalyzer: "lucene.spanish",
@@ -194,6 +219,7 @@ const textoPolicy = {
         type: "document",
         fields: {
           policy_id: { type: "token" },
+          section_number: { type: "number" },
           status: { type: "token" },
           category: { type: "token" },
           product_category: { type: "token" },

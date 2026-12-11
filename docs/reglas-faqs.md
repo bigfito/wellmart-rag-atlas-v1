@@ -18,7 +18,8 @@ Las reglas originales se ajustaron en cinco puntos, acordados para la demo:
 - **Metadatos dentro del PDF.** Cada FAQ lleva sus campos etiquetados en el texto del PDF,
   según la plantilla maestra (sección 19). El formato exacto está en la sección 20.
 - **Español general.** Las FAQs se escriben en español neutro, válido para todos los países
-  hispanohablantes (`locale` = `es`). No cubren diferencias por país ni el portugués.
+  hispanohablantes (`locale` = `es`). No hay FAQs por país: una misma FAQ da, cuando hace
+  falta, el valor de cada país (tarifas, umbrales, monedas). No cubren el portugués.
 
 Los nombres de producto de los ejemplos son ilustrativos. Los productos que citen las FAQs
 reales deben existir en el catálogo de PostgreSQL.
@@ -93,7 +94,6 @@ Cada FAQ contiene metadatos independientes del texto de la respuesta.
 | `question` | Pregunta principal. |
 | `keywords` | Términos importantes para la búsqueda. |
 | `product_name` | Cuando la FAQ corresponde a un producto específico. |
-| `product_category` | Cuando proceda. |
 | `source` | Referencia interna usada como fuente. |
 | `scope` | Producto, categoría o política general. |
 | `locale` | Mercado e idioma del contenido. En la demo, `es`. |

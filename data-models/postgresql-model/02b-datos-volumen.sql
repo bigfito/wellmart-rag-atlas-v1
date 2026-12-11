@@ -1,10 +1,13 @@
 -- Volumen sintético de Wellmart. Se ejecuta después de 02-datos-sinteticos.sql.
 -- Determinista: no usa random(). Dos ejecuciones el mismo día dejan los mismos datos.
+-- "Hoy" y las horas son de la Ciudad de México (RF-22), sin importar la zona del servidor.
 -- Hoja de hechos: knowledge-base/hechos-wellmart.md
 -- Los parámetros de abajo son el único lugar de este script donde viven tarifas,
 -- umbrales, porcentajes y vigencias. Cada uno cita su hecho.
 
 BEGIN;
+
+SET LOCAL TIME ZONE 'America/Mexico_City';
 
 DELETE FROM retail.devolucion dv
  USING retail.detalle_orden d, retail.orden o
@@ -64,8 +67,8 @@ INSERT INTO param_negocio (hecho, clave, pais, valor, nota) VALUES
     ('H-008', 'max_unidades_pedido', NULL, 30, 'el generador no pasa de 15'),
     ('H-026', 'plazo_devolucion_dias', NULL, 30, NULL);
 
--- Supuesto de peso: el catálogo no trae gramos para mililitros ni para el sachet.
--- 1 ml se cuenta como 1 g. El sachet de 3 piezas se cuenta como 90 g.
+-- El peso sale de producto.peso_gramos (H-015): 1 ml cuenta como 1 g y el sachet
+-- de 3 piezas cuenta 90 g.
 -- Vela de Hogar y Difusor de Ambiente fuerzan el tramo regular de H-015.
 
 INSERT INTO retail.cliente (nombre, apellido, correo, telefono, creado_en)
@@ -208,15 +211,19 @@ DECLARE
     tiene_bruma boolean;
     tiene_sol boolean;
     dia date;
+    es_trio boolean;
+    bonificada bigint;
+    precio_bonificado numeric(12, 2);
+    dev_linea bigint;
+    dev_cantidad integer;
+    dev_precio numeric(12, 2);
+    dev_descuento numeric(12, 2);
+    dev_elegible boolean;
 BEGIN
     abiertas_tarde := 0;
     CREATE TEMP TABLE vol_prod ON COMMIT DROP AS
     SELECT p.producto_id, p.sku, p.linea, c.nombre AS categoria,
-           CASE
-               WHEN p.tamano LIKE '% g' THEN split_part(p.tamano, ' ', 1)::numeric
-               WHEN p.tamano LIKE '% ml' THEN split_part(p.tamano, ' ', 1)::numeric
-               WHEN p.tamano = '3 piezas' THEN 90
-           END AS gramos,
+           p.peso_gramos AS gramos,
            p.linea IN ('Vela de Hogar', 'Difusor de Ambiente') AS fragil,
            row_number() OVER (ORDER BY p.sku) AS rn
       FROM retail.producto p
@@ -290,6 +297,10 @@ BEGIN
         IF tipo = 'recogida' AND abs(hashtext(n::text || ':recoge')) % 20 = 0 THEN
             estado := 'lista_para_recoger';
         END IF;
+        -- En tienda se cobra en caja: un pedido de POS nunca queda con el pago pendiente.
+        IF canal = 'pos' AND estado = 'recibida' THEN
+            estado := 'pagada';
+        END IF;
         IF tipo = 'mostrador' AND estado IN ('recibida', 'preparando', 'enviada', 'lista_para_recoger') THEN
             IF abs(hashtext(n::text || ':most')) % 8 = 0 THEN
                 estado := 'pagada';
@@ -313,13 +324,29 @@ BEGIN
         ELSIF estado IN ('recibida', 'pagada', 'preparando', 'lista_para_recoger') AND edad > 3 THEN
             edad := abs(hashtext(n::text || ':reciente')) % 3;
         END IF;
+        -- El volumen no tiene pedidos de hoy: su hora podría quedar en el futuro.
+        IF edad < 1 THEN
+            edad := 1;
+        END IF;
 
         base := current_date - edad;
-        pedido_ts := (base + make_time(8 + abs(hashtext(n::text || ':hora')) % 14,
-                                       abs(hashtext(n::text || ':min')) % 60, 0)) AT TIME ZONE 'UTC';
+        -- Hora de la Ciudad de México. En tienda, dentro del horario de 11:00 a 20:00 (H-056).
+        IF canal = 'pos' THEN
+            pedido_ts := (base + make_time(11 + abs(hashtext(n::text || ':hora')) % 9,
+                                           abs(hashtext(n::text || ':min')) % 60, 0)) AT TIME ZONE 'America/Mexico_City';
+        ELSE
+            pedido_ts := (base + make_time(7 + abs(hashtext(n::text || ':hora')) % 16,
+                                           abs(hashtext(n::text || ':min')) % 60, 0)) AT TIME ZONE 'America/Mexico_City';
+        END IF;
         fecha_envio := NULL;
         fecha_entrega := NULL;
-        fecha_eta := base + 6;
+        -- Entrega estimada: envío de 2 a 8 días (H-018), recogida de 0 a 2 días (H-020)
+        -- y mostrador el mismo día.
+        fecha_eta := CASE tipo
+            WHEN 'envio' THEN base + 2 + abs(hashtext(n::text || ':eta')) % 7
+            WHEN 'recogida' THEN base + abs(hashtext(n::text || ':eta')) % 3
+            ELSE base
+        END;
         paqueteria := NULL;
         guia := NULL;
 
@@ -358,9 +385,8 @@ BEGIN
                 fecha_eta := current_date;
             END IF;
         ELSIF estado = 'lista_para_recoger' THEN
-            fecha_eta := current_date + 1;
-        ELSIF estado = 'cancelada' THEN
-            fecha_eta := base + 4;
+            -- Ya está lista: la fecha estimada no puede ser posterior a hoy.
+            fecha_eta := base + abs(hashtext(n::text || ':eta')) % (LEAST(edad, 2) + 1);
         END IF;
 
         INSERT INTO retail.orden (
@@ -385,6 +411,9 @@ BEGIN
 
         nlineas := 1 + abs(hashtext(n::text || ':nlineas')) % 5;
         codigo := NULL;
+        es_trio := false;
+        bonificada := NULL;
+        precio_bonificado := 0;
         tiene_cuidado := false;
         tiene_bruma := false;
         tiene_sol := false;
@@ -494,19 +523,20 @@ BEGIN
              WHERE d.orden_id = orden
                AND c.nombre IN ('Cuidado corporal', 'Fragancia');
             IF elegibles >= 3 THEN
+                SELECT d2.detalle_orden_id, d2.precio_unitario
+                  INTO bonificada, precio_bonificado
+                  FROM retail.detalle_orden d2
+                  JOIN retail.producto p2 ON p2.producto_id = d2.producto_id
+                  JOIN retail.categoria c2 ON c2.categoria_id = p2.categoria_id
+                 WHERE d2.orden_id = orden
+                   AND c2.nombre IN ('Cuidado corporal', 'Fragancia')
+                 ORDER BY d2.precio_unitario, d2.detalle_orden_id
+                 LIMIT 1;
                 UPDATE retail.detalle_orden d
                    SET descuento = d.precio_unitario
-                 WHERE d.detalle_orden_id = (
-                     SELECT d2.detalle_orden_id
-                       FROM retail.detalle_orden d2
-                       JOIN retail.producto p2 ON p2.producto_id = d2.producto_id
-                       JOIN retail.categoria c2 ON c2.categoria_id = p2.categoria_id
-                      WHERE d2.orden_id = orden
-                        AND c2.nombre IN ('Cuidado corporal', 'Fragancia')
-                      ORDER BY d2.precio_unitario, d2.detalle_orden_id
-                      LIMIT 1
-                 );
+                 WHERE d.detalle_orden_id = bonificada;
                 UPDATE retail.orden SET codigo_promocion = 'TRIO3X2' WHERE orden_id = orden;
+                es_trio := true;
             END IF;
         END IF;
 
@@ -546,37 +576,40 @@ BEGIN
 
         total := neto + costo;
 
-        IF estado = 'cancelada' THEN
+        -- La referencia definitiva se escribe al final, con el folio ya renumerado.
+        IF estado = 'cancelada' AND canal = 'pos' THEN
+            -- En tienda el cobro ya se hizo en caja: cancelar es reembolsar (como WM-0020).
+            INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
+            VALUES (orden, CASE WHEN n % 3 = 0 THEN 'efectivo_tienda' ELSE 'tarjeta' END,
+                    'reembolsado', total, 'x', pedido_ts);
+        ELSIF estado = 'cancelada' THEN
             IF abs(hashtext(n::text || ':cancelpago')) % 3 = 0 THEN
                 INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
-                VALUES (orden, CASE WHEN canal = 'pos' THEN 'efectivo_tienda' ELSE 'tarjeta' END,
-                        'pendiente', total, NULL, NULL);
-            ELSIF abs(hashtext(n::text || ':cancelpago')) % 3 = 1 AND canal = 'ecommerce' THEN
+                VALUES (orden, 'tarjeta', 'pendiente', total, NULL, NULL);
+            ELSIF abs(hashtext(n::text || ':cancelpago')) % 3 = 1 THEN
                 INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
-                VALUES (orden, 'tarjeta', 'autorizado', total, 'AUT-' || folio, NULL);
+                VALUES (orden, 'tarjeta', 'autorizado', total, 'x', NULL);
             ELSE
                 INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
-                VALUES (orden, CASE WHEN canal = 'pos' THEN 'efectivo_tienda' ELSE 'tarjeta' END,
-                        'reembolsado', total, 'AUT-' || folio, pedido_ts);
+                VALUES (orden, 'tarjeta', 'reembolsado', total, 'x', pedido_ts);
             END IF;
         ELSIF estado = 'recibida' THEN
+            -- Solo e-commerce llega aquí: el cobro con tarjeta sigue pendiente (H-009).
             INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
-            VALUES (
-                orden,
-                CASE WHEN canal = 'ecommerce' THEN 'tarjeta' ELSE 'efectivo_tienda' END,
-                'pendiente', total, NULL, NULL
-            );
-        ELSIF n % 10 = 0 AND total > 1 THEN
+            VALUES (orden, 'tarjeta', 'pendiente', total, NULL, NULL);
+        ELSIF n % 10 = 8 AND total > 1 THEN
+            -- Dos pagos: tarjeta de regalo y otro medio (H-022). n % 10 = 8 coincide con
+            -- pedidos entregados hace 24 días, así que algunos tienen además una devolución.
             gift := round(total * 0.40, 2);
             segundo := total - gift;
             forma2 := CASE
-                WHEN canal = 'pos' AND n % 20 = 0 THEN 'efectivo_tienda'
+                WHEN canal = 'pos' AND n % 20 = 8 THEN 'efectivo_tienda'
                 ELSE 'tarjeta'
             END;
             INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
             VALUES
-                (orden, 'gift_card', 'capturado', gift, 'GC-' || folio, pedido_ts),
-                (orden, forma2, 'capturado', segundo, 'AUT-' || folio, pedido_ts);
+                (orden, 'gift_card', 'capturado', gift, 'x', pedido_ts),
+                (orden, forma2, 'capturado', segundo, 'x', pedido_ts);
         ELSE
             INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
             VALUES (
@@ -586,7 +619,7 @@ BEGIN
                     WHEN canal = 'ecommerce' AND n % 5 = 0 THEN 'paypal'
                     ELSE 'tarjeta'
                 END,
-                'capturado', total, 'AUT-' || folio, pedido_ts
+                'capturado', total, 'x', pedido_ts
             );
         END IF;
 
@@ -599,6 +632,11 @@ BEGIN
                 WHEN 9 THEN 'rechazada'
                 ELSE 'reembolsada'
             END;
+            -- Un rechazo solo se explica en un cambio de opinión: producto usado o sin
+            -- su envase (H-027). Defecto, error y daño en tránsito no se rechazan.
+            IF dev_estado = 'rechazada' THEN
+                motivo := 'cambio_de_opinion';
+            END IF;
             reembolso := 0;
             IF dev_estado = 'reembolsada' AND abs(hashtext(n::text || ':devtodas')) % 5 = 0 THEN
                 INSERT INTO retail.devolucion (
@@ -610,20 +648,45 @@ BEGIN
                        (fecha_entrega + 2)::timestamptz
                   FROM retail.detalle_orden d
                  WHERE d.orden_id = orden
-                   AND d.cantidad * d.precio_unitario - d.descuento > 0;
+                 ORDER BY d.detalle_orden_id;
             ELSIF dev_estado = 'reembolsada' THEN
+                -- Devolución parcial: una unidad de la primera línea.
+                SELECT d.detalle_orden_id, d.cantidad, d.precio_unitario, d.descuento,
+                       c.nombre IN ('Cuidado corporal', 'Fragancia')
+                  INTO dev_linea, dev_cantidad, dev_precio, dev_descuento, dev_elegible
+                  FROM retail.detalle_orden d
+                  JOIN retail.producto p ON p.producto_id = d.producto_id
+                  JOIN retail.categoria c ON c.categoria_id = p.categoria_id
+                 WHERE d.orden_id = orden
+                 ORDER BY d.detalle_orden_id
+                 LIMIT 1;
+                IF NOT es_trio THEN
+                    -- Neto de la línea repartido entre sus unidades (H-030).
+                    reembolso := round((dev_cantidad * dev_precio - dev_descuento) / dev_cantidad, 2);
+                ELSIF dev_linea = bonificada AND dev_cantidad = 1 THEN
+                    -- Se devuelve la unidad bonificada: no se pagó nada por ella (H-036).
+                    reembolso := 0;
+                ELSE
+                    -- Se devuelve una unidad pagada, a su precio.
+                    reembolso := dev_precio;
+                    SELECT COALESCE(SUM(d.cantidad), 0)
+                      INTO elegibles
+                      FROM retail.detalle_orden d
+                      JOIN retail.producto p ON p.producto_id = d.producto_id
+                      JOIN retail.categoria c ON c.categoria_id = p.categoria_id
+                     WHERE d.orden_id = orden
+                       AND c.nombre IN ('Cuidado corporal', 'Fragancia');
+                    -- H-036: por cambio de opinión, si quedan menos de 3 unidades elegibles
+                    -- el pedido deja de cumplir la promoción y se descuenta la bonificación.
+                    IF motivo = 'cambio_de_opinion' AND dev_elegible AND elegibles - 1 < 3 THEN
+                        reembolso := dev_precio - precio_bonificado;
+                    END IF;
+                END IF;
                 INSERT INTO retail.devolucion (
                     detalle_orden_id, cantidad, motivo, estado, monto_reembolsado, fecha_solicitud, fecha_resolucion
                 )
-                SELECT d.detalle_orden_id, 1, motivo, 'reembolsada',
-                       round((d.cantidad * d.precio_unitario - d.descuento) / d.cantidad, 2),
-                       (fecha_entrega + 1)::timestamptz,
-                       (fecha_entrega + 2)::timestamptz
-                  FROM retail.detalle_orden d
-                 WHERE d.orden_id = orden
-                   AND round((d.cantidad * d.precio_unitario - d.descuento) / d.cantidad, 2) > 0
-                 ORDER BY d.detalle_orden_id
-                 LIMIT 1;
+                VALUES (dev_linea, 1, motivo, 'reembolsada', reembolso,
+                        (fecha_entrega + 1)::timestamptz, (fecha_entrega + 2)::timestamptz);
             ELSIF dev_estado = 'rechazada' THEN
                 INSERT INTO retail.devolucion (
                     detalle_orden_id, cantidad, motivo, estado, monto_reembolsado, fecha_solicitud, fecha_resolucion
@@ -652,7 +715,7 @@ BEGIN
                     detalle_orden_id, cantidad, motivo, estado, monto_reembolsado, fecha_solicitud, fecha_resolucion
                 )
                 SELECT d.detalle_orden_id, 1, motivo, dev_estado, 0,
-                       ((current_date - dias_solicitud)::timestamp + time '12:00') AT TIME ZONE 'UTC',
+                       (current_date - dias_solicitud)::timestamp + time '12:00',
                        NULL
                   FROM retail.detalle_orden d
                  WHERE d.orden_id = orden
@@ -671,7 +734,7 @@ BEGIN
             SELECT COALESCE(SUM(dv.cantidad), 0) INTO unidades_devueltas
               FROM retail.devolucion dv
               JOIN retail.detalle_orden d ON d.detalle_orden_id = dv.detalle_orden_id
-             WHERE d.orden_id = orden AND dv.estado <> 'rechazada';
+             WHERE d.orden_id = orden AND dv.estado = 'reembolsada';
 
             IF dev_estado = 'reembolsada' AND unidades_devueltas > 0 THEN
                 UPDATE retail.orden
@@ -706,6 +769,38 @@ BEGIN
     END LOOP;
 END
 $vol$;
+
+-- Folios del volumen en orden cronológico: un folio mayor nunca es más antiguo.
+-- Los 35 casos curados conservan su folio fijo.
+UPDATE retail.orden o
+   SET numero_orden = 'TMP-' || q.k
+  FROM (
+      SELECT orden_id, 35 + row_number() OVER (ORDER BY fecha_orden, orden_id) AS k
+        FROM retail.orden
+       WHERE numero_orden >= 'WM-0036'
+  ) AS q
+ WHERE o.orden_id = q.orden_id;
+
+UPDATE retail.orden
+   SET numero_orden = 'WM-' || lpad(substr(numero_orden, 5), 4, '0')
+ WHERE numero_orden LIKE 'TMP-%';
+
+UPDATE retail.orden
+   SET numero_guia = split_part(numero_guia, '-', 1) || '-' || lpad(substr(numero_orden, 4), 5, '0')
+ WHERE numero_orden >= 'WM-0036'
+   AND numero_guia IS NOT NULL;
+
+-- Referencia del cobro: GC- en tarjeta de regalo, POS- en tienda y AUT- en línea.
+UPDATE retail.pago p
+   SET referencia = CASE
+           WHEN p.forma_pago = 'gift_card' THEN 'GC-'
+           WHEN o.canal = 'pos' THEN 'POS-'
+           ELSE 'AUT-'
+       END || o.numero_orden
+  FROM retail.orden o
+ WHERE o.orden_id = p.orden_id
+   AND o.numero_orden >= 'WM-0036'
+   AND p.referencia IS NOT NULL;
 
 ANALYZE retail.cliente;
 ANALYZE retail.direccion;

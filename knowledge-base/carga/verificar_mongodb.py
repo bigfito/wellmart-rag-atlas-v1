@@ -1,0 +1,613 @@
+#!/usr/bin/env python3
+"""
+Verificador integral de la base de conocimiento de Wellmart ROC en MongoDB.
+
+IMPORTANTE:
+- Lee los datos almacenados directamente desde MongoDB (base wellmart, colecciones faq y policy).
+- NUNCA lee los archivos intermedios de knowledge-base/.carga/.
+- Para comprobar conteos por PDF y fidelidad textual (a y e), extrae directamente los PDF de
+  src/main/resources/faqs/ y src/main/resources/policies/ con Apache PDFBox.
+- Carga data-models/mongodb-model/02-consultas-busqueda.js en mongosh y usa sus funciones
+  busquedaTexto, busquedaSemantica y busquedaHibrida sin reescribir ninguna consulta.
+- Ejecuta las comprobaciones obligatorias de la a) a la j) y termina con código != 0 si alguna falla.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from cargar_base_conocimiento import ejecutar_carga_completa
+from extractor_pdf import CARGA_DIR, PROJECT_ROOT, extract_all_corpus_from_pdfs
+from mongosh_runner import ejecutar_mongosh
+from preparar_documentos import embed_queries
+
+SCRIPT_BUSQUEDAS_JS = PROJECT_ROOT / "data-models" / "mongodb-model" / "02-consultas-busqueda.js"
+SCRIPT_VERIF_JS = CARGA_DIR / "verificar_mongodb.js"
+CONTAINER_VERIF_DIR = "/tmp/wellmart_verif"
+
+FAQ_PDF_TO_CATEGORY = {
+    "faq-producto.pdf": "product",
+    "faq-proceso-de-compra.pdf": "purchase",
+    "faq-devoluciones.pdf": "returns",
+    "faq-descuentos.pdf": "discounts",
+    "faq-programa-de-fidelidad.pdf": "loyalty",
+}
+
+PREGUNTAS_PRUEBA: list[tuple[int, str, list[str]]] = [
+    (1, "¿cuántos días tengo para regresar algo que ya no quiero?", ["FAQ-DEVO-001", "POL-DEVO-001"]),
+    (2, "me cobraron el flete, ¿me lo regresan si mando de vuelta el paquete?", ["FAQ-DEVO-009"]),
+    (3, "quiero pagar una parte con mi monedero de regalo y lo demás con mi plástico", ["FAQ-COMP-006", "POL-PAGO-001"]),
+    (4, "la mensajería marca que ya me lo dejaron pero yo no tengo nada", ["POL-ENVI-004"]),
+    (5, "tengo un cupón de bienvenida, ¿en qué artículos me sirve?", ["FAQ-DESC-002", "POL-PROM-002"]),
+    (6, "¿qué aroma tiene la crema de flor de naranjo?", ["FAQ-PROD-003"]),
+    (7, "quiero que borren toda mi información personal de sus sistemas", ["POL-PRIV-003"]),
+    (8, "si compro tres lociones, ¿una me sale gratis?", ["POL-PROM-003", "FAQ-DESC"]),
+    (9, "the courier lost my parcel, what are my options?", ["POL-ENVI-004"]),
+    (10, "¿puedo cancelar mi compra si ya la están empacando?", ["POL-PEDI-002", "FAQ-COMP"]),
+]
+
+MUESTRAS_FIDELIDAD_FAQ = [
+    ("FAQ-PROD-003", "product"),
+    ("FAQ-COMP-006", "purchase"),
+    ("FAQ-DEVO-009", "returns"),
+    ("FAQ-DESC-002", "discounts"),
+    ("FAQ-FIDE-004", "loyalty"),
+]
+
+MUESTRAS_FIDELIDAD_POLICY = [
+    ("POL-DEVO-002#5", "returns"),
+    ("POL-ENVI-001#3", "shipping"),
+    ("POL-PAGO-001#4", "payments"),
+    ("POL-PROM-002#2", "discounts"),
+    ("POL-PRIV-003#2", "privacy"),
+]
+
+NO_VIGENTES_FAQS_ESPERADAS = {
+    "FAQ-DESC-016": "obsoleto",
+    "FAQ-FIDE-016": "revisión",
+}
+
+NO_VIGENTES_POLICIES_ESPERADAS = {
+    "POL-DEVO-011": "superseded",
+    "POL-ENVI-006": "under_review",
+    "POL-PROM-006": "expired",
+}
+
+
+def _run_cmd(cmd: list[str], desc: str) -> str:
+    res = subprocess.run(
+        cmd,
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"Fallo en '{desc}' (código {res.returncode}).\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+        )
+    return res.stdout.strip()
+
+
+def consultar_estado_mongodb(entrada_payload: dict) -> dict:
+    """Ejecuta verificar_mongodb.js dentro del contenedor mongod y devuelve su JSON de salida."""
+    temp_dir = Path(tempfile.mkdtemp(prefix="wellmart_verif_host_"))
+    entrada_local = temp_dir / "entrada_verificacion.json"
+    salida_local = temp_dir / "salida_verificacion.json"
+    entrada_local.write_text(json.dumps(entrada_payload, ensure_ascii=False), encoding="utf-8")
+
+    try:
+        out = ejecutar_mongosh(
+            [SCRIPT_BUSQUEDAS_JS, SCRIPT_VERIF_JS, entrada_local],
+            "verificar_mongodb.js",
+            CONTAINER_VERIF_DIR,
+            "ejecutar verificar_mongodb.js",
+            recuperar={"salida_verificacion.json": salida_local},
+        )
+        if "OK_VERIFICACION_MONGOSH" not in out:
+            raise RuntimeError(f"verificar_mongodb.js no finalizó correctamente:\n{out}")
+        return json.loads(salida_local.read_text(encoding="utf-8"))
+    finally:
+        entrada_local.unlink(missing_ok=True)
+        salida_local.unlink(missing_ok=True)
+        try:
+            temp_dir.rmdir()
+        except OSError:
+            pass
+
+
+def _es_acierto(resultados_col: dict[str, list[dict]], prefijos_esperados: list[str]) -> bool:
+    ids = [r["_id"] for r in resultados_col.get("faq", [])] + [
+        r["_id"] for r in resultados_col.get("policy", [])
+    ]
+    return any(any(doc_id.startswith(pref) for pref in prefijos_esperados) for doc_id in ids)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Verifica la carga de Wellmart ROC en MongoDB.")
+    parser.add_argument(
+        "--skip-repeat",
+        action="store_true",
+        help="Omite la segunda ejecución de carga de la comprobación j).",
+    )
+    parser.add_argument(
+        "--json-report",
+        type=Path,
+        default=None,
+        help="Ruta opcional donde guardar el reporte detallado en JSON.",
+    )
+    args = parser.parse_args()
+
+    errores: list[str] = []
+
+    # 1. Extraer directamente los 60 PDF con Apache PDFBox (sin tocar .carga/)
+    pdf_faqs, pdf_policies, faq_counts_by_pdf, policy_counts_by_id = extract_all_corpus_from_pdfs()
+    pdf_faq_by_id = {str(d["_id"]): d for d in pdf_faqs}
+    pdf_pol_by_id = {str(d["_id"]): d for d in pdf_policies}
+
+    # 2. Vectorizar las 10 preguntas de prueba y las sondas de contenido de documentos no vigentes
+    textos_preguntas = [q for _, q, _ in PREGUNTAS_PRUEBA]
+
+    sondas_def: list[tuple[str, str, str]] = []
+    for fid in sorted(NO_VIGENTES_FAQS_ESPERADAS):
+        sondas_def.append((fid, "faq", str(pdf_faq_by_id[fid]["content"])))
+    for pid in sorted(NO_VIGENTES_POLICIES_ESPERADAS):
+        secciones_pol = [d for d in pdf_policies if d["metadata"]["policy_id"] == pid]
+        for sdoc in secciones_pol:
+            sondas_def.append((str(sdoc["_id"]), "policy", str(sdoc["content"])))
+
+    vectores_todo, t_vec_queries = embed_queries(
+        textos_preguntas + [consulta for _, _, consulta in sondas_def]
+    )
+    vec_preguntas = vectores_todo[: len(PREGUNTAS_PRUEBA)]
+    vec_sondas = vectores_todo[len(PREGUNTAS_PRUEBA) :]
+
+    entrada_payload = {
+        "preguntas": [
+            {
+                "numero": num,
+                "pregunta": preg,
+                "esperados": esp,
+                "vector": vec,
+            }
+            for (num, preg, esp), vec in zip(PREGUNTAS_PRUEBA, vec_preguntas, strict=True)
+        ],
+        "sondas_no_vigentes": [
+            {
+                "objetivo": obj,
+                "coleccion": col,
+                "consulta": cons,
+                "vector": vec,
+            }
+            for (obj, col, cons), vec in zip(sondas_def, vec_sondas, strict=True)
+        ],
+    }
+
+    # 3. Consultar MongoDB
+    estado1 = consultar_estado_mongodb(entrada_payload)
+
+    print("======================================================================")
+    print("VERIFICACIÓN DE LA BASE DE CONOCIMIENTO EN MONGODB (base: wellmart)")
+    print("======================================================================")
+
+    # ------------------------------------------------------------------
+    # a) Conteos
+    # ------------------------------------------------------------------
+    c = estado1["conteos"]
+    total_faq = c["total_faq"]
+    total_pol = c["total_policy"]
+    activos_faq = c["estados_faq"].get("activo", 0)
+    activos_pol = c["estados_policy"].get("active", 0)
+
+    if total_faq != 87:
+        errores.append(f"[a] Se esperaban 87 documentos en faq, encontrados {total_faq}.")
+    if total_pol != 227:
+        errores.append(f"[a] Se esperaban 227 documentos en policy, encontrados {total_pol}.")
+    if activos_faq != 85:
+        errores.append(f"[a] Se esperaban 85 FAQs en estado 'activo', encontradas {activos_faq}.")
+    if activos_pol != 215:
+        errores.append(f"[a] Se esperaban 215 secciones en estado 'active', encontradas {activos_pol}.")
+
+    expected_faq_by_cat = {
+        FAQ_PDF_TO_CATEGORY[pdf_name]: cnt for pdf_name, cnt in faq_counts_by_pdf.items()
+    }
+    if c["faq_por_categoria"] != expected_faq_by_cat:
+        errores.append(
+            f"[a] Conteo de FAQs por PDF/categoría no coincide con los PDF: "
+            f"MongoDB={c['faq_por_categoria']} vs PDF={expected_faq_by_cat}"
+        )
+    if c["secciones_por_politica"] != policy_counts_by_id:
+        errores.append(
+            "[a] Conteo de secciones por política en MongoDB no coincide con los 55 PDF."
+        )
+
+    print(
+        f"[a] Conteos: faq={total_faq} (estados={c['estados_faq']}), "
+        f"policy={total_pol} de {len(c['secciones_por_politica'])} políticas (estados={c['estados_policy']}). "
+        f"Coincidencia con 5 PDF de FAQs y 55 PDF de políticas: "
+        f"{'OK' if c['faq_por_categoria'] == expected_faq_by_cat and c['secciones_por_politica'] == policy_counts_by_id else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # b) Vectores
+    # ------------------------------------------------------------------
+    vf = estado1["vectores"]["faq"]
+    vp = estado1["vectores"]["policy"]
+    if vf["errores_tipo_o_tamano"] or vf["fuera_de_norma"]:
+        errores.append(f"[b] Vectores inválidos en faq: {vf}")
+    if vp["errores_tipo_o_tamano"] or vp["fuera_de_norma"]:
+        errores.append(f"[b] Vectores inválidos en policy: {vp}")
+
+    print(
+        f"[b] Vectores (1024 BSON double): "
+        f"faq norma=[{vf['min_norma']:.6f}, {vf['max_norma']:.6f}], "
+        f"policy norma=[{vp['min_norma']:.6f}, {vp['max_norma']:.6f}] -> "
+        f"{'OK' if not (vf['errores_tipo_o_tamano'] or vf['fuera_de_norma'] or vp['errores_tipo_o_tamano'] or vp['fuera_de_norma']) else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # c) Tipos y ausencia de opcionales vacíos o null
+    # ------------------------------------------------------------------
+    tc = estado1["tipos_y_campos"]
+    if (
+        tc["errores_bson_faq"]
+        or tc["errores_bson_policy"]
+        or tc["problemas_campos_faq"]
+        or tc["problemas_campos_policy"]
+    ):
+        errores.append(f"[c] Errores de tipos BSON o campos vacíos/extra: {tc}")
+
+    print(
+        f"[c] Tipos BSON (NumberInt en version/authority_level/section_number, bool en sí/no) y "
+        f"ausencia de opcionales vacíos/null/[]: "
+        f"errores_faq={len(tc['errores_bson_faq']) + len(tc['problemas_campos_faq'])}, "
+        f"errores_policy={len(tc['errores_bson_policy']) + len(tc['problemas_campos_policy'])} -> "
+        f"{'OK' if not any(tc.values()) else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # d) Relaciones bidireccionales source_refs <-> related_faq_ids
+    # ------------------------------------------------------------------
+    mongo_faqs = {d["_id"]: d for d in estado1["documentos"]["faq"]}
+    mongo_pols = {d["_id"]: d for d in estado1["documentos"]["policy"]}
+
+    total_refs_politica = 0
+    inversa_esperada: dict[str, list[str]] = {}
+    errores_rel: list[str] = []
+
+    for fid, fdoc in mongo_faqs.items():
+        for ref in fdoc["metadata"].get("source_refs", []):
+            if "#" in ref:
+                total_refs_politica += 1
+                if ref not in mongo_pols:
+                    errores_rel.append(f"FAQ {fid} cita sección inexistente en policy: {ref}")
+                inversa_esperada.setdefault(ref, []).append(fid)
+
+    secciones_con_related = 0
+    total_related_links = 0
+    for pid, pdoc in mongo_pols.items():
+        actual_rel = pdoc["metadata"].get("related_faq_ids", [])
+        if "related_faq_ids" in pdoc["metadata"]:
+            secciones_con_related += 1
+            total_related_links += len(actual_rel)
+            for fid in actual_rel:
+                if fid not in mongo_faqs:
+                    errores_rel.append(f"Policy {pid} referencia FAQ inexistente en related_faq_ids: {fid}")
+        esperado_rel = sorted(set(inversa_esperada.get(pid, [])))
+        if actual_rel != esperado_rel:
+            errores_rel.append(
+                f"Desajuste bidireccional en {pid}: MongoDB related_faq_ids={actual_rel} vs esperado={esperado_rel}"
+            )
+
+    if errores_rel:
+        errores.extend(f"[d] {e}" for e in errores_rel)
+
+    print(
+        f"[d] Relaciones: {total_refs_politica} citas con '#' verificadas hacia policy; "
+        f"{secciones_con_related}/227 secciones con related_faq_ids ({total_related_links} vínculos inversos); "
+        f"simetría bidireccional: {'OK' if not errores_rel else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # e) Fidelidad frente a los PDF (5 FAQs y 5 secciones de categorías distintas + corpus completo)
+    # ------------------------------------------------------------------
+    errores_fid: list[str] = []
+    cats_faq_vistas: set[str] = set()
+    for fid, expected_cat in MUESTRAS_FIDELIDAD_FAQ:
+        cats_faq_vistas.add(expected_cat)
+        m_doc = mongo_faqs.get(fid)
+        p_doc = pdf_faq_by_id.get(fid)
+        if not m_doc or not p_doc:
+            errores_fid.append(f"Muestra FAQ {fid} ausente.")
+            continue
+        if m_doc["metadata"].get("category") != expected_cat:
+            errores_fid.append(f"Muestra FAQ {fid} no pertenece a categoría {expected_cat}.")
+        if m_doc["content"] != p_doc["content"] or m_doc["metadata"] != p_doc["metadata"]:
+            errores_fid.append(f"Muestra FAQ {fid} difiere del texto/metadatos extraídos del PDF.")
+
+    cats_pol_vistas: set[str] = set()
+    for pid, expected_cat in MUESTRAS_FIDELIDAD_POLICY:
+        cats_pol_vistas.add(expected_cat)
+        m_doc = mongo_pols.get(pid)
+        p_doc = pdf_pol_by_id.get(pid)
+        if not m_doc or not p_doc:
+            errores_fid.append(f"Muestra Policy {pid} ausente.")
+            continue
+        if m_doc["metadata"].get("category") != expected_cat:
+            errores_fid.append(f"Muestra Policy {pid} no pertenece a categoría {expected_cat}.")
+        if m_doc["content"] != p_doc["content"] or m_doc["metadata"] != p_doc["metadata"]:
+            errores_fid.append(f"Muestra Policy {pid} difiere del texto/metadatos extraídos del PDF.")
+
+    if len(cats_faq_vistas) != 5 or len(cats_pol_vistas) != 5:
+        errores_fid.append("Las muestras de fidelidad deben cubrir 5 categorías distintas en faq y 5 en policy.")
+
+    # Verificación adicional exhaustiva sobre los 87 + 227 documentos
+    for fid, p_doc in pdf_faq_by_id.items():
+        m_doc = mongo_faqs.get(fid)
+        if not m_doc or m_doc["content"] != p_doc["content"] or m_doc["metadata"] != p_doc["metadata"]:
+            errores_fid.append(f"Diferencia frente al PDF en FAQ {fid}.")
+    for pid, p_doc in pdf_pol_by_id.items():
+        m_doc = mongo_pols.get(pid)
+        if not m_doc or m_doc["content"] != p_doc["content"] or m_doc["metadata"] != p_doc["metadata"]:
+            errores_fid.append(f"Diferencia frente al PDF en sección {pid}.")
+
+    if errores_fid:
+        errores.extend(f"[e] {e}" for e in errores_fid)
+
+    print(
+        f"[e] Fidelidad PDF -> MongoDB: 5 FAQs ({', '.join(x[0] for x in MUESTRAS_FIDELIDAD_FAQ)}) y "
+        f"5 secciones ({', '.join(x[0] for x in MUESTRAS_FIDELIDAD_POLICY)}) de categorías distintas "
+        f"(más verificación íntegra de 87/87 FAQs y 227/227 secciones): {'OK' if not errores_fid else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # f) Índices de búsqueda
+    # ------------------------------------------------------------------
+    indices = estado1["indices"]
+    nombres_esperados = {
+        ("faq", "faq_vector_index", "vectorSearch"),
+        ("faq", "faq_text_index", "search"),
+        ("policy", "policy_vector_index", "vectorSearch"),
+        ("policy", "policy_text_index", "search"),
+    }
+    encontrados_listos = {
+        (i["collection"], i["name"], i["type"])
+        for i in indices
+        if i["queryable"] is True and i["status"] == "READY"
+    }
+    if encontrados_listos != nombres_esperados:
+        errores.append(
+            f"[f] Los 4 índices de búsqueda no están todos READY y queryable: {indices}"
+        )
+
+    print(
+        f"[f] Índices de búsqueda consultables (READY & queryable=true): "
+        f"{len(encontrados_listos)}/4 -> {'OK' if encontrados_listos == nombres_esperados else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # g) Las 10 preguntas de prueba
+    # ------------------------------------------------------------------
+    aciertos_texto = 0
+    aciertos_semantica = 0
+    aciertos_hibrida = 0
+
+    print("\n--- Detalle de las 10 preguntas de prueba (top 3 en faq y en policy) ---")
+    for r in estado1["busquedas_10"]:
+        ok_txt = _es_acierto(r["texto"], r["esperados"])
+        ok_sem = _es_acierto(r["semantica"], r["esperados"])
+        ok_hib = _es_acierto(r["hibrida"], r["esperados"])
+        aciertos_texto += int(ok_txt)
+        aciertos_semantica += int(ok_sem)
+        aciertos_hibrida += int(ok_hib)
+        r["acierto_texto"] = ok_txt
+        r["acierto_semantica"] = ok_sem
+        r["acierto_hibrida"] = ok_hib
+
+        fmt_side = lambda d: f"faq={[x['_id'] for x in d['faq']]} | policy={[x['_id'] for x in d['policy']]}"
+        print(f"  Q{r['numero']:02d} (esperado {r['esperados']}): {r['pregunta']}")
+        print(f"      Texto     [{'ACIERTO' if ok_txt else 'FALLO  '}]: {fmt_side(r['texto'])}")
+        print(f"      Semántica [{'ACIERTO' if ok_sem else 'FALLO  '}]: {fmt_side(r['semantica'])}")
+        print(f"      Híbrida   [{'ACIERTO' if ok_hib else 'FALLO  '}]: {fmt_side(r['hibrida'])}")
+
+    if aciertos_semantica < 9:
+        errores.append(
+            f"[g] Búsqueda semántica obtuvo {aciertos_semantica}/10 aciertos (mínimo requerido: 9/10)."
+        )
+    if aciertos_hibrida < 9:
+        errores.append(
+            f"[g] Búsqueda híbrida obtuvo {aciertos_hibrida}/10 aciertos (mínimo requerido: 9/10)."
+        )
+
+    print(
+        f"\n[g] Búsqueda (10 preguntas): Texto={aciertos_texto}/10 (sin umbral), "
+        f"Semántica={aciertos_semantica}/10 (umbral >=9), "
+        f"Híbrida={aciertos_hibrida}/10 (umbral >=9) -> "
+        f"{'OK' if aciertos_semantica >= 9 and aciertos_hibrida >= 9 else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # h) Búsqueda exacta
+    # ------------------------------------------------------------------
+    ex_bienvenida = estado1["busqueda_exacta"]["bienvenida_faq"]
+    ex_pol_devo = estado1["busqueda_exacta"]["pol_devo_002_policy"]
+
+    ids_bienvenida = [x["_id"] for x in ex_bienvenida]
+    ids_pol_devo = [x["_id"] for x in ex_pol_devo]
+
+    ok_h1 = "FAQ-DESC-002" in ids_bienvenida[:3]
+    ok_h2 = len(ids_pol_devo) > 0 and ids_pol_devo[0].startswith("POL-DEVO-002#")
+    if not ok_h1:
+        errores.append(
+            f"[h] busquedaTexto('BIENVENIDA') en faq no devolvió FAQ-DESC-002 en el top 3: {ids_bienvenida}"
+        )
+    if not ok_h2:
+        errores.append(
+            f"[h] busquedaTexto('POL-DEVO-002') en policy no devolvió una sección de POL-DEVO-002 en 1er lugar: {ids_pol_devo}"
+        )
+
+    print(
+        f"[h] Búsqueda exacta: 'BIENVENIDA' top3 faq={ids_bienvenida} | "
+        f"'POL-DEVO-002' top3 policy={ids_pol_devo} -> {'OK' if ok_h1 and ok_h2 else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # i) Vigencia
+    # ------------------------------------------------------------------
+    errores_vig: list[str] = []
+
+    # 1) Ningún resultado de g) ni de h) puede ser no vigente
+    for r in estado1["busquedas_10"]:
+        for modo in ("texto", "semantica", "hibrida"):
+            for x in r[modo]["faq"]:
+                if x["status"] != "activo":
+                    errores_vig.append(f"Q{r['numero']} ({modo} faq) devolvió no vigente: {x}")
+            for x in r[modo]["policy"]:
+                if x["status"] != "active":
+                    errores_vig.append(f"Q{r['numero']} ({modo} policy) devolvió no vigente: {x}")
+
+    for x in ex_bienvenida:
+        if x["status"] != "activo":
+            errores_vig.append(f"Búsqueda exacta BIENVENIDA devolvió FAQ no vigente: {x}")
+    for x in ex_pol_devo:
+        if x["status"] != "active":
+            errores_vig.append(f"Búsqueda exacta POL-DEVO-002 devolvió política no vigente: {x}")
+
+    # 2) Los documentos no vigentes deben existir cargados en MongoDB con su estado esperado
+    for fid, st_esp in NO_VIGENTES_FAQS_ESPERADAS.items():
+        doc = mongo_faqs.get(fid)
+        if not doc:
+            errores_vig.append(f"FAQ no vigente {fid} NO está cargada en MongoDB.")
+        elif doc["metadata"].get("status") != st_esp:
+            errores_vig.append(
+                f"FAQ {fid} tiene estado '{doc['metadata'].get('status')}', esperado '{st_esp}'."
+            )
+
+    conteo_secciones_no_vig: dict[str, int] = {}
+    for pid, st_esp in NO_VIGENTES_POLICIES_ESPERADAS.items():
+        secs = [d for d in mongo_pols.values() if d["metadata"].get("policy_id") == pid]
+        conteo_secciones_no_vig[pid] = len(secs)
+        if not secs:
+            errores_vig.append(f"Política no vigente {pid} NO tiene secciones cargadas en MongoDB.")
+        for s in secs:
+            if s["metadata"].get("status") != st_esp:
+                errores_vig.append(
+                    f"Sección {s['_id']} tiene estado '{s['metadata'].get('status')}', esperado '{st_esp}'."
+                )
+
+    # 3) Ninguna sonda por contenido exacto de los 14 documentos no vigentes puede devolverlos
+    ids_prohibidos = set(NO_VIGENTES_FAQS_ESPERADAS.keys()) | {
+        d_id
+        for d_id, d in mongo_pols.items()
+        if d["metadata"].get("policy_id") in NO_VIGENTES_POLICIES_ESPERADAS
+    }
+    for sonda in estado1["sondas_no_vigentes"]:
+        col = sonda["coleccion"]
+        st_vig = "activo" if col == "faq" else "active"
+        for modo in ("texto", "semantica", "hibrida"):
+            for hit in sonda[modo]:
+                if hit["_id"] in ids_prohibidos or hit["status"] != st_vig:
+                    errores_vig.append(
+                        f"Sonda sobre {sonda['objetivo']} ({modo}) devolvió documento no vigente: {hit}"
+                    )
+
+    if errores_vig:
+        errores.extend(f"[i] {e}" for e in errores_vig)
+
+    print(
+        f"[i] Vigencia: 0 no vigentes en g) y h); cargados en MongoDB: "
+        f"FAQ-DESC-016 (obsoleto), FAQ-FIDE-016 (revisión) y secciones {conteo_secciones_no_vig}; "
+        f"0 apariciones en {len(estado1['sondas_no_vigentes']) * 3} búsquedas por su contenido -> "
+        f"{'OK' if not errores_vig else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
+    # j) Repetibilidad (segunda carga completa y comparación íntegra)
+    # ------------------------------------------------------------------
+    info_repetibilidad: dict[str, object] = {"ejecutada": not args.skip_repeat}
+    if not args.skip_repeat:
+        res_segunda_carga = ejecutar_carga_completa(verbose=False)
+        estado2 = consultar_estado_mongodb(entrada_payload)
+
+        faqs_antes = estado1["documentos"]["faq"]
+        faqs_despues = estado2["documentos"]["faq"]
+        pols_antes = estado1["documentos"]["policy"]
+        pols_despues = estado2["documentos"]["policy"]
+
+        mismos_conteos = (
+            estado2["conteos"]["total_faq"] == 87 and estado2["conteos"]["total_policy"] == 227
+        )
+        mismos_ids_faq = [d["_id"] for d in faqs_antes] == [d["_id"] for d in faqs_despues]
+        mismos_ids_pol = [d["_id"] for d in pols_antes] == [d["_id"] for d in pols_despues]
+        mismo_contenido_y_meta_faq = faqs_antes == faqs_despues
+        mismo_contenido_y_meta_pol = pols_antes == pols_despues
+
+        ok_j = (
+            mismos_conteos
+            and mismos_ids_faq
+            and mismos_ids_pol
+            and mismo_contenido_y_meta_faq
+            and mismo_contenido_y_meta_pol
+        )
+        if not ok_j:
+            errores.append(
+                f"[j] La segunda carga alteró los documentos: conteos={mismos_conteos}, "
+                f"ids_faq={mismos_ids_faq}, ids_policy={mismos_ids_pol}, "
+                f"igualdad_faq={mismo_contenido_y_meta_faq}, igualdad_policy={mismo_contenido_y_meta_pol}"
+            )
+
+        info_repetibilidad.update(
+            {
+                "ok": ok_j,
+                "segunda_carga_vector_seconds": res_segunda_carga["metrics"]["vector_seconds"],
+                "faq_identicos": len(faqs_despues) if mismo_contenido_y_meta_faq else 0,
+                "policy_identicos": len(pols_despues) if mismo_contenido_y_meta_pol else 0,
+            }
+        )
+        print(
+            f"[j] Repetibilidad (2ª carga completa): faq={len(faqs_despues)}/87 idénticos, "
+            f"policy={len(pols_despues)}/227 idénticos (tiempo vectores 2ª carga: "
+            f"{res_segunda_carga['metrics']['vector_seconds']:.2f} s) -> {'OK' if ok_j else 'FALLO'}"
+        )
+    else:
+        print("[j] Repetibilidad: OMITIDA (--skip-repeat).")
+
+    if args.json_report:
+        args.json_report.parent.mkdir(parents=True, exist_ok=True)
+        reporte = {
+            "conteos": estado1["conteos"],
+            "vectores": estado1["vectores"],
+            "indices": estado1["indices"],
+            "aciertos": {
+                "texto": aciertos_texto,
+                "semantica": aciertos_semantica,
+                "hibrida": aciertos_hibrida,
+            },
+            "busquedas_10": estado1["busquedas_10"],
+            "busqueda_exacta": estado1["busqueda_exacta"],
+            "vigencia_secciones_cargadas": conteo_secciones_no_vig,
+            "repetibilidad": info_repetibilidad,
+            "query_embedding_seconds": round(t_vec_queries, 3),
+            "errores": errores,
+        }
+        args.json_report.write_text(json.dumps(reporte, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print("======================================================================")
+    if errores:
+        print(f"RESULTADO FINAL: FALLÓ con {len(errores)} error(es):")
+        for err in errores:
+            print(f"  - {err}")
+        return 1
+
+    print("RESULTADO FINAL: TODAS LAS COMPROBACIONES OBLIGATORIAS SUPERADAS.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

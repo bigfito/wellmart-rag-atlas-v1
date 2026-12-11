@@ -4,6 +4,8 @@ Documento maestro de referencia del corpus sintético de **Wellmart ROC**. Todo 
 
 Fecha de referencia y última verificación del corpus: `2026-12-10`.
 
+Los identificadores `H-nnn` son estables: no se renumeran. Un hecho agregado después toma el siguiente número libre y se coloca en la sección de su tema. Por eso `H-061` está en la sección 5, después de `H-036`.
+
 ---
 
 ## 1. Operación general, mercados y tiendas
@@ -61,6 +63,7 @@ Fecha de referencia y última verificación del corpus: `2026-12-10`.
   - Argentina (`ARS`): `4500.00`
   - España (`EUR`): `3.95` en tramo ligero (pedidos con peso neto total de productos de hasta **300 g** que no incluyan velas de hogar ni difusores de ambiente) y `4.50` en tramo regular o frágil (pedidos con peso neto superior a **300 g** o que incluyan velas de hogar o difusores de ambiente).
   - Portugal (`EUR`): `3.95` en tramo ligero (pedidos con peso neto total de productos de hasta **300 g** que no incluyan velas de hogar ni difusores de ambiente, como `WM-0007` con un bálsamo de `15 g`) y `4.50` en tramo regular o frágil (pedidos con peso neto superior a **300 g** o que incluyan velas de hogar o difusores de ambiente, como `WM-0019` con una vela de hogar de `411 g`).
+  - Peso que cuenta en España y Portugal: el peso del pedido es la suma del peso neto de sus productos. Un producto que se vende por mililitros cuenta **1 g por cada mililitro** y el juego de 3 sachets de cajón cuenta **90 g**. En PostgreSQL es la columna `producto.peso_gramos`.
 - **H-016 (Umbrales de envío estándar gratuito):** El envío estándar a domicilio es gratuito (`0.00`) únicamente cuando el importe neto de los productos del pedido (subtotal menos descuentos promocionales) es igual o superior a los siguientes umbrales por país:
   - México (`MXN`): `900.00`
   - Colombia (`COP`): `250000.00`
@@ -138,7 +141,7 @@ Fecha de referencia y última verificación del corpus: `2026-12-10`.
   - Tras la emisión por parte de Wellmart, la institución bancaria o PayPal puede demorar entre **3 y 10 días hábiles** adicionales en reflejar los fondos al cliente.
   - Todo reembolso se emite al **mismo método de pago original**. En pedidos pagados con combinación de `gift_card` y `tarjeta` (como `WM-0010`), un reembolso parcial se abona primero a la **tarjeta de crédito o débito** hasta cubrir el monto cargado en ella y cualquier remanente se restituye a la **tarjeta de regalo**; un reembolso total devuelve a cada medio su importe exacto. Los pagos con `efectivo_tienda` se reembolsan en efectivo en la sucursal del país (o en tarjeta de regalo si la devolución se envió por paquetería).
 - **H-035 (Ajustes de precio):** Si el precio de lista regular de un artículo disminuye en el mismo país dentro de los **7 días naturales** siguientes a la fecha de compra (`fecha_orden`), el cliente puede solicitar por única vez un ajuste por la diferencia, el cual se abona en una **tarjeta de regalo** Wellmart. No aplica a reducciones derivadas de códigos promocionales, promociones por cantidad, ofertas relámpago menores a **48 horas** ni pedidos comprados originalmente con descuento.
-- **H-036 (Descuentos y artículos gratuitos durante un reembolso):** En cualquier devolución, el monto máximo reembolsable de una línea es el importe neto efectivamente pagado (`cantidad * precio_unitario - descuento`). Los cupones de un solo uso no se restauran en devoluciones por cambio de opinión. En compras con promoción por cantidad como Trío Aromático 3x2 (que bonifica 1 sola unidad de menor precio al llevar 3 o más unidades elegibles), si se devuelven todas las unidades dentro del plazo se reembolsa el neto total pagado, y en devoluciones parciales por cambio de opinión el reembolso se ajusta descontando la proporción del beneficio aplicado.
+- **H-036 (Descuentos y artículos gratuitos durante un reembolso):** En cualquier devolución, el monto máximo reembolsable de una línea es el importe neto efectivamente pagado (`cantidad * precio_unitario - descuento`). Los cupones de un solo uso no se restauran en devoluciones por cambio de opinión. En compras con promoción por cantidad como Trío Aromático 3x2 (que bonifica 1 sola unidad de menor precio al llevar 3 o más unidades elegibles), si se devuelven todas las unidades dentro del plazo se reembolsa el neto total pagado. En una devolución parcial, cada unidad pagada se reembolsa a su precio y la unidad bonificada no genera reembolso. Si la devolución parcial es por `cambio_de_opinion` y el pedido conserva menos de **3 unidades elegibles**, del reembolso se descuenta el precio de la unidad bonificada, porque el pedido deja de cumplir la promoción. Por eso una devolución reembolsada puede tener importe `0.00` (por ejemplo, al devolver 1 de 3 unidades iguales).
 - **H-061 (Estado del pedido durante el ciclo de una devolución):** Un pedido cambia su estado a `parcialmente_devuelta` o a `devuelta` únicamente cuando la devolución queda en estado `reembolsada`. Mientras una devolución se encuentra en estado `solicitada` o `aprobada` (como en los pedidos `WM-0022` y `WM-0023`), o si resulta `rechazada` (como en `WM-0021`), el pedido conserva su estado `entregada` (o `parcialmente_devuelta` si ya tenía otra devolución reembolsada previa).
 
 ---
@@ -285,7 +288,7 @@ Fecha de referencia y última verificación del corpus: `2026-12-10`.
 
 ### Observaciones de consistencia con `02-datos-sinteticos.sql`
 1. **Inconsistencia de nombre en el código `NUBES15`:** En el pedido `WM-0016` el código `NUBES15` descontó `32.90 MXN` sobre una línea de `329.00 MXN` (`WM-FR-3101`), equivalente a un **10 %** y no a un 15 %. Conforme a la prelación de los datos reales, en **H-039** se documenta oficialmente como un beneficio del **10 %** en la línea Bruma Perfumada (categoría Fragancia).
-2. **Diferencias entre `detalle_orden.precio_unitario` y `precio_producto.precio_lista` en `WM-0001`..`WM-0020`:** Dichas diferencias corresponden a un desajuste en los datos sintéticos que otro agente está corrigiendo para alinear los precios de lista con lo cobrado en los pedidos. Las tarifas de envío, umbrales y reglas del corpus no dependen de esos precios unitarios y se mantienen sin cambios.
+2. **Precio unitario y precio de lista:** Toda línea de pedido, incluidas las de `WM-0001` a `WM-0020`, cobra el precio de lista de su país (`precio_producto.precio_lista`). Lo comprueba la regla «precio unitario igual al de lista» de `05-verificar-datos.sql`. Las tarifas de envío, umbrales y reglas del corpus no dependen de esos precios.
 
 ### Decisiones pendientes
 - Ninguna bloqueante para la generación del corpus actual: todas las reglas operativas, umbrales y vigencias quedaron definidos dentro de los parámetros permitidos por la especificación.

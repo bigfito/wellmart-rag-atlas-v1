@@ -2,307 +2,519 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Wellmart Retail Operations Copilot (RAG System)",
-    "locale": "en",
+    "title": "Wellmart ROC — arquitectura y flujo de un turno",
+    "locale": "es",
     "output": "docs/wellmart-roc-architecture.html",
     "quality_profile": "showcase",
     "legend": {
       "entries": {
+        "backend": {
+          "label": "Paso del flujo (código)"
+        },
         "cloud": {
-          "label": "Hosted AI service"
+          "label": "Modelo de IA"
+        },
+        "database": {
+          "label": "Almacén de datos"
+        },
+        "frontend": {
+          "label": "Pantallas"
+        },
+        "external": {
+          "label": "Persona o proceso externo"
         }
       }
     }
   },
   "layout": {
-    "mode": "auto"
+    "mode": "grid"
   },
   "components": [
     {
-      "id": "customer",
+      "id": "cliente",
       "type": "external",
-      "icon": "person",
-      "label": "Customer",
-      "sublabel": "phone · email · chat",
+      "label": "Cliente",
+      "sublabel": "teléfono · correo · chat",
       "pos": [
         40,
-        170
-      ],
-      "size": [
-        170,
-        60
-      ]
-    },
-    {
-      "id": "support-agent",
-      "type": "external",
-      "icon": "person",
-      "label": "Customer support human",
-      "sublabel": "support operator",
-      "pos": [
-        40,
-        343
-      ],
-      "size": [
-        170,
-        64
-      ]
-    },
-    {
-      "id": "frontend-app",
-      "type": "frontend",
-      "label": "Frontend Web App",
-      "sublabel": "Thymeleaf 3.1.7",
-      "pos": [
-        285,
-        343
-      ],
-      "size": [
-        150,
-        64
-      ]
-    },
-    {
-      "id": "backend-app",
-      "type": "backend",
-      "label": "Backend Web App",
-      "sublabel": "Spring AI 2.1.0",
-      "emphasis": true,
-      "pos": [
-        540,
-        170
-      ],
-      "size": [
-        170,
-        410
-      ]
-    },
-    {
-      "id": "mongo-store",
-      "type": "database",
-      "label": "MongoDB + MongoDB Search",
-      "sublabel": "Atlas (demo) · Community 9.0.8 (dev)",
-      "tag": "mongot 1.79.1",
-      "pos": [
-        905,
-        170
-      ],
-      "size": [
-        250,
-        130
-      ]
-    },
-    {
-      "id": "voyage-embeddings",
-      "type": "cloud",
-      "label": "Voyage AI",
-      "sublabel": "Embeddings · voyage-4",
-      "pos": [
-        905,
-        445
-      ],
-      "size": [
-        250,
-        70
-      ]
-    },
-    {
-      "id": "claude-llm",
-      "type": "cloud",
-      "label": "LLM",
-      "sublabel": "Claude Opus 5.5",
-      "pos": [
-        905,
-        335
-      ],
-      "size": [
-        250,
-        80
-      ]
-    },
-    {
-      "id": "orders-db",
-      "type": "database",
-      "label": "PostgreSQL 18.7",
-      "sublabel": "Sales Orders · read-only",
-      "pos": [
-        905,
-        535
-      ],
-      "size": [
-        250,
-        45
-      ]
-    },
-    {
-      "id": "knowledge-sources",
-      "type": "external",
-      "icon": "neutral",
-      "label": "FAQs + policies",
-      "sublabel": "source documents",
-      "pos": [
-        550,
         40
       ],
       "size": [
         150,
-        56
+        64
+      ],
+      "icon": "person"
+    },
+    {
+      "id": "operador",
+      "type": "external",
+      "label": "Operador de soporte",
+      "sublabel": "atención a clientes",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "icon": "person"
+    },
+    {
+      "id": "pantallas",
+      "type": "frontend",
+      "label": "Pantallas del operador",
+      "sublabel": "Thymeleaf · inicio de sesión",
+      "pos": [
+        262,
+        200
+      ],
+      "size": [
+        160,
+        64
       ]
+    },
+    {
+      "id": "cargar",
+      "type": "backend",
+      "label": "1 · Cargar conversación",
+      "sublabel": "sesión y vista activa",
+      "pos": [
+        458,
+        200
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "memoria",
+      "type": "backend",
+      "label": "2 · Recuperar memoria",
+      "sublabel": "solo si hay cliente",
+      "pos": [
+        654,
+        200
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "buscar",
+      "type": "backend",
+      "label": "3 · Buscar conocimiento",
+      "sublabel": "texto · semántica · híbrida",
+      "pos": [
+        850,
+        200
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "modelo",
+      "type": "backend",
+      "label": "4 · Llamar al modelo",
+      "sublabel": "con memoria y pasajes",
+      "pos": [
+        1046,
+        200
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "comprobar",
+      "type": "backend",
+      "label": "6 · Comprobar respuesta",
+      "sublabel": "vigencia · escalamiento",
+      "pos": [
+        1242,
+        200
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "embeddings",
+      "type": "cloud",
+      "label": "Embeddings voyage-4",
+      "sublabel": "large por API · nano en local",
+      "pos": [
+        654,
+        40
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "claude",
+      "type": "cloud",
+      "label": "Claude Opus 5.5",
+      "sublabel": "LLM de Anthropic",
+      "pos": [
+        1046,
+        40
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "col-sesion",
+      "type": "database",
+      "label": "session · session_event",
+      "sublabel": "memoria de corto plazo",
+      "pos": [
+        458,
+        390
+      ],
+      "size": [
+        160,
+        70
+      ],
+      "tag": "TTL 30 días"
+    },
+    {
+      "id": "col-memoria",
+      "type": "database",
+      "label": "customer_memory",
+      "sublabel": "memoria de largo plazo",
+      "pos": [
+        654,
+        390
+      ],
+      "size": [
+        160,
+        70
+      ],
+      "tag": "TTL 12 meses"
+    },
+    {
+      "id": "col-conocimiento",
+      "type": "database",
+      "label": "faq · policy",
+      "sublabel": "base de conocimiento",
+      "pos": [
+        850,
+        390
+      ],
+      "size": [
+        160,
+        70
+      ],
+      "tag": "vector + texto"
+    },
+    {
+      "id": "herramienta",
+      "type": "backend",
+      "label": "5 · Herramienta",
+      "sublabel": "pedidos · solo lectura",
+      "pos": [
+        1046,
+        390
+      ],
+      "size": [
+        160,
+        70
+      ],
+      "tag": "máx. por turno"
+    },
+    {
+      "id": "guardar",
+      "type": "backend",
+      "label": "7 · Guardar el turno",
+      "sublabel": "una transacción · pregunta, herramientas, respuesta y rastro",
+      "pos": [
+        458,
+        580
+      ],
+      "size": [
+        356,
+        64
+      ]
+    },
+    {
+      "id": "carga",
+      "type": "external",
+      "label": "Carga del corpus",
+      "sublabel": "60 PDF · por lotes",
+      "pos": [
+        850,
+        580
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "icon": "neutral"
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL 18.7",
+      "sublabel": "pedidos y clientes",
+      "pos": [
+        1046,
+        580
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "tag": "rol de solo lectura"
     }
   ],
   "boundaries": [
     {
       "kind": "region",
-      "label": "Application Server · Java 25 · Spring Boot 4.2.0 · Tomcat 11.0.27",
+      "label": "Pasos de un turno · Spring AI 2.1.0 sobre Spring Boot 4.2.0 y Java 25",
       "wraps": [
-        "frontend-app",
-        "backend-app"
+        "cargar",
+        "memoria",
+        "buscar",
+        "modelo",
+        "comprobar"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "MongoDB Atlas en la demo · Community 9.0.8 + mongot 1.79.1 en local",
+      "wraps": [
+        "col-sesion",
+        "col-memoria",
+        "col-conocimiento"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "Sin acceso a datos ni a herramientas",
+      "wraps": [
+        "claude"
       ]
     }
   ],
   "connections": [
     {
-      "id": "customer-asks",
-      "from": "customer",
-      "to": "support-agent",
-      "label": "prompt",
-      "fromSide": "bottom",
-      "toSide": "top",
-      "labelAt": [
-        160,
-        280
-      ]
-    },
-    {
-      "id": "agent-answers",
-      "from": "support-agent",
-      "to": "customer",
-      "label": "human response",
-      "fromSide": "top",
-      "toSide": "bottom",
-      "labelAt": [
-        64,
-        300
-      ]
-    },
-    {
-      "id": "agent-prompt",
-      "from": "support-agent",
-      "to": "frontend-app",
-      "label": "prompt",
-      "variant": "emphasis"
-    },
-    {
-      "id": "http-request",
-      "from": "frontend-app",
-      "to": "backend-app",
-      "label": "HTTP request",
-      "variant": "emphasis"
-    },
-    {
-      "id": "session-persistence",
-      "from": "backend-app",
-      "to": "mongo-store",
-      "label": "session persistence"
-    },
-    {
-      "id": "vector-query",
-      "from": "backend-app",
-      "to": "mongo-store",
-      "label": "$vectorSearch query"
-    },
-    {
-      "id": "retrieved-context",
-      "from": "mongo-store",
-      "to": "backend-app",
-      "label": "context"
-    },
-    {
-      "id": "store-embedded-docs",
-      "from": "backend-app",
-      "to": "mongo-store",
-      "label": "documents + embeddings",
-      "variant": "dashed"
-    },
-    {
-      "id": "embed-text",
-      "from": "backend-app",
-      "to": "voyage-embeddings",
-      "label": "text"
-    },
-    {
-      "id": "embeddings-back",
-      "from": "voyage-embeddings",
-      "to": "backend-app",
-      "label": "embeddings"
-    },
-    {
-      "id": "llm-prompt",
-      "from": "backend-app",
-      "to": "claude-llm",
-      "label": "prompt + context",
-      "variant": "emphasis"
-    },
-    {
-      "id": "llm-reasoning",
-      "from": "claude-llm",
-      "to": "backend-app",
-      "label": "reasoning + tool requests"
-    },
-    {
-      "id": "order-tool",
-      "from": "backend-app",
-      "to": "orders-db",
-      "label": "tool calling: order data"
-    },
-    {
-      "id": "ingestion",
-      "from": "knowledge-sources",
-      "to": "backend-app",
-      "label": "ingestion",
-      "variant": "dashed",
+      "id": "consulta",
+      "from": "cliente",
+      "to": "operador",
+      "label": "consulta",
       "fromSide": "bottom",
       "toSide": "top"
     },
     {
-      "id": "agent-response",
-      "from": "backend-app",
-      "to": "support-agent",
-      "label": "response + reasoning",
-      "fromSide": "left",
+      "id": "respuesta-cliente",
+      "from": "operador",
+      "to": "cliente",
+      "label": "respuesta",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "pregunta",
+      "from": "operador",
+      "to": "pantallas",
+      "label": "pregunta",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mensaje",
+      "from": "pantallas",
+      "to": "cargar",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f12",
+      "from": "cargar",
+      "to": "memoria",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f23",
+      "from": "memoria",
+      "to": "buscar",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f34",
+      "from": "buscar",
+      "to": "modelo",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f46",
+      "from": "modelo",
+      "to": "comprobar",
+      "variant": "emphasis"
+    },
+    {
+      "id": "lee-sesion",
+      "from": "col-sesion",
+      "to": "cargar",
+      "label": "eventos",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "lee-memoria",
+      "from": "col-memoria",
+      "to": "memoria",
+      "label": "memorias · $vectorSearch",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "vector-pregunta",
+      "from": "memoria",
+      "to": "embeddings",
+      "label": "vector de la pregunta",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "lee-conocimiento",
+      "from": "col-conocimiento",
+      "to": "buscar",
+      "label": "pasajes · $vectorSearch",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "al-modelo",
+      "from": "modelo",
+      "to": "claude",
+      "label": "contexto",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "del-modelo",
+      "from": "claude",
+      "to": "modelo",
+      "label": "respuesta o herramienta",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pide-pedido",
+      "from": "modelo",
+      "to": "herramienta",
+      "label": "si pide un pedido",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "resultado",
+      "from": "herramienta",
+      "to": "modelo",
+      "label": "resultado",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "sql",
+      "from": "herramienta",
+      "to": "postgres",
+      "label": "consulta fija",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "a-guardar",
+      "from": "comprobar",
+      "to": "guardar",
+      "label": "respuesta comprobada",
+      "fromSide": "bottom",
       "toSide": "bottom",
-      "labelAt": [
-        321,
-        423
+      "via": [
+        [
+          1322.0,
+          714
+        ],
+        [
+          636.0,
+          714
+        ]
       ]
+    },
+    {
+      "id": "escribe-sesion",
+      "from": "guardar",
+      "to": "col-sesion",
+      "label": "eventos + rastro",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "escribe-memoria",
+      "from": "guardar",
+      "to": "col-memoria",
+      "label": "si el operador aprueba",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "respuesta",
+      "from": "guardar",
+      "to": "pantallas",
+      "label": "respuesta, fuentes y rastro",
+      "fromSide": "left",
+      "toSide": "bottom"
+    },
+    {
+      "id": "carga-docs",
+      "from": "carga",
+      "to": "col-conocimiento",
+      "label": "documentos + vectores",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
     }
   ],
   "cards": [
     {
       "dot": "emerald",
-      "title": "Application",
+      "title": "Quién decide",
       "items": [
-        "Java 25 · Spring Boot 4.2.0 · Spring AI 2.1.0",
-        "Thymeleaf 3.1.7 on embedded Tomcat 11.0.27",
-        "Built with Apache Maven 3.10.3"
+        "El código fija los pasos 1, 2, 3, 6 y 7 y su orden",
+        "El modelo solo decide en el paso 4: responder o pedir un pedido (paso 5)",
+        "El paso 2 se omite en una consulta general, sin cliente",
+        "El modelo nunca escribe SQL ni elige filtros"
       ]
     },
     {
       "dot": "violet",
-      "title": "AI",
+      "title": "Memoria y búsqueda",
       "items": [
-        "LLM: Claude Opus 5.5 (Anthropic)",
-        "Embeddings: Voyage AI voyage-4 via a custom Spring AI EmbeddingModel",
-        "The LLM never reaches a data store: the backend runs retrieval and tools"
+        "Corto plazo: se lee en el paso 1 y se escribe en el paso 7",
+        "Largo plazo: se lee en el paso 2; se escribe solo si el operador aprueba",
+        "Paso 3: $search, $vectorSearch o $rankFusion, 1024 dimensiones",
+        "Los pasajes van al contexto del modelo y la respuesta los cita"
       ]
     },
     {
-      "dot": "cyan",
-      "title": "Data",
+      "dot": "amber",
+      "title": "Seguridad, observación y fallos",
       "items": [
-        "Development: MongoDB Community 9.0.8 + mongot 1.79.1 (Docker)",
-        "Demo: MongoDB Atlas, same $vectorSearch API",
-        "PostgreSQL 18.7 holds POS and e-commerce orders, queried read-only"
+        "Usuarios de mínimo privilegio: wellmart_app y wellmart_copilot",
+        "Los datos personales no van al modelo ni a MongoDB",
+        "Cada respuesta guarda su rastro: pasos, fuentes y escalamiento",
+        "Sin respaldo en las fuentes, responde que no tiene información"
       ]
     }
   ]

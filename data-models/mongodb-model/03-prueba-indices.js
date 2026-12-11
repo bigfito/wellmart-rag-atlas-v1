@@ -1,19 +1,25 @@
 // Prueba de humo del modelo: validadores, índices y los tres tipos de búsqueda.
-// Trabaja en una base desechable, "wellmart_prueba", y la borra al terminar.
-// No toca la base "wellmart".
+// Trabaja en una base desechable y la borra al terminar. No toca la base "wellmart".
+// La base desechable es "wellmart_prueba"; se cambia con WELLMART_PRUEBA_DB.
 //
 //   mongosh "<uri>" 03-prueba-indices.js
+//
+// Permisos: basta un usuario con readWrite y dbAdmin sobre la base desechable
+// (el rol wellmart_pruebas de 07-usuarios-y-roles.js). No pide permisos sobre el
+// clúster, así que también corre en MongoDB Atlas.
 //
 // Los vectores de la prueba son sintéticos: cada tema ocupa un tramo distinto de
 // las 1024 dimensiones. Sirven para comprobar índices y filtros, no la calidad de
 // Voyage AI.
 
-process.env.WELLMART_DB = "wellmart_prueba";
-db.getSiblingDB("wellmart_prueba").dropDatabase();
+const BASE_DE_PRUEBA = process.env.WELLMART_PRUEBA_DB || "wellmart_prueba";
+if (BASE_DE_PRUEBA === "wellmart") throw new Error("La prueba no se ejecuta sobre la base wellmart.");
+process.env.WELLMART_DB = BASE_DE_PRUEBA;
+db.getSiblingDB(BASE_DE_PRUEBA).dropDatabase();
 load(__dirname + "/01-colecciones-e-indices.js");
 load(__dirname + "/02-consultas-busqueda.js");
 
-const prueba = db.getSiblingDB("wellmart_prueba");
+const prueba = db.getSiblingDB(BASE_DE_PRUEBA);
 const TEMAS = { devoluciones: 0, descuentos: 1, producto: 2, envios: 3, pagos: 4 };
 
 function vectorDe(tema, variante) {
@@ -33,7 +39,7 @@ function faq(id, tema, variante, categoria, estado, pregunta, respuesta, extra) 
   const m = Object.assign(
     {
       faq_id: id, category: categoria, subcategory: "prueba", intent: "prueba_" + variante,
-      scope: "general", question: pregunta, alt_questions: [], answer: respuesta,
+      scope: "general", question: pregunta, answer: respuesta,
       keywords: ["prueba"], source: "POL-DEVO-002, sección 3", source_refs: ["POL-DEVO-002#3"],
       locale: "es", is_time_sensitive: false, last_verified: "2026-12-10", status: estado,
     },
@@ -49,7 +55,7 @@ function seccion(politica, numero, tema, variante, categoria, estado, nombre, ti
       subcategory: "prueba", market: "global", locale: "es", channel: "all",
       last_verified: "2026-12-10", version: NumberInt(1), source: "Dirección de prueba",
       source_type: "official_policy", authority_level: NumberInt(1), is_time_sensitive: false,
-      requires_human_escalation: false, related_policy_ids: [], status: estado,
+      requires_human_escalation: false, status: estado,
       section_number: NumberInt(numero), section_title: titulo,
     },
     extra || {}
@@ -73,15 +79,22 @@ prueba.faq.insertMany([
 
 prueba.policy.insertMany([
   seccion("POL-DEVO-002", 3, "devoluciones", 1, "returns", "active", "Devolución de compras en línea", "Plazo y solicitud", "La devolución de una compra en línea se solicita dentro de los 30 días naturales.", { channel: "online", purchase_origin: "online" }),
+  seccion("POL-DEVO-002", 5, "pagos", 2, "returns", "active", "Devolución de compras en línea", "Devoluciones parciales", "En un pedido de varios artículos se pueden regresar solo algunos.", { channel: "online", purchase_origin: "online" }),
   seccion("POL-DEVO-003", 1, "devoluciones", 2, "returns", "active", "Devolución de compras en tienda", "Dónde se entrega", "La devolución de una compra en tienda se entrega en la misma sucursal.", { channel: "store", purchase_origin: "store" }),
   seccion("POL-DEVO-001", 2, "devoluciones", 3, "returns", "active", "Política general de devoluciones", "Condición del producto", "El producto debe conservar al menos el 80 % de su contenido."),
   seccion("POL-DEVO-011", 1, "devoluciones", 4, "returns", "superseded", "Política general de devoluciones (versión 2025)", "Plazo anterior", "Esta versión quedó sustituida."),
   seccion("POL-ENVI-001", 1, "envios", 1, "shipping", "active", "Opciones, destinos y costos de envío", "Tarifas", "El envío estándar tiene una tarifa por país."),
   seccion("POL-INGR-001", 1, "producto", 1, "product_ingredients", "active", "Ingredientes y formulación", "Cuidado corporal", "Las cremas usan ingredientes de grado cosmético.", { product_category: "Cuidado corporal" }),
 ]);
+// Una política sin el campo de canal: vale para todos los canales.
+const sinCanal = seccion("POL-DEVO-004", 1, "devoluciones", 5, "returns", "active", "Devolución con recibo de regalo", "Quién puede devolver", "La devolución con recibo de regalo se cambia por otro producto.");
+delete sinCanal.metadata.channel;
+prueba.policy.insertOne(sinCanal);
 
 let fallos = 0;
+let total = 0;
 function comprobar(nombre, condicion, detalle) {
+  total++;
   if (!condicion) fallos++;
   print((condicion ? "  ok     " : "  FALLA  ") + nombre + (condicion ? "" : "  ->  " + detalle));
 }
@@ -103,9 +116,22 @@ comprobar("rechaza una FAQ con un estado que no existe", rechaza("faq", mala), "
 const corta = faq("FAQ-DEVO-098", "devoluciones", 9, "returns", "activo", "¿Pregunta?", "Respuesta.");
 corta.faq_embedding = [0.1, 0.2, 0.3, 0.4];
 comprobar("rechaza un vector que no tiene 1024 dimensiones", rechaza("faq", corta), "lo aceptó");
-const sinSeccion = seccion("POL-DEVO-004", 1, "devoluciones", 9, "returns", "active", "Nombre", "Título", "Texto");
+const sinSeccion = seccion("POL-DEVO-005", 1, "devoluciones", 9, "returns", "active", "Nombre", "Título", "Texto");
 delete sinSeccion.metadata.section_number;
 comprobar("rechaza una sección de política sin número", rechaza("policy", sinSeccion), "la aceptó");
+const claveMal = faq("FAQ-DEVO-097", "devoluciones", 9, "returns", "activo", "¿Pregunta?", "Respuesta.", { categoria: "returns" });
+comprobar("rechaza un metadato que no está en el modelo", rechaza("faq", claveMal), "lo aceptó");
+const conClase = faq("FAQ-DEVO-096", "devoluciones", 9, "returns", "activo", "¿Pregunta?", "Respuesta.");
+conClase._class = "org.springframework.ai.document.Document";
+comprobar("rechaza un campo extra en la raíz, como _class", rechaza("faq", conClase), "lo aceptó");
+const vacio = faq("FAQ-DEVO-095", "devoluciones", 9, "returns", "activo", "¿Pregunta?", "Respuesta.", { alt_questions: [] });
+comprobar("rechaza un arreglo opcional vacío", rechaza("faq", vacio), "lo aceptó");
+const sinProducto = faq("FAQ-PROD-099", "producto", 9, "product", "activo", "¿Pregunta?", "Respuesta.", { scope: "producto" });
+comprobar("rechaza una FAQ de ámbito producto sin producto", rechaza("faq", sinProducto), "la aceptó");
+const productoDeMas = faq("FAQ-PROD-098", "producto", 9, "product", "activo", "¿Pregunta?", "Respuesta.", { product_name: "Luna de Azahar" });
+comprobar("rechaza un producto en una FAQ de ámbito general", rechaza("faq", productoDeMas), "la aceptó");
+const otraCategoria = seccion("POL-DEVO-006", 1, "devoluciones", 9, "devoluciones", "active", "Nombre", "Título", "Texto");
+comprobar("rechaza una política con una categoría fuera del catálogo", rechaza("policy", otraCategoria), "la aceptó");
 let duplicada = false;
 try {
   const copia = seccion("POL-ENVI-001", 1, "envios", 9, "shipping", "active", "Nombre", "Título", "Texto");
@@ -116,8 +142,44 @@ try {
 }
 comprobar("rechaza dos documentos para la misma sección", duplicada, "aceptó el duplicado");
 
-// Los documentos recién insertados tardan un momento en llegar a los índices.
-sleep(4000);
+// Los documentos recién insertados tardan un momento en llegar a los índices. En
+// lugar de una pausa fija, se espera a que los cuatro índices devuelvan todos los
+// documentos vigentes.
+function esperar(condicion, segundos) {
+  for (let i = 0; i < segundos * 2; i++) {
+    try {
+      if (condicion()) return true;
+    } catch (e) {
+      // El índice todavía no responde.
+    }
+    sleep(500);
+  }
+  return false;
+}
+function cuentaTexto(coleccion, indice, vigente) {
+  const r = prueba.getCollection(coleccion).aggregate([
+    { $search: { index: indice, equals: { path: "metadata.status", value: vigente } } },
+    { $count: "n" },
+  ]).toArray();
+  return r.length ? r[0].n : 0;
+}
+function cuentaVector(coleccion, indice, ruta, vigente) {
+  return prueba.getCollection(coleccion).aggregate([
+    { $vectorSearch: { index: indice, path: ruta, queryVector: vectorDe("devoluciones", 7), exact: true, limit: 50, filter: { "metadata.status": vigente } } },
+  ]).toArray().length;
+}
+const faqsVigentes = prueba.faq.countDocuments({ "metadata.status": "activo" });
+const seccionesVigentes = prueba.policy.countDocuments({ "metadata.status": "active" });
+const indicesAlDia = esperar(
+  () =>
+    cuentaTexto("faq", "faq_text_index", "activo") === faqsVigentes &&
+    cuentaTexto("policy", "policy_text_index", "active") === seccionesVigentes &&
+    cuentaVector("faq", "faq_vector_index", "faq_embedding", "activo") === faqsVigentes &&
+    cuentaVector("policy", "policy_vector_index", "policy_embedding", "active") === seccionesVigentes,
+  120
+);
+print("\nÍndices");
+comprobar("los cuatro índices de búsqueda tienen todos los documentos vigentes", indicesAlDia, "no se pusieron al día en 120 s");
 
 print("\nBúsqueda de texto");
 let r = ids(busquedaTexto(prueba, "faq", "devoluciones", {}, 5));
@@ -130,9 +192,12 @@ comprobar("encuentra una FAQ por su identificador", r[0] === "FAQ-COMP-006", JSO
 r = ids(busquedaTexto(prueba, "faq", "domicilio", {}, 5));
 comprobar("busca también en las condiciones", r.includes("FAQ-DEVO-009"), JSON.stringify(r));
 r = ids(busquedaTexto(prueba, "policy", "POL-DEVO-002", {}, 5));
-comprobar("encuentra una política por su identificador", r[0] === "POL-DEVO-002#3", JSON.stringify(r));
-r = ids(busquedaTexto(prueba, "policy", "devolución", { channel: "online" }, 5));
+comprobar("encuentra una política por su identificador", r.length === 2 && r.every((x) => x.startsWith("POL-DEVO-002#")), JSON.stringify(r));
+r = ids(busquedaTexto(prueba, "policy", "pol-devo-002#5", {}, 5));
+comprobar("encuentra primero la sección exacta (POL-DEVO-002#5)", r[0] === "POL-DEVO-002#5" && r[1] === "POL-DEVO-002#3", JSON.stringify(r));
+r = ids(busquedaTexto(prueba, "policy", "devolución", { channel: "online" }, 10));
 comprobar("canal en línea: incluye las de todos los canales y excluye tienda", r.includes("POL-DEVO-002#3") && r.includes("POL-DEVO-001#2") && !r.includes("POL-DEVO-003#1"), JSON.stringify(r));
+comprobar("canal en línea: incluye la política sin campo de canal", r.includes("POL-DEVO-004#1"), JSON.stringify(r));
 comprobar("no devuelve la política sustituida", !r.includes("POL-DEVO-011#1"), JSON.stringify(r));
 
 print("\nBúsqueda semántica");
@@ -147,6 +212,7 @@ r = ids(busquedaSemantica(prueba, "faq", q, { productName: "Luna de Azahar" }, 1
 comprobar("filtra por producto", r.length === 1 && r[0] === "FAQ-PROD-003", JSON.stringify(r));
 r = ids(busquedaSemantica(prueba, "policy", q, { channel: "store" }, 10));
 comprobar("canal tienda: incluye las de todos los canales y excluye en línea", r.includes("POL-DEVO-003#1") && r.includes("POL-DEVO-001#2") && !r.includes("POL-DEVO-002#3"), JSON.stringify(r));
+comprobar("canal tienda: incluye la política sin campo de canal", r.includes("POL-DEVO-004#1"), JSON.stringify(r));
 r = ids(busquedaSemantica(prueba, "policy", q, { purchaseOrigin: "online" }, 10));
 comprobar("origen en línea: incluye las que no restringen origen", r.includes("POL-DEVO-002#3") && r.includes("POL-DEVO-001#2") && !r.includes("POL-DEVO-003#1"), JSON.stringify(r));
 r = ids(busquedaSemantica(prueba, "policy", q, { productCategory: "Hogar" }, 10));
@@ -163,6 +229,6 @@ h = busquedaHibrida(prueba, "policy", "sucursal", q, { channel: "store" }, 5).to
 comprobar("respeta los filtros en las dos búsquedas", h[0]._id === "POL-DEVO-003#1" && !h.map((x) => x._id).includes("POL-DEVO-002#3"), JSON.stringify(h.map((x) => x._id)));
 
 prueba.dropDatabase();
-print("\n" + (fallos === 0 ? "Todas las comprobaciones pasaron." : fallos + " comprobaciones fallaron."));
-print("Base de prueba borrada: " + !db.getMongo().getDBNames().includes("wellmart_prueba"));
+comprobar("borra la base de prueba al terminar", prueba.getCollectionNames().length === 0, "quedaron colecciones");
+print("\n" + (fallos === 0 ? "Todas las comprobaciones pasaron (" + total + ")." : fallos + " de " + total + " comprobaciones fallaron."));
 if (fallos > 0) quit(1);

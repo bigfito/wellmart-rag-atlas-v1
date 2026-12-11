@@ -59,11 +59,17 @@ CREATE TABLE producto (
     nombre        text NOT NULL,
     linea         text NOT NULL,
     tamano        text NOT NULL,
+    peso_gramos   integer NOT NULL,
     activo        boolean NOT NULL DEFAULT true,
     CONSTRAINT producto_sku_uk UNIQUE (sku),
+    CONSTRAINT producto_peso_ck CHECK (peso_gramos > 0),
     CONSTRAINT producto_categoria_fk
         FOREIGN KEY (categoria_id) REFERENCES categoria (categoria_id) ON DELETE RESTRICT
 );
+
+COMMENT ON COLUMN producto.tamano IS 'Presentación que ve el cliente: gramos, mililitros o piezas.';
+COMMENT ON COLUMN producto.peso_gramos IS
+    'Peso neto para el tramo de envío de España y Portugal (H-015). Un mililitro cuenta como un gramo; el sachet de 3 piezas cuenta 90 g.';
 
 CREATE TABLE precio_producto (
     producto_id   bigint NOT NULL,
@@ -375,8 +381,9 @@ CREATE TABLE devolucion (
             AND fecha_resolucion IS NOT NULL
         )
         OR (
+            -- Cero solo en TRIO3X2: la unidad bonificada, o el ajuste de H-036.
             estado = 'reembolsada'
-            AND monto_reembolsado > 0
+            AND monto_reembolsado >= 0
             AND fecha_resolucion IS NOT NULL
         )
     ),
@@ -387,7 +394,7 @@ CREATE TABLE devolucion (
 COMMENT ON TABLE devolucion IS
     'Devolución de una línea. Una línea rechazada no cuenta contra las unidades vendidas.';
 COMMENT ON COLUMN devolucion.monto_reembolsado IS
-    'Importe devuelto al cliente, en la moneda de la orden. El monto original del pago no se reescribe.';
+    'Importe devuelto al cliente, en la moneda de la orden. El monto original del pago no se reescribe. Puede ser cero en un pedido TRIO3X2 (H-036).';
 
 CREATE INDEX devolucion_detalle_idx ON devolucion (detalle_orden_id);
 
@@ -565,6 +572,7 @@ SELECT
     lin.descuento,
     lin.subtotal - lin.descuento + o.costo_envio AS total,
     dev.unidades_devueltas,
+    dev.unidades_en_devolucion,
     dev.monto_reembolsado,
     pag.pagos
   FROM orden o
@@ -579,7 +587,8 @@ SELECT
   ) lin ON true
   LEFT JOIN LATERAL (
       SELECT
-          COALESCE(SUM(dv.cantidad) FILTER (WHERE dv.estado <> 'rechazada'), 0) AS unidades_devueltas,
+          COALESCE(SUM(dv.cantidad) FILTER (WHERE dv.estado = 'reembolsada'), 0) AS unidades_devueltas,
+          COALESCE(SUM(dv.cantidad) FILTER (WHERE dv.estado IN ('solicitada', 'aprobada')), 0) AS unidades_en_devolucion,
           COALESCE(SUM(dv.monto_reembolsado), 0) AS monto_reembolsado
         FROM devolucion dv
         JOIN detalle_orden d ON d.detalle_orden_id = dv.detalle_orden_id
@@ -595,7 +604,7 @@ SELECT
   ) pag ON true;
 
 COMMENT ON VIEW v_orden_resumen IS
-    'Una fila por pedido. total = subtotal - descuento + costo_envio. Precios y envío con impuestos incluidos; no hay impuesto aparte.';
+    'Una fila por pedido. total = subtotal - descuento + costo_envio. Precios y envío con impuestos incluidos; no hay impuesto aparte. unidades_devueltas cuenta solo devoluciones reembolsadas; las solicitadas o aprobadas van en unidades_en_devolucion (H-061).';
 
 CREATE VIEW v_precio_producto
 WITH (security_invoker = false) AS
@@ -604,6 +613,7 @@ SELECT
     p.nombre,
     p.linea,
     p.tamano,
+    p.peso_gramos,
     c.nombre AS categoria,
     pp.pais,
     pa.moneda,
@@ -615,6 +625,6 @@ SELECT
  WHERE p.activo;
 
 COMMENT ON VIEW v_precio_producto IS
-    'Precio de lista vigente por país, solo productos activos. La moneda sale de pais.';
+    'Precio de lista vigente por país, solo productos activos. La moneda sale de pais. peso_gramos sirve para el tramo de envío de España y Portugal.';
 
 COMMIT;

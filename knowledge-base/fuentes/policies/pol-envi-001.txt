@@ -37,6 +37,7 @@ Chile (CLP): 3990.00
 Argentina (ARS): 4500.00
 España (EUR): 3.95 en tramo ligero de hasta 300 g sin velas de hogar ni difusores de ambiente, y 4.50 en tramo regular o frágil de más de 300 g o con velas o difusores
 Portugal (EUR): 3.95 en tramo ligero de hasta 300 g sin velas de hogar ni difusores de ambiente, y 4.50 en tramo regular o frágil de más de 300 g o con velas o difusores
+El peso del pedido suma el peso neto de sus productos: los que se venden por mililitros cuentan 1 g por mililitro y el juego de 3 sachets cuenta 90 g.
 
 Sección 4. Umbrales por país para obtener envío estándar gratuito
 Obtienes envío estándar a domicilio sin costo cuando el importe neto de los productos de tu pedido, calculado después de restar cualquier descuento promocional y sin sumar tarjetas de regalo, iguala o supera el umbral vigente de tu país:

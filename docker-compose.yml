@@ -46,7 +46,9 @@ services:
   mongod:
     image: *mongod-image
     hostname: mongod
-    command: ["mongod", "--config", "/etc/mongod.conf"]
+    entrypoint: ["mongod"]
+    command: ["--config", "/etc/mongod.conf"]
+    stop_grace_period: 60s
     depends_on:
       mongo-secrets:
         condition: service_completed_successfully
@@ -67,7 +69,8 @@ services:
       - ./config/mongod.conf:/etc/mongod.conf:ro
       - ./scripts/mongod-init.js:/scripts/mongod-init.js:ro
     healthcheck:
-      # Inicializa rs0 + usuarios la primera vez; después solo verifica PRIMARY.
+      # Inicializa rs0 y sincroniza los usuarios una vez por contenedor; después solo
+      # verifica PRIMARY, sin autenticarse ni escribir.
       test: ["CMD", "mongosh", "--quiet", "--norc", "mongodb://localhost:27017/?directConnection=true", "/scripts/mongod-init.js"]
       interval: 10s
       timeout: 20s
@@ -79,6 +82,7 @@ services:
     image: mongodb/mongodb-community-search:${MONGOT_VERSION:-1.79.1}
     hostname: mongot
     entrypoint: ["/mongot-community/mongot", "--config", "/mongot-community/config.default.yml"]
+    stop_grace_period: 30s
     depends_on:
       mongod:
         condition: service_healthy
@@ -104,7 +108,13 @@ services:
     environment:
       CW_MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongod:27017/?replicaSet=rs0&authSource=admin
       CW_APP_NAME: Compass Web
-      CW_ENABLE_SHELL: "true"
+      # Compass Web entra como administrador y su shell puede ejecutar cualquier comando.
+      # Solo se publica en 127.0.0.1. Para pedir usuario y contraseña en el navegador,
+      # define COMPASS_USERNAME y COMPASS_PASSWORD en .env. Para quitar el shell,
+      # define COMPASS_ENABLE_SHELL=false.
+      CW_ENABLE_SHELL: ${COMPASS_ENABLE_SHELL:-true}
+      CW_BASIC_AUTH_USERNAME: ${COMPASS_USERNAME:-}
+      CW_BASIC_AUTH_PASSWORD: ${COMPASS_PASSWORD:-}
     ports:
       - "127.0.0.1:${COMPASS_PORT:-8080}:8080"
     restart: unless-stopped

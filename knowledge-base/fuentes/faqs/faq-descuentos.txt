@@ -249,7 +249,7 @@ Intención: trio_3x2_partial_return_effect
 Producto:
 Pregunta: ¿Qué pasa con el descuento de la promoción 3x2 si devuelvo solo una parte de las unidades del pedido?
 Preguntas alternativas: ¿Cómo calculan mi reembolso si regreso algunas unidades de una compra con TRIO3X2? | ¿Qué ocurre con la unidad bonificada si hago una devolución parcial en la oferta 3x2?
-Respuesta: Si devuelves por cambio de opinión solo algunas unidades de un pedido beneficiado con la promoción TRIO3X2, el reembolso se ajusta descontando la proporción del beneficio bonificado sobre las unidades que decidiste conservar.
+Respuesta: Si devuelves solo algunas unidades de un pedido con la promoción TRIO3X2, cada unidad pagada se reembolsa a su precio y la unidad bonificada no genera reembolso. Si la devolución es por cambio de opinión y conservas menos de 3 unidades elegibles, del reembolso se descuenta el precio de la unidad bonificada, porque el pedido deja de cumplir la promoción.
 Condiciones: Si devuelves todas las unidades del pedido dentro de los 30 días naturales desde la entrega, recibes el importe neto total que pagaste en la orden.
 Palabras clave: devolución parcial 3x2, ajuste de beneficio, TRIO3X2, reembolso en promoción
 Fuente: POL-PROM-003, sección 4

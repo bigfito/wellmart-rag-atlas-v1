@@ -8,6 +8,11 @@
 //   session          una conversación (corto plazo, RF-03)
 //   session_event    la bitácora de esa conversación: solo se agregan eventos
 //   customer_memory  lo que se recuerda de un cliente entre conversaciones (RF-04)
+//
+// Los validadores son cerrados en la raíz de las tres colecciones y en los metadatos
+// de customer_memory: rechazan un campo que no esté en la lista. Los metadatos de
+// session y de session_event quedan abiertos, porque ahí Spring AI agrega sus
+// propias marcas (por ejemplo, las de una compactación).
 
 const NOMBRE_BASE_MEMORIA = process.env.WELLMART_DB || "wellmart";
 const baseMemoria = db.getSiblingDB(NOMBRE_BASE_MEMORIA);
@@ -21,6 +26,7 @@ const validadorSession = {
   $jsonSchema: {
     bsonType: "object",
     required: ["_id", "created_at", "expires_at", "event_version", "last_seq", "metadata"],
+    additionalProperties: false,
     properties: {
       _id: { bsonType: "string", minLength: 1 },
       created_at: { bsonType: "date" },
@@ -32,8 +38,8 @@ const validadorSession = {
         required: ["principal_name"],
         properties: {
           principal_name: { bsonType: "string", minLength: 1, description: "Operador dueño de la conversación" },
-          customer_id: { bsonType: "long", description: "cliente_id de PostgreSQL, si la conversación es de un cliente" },
-          title: { bsonType: "string" },
+          customer_id: { bsonType: "long", minimum: 1, description: "cliente_id de PostgreSQL, si la conversación es de un cliente. Siempre entero de 64 bits (Long en Java)" },
+          title: { bsonType: "string", minLength: 1 },
         },
       },
     },
@@ -46,6 +52,7 @@ const validadorSessionEvent = {
   $jsonSchema: {
     bsonType: "object",
     required: ["_id", "session_id", "seq", "timestamp", "event_type", "payload", "metadata", "expires_at"],
+    additionalProperties: false,
     properties: {
       _id: { bsonType: "string", minLength: 1 },
       session_id: { bsonType: "string", minLength: 1 },
@@ -53,17 +60,66 @@ const validadorSessionEvent = {
       timestamp: { bsonType: "date" },
       event_type: { bsonType: "string", minLength: 1, description: "MESSAGE, COMPACTION u otro tipo de Spring AI" },
       message_type: { enum: ["USER", "ASSISTANT", "SYSTEM", "TOOL"] },
-      message_content: { bsonType: "string", description: "Texto del mensaje, aparte para poder buscarlo" },
-      payload: { bsonType: "object", description: "Partes del mensaje, llamadas a herramientas y sus resultados" },
+      message_content: { bsonType: "string", description: "Texto del mensaje, aparte para que searchEvents de Spring AI lo busque sin abrir el payload" },
+      payload: { bsonType: "object", description: "Partes del mensaje, llamadas a herramientas y sus resultados. Sin datos personales: ver MODELO-MEMORIA-MONGODB.md" },
+      // Abierto: Spring AI agrega sus marcas. Estas claves son las de la aplicación y
+      // forman el rastro del turno (RF-10). Van en el evento de la respuesta.
       metadata: {
         bsonType: "object",
         properties: {
+          turn_id: { bsonType: "string", minLength: 1, description: "El mismo en todos los eventos de un turno" },
           search_type: { enum: ["text", "semantic", "hybrid"] },
-          sources: { bsonType: "array", items: { bsonType: "string" } },
-          memory_ids: { bsonType: "array", items: { bsonType: "string" } },
+          sources: { bsonType: "array", minItems: 1, items: { bsonType: "string", minLength: 1 }, description: "Fuentes citadas en la respuesta" },
+          retrieved: {
+            bsonType: "array",
+            minItems: 1,
+            description: "Fuentes consultadas, se hayan citado o no",
+            items: {
+              bsonType: "object",
+              required: ["id", "collection"],
+              additionalProperties: false,
+              properties: {
+                id: { bsonType: "string", minLength: 1 },
+                collection: { enum: ["faq", "policy"] },
+                rank_text: { bsonType: "int", minimum: 0, description: "Posición en la búsqueda de texto; 0 si no salió" },
+                rank_semantic: { bsonType: "int", minimum: 0, description: "Posición en la búsqueda semántica; 0 si no salió" },
+                status: { bsonType: "string", minLength: 1, description: "Estado del documento al consultarlo" },
+                last_verified: { bsonType: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+              },
+            },
+          },
+          memory_ids: { bsonType: "array", minItems: 1, items: { bsonType: "string", minLength: 1 }, description: "Memorias del cliente usadas en la respuesta" },
+          steps: {
+            bsonType: "array",
+            minItems: 1,
+            description: "Pasos del turno, en orden",
+            items: {
+              bsonType: "object",
+              required: ["step", "at", "status"],
+              additionalProperties: false,
+              properties: {
+                step: { enum: ["short_term_memory", "long_term_memory", "knowledge_search", "order_tool", "validity_check", "answer"] },
+                at: { bsonType: "date" },
+                status: { enum: ["ok", "empty", "error"] },
+                count: { bsonType: "int", minimum: 0, description: "Cuántos eventos, memorias, fuentes o pedidos" },
+                detail: { bsonType: "string", minLength: 1, description: "Texto para el operador, con el folio ya ofuscado" },
+              },
+            },
+          },
+          escalation: {
+            bsonType: "object",
+            required: ["required"],
+            additionalProperties: false,
+            description: "Si el caso debe escalarse (RF-21) y a qué canal",
+            properties: {
+              required: { bsonType: "bool" },
+              channel: { bsonType: "string", minLength: 1 },
+              reason: { bsonType: "string", minLength: 1 },
+            },
+          },
         },
       },
-      expires_at: { bsonType: "date", description: "Igual que el de su conversación" },
+      expires_at: { bsonType: "date", description: "Igual que el de su conversación. Es el único campo de un evento que se mueve" },
     },
   },
 };
@@ -74,6 +130,7 @@ const validadorCustomerMemory = {
   $jsonSchema: {
     bsonType: "object",
     required: ["_id", "content", "metadata", "memory_embedding"],
+    additionalProperties: false,
     properties: {
       _id: { bsonType: "string", minLength: 1 },
       content: { bsonType: "string", minLength: 1, description: "Lo que se recuerda, en una frase" },
@@ -86,11 +143,12 @@ const validadorCustomerMemory = {
       metadata: {
         bsonType: "object",
         required: ["customer_id", "kind", "session_id", "approved_by", "approved_at", "last_used_at", "expires_at"],
+        additionalProperties: false,
         properties: {
-          customer_id: { bsonType: "long", description: "cliente_id de PostgreSQL" },
+          customer_id: { bsonType: "long", minimum: 1, description: "cliente_id de PostgreSQL. Siempre entero de 64 bits (Long en Java)" },
           kind: { enum: ["fact", "summary"] },
           key: { bsonType: "string", pattern: "^[a-z0-9_]+$", description: "Solo en los datos: una por cliente" },
-          session_id: { bsonType: "string", description: "Conversación en la que se propuso" },
+          session_id: { bsonType: "string", minLength: 1, description: "Conversación en la que se propuso" },
           approved_by: { bsonType: "string", minLength: 1, description: "Operador que aprobó guardarla" },
           approved_at: { bsonType: "date" },
           last_used_at: { bsonType: "date" },
@@ -130,6 +188,11 @@ baseMemoria.session.createIndex({ "metadata.principal_name": 1, created_at: -1 }
 
 baseMemoria.session_event.createIndex({ session_id: 1, seq: 1 }, { name: "evento_orden", unique: true });
 baseMemoria.session_event.createIndex({ expires_at: 1 }, { name: "evento_caducidad", expireAfterSeconds: 0 });
+// La compactación más reciente de una conversación: de ahí parte la vista activa.
+baseMemoria.session_event.createIndex(
+  { session_id: 1, seq: -1 },
+  { name: "evento_compactacion", partialFilterExpression: { event_type: "COMPACTION" } }
+);
 
 baseMemoria.customer_memory.createIndex(
   { "metadata.expires_at": 1 },

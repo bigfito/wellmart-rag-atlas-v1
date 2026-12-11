@@ -3,6 +3,10 @@
 
 *.pdf  binary
 *.docx binary
+*.png  binary
+*.jpg  binary
+*.woff2 binary
+*.ttf  binary
 
 # Los scripts de Windows necesitan fin de línea CRLF.
 *.cmd text eol=crlf

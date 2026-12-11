@@ -5,7 +5,8 @@ metadatos y un vector calculado con Voyage AI. Sobre cada colección hay un índ
 y un índice de texto, que sostienen los tres tipos de búsqueda de RF-23.
 
 Este documento cubre solo la base de conocimiento. La memoria de corto y de largo plazo
-(RF-03 y RF-04) está en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md).
+(RF-03 y RF-04) está en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) y los
+operadores que inician sesión, en [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md).
 
 ## Decisiones tomadas
 
@@ -15,9 +16,9 @@ Este documento cubre solo la base de conocimiento. La memoria de corto y de larg
 | Un documento de `faq` | Una pregunta frecuente. Hoy son 87. |
 | Un documento de `policy` | Una sección de una política. Hoy son 227, de 55 políticas. |
 | Forma del documento | La del almacén de vectores de Spring AI: `content`, `metadata` y el vector. |
-| Vector | `faq_embedding` y `policy_embedding`. Modelo `voyage-4-large`, 1024 dimensiones. |
+| Vector | `faq_embedding` y `policy_embedding`. Familia `voyage-4`, 1024 dimensiones: `voyage-4-large` por API en la demo y `voyage-4-nano` en local. |
 | Similitud | Coseno, sin cuantización. Son unos 300 documentos. |
-| Filtros | Estado, categoría, producto, canal y origen de la compra. |
+| Filtros | Estado, categoría, producto, categoría de producto, canal y origen de la compra. Idioma y mercado no son filtros: tienen un solo valor (`es` y `global`). |
 | Búsqueda | Texto, semántica e híbrida con rank fusion. Resultados en dos listas, una por colección. |
 | Documentos no vigentes | Se cargan y el filtro de estado los excluye de toda búsqueda. |
 | Tipos de dato | Fechas como texto `AAAA-MM-DD`. Los campos sí/no, como booleanos. |
@@ -35,6 +36,34 @@ Por eso los campos se consultan con el prefijo `metadata.`, por ejemplo `metadat
 
 Un campo opcional sin valor **no se escribe**. No se guarda vacío ni como `null`. Las
 búsquedas lo aprovechan: "sin origen de compra" significa "vale para cualquier origen".
+El validador lo exige: rechaza un texto opcional vacío y un arreglo opcional sin elementos.
+
+Los documentos son **cerrados**: el validador rechaza cualquier campo que no esté en las
+tablas de abajo, en la raíz y en `metadata`. Eso incluye el campo `_class` que `MongoTemplate`
+agrega por omisión: quien escriba en estas colecciones desde Java debe hacerlo sin él.
+
+## Cómo se calcula un vector
+
+Los dos modelos comparten el mismo espacio de vectores, pero no se llaman igual. Si una
+parte antepone el prefijo y la otra también, el prefijo queda duplicado y la búsqueda
+empeora. Este es el contrato:
+
+| Paso | En local: `voyage-4-nano` con llama.cpp | En la demo: `voyage-4-large` por la API de Voyage AI |
+|---|---|---|
+| Texto | Normalizar a Unicode NFC | Normalizar a Unicode NFC |
+| Prefijo de un documento | Lo antepone quien llama: `Represent the document for retrieval: ` | Lo antepone la API al recibir `input_type: "document"`. **No se antepone a mano** |
+| Prefijo de una pregunta | Lo antepone quien llama: `Represent the query for retrieving supporting documents: ` | Lo antepone la API al recibir `input_type: "query"`. **No se antepone a mano** |
+| Dimensiones | El servidor entrega 2048; se toman las primeras 1024 | Se piden 1024 con `output_dimension` |
+| Norma | Se vuelve a normalizar a 1 después de recortar | Se normaliza a 1 |
+
+Reglas que se derivan:
+
+- El componente de embeddings de la aplicación tiene una sola interfaz (vectorizar un
+  documento, vectorizar una pregunta) y dos implementaciones, una por columna (RF-34).
+- Una base se carga y se consulta con el mismo modelo. La base local se carga con
+  `voyage-4-nano` y la de Atlas con `voyage-4-large`.
+- La carga (`knowledge-base/carga/`) ya sigue este contrato en las dos columnas. La columna
+  de la API no se ha probado: falta la llave.
 
 ## Colección `faq`
 
@@ -119,11 +148,11 @@ el número de sección: `POL-DEVO-002#5`.
 | `metadata.policy_id` | ID de política | texto | sí | |
 | `metadata.policy_name` | Nombre | texto | sí | |
 | `metadata.policy_type` | Tipo | texto | sí | `policy`, `terms`, `promotion`, `operational` |
-| `metadata.category` | Categoría | texto | sí | 15 valores, uno por prefijo del catálogo |
+| `metadata.category` | Categoría | texto | sí | 15 valores, uno por prefijo del catálogo. El validador solo acepta esos 15 |
 | `metadata.subcategory` | Subcategoría | texto | no | |
 | `metadata.market` | Mercado | texto | sí | `global` |
 | `metadata.locale` | Idioma | texto | sí | `es` |
-| `metadata.channel` | Canal | texto | no | `online`, `store`, `all` |
+| `metadata.channel` | Canal | texto | no | `online`, `store`, `all`. Si falta, vale lo mismo que `all` |
 | `metadata.customer_type` | Tipo de cliente | texto | no | |
 | `metadata.purchase_origin` | Origen de la compra | texto | no | `online`, `store`, `authorized_seller` |
 | `metadata.product_category` | Categoría de producto | texto | no | |
@@ -136,7 +165,7 @@ el número de sección: `POL-DEVO-002#5`.
 | `metadata.source_type` | Tipo de fuente | texto | sí | `official_policy` |
 | `metadata.authority_level` | Nivel de autoridad | entero | sí | 1 a 4; menor número, mayor autoridad |
 | `metadata.is_time_sensitive` | Sensible al tiempo | booleano | sí | |
-| `metadata.requires_human_escalation` | Requiere escalamiento | booleano | sí | |
+| `metadata.requires_human_escalation` | Requiere escalamiento | booleano | sí | Vale para toda la política. Ver «Escalamiento» |
 | `metadata.related_policy_ids` | Políticas relacionadas | arreglo de texto | no | |
 | `metadata.related_faq_ids` | — | arreglo de texto | no | **Derivado.** FAQs que citan esta sección; la carga lo calcula con `source_refs` |
 | `metadata.status` | Estado | texto | sí | `active`, `under_review`, `expired`, `superseded`, `archived` |
@@ -206,7 +235,25 @@ búsquedas:
 | `policy` | `active` | `under_review`, `expired`, `superseded`, `archived` |
 
 Las tres búsquedas aplican ese filtro siempre, sin que el operador lo pida. El corpus trae
-cinco documentos no vigentes a propósito, para probarlo.
+14 documentos no vigentes a propósito, para probarlo: 2 FAQs y las 12 secciones de 3
+políticas (una sustituida, una en revisión y una vencida).
+
+## Escalamiento
+
+`requires_human_escalation` es un dato del encabezado de la política, así que vale para
+todas sus secciones. Hoy lo tienen en «sí» 7 políticas: las que tratan por completo de
+fraude, seguridad o salud. Otras políticas son mixtas: solo una de sus secciones ordena
+escalar, por ejemplo un paquete perdido o una discrepancia de puntos. Esas quedan en «no».
+
+Por eso el campo no basta para decidir la alerta «Este caso debe escalarse». La regla es
+(RF-21):
+
+1. Si alguna fuente citada tiene `requires_human_escalation` en «sí», el caso se escala.
+2. Si no, lo decide el modelo con las reglas del agente: reconoce las situaciones de RF-21
+   leyendo la sección recuperada y lo declara en su respuesta, con el canal.
+
+El resultado se guarda en `metadata.escalation` del evento de la respuesta
+([MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md)), y de ahí lo lee la pantalla.
 
 ## Índices
 
@@ -233,14 +280,15 @@ Los crea [01-colecciones-e-indices.js](01-colecciones-e-indices.js).
 | Índice | Campos de texto | Campos exactos |
 |---|---|---|
 | `faq_text_index` | `content`, `keywords`, `conditions` | `faq_id`, `status`, `category`, `product_name` |
-| `policy_text_index` | `content` | `policy_id`, `status`, `category`, `product_category`, `channel`, `purchase_origin` |
+| `policy_text_index` | `content` | `policy_id`, `section_number` (número), `status`, `category`, `product_category`, `channel`, `purchase_origin` |
 
 El analizador en español hace que "devoluciones" encuentre "devolución". Los campos exactos
 sirven para filtrar y para encontrar un documento por su identificador completo.
 
 **Validadores.** Las dos colecciones tienen un validador `$jsonSchema` en modo estricto.
-Rechaza un documento sin sus campos obligatorios, con un valor fuera de su lista o con un
-vector que no tenga 1024 dimensiones. Un vector de otro tamaño se guardaría sin error, pero
+Rechaza un documento sin sus campos obligatorios, con un valor fuera de su lista, con un
+campo que no esté en el modelo, con un opcional vacío, con una FAQ de ámbito `producto` sin
+producto (o con producto sin serlo) o con un vector que no tenga 1024 dimensiones. Un vector de otro tamaño se guardaría sin error, pero
 el índice vectorial lo ignoraría y el documento dejaría de aparecer.
 
 ## Los tres tipos de búsqueda
@@ -255,16 +303,22 @@ ejecuta por separado en `faq` y en `policy`, y el operador ve dos listas.
 | Híbrida | `$rankFusion` sobre las dos anteriores | Palabras y vector | sí |
 
 - **Texto.** Busca las palabras en `content` y, en `faq`, también en palabras clave y
-  condiciones. Si la consulta es un identificador completo, ese documento sale primero.
+  condiciones. Si la consulta es un identificador completo, ese documento sale primero:
+  `FAQ-DEVO-001`, `POL-DEVO-002` (todas sus secciones) o `POL-DEVO-002#5` (esa sección).
 - **Semántica.** Compara el vector de la consulta con los vectores de la colección. Examina
-  200 candidatos y devuelve los más cercanos. La consulta se vectoriza con `input_type`
-  `query`, y los documentos, con `document`.
+  200 candidatos y devuelve los más cercanos. La consulta se vectoriza como pregunta y los
+  documentos, como documento (ver «Cómo se calcula un vector»).
 - **Híbrida.** Ejecuta las dos y las fusiona por posición (reciprocal rank fusion), con el
   mismo peso. Cada resultado trae el campo `origen`, con su posición en cada búsqueda; `0`
   significa que esa búsqueda no lo devolvió. Es el tipo por omisión.
 
 `$rankFusion` exige que todas sus búsquedas sean sobre la misma colección. Por eso no hay un
 orden único entre FAQs y políticas.
+
+Las tres búsquedas son agregaciones propias, no llamadas al almacén de vectores de Spring
+AI. Se comprobó en el JAR de Spring AI 2.1.0 que su filtro (`Filter.Expression`) solo
+admite `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$and` y `$or`: no puede
+expresar «el campo no existe», que los filtros de `policy` necesitan.
 
 **Filtros**
 
@@ -274,7 +328,7 @@ orden único entre FAQs y políticas.
 | Categoría | las dos | Igualdad |
 | Producto | `faq` | Igualdad con `product_name` |
 | Categoría de producto | `policy` | El valor pedido, o políticas sin ese campo |
-| Canal | `policy` | El valor pedido, o `all` |
+| Canal | `policy` | El valor pedido, o `all`, o políticas sin ese campo |
 | Origen de la compra | `policy` | El valor pedido, o políticas sin ese campo |
 
 Canal y origen no existen en las FAQs. En las políticas, 47 de 55 valen para todos los
@@ -287,6 +341,7 @@ canales y 48 no restringen el origen: un filtro por igualdad simple las dejaría
 | [01-colecciones-e-indices.js](01-colecciones-e-indices.js) | Crea las colecciones con sus validadores, los cuatro índices normales y los cuatro de búsqueda. Se puede repetir: no borra documentos |
 | [02-consultas-busqueda.js](02-consultas-busqueda.js) | Define las tres búsquedas como funciones. No ejecuta nada |
 | [03-prueba-indices.js](03-prueba-indices.js) | Prueba validadores, índices, filtros y las tres búsquedas en la base desechable `wellmart_prueba`, y la borra |
+| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
 | [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. Su fuente es `.archify/erd-mongodb-wellmart-20261210-184428/candidate.json` |
 
 ```text
@@ -296,24 +351,43 @@ mongosh "<uri>" 03-prueba-indices.js
 
 `01` toma la base de la variable de entorno `WELLMART_DB`; por omisión es `wellmart`.
 
+**Usuarios.** `01` y la carga crean colecciones, validadores e índices: los ejecuta un
+administrador. `03` corre con `wellmart_pruebas`, que solo tiene permisos (`readWrite` y
+`dbAdmin`) sobre la base desechable. La aplicación usa `wellmart_app`, que en estas dos
+colecciones solo puede leer. `07` crea los usuarios; las contraseñas llegan por
+variables de entorno:
+
+```text
+WELLMART_APP_PASSWORD=... WELLMART_PRUEBAS_PASSWORD=... WELLMART_ALTA_PASSWORD=... mongosh "<uri de administrador>" 07-usuarios-y-roles.js
+```
+
+En MongoDB Atlas los usuarios no se crean desde mongosh: se crean los mismos tres roles en
+«Database Access», con las acciones que lista `07`.
+
 ## Qué está comprobado y qué no
 
 Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 
 - `01` se ejecuta dos veces sin error y deja los cuatro índices de búsqueda consultables.
-- `03` pasa sus 25 comprobaciones: los validadores rechazan lo inválido, los tres tipos de
+- `03` pasa sus 36 comprobaciones: los validadores rechazan lo inválido, los tres tipos de
   búsqueda responden, los filtros incluyen y excluyen lo esperado y ningún documento no
-  vigente aparece.
+  vigente aparece. Pasa igual con el usuario `wellmart_pruebas`.
+- La carga (`knowledge-base/carga/cargar_base_conocimiento.py`) deja 87 FAQs y 227
+  secciones con estos validadores, y su verificación pasa completa. Con `voyage-4-nano` y
+  diez preguntas escritas con otras palabras, el documento esperado quedó entre los tres
+  primeros en 10 de 10 con la búsqueda semántica y en 9 de 10 con la híbrida.
+- El vector se guarda como arreglo de números de doble precisión, como exige el validador.
 
 No comprobado todavía:
 
-- **Vectores reales.** La prueba usa vectores sintéticos. La calidad de la búsqueda
-  semántica con `voyage-4-large` se mide cuando exista la carga (RF-05).
-- **Escritura desde Spring AI.** El validador exige que el vector sea un arreglo de números
-  de doble precisión. Hay que confirmarlo con la primera carga real.
-- **Atlas.** Falta comprobar que la versión del clúster de la demo admita `$rankFusion`.
+- **`voyage-4-large`.** La calidad de la búsqueda con el modelo de la demo, y que sus
+  vectores sean compatibles con los de `voyage-4-nano`, se comprueban al tener la llave.
+- **Atlas.** Falta comprobar que la versión del clúster de la demo admita `$rankFusion`, y
+  ejecutar ahí la carga y las pruebas. La carga acepta el clúster de destino en la variable
+  `CARGA_MONGODB_URI`; ese camino se probó contra un MongoDB local, no contra Atlas.
 
 ## Pendiente
 
-- La carga de los PDF en estas colecciones (RF-06, RF-15 y RF-19).
-- La clase que conecta Spring AI con Voyage AI.
+- Decidir si la carga oficial es el script de `knowledge-base/carga/` o un proceso de la
+  aplicación (RF-06). Hoy existe y está probado el script.
+- La clase que conecta Spring AI con Voyage AI, con sus dos implementaciones (RF-34).

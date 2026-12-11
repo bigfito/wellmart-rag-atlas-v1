@@ -427,7 +427,7 @@ El requerimiento se considera cumplido cuando:
 - puede distinguirse el conocimiento estable de la información temporal;
 - pueden identificarse las políticas sustituidas u obsoletas;
 - las promociones y los precios no se convierten en conocimiento permanente;
-- las políticas pueden filtrarse por mercado y canal;
+- las políticas pueden filtrarse por canal, origen de la compra y categoría de producto (el mercado y el idioma tienen un solo valor y no se filtran);
 - los documentos pueden segmentarse para búsqueda vectorial sin perder su contexto;
 - existe relación entre FAQs y políticas;
 - el RAG puede recuperar la política usada como fundamento de una respuesta;
@@ -544,8 +544,18 @@ Total: 52 políticas (32 de prioridad 1, 11 de prioridad 2 y 9 de prioridad 3).
 es el identificador en minúsculas: `pol-devo-002.pdf`.
 
 **Identificador.** Prefijo de la categoría y un número de tres dígitos: `POL-DEVO-002`. No
-cambia aunque cambie el texto. Una versión nueva conserva el identificador, sube el campo
-Versión y, si reemplaza a otra política, la indica en "Sustituye a".
+cambia aunque cambie el texto.
+
+**Versiones.** Hay un solo archivo y un solo juego de documentos en MongoDB por
+identificador. Una versión nueva se escribe en el mismo archivo, conserva el identificador
+y sube el campo Versión; al cargarla, sus secciones reemplazan a las anteriores. La base
+no guarda dos versiones con el mismo identificador: el `_id` de una sección es el
+identificador y el número de sección, sin la versión.
+
+Cuando hace falta conservar el texto anterior para consulta o auditoría, se publica como
+una política aparte, con su propio identificador y el estado `superseded`. La versión
+vigente la nombra en "Sustituye a". Es el caso de `POL-DEVO-011`, que guarda la versión de
+2025 de `POL-DEVO-001`.
 
 **Encabezado.** El PDF empieza con los campos de la sección 21, uno por línea, con la
 etiqueta, dos puntos y el valor. El encabezado aplica a todas las secciones del documento.
@@ -554,6 +564,10 @@ etiqueta, dos puntos y el valor. El encabezado aplica a todas las secciones del 
   aplica lleva la etiqueta y queda sin valor.
 - "Políticas relacionadas" separa los identificadores con comas.
 - "Sensible al tiempo" y "Requiere escalamiento" valen `sí` o `no`.
+- "Requiere escalamiento" es del encabezado: vale para toda la política. Se marca `sí` solo
+  cuando toda la política trata de un caso que se escala siempre (fraude, seguridad, salud).
+  Una política mixta, en la que solo una sección ordena escalar, se marca `no`: ahí el
+  escalamiento lo reconoce el agente al leer la sección (RF-21).
 
 **Secciones.** Después del encabezado, el contenido se divide en secciones numeradas. Cada
 sección:

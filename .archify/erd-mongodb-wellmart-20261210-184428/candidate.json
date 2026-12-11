@@ -102,7 +102,7 @@
         },
         {
           "name": "metadata.last_verified",
-          "type": "fecha"
+          "type": "string (fecha)"
         },
         {
           "name": "metadata.status",
@@ -186,15 +186,15 @@
         },
         {
           "name": "metadata.effective_date",
-          "type": "fecha?"
+          "type": "string (fecha)?"
         },
         {
           "name": "metadata.expiration_date",
-          "type": "fecha?"
+          "type": "string (fecha)?"
         },
         {
           "name": "metadata.last_verified",
-          "type": "fecha"
+          "type": "string (fecha)"
         },
         {
           "name": "metadata.version",
@@ -262,8 +262,8 @@
       "items": [
         "content: el texto del que se calcula el vector",
         "metadata: los demás campos, anidados",
-        "El vector va en la raíz: voyage-4-large, 1024 dimensiones",
-        "Un tipo con ? es opcional: sin valor, el campo no se escribe"
+        "El vector va en la raíz: familia voyage-4, 1024 dimensiones",
+        "Un tipo con ? es opcional: sin valor, el campo no se escribe. Las fechas son texto AAAA-MM-DD"
       ]
     },
     {
@@ -273,7 +273,7 @@
         "Vectorial: coseno, con filtros por estado, categoría, producto, canal y origen",
         "Texto: analizador en español sobre content",
         "policy: policy_id + section_number es único",
-        "Un validador rechaza vectores que no tengan 1024 dimensiones"
+        "El validador es cerrado: rechaza campos fuera del modelo"
       ]
     },
     {

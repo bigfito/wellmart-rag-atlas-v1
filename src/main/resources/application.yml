@@ -5,20 +5,39 @@ spring:
     # Reutiliza las variables del .env del docker compose (misma carpeta raíz).
     import: optional:file:.env[.properties]
   mongodb:
+    # Usuario de aplicación wellmart_app, con privilegios mínimos
+    # (data-models/mongodb-model/07-usuarios-y-roles.js). El valor por omisión no lleva
+    # credenciales: sin MONGODB_URI en .env, MongoDB rechaza las consultas.
     uri: ${MONGODB_URI:mongodb://localhost:27017/wellmart?directConnection=true}
+    # La base no depende de la URI: con una cadena de Atlas sin base, el driver usaría "test".
+    database: ${MONGODB_DATABASE:wellmart}
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:wellmart}
-    username: ${POSTGRES_USER:wellmart}
-    password: ${POSTGRES_PASSWORD:}
+    # Rol de solo lectura del copiloto (data-models/postgresql-model/03-rol-solo-lectura.sql):
+    # solo lee vistas, en transacciones de solo lectura y con límite de 10 s por consulta.
+    # Nunca el dueño de la base (POSTGRES_USER). Sin POSTGRES_COPILOT_PASSWORD la conexión falla.
+    username: ${POSTGRES_COPILOT_USER:wellmart_copilot}
+    password: ${POSTGRES_COPILOT_PASSWORD:}
+    hikari:
+      # Las fechas que calcula PostgreSQL (por ejemplo fecha_orden::date) usan la zona de
+      # la aplicación y no la del servidor ni la de la JVM (RF-22).
+      connection-init-sql: SET TIME ZONE '${wellmart.zona-horaria}'
   ai:
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}
       chat:
         model: claude-opus-5-5
     vectorstore:
-      # Temporal: el vector store de MongoDB necesita un EmbeddingModel.
-      # Se quita cuando exista la clase de embeddings de Voyage AI.
+      # El almacén de vectores autoconfigurado de Spring AI no se usa: maneja una sola
+      # colección y este modelo tiene tres (faq, policy y customer_memory), cada una
+      # con su campo de vector. Las búsquedas son agregaciones propias
+      # (data-models/mongodb-model/02-consultas-busqueda.js).
       type: none
+
+wellmart:
+  # Zona horaria única de la aplicación (RF-22). Las fechas se guardan en UTC y se
+  # muestran en esta zona. Es la única propiedad que la define.
+  zona-horaria: America/Mexico_City
 
 server:
   # 8080 lo ocupa Compass Web en el docker compose.
@@ -35,10 +54,22 @@ logging:
       max-history: 7
       total-size-cap: 100MB
   level:
+    # Por omisión no se registra el contenido de las consultas: ni SQL con datos de
+    # clientes, ni documentos de MongoDB, ni peticiones al LLM.
     root: INFO
+    cloud.bigfito.rag: INFO
+
+---
+# Perfil de desarrollo: `mvnw spring-boot:run -Dspring-boot.run.profiles=dev`.
+# Registra el contenido de las consultas. Solo con datos sintéticos.
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
     cloud.bigfito.rag: DEBUG
-    # Los tres siguientes son para desarrollo: registran contenido de las consultas.
-    # No usar con datos reales de clientes.
     # Peticiones y respuestas del LLM. Solo aplica cuando el ChatClient use SimpleLoggerAdvisor.
     org.springframework.ai.chat.client.advisor: DEBUG
     # Sentencias SQL que JdbcClient ejecuta contra PostgreSQL.

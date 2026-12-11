@@ -12,7 +12,11 @@
       "legend.erd.uk": "Índice único"
     }
   },
-  "layout": { "mode": "grid", "gapX": 150, "gapY": 80 },
+  "layout": {
+    "mode": "grid",
+    "gapX": 150,
+    "gapY": 80
+  },
   "entities": [
     {
       "id": "session",
@@ -21,14 +25,39 @@
       "row": 0,
       "col": 0,
       "attributes": [
-        { "name": "_id", "type": "string", "key": "pk" },
-        { "name": "created_at", "type": "date" },
-        { "name": "expires_at", "type": "date" },
-        { "name": "event_version", "type": "long" },
-        { "name": "last_seq", "type": "long" },
-        { "name": "metadata.principal_name", "type": "string" },
-        { "name": "metadata.customer_id", "type": "long?" },
-        { "name": "metadata.title", "type": "string?" }
+        {
+          "name": "_id",
+          "type": "string",
+          "key": "pk"
+        },
+        {
+          "name": "created_at",
+          "type": "date"
+        },
+        {
+          "name": "expires_at",
+          "type": "date"
+        },
+        {
+          "name": "event_version",
+          "type": "long"
+        },
+        {
+          "name": "last_seq",
+          "type": "long"
+        },
+        {
+          "name": "metadata.principal_name",
+          "type": "string"
+        },
+        {
+          "name": "metadata.customer_id",
+          "type": "long?"
+        },
+        {
+          "name": "metadata.title",
+          "type": "string?"
+        }
       ]
     },
     {
@@ -38,18 +67,79 @@
       "row": 0,
       "col": 1,
       "attributes": [
-        { "name": "_id", "type": "string", "key": "pk" },
-        { "name": "session_id", "type": "string", "key": ["fk", "uk"], "references": "session._id" },
-        { "name": "seq", "type": "long", "key": "uk" },
-        { "name": "timestamp", "type": "date" },
-        { "name": "event_type", "type": "string" },
-        { "name": "message_type", "type": "string?" },
-        { "name": "message_content", "type": "string?" },
-        { "name": "payload", "type": "object" },
-        { "name": "metadata.search_type", "type": "string?" },
-        { "name": "metadata.sources", "type": "string[]?" },
-        { "name": "metadata.memory_ids", "type": "string[]?", "key": "fk", "references": "customer_memory._id" },
-        { "name": "expires_at", "type": "date" }
+        {
+          "name": "_id",
+          "type": "string",
+          "key": "pk"
+        },
+        {
+          "name": "session_id",
+          "type": "string",
+          "key": [
+            "fk",
+            "uk"
+          ],
+          "references": "session._id"
+        },
+        {
+          "name": "seq",
+          "type": "long",
+          "key": "uk"
+        },
+        {
+          "name": "timestamp",
+          "type": "date"
+        },
+        {
+          "name": "event_type",
+          "type": "string"
+        },
+        {
+          "name": "message_type",
+          "type": "string?"
+        },
+        {
+          "name": "message_content",
+          "type": "string?"
+        },
+        {
+          "name": "payload",
+          "type": "object"
+        },
+        {
+          "name": "metadata.turn_id",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.search_type",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.sources",
+          "type": "string[]?"
+        },
+        {
+          "name": "metadata.retrieved",
+          "type": "object[]?"
+        },
+        {
+          "name": "metadata.memory_ids",
+          "type": "string[]?",
+          "key": "fk",
+          "references": "customer_memory._id"
+        },
+        {
+          "name": "metadata.steps",
+          "type": "object[]?"
+        },
+        {
+          "name": "metadata.escalation",
+          "type": "object?"
+        },
+        {
+          "name": "expires_at",
+          "type": "date"
+        }
       ]
     },
     {
@@ -59,17 +149,55 @@
       "row": 1,
       "col": 0,
       "attributes": [
-        { "name": "_id", "type": "string", "key": "pk" },
-        { "name": "content", "type": "string" },
-        { "name": "memory_embedding", "type": "double[1024]" },
-        { "name": "metadata.customer_id", "type": "long", "key": "uk" },
-        { "name": "metadata.kind", "type": "string" },
-        { "name": "metadata.key", "type": "string?", "key": "uk" },
-        { "name": "metadata.session_id", "type": "string", "key": "fk", "references": "session._id" },
-        { "name": "metadata.approved_by", "type": "string" },
-        { "name": "metadata.approved_at", "type": "date" },
-        { "name": "metadata.last_used_at", "type": "date" },
-        { "name": "metadata.expires_at", "type": "date" }
+        {
+          "name": "_id",
+          "type": "string",
+          "key": "pk"
+        },
+        {
+          "name": "content",
+          "type": "string"
+        },
+        {
+          "name": "memory_embedding",
+          "type": "double[1024]"
+        },
+        {
+          "name": "metadata.customer_id",
+          "type": "long",
+          "key": "uk"
+        },
+        {
+          "name": "metadata.kind",
+          "type": "string"
+        },
+        {
+          "name": "metadata.key",
+          "type": "string?",
+          "key": "uk"
+        },
+        {
+          "name": "metadata.session_id",
+          "type": "string",
+          "key": "fk",
+          "references": "session._id"
+        },
+        {
+          "name": "metadata.approved_by",
+          "type": "string"
+        },
+        {
+          "name": "metadata.approved_at",
+          "type": "date"
+        },
+        {
+          "name": "metadata.last_used_at",
+          "type": "date"
+        },
+        {
+          "name": "metadata.expires_at",
+          "type": "date"
+        }
       ]
     }
   ],
@@ -80,7 +208,8 @@
       "to": "session",
       "label": "bitácora",
       "fromCardinality": "many",
-      "toCardinality": "one"
+      "toCardinality": "one",
+      "fromOptional": true
     },
     {
       "id": "memoria_de_sesion",
@@ -112,10 +241,10 @@
       "dot": "emerald",
       "title": "Conversación actual (RF-03)",
       "items": [
-        "session_event solo recibe eventos nuevos: no se modifican",
+        "Solo se agregan eventos: su contenido no cambia, solo se mueve expires_at",
         "event_version evita que dos escrituras se pisen",
         "session_id + seq es único y da el orden de la bitácora",
-        "metadata guarda el tipo de búsqueda, las fuentes y las memorias usadas"
+        "metadata guarda el rastro del turno: pasos, fuentes, memorias y escalamiento"
       ]
     },
     {

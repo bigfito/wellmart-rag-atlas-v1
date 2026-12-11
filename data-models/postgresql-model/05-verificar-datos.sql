@@ -1,7 +1,10 @@
 -- Coherencia de los pedidos con knowledge-base/hechos-wellmart.md.
 -- Cada fila es una regla y el número de violaciones. Todas deben ser 0.
 -- Toda línea, incluidos WM-0001 a WM-0020, cobra el precio de lista del país.
--- Supuesto de peso, igual que 02b: 1 ml = 1 g y el sachet de 3 piezas pesa 90 g.
+-- El peso sale de producto.peso_gramos.
+-- Los días se cuentan en la zona de la Ciudad de México (RF-22), igual que en 02 y 02b.
+
+SET TIME ZONE 'America/Mexico_City';
 
 WITH lineas AS (
     SELECT d.orden_id,
@@ -14,11 +17,8 @@ WITH lineas AS (
            p.linea,
            p.tamano,
            c.nombre AS categoria,
-           CASE
-               WHEN p.tamano LIKE '% g' THEN split_part(p.tamano, ' ', 1)::numeric
-               WHEN p.tamano LIKE '% ml' THEN split_part(p.tamano, ' ', 1)::numeric
-               WHEN p.tamano = '3 piezas' THEN 90
-           END AS gramos,
+           p.peso_gramos AS gramos,
+           c.nombre IN ('Cuidado corporal', 'Fragancia') AS elegible,
            p.linea IN ('Vela de Hogar', 'Difusor de Ambiente') AS fragil
       FROM retail.detalle_orden d
       JOIN retail.producto p ON p.producto_id = d.producto_id
@@ -27,7 +27,10 @@ WITH lineas AS (
 pedido AS (
     SELECT o.orden_id, o.numero_orden, o.canal, o.tipo_entrega, o.pais, o.estado,
            o.tienda_id, o.costo_envio, o.codigo_promocion, o.fecha_orden::date AS dia,
-           o.fecha_envio, o.fecha_entrega, o.paqueteria,
+           o.fecha_envio, o.fecha_entrega, o.fecha_entrega_estimada, o.paqueteria,
+           COALESCE(SUM(l.cantidad), 0) AS unidades,
+           COALESCE(SUM(l.cantidad) FILTER (WHERE l.elegible), 0) AS elegibles,
+           COALESCE(MIN(l.precio_unitario) FILTER (WHERE l.elegible), 0) AS precio_bonificado,
            COALESCE(SUM(l.cantidad * l.precio_unitario - l.descuento), 0) AS neto,
            COALESCE(SUM(l.cantidad * l.gramos), 0) AS gramos,
            COALESCE(bool_or(l.fragil), false) AS fragil
@@ -61,8 +64,6 @@ pagos AS (
            count(*) FILTER (WHERE forma_pago = 'gift_card') AS gifts,
            count(*) FILTER (WHERE forma_pago = 'paypal') AS paypals,
            count(*) FILTER (WHERE forma_pago = 'efectivo_tienda') AS efectivos,
-           count(*) FILTER (WHERE estado IN ('parcialmente_reembolsado', 'reembolsado')) AS con_reembolso,
-           count(*) FILTER (WHERE estado = 'reembolsado') AS reembolsados,
            count(*) FILTER (WHERE estado IN ('capturado', 'parcialmente_reembolsado', 'reembolsado') AND pagado_en IS NULL) AS sin_fecha
       FROM retail.pago
      GROUP BY orden_id
@@ -70,7 +71,7 @@ pagos AS (
 devs AS (
     SELECT d.orden_id,
            COALESCE(SUM(dv.monto_reembolsado), 0) AS reembolso,
-           COALESCE(SUM(dv.cantidad) FILTER (WHERE dv.estado <> 'rechazada'), 0) AS unidades
+           COALESCE(SUM(dv.cantidad) FILTER (WHERE dv.estado = 'reembolsada'), 0) AS unidades
       FROM retail.detalle_orden d
       LEFT JOIN retail.devolucion dv ON dv.detalle_orden_id = d.detalle_orden_id
      GROUP BY d.orden_id
@@ -210,12 +211,145 @@ SELECT regla, violaciones
           OR dv.fecha_solicitud::date > o.fecha_entrega + 30
           OR dv.fecha_solicitud::date < o.fecha_entrega
       UNION ALL
+      -- H-030: neto de la línea repartido entre sus unidades. No aplica a una
+      -- devolución parcial de un pedido TRIO3X2, que tiene su propia regla.
       SELECT 'reembolso igual al neto de las unidades',
              count(*)
         FROM retail.devolucion dv
-        JOIN retail.detalle_orden d ON d.detalle_orden_id = dv.detalle_orden_id
+        JOIN lineas l ON l.detalle_orden_id = dv.detalle_orden_id
+        JOIN pedido o ON o.orden_id = l.orden_id
+        JOIN devs v ON v.orden_id = o.orden_id
        WHERE dv.estado = 'reembolsada'
-         AND dv.monto_reembolsado <> round((d.cantidad * d.precio_unitario - d.descuento) * dv.cantidad / d.cantidad, 2)
+         AND (o.codigo_promocion IS DISTINCT FROM 'TRIO3X2' OR v.unidades = o.unidades)
+         AND dv.monto_reembolsado <> round((l.cantidad * l.precio_unitario - l.descuento) * dv.cantidad / l.cantidad, 2)
+      UNION ALL
+      -- H-036: devolución parcial en TRIO3X2. La unidad bonificada no genera reembolso.
+      -- Una unidad pagada se reembolsa a su precio; por cambio de opinión, si quedan
+      -- menos de 3 unidades elegibles, se descuenta el precio de la unidad bonificada.
+      SELECT 'reembolso parcial en TRIO3X2',
+             count(*)
+        FROM retail.devolucion dv
+        JOIN lineas l ON l.detalle_orden_id = dv.detalle_orden_id
+        JOIN pedido o ON o.orden_id = l.orden_id
+        JOIN devs v ON v.orden_id = o.orden_id
+       WHERE dv.estado = 'reembolsada'
+         AND o.codigo_promocion = 'TRIO3X2'
+         AND v.unidades < o.unidades
+         AND (
+             dv.cantidad <> 1
+             OR dv.monto_reembolsado <> CASE
+                 WHEN l.descuento > 0 AND l.cantidad = 1 THEN 0
+                 WHEN dv.motivo = 'cambio_de_opinion' AND l.elegible AND o.elegibles - 1 < 3
+                     THEN l.precio_unitario - o.precio_bonificado
+                 ELSE l.precio_unitario
+             END
+         )
+      UNION ALL
+      SELECT 'hay devolucion parcial en TRIO3X2',
+             CASE WHEN count(*) = 0 THEN 1 ELSE 0 END
+        FROM retail.devolucion dv
+        JOIN lineas l ON l.detalle_orden_id = dv.detalle_orden_id
+        JOIN pedido o ON o.orden_id = l.orden_id
+        JOIN devs v ON v.orden_id = o.orden_id
+       WHERE dv.estado = 'reembolsada'
+         AND o.codigo_promocion = 'TRIO3X2'
+         AND v.unidades < o.unidades
+      UNION ALL
+      -- H-061: el pedido cambia de estado solo con devoluciones reembolsadas.
+      SELECT 'estado del pedido segun unidades reembolsadas',
+             count(*)
+        FROM pedido o
+        JOIN devs v ON v.orden_id = o.orden_id
+       WHERE (v.unidades = 0 AND o.estado IN ('parcialmente_devuelta', 'devuelta'))
+          OR (v.unidades > 0 AND v.unidades < o.unidades AND o.estado <> 'parcialmente_devuelta')
+          OR (v.unidades > 0 AND v.unidades = o.unidades AND o.estado <> 'devuelta')
+      UNION ALL
+      -- H-027: solo un cambio de opinión puede rechazarse.
+      SELECT 'rechazo solo en cambio de opinion',
+             count(*)
+        FROM retail.devolucion
+       WHERE estado = 'rechazada' AND motivo <> 'cambio_de_opinion'
+      UNION ALL
+      -- H-034: con tarjeta de regalo y otro medio, el reembolso parcial va primero al otro medio.
+      SELECT 'reembolso parcial primero al medio que no es gift card',
+             count(*)
+        FROM retail.pago g
+        JOIN retail.pago otro ON otro.orden_id = g.orden_id AND otro.forma_pago <> 'gift_card'
+        JOIN devs v ON v.orden_id = g.orden_id
+       WHERE g.forma_pago = 'gift_card'
+         AND (
+             (v.reembolso <= otro.monto AND g.estado <> 'capturado')
+             OR (v.reembolso > 0 AND v.reembolso < otro.monto AND otro.estado <> 'parcialmente_reembolsado')
+             OR (v.reembolso >= otro.monto AND otro.estado <> 'reembolsado')
+         )
+         AND EXISTS (SELECT 1 FROM retail.orden o WHERE o.orden_id = g.orden_id AND o.estado <> 'cancelada')
+      UNION ALL
+      SELECT 'hay devolucion reembolsada en pedido de dos pagos',
+             CASE WHEN count(*) = 0 THEN 1 ELSE 0 END
+        FROM pagos g
+        JOIN devs v ON v.orden_id = g.orden_id
+       WHERE g.n = 2 AND v.reembolso > 0
+      UNION ALL
+      -- H-010 y H-021: en tienda se cobra en caja.
+      SELECT 'pago en tienda nunca pendiente ni autorizado',
+             count(*)
+        FROM retail.pago p
+        JOIN retail.orden o ON o.orden_id = p.orden_id
+       WHERE o.canal = 'pos' AND p.estado IN ('pendiente', 'autorizado')
+      UNION ALL
+      SELECT 'pedido de tienda nunca en recibida',
+             count(*)
+        FROM retail.orden
+       WHERE canal = 'pos' AND estado = 'recibida'
+      UNION ALL
+      SELECT 'referencia del cobro segun medio y canal',
+             count(*)
+        FROM retail.pago p
+        JOIN retail.orden o ON o.orden_id = p.orden_id
+       WHERE p.referencia IS NOT NULL
+         AND p.referencia NOT LIKE CASE
+                 WHEN p.forma_pago = 'gift_card' THEN 'GC-%'
+                 WHEN o.canal = 'pos' THEN 'POS-%'
+                 ELSE 'AUT-%'
+             END
+      UNION ALL
+      -- H-056: las tiendas abren de 11:00 a 20:00.
+      SELECT 'venta en tienda dentro del horario',
+             count(*)
+        FROM retail.orden
+       WHERE canal = 'pos'
+         AND fecha_orden::time NOT BETWEEN time '11:00' AND time '19:59:59'
+      UNION ALL
+      SELECT 'ninguna fecha en el futuro',
+             count(*)
+        FROM retail.orden
+       WHERE fecha_orden > now()
+          OR fecha_envio > current_date
+          OR fecha_entrega > current_date
+      UNION ALL
+      -- H-018 y H-020: envío de 2 a 8 días, recogida de 0 a 2 días y mostrador el mismo día.
+      SELECT 'entrega estimada segun tipo de entrega',
+             count(*)
+        FROM pedido o
+       WHERE o.fecha_entrega_estimada IS NULL
+          OR (o.tipo_entrega = 'envio' AND o.fecha_entrega_estimada - o.dia NOT BETWEEN 2 AND 8)
+          OR (o.tipo_entrega = 'recogida' AND o.fecha_entrega_estimada - o.dia NOT BETWEEN 0 AND 2)
+          OR (o.tipo_entrega = 'mostrador' AND o.fecha_entrega_estimada <> o.dia)
+      UNION ALL
+      SELECT 'folios del volumen en orden cronologico',
+             count(*)
+        FROM (
+            SELECT fecha_orden, lag(fecha_orden) OVER (ORDER BY numero_orden) AS anterior
+              FROM retail.orden
+             WHERE numero_orden >= 'WM-0036'
+        ) AS f
+       WHERE f.fecha_orden < f.anterior
+      UNION ALL
+      SELECT 'casos curados de TRIO3X2 y SOL20',
+             2 - count(DISTINCT codigo_promocion)
+        FROM retail.orden
+       WHERE numero_orden < 'WM-0036'
+         AND codigo_promocion IN ('TRIO3X2', 'SOL20')
       UNION ALL
       SELECT 'reembolso cero si no esta reembolsada',
              count(*)
@@ -354,7 +488,7 @@ SELECT regla, violaciones
        WHERE estado = 'enviada'
          AND (
              fecha_entrega_estimada IS NULL
-             OR (fecha_entrega_estimada - (fecha_orden AT TIME ZONE 'UTC')::date) NOT BETWEEN 2 AND 8
+             OR (fecha_entrega_estimada - fecha_orden::date) NOT BETWEEN 2 AND 8
              OR (current_date - fecha_entrega_estimada) > 6
          )
       UNION ALL
@@ -381,24 +515,30 @@ SELECT regla, violaciones
         JOIN retail.orden o ON o.orden_id = d.orden_id
        WHERE o.numero_orden >= 'WM-0036'
       UNION ALL
+      -- H-034: una devolución abierta se resuelve en 1 a 3 días. El volumen deja a
+      -- propósito 2 atrasadas (de 4 a 8 días), para probar el escalamiento. Las de los
+      -- casos curados (WM-0022 y WM-0023) están dentro del plazo.
       SELECT 'devolucion abierta resuelta en 3 dias',
              (
                  SELECT count(*)
                    FROM retail.devolucion dv
-                   JOIN retail.detalle_orden d ON d.detalle_orden_id = dv.detalle_orden_id
-                   JOIN retail.orden o ON o.orden_id = d.orden_id
-                  WHERE o.numero_orden >= 'WM-0036'
-                    AND dv.estado IN ('solicitada', 'aprobada')
-                    AND (current_date - (dv.fecha_solicitud AT TIME ZONE 'UTC')::date) NOT BETWEEN 0 AND 8
+                  WHERE dv.estado IN ('solicitada', 'aprobada')
+                    AND (current_date - dv.fecha_solicitud::date) NOT BETWEEN 0 AND 8
              )
              + (
                  SELECT GREATEST(count(*) - 2, 0)
                    FROM retail.devolucion dv
+                  WHERE dv.estado IN ('solicitada', 'aprobada')
+                    AND (current_date - dv.fecha_solicitud::date) BETWEEN 4 AND 8
+             )
+             + (
+                 SELECT count(*)
+                   FROM retail.devolucion dv
                    JOIN retail.detalle_orden d ON d.detalle_orden_id = dv.detalle_orden_id
                    JOIN retail.orden o ON o.orden_id = d.orden_id
-                  WHERE o.numero_orden >= 'WM-0036'
+                  WHERE o.numero_orden < 'WM-0036'
                     AND dv.estado IN ('solicitada', 'aprobada')
-                    AND (current_date - (dv.fecha_solicitud AT TIME ZONE 'UTC')::date) BETWEEN 4 AND 8
+                    AND (current_date - dv.fecha_solicitud::date) > 3
              )
       UNION ALL
       SELECT 'mayoria de devoluciones reembolsadas',

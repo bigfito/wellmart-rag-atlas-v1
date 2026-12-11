@@ -4,7 +4,8 @@ Base `wellmart`. Tres colecciones: `session` y `session_event` para la conversac
 y `customer_memory` para lo que se recuerda de un cliente entre conversaciones.
 
 La base de conocimiento (`faq` y `policy`) está en
-[MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.md).
+[MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.md). Los operadores, en
+[MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md).
 
 ## El requerimiento y dónde se cumple
 
@@ -49,9 +50,16 @@ bitácora.
 | `expires_at` | fecha y hora | sí | 30 días después del último mensaje; se mueve en cada turno |
 | `event_version` | entero largo | sí | Sube en cada escritura a la bitácora |
 | `last_seq` | entero largo | sí | Último número de orden entregado a un evento |
-| `metadata.principal_name` | texto | sí | Operador dueño de la conversación |
-| `metadata.customer_id` | entero largo | no | `cliente_id` de PostgreSQL. Se omite en una consulta general |
+| `metadata.principal_name` | texto | sí | Operador dueño de la conversación: el `username` de `USUARIO` |
+| `metadata.customer_id` | entero largo | no | `cliente_id` de PostgreSQL, mayor que cero. Se omite en una consulta general. En Java es siempre `Long`: el validador rechaza un entero de 32 bits |
 | `metadata.title` | texto | no | |
+
+La raíz del documento es cerrada: no admite otros campos. `metadata` queda abierto, porque
+Spring AI puede agregar ahí sus propias marcas.
+
+El historial de conversaciones de un cliente sale de esta colección, con el índice
+`session_cliente`: se ordena por `created_at`, ascendente o descendente, y se pagina de 50,
+75 o 100 en 100 (`sesionesDeCliente`).
 
 ```json
 {
@@ -68,7 +76,20 @@ bitácora.
 
 La bitácora de la conversación. Un documento por evento: un mensaje del operador, una
 respuesta del copiloto, el resultado de una herramienta o una compactación. **Solo se
-agregan eventos**: un evento no se modifica ni se borra mientras su conversación exista.
+agregan eventos**: el contenido de un evento no se modifica ni se borra mientras su
+conversación exista.
+
+La única excepción es `expires_at`. No es parte del evento de Spring AI: es un campo de
+almacenamiento que este modelo agrega para que MongoDB borre los eventos junto con su
+conversación. En cada turno se mueve a la misma fecha en todos los eventos de la
+conversación. Identificador, orden, tipo, texto, `payload` y `metadata` no cambian nunca;
+la prueba `06` lo comprueba.
+
+¿Por qué no dejar los eventos sin fecha? Spring AI borra las sesiones caducadas con una
+tarea programada (`deleteExpiredSessions`), y en SQL los eventos se van en cascada. MongoDB
+no borra en cascada: un índice TTL solo mira la fecha de cada documento. Por eso cada evento
+lleva la fecha de su conversación. El costo es una actualización por evento en cada turno,
+que es pequeño: una conversación tiene decenas de eventos.
 
 | Campo | Tipo | Oblig. | Notas |
 |---|---|:-:|---|
@@ -78,12 +99,23 @@ agregan eventos**: un evento no se modifica ni se borra mientras su conversació
 | `timestamp` | fecha y hora | sí | |
 | `event_type` | texto | sí | `MESSAGE`, `COMPACTION` u otro tipo de Spring AI |
 | `message_type` | texto | no | `USER`, `ASSISTANT`, `SYSTEM` o `TOOL`; solo si el evento lleva un mensaje |
-| `message_content` | texto | no | Texto del mensaje, en su propio campo para poder buscarlo |
-| `payload` | objeto | sí | Las partes del mensaje: texto, llamadas a herramientas y sus resultados |
+| `message_content` | texto | no | Texto del mensaje, en su propio campo. Así la búsqueda de Spring AI dentro de una conversación (`searchEvents`) no abre el `payload`. No tiene índice propio: la búsqueda se acota por conversación con `evento_orden` |
+| `payload` | objeto | sí | Las partes del mensaje: texto, llamadas a herramientas y sus resultados. Sin datos personales (ver más abajo) |
+| `metadata.turn_id` | texto | no | El mismo en todos los eventos de un turno: pregunta, herramientas y respuesta |
 | `metadata.search_type` | texto | no | `text`, `semantic` o `hybrid`: el tipo de búsqueda del turno (RF-23) |
-| `metadata.sources` | arreglo de texto | no | Fuentes citadas en la respuesta, como `_id` de `faq` o `policy` |
+| `metadata.sources` | arreglo de texto | no | Fuentes **citadas** en la respuesta, como `_id` de `faq` o `policy` |
+| `metadata.retrieved` | arreglo de objetos | no | Fuentes **consultadas**, se hayan citado o no. Cada una: `id`, `collection`, `rank_text` y `rank_semantic` (posición en cada búsqueda; 0 si no salió), `status` y `last_verified` |
 | `metadata.memory_ids` | arreglo de texto | no | Memorias del cliente que se usaron en la respuesta |
-| `expires_at` | fecha y hora | sí | El mismo que el de su conversación |
+| `metadata.steps` | arreglo de objetos | no | Pasos del turno, en orden. Cada uno: `step`, `at` (fecha y hora), `status` (`ok`, `empty` o `error`), `count` y `detail` |
+| `metadata.escalation` | objeto | no | `required` (sí o no), `channel` y `reason`: si el caso debe escalarse (RF-21) |
+| `expires_at` | fecha y hora | sí | El mismo que el de su conversación. Es el único campo que se mueve |
+
+Valores de `steps.step`: `short_term_memory`, `long_term_memory`, `knowledge_search`,
+`order_tool`, `validity_check` y `answer`. `detail` es un texto para el operador y lleva el
+folio ya ofuscado.
+
+La raíz del documento es cerrada. `metadata` queda abierto: las claves de la tabla son las
+de la aplicación, y Spring AI agrega las suyas (por ejemplo, las de una compactación).
 
 ```json
 {
@@ -95,17 +127,68 @@ agregan eventos**: un evento no se modifica ni se borra mientras su conversació
   "message_type": "ASSISTANT",
   "message_content": "Va retrasado; la entrega estimada ya venció.",
   "payload": { "parts": [{ "type": "text", "text": "Va retrasado; la entrega estimada ya venció." }] },
-  "metadata": { "search_type": "hybrid", "sources": ["POL-ENVI-004#1"] },
+  "metadata": {
+    "turn_id": "t1",
+    "search_type": "hybrid",
+    "sources": ["POL-ENVI-004#1"],
+    "retrieved": [
+      { "id": "POL-ENVI-004#1", "collection": "policy", "rank_text": 1, "rank_semantic": 2, "status": "active", "last_verified": "2026-12-10" },
+      { "id": "FAQ-COMP-011", "collection": "faq", "rank_text": 0, "rank_semantic": 1, "status": "activo", "last_verified": "2026-12-10" }
+    ],
+    "steps": [
+      { "step": "short_term_memory", "at": "2026-12-10T23:41:08Z", "status": "empty", "count": 0 },
+      { "step": "order_tool", "at": "2026-12-10T23:41:10Z", "status": "ok", "count": 1, "detail": "Pedido WM-••16: 1 pedido encontrado" },
+      { "step": "knowledge_search", "at": "2026-12-10T23:41:12Z", "status": "ok", "count": 2 },
+      { "step": "validity_check", "at": "2026-12-10T23:41:12Z", "status": "ok", "detail": "Fuentes vigentes, verificadas el 2026-12-10" }
+    ],
+    "escalation": { "required": false }
+  },
   "expires_at": "2027-01-09T23:44:52Z"
 }
 ```
 
 Los cuatro campos `event_type`, `message_type`, `message_content` y `payload` son la forma en
 que Spring AI guarda un evento en su almacén SQL. Este modelo la conserva. El contenido
-exacto de `payload` lo define Spring AI.
+exacto de `payload` lo define Spring AI (`SessionEventCodec`): las partes del mensaje, con
+las llamadas a herramientas, sus resultados y el razonamiento firmado por el proveedor. Ese
+razonamiento se guarda pero no se muestra al operador.
 
-**El rastro de RF-10 sale de aquí.** Las herramientas usadas están en `payload`, y el tipo de
-búsqueda, las fuentes y las memorias usadas, en `metadata`. No hace falta otra colección.
+**El rastro de RF-10 sale de aquí.** Está en `metadata` del evento de la respuesta: los
+pasos con su hora y su estado, las fuentes consultadas y las citadas, el origen de cada
+fuente en la búsqueda híbrida, su vigencia, las memorias usadas y si el caso se escala.
+`eventosDeTurno` reúne los eventos de un turno por su `turn_id`. No hace falta otra
+colección.
+
+### Sin datos personales en la bitácora
+
+Spring AI guarda en `payload` el resultado completo de cada herramienta. Si una
+herramienta devolviera nombre, correo, teléfono o dirección, quedarían copiados en MongoDB
+y, además, viajarían al modelo de lenguaje. Por eso la regla se aplica antes, en el origen:
+
+- Las herramientas del modelo solo usan las consultas `cop_*` de
+  `data-models/postgresql-model/04-consultas-copiloto.sql`. Traen datos del pedido y el
+  `cliente_id`, sin datos de contacto ni dirección.
+- Los datos personales que ve el operador salen de las consultas `pan_*`, directo de
+  PostgreSQL a la pantalla. No pasan por el modelo ni por MongoDB.
+- Lo que el operador escribe en su pregunta sí se guarda tal cual. Si escribe un dato
+  personal, queda en la conversación y se borra con ella a los 30 días.
+
+MongoDB no puede reconocer un nombre dentro de un texto: esta regla la cumple la
+aplicación (RF-28). El validador sí rechaza cualquier campo extra en `customer_memory`,
+por ejemplo un correo.
+
+### La vista activa
+
+Lo que se envía al modelo no es siempre la bitácora completa. Cuando una conversación
+crece, Spring AI la compacta: agrega un evento `COMPACTION` que nombra, por su
+identificador, los eventos con los que empieza la vista. Nada se borra ni se edita.
+
+- Sin compactación, la vista es toda la bitácora.
+- Con compactación, la vista son los eventos que nombra la más reciente, en ese orden, y
+  después todo lo agregado desde ella.
+
+`vistaActiva` hace esa lectura y `ultimosEventos` lee el registro completo. El índice
+`evento_compactacion` encuentra la compactación más reciente.
 
 ### Dos escrituras a la vez
 
@@ -115,10 +198,13 @@ Quien escribe indica la versión que leyó:
 1. Actualiza `session` solo si `event_version` sigue siendo la que leyó. En esa misma
    operación sube la versión, reserva los números de orden y mueve la caducidad.
 2. Si nadie más escribió, inserta los eventos con los números reservados.
-3. Si la versión ya cambió, no escribe nada y devuelve "falso".
+3. Mueve la caducidad de los eventos anteriores de la conversación a la misma fecha.
 
-Un índice único sobre `session_id` y `seq` impide dos eventos con el mismo orden. La
-aplicación hace los pasos 1 y 2 dentro de una transacción.
+Si en el paso 1 la versión ya cambió, no escribe nada y devuelve "falso".
+
+Un índice único sobre `session_id` y `seq` impide dos eventos con el mismo orden. Los tres
+pasos van dentro de una transacción: o se escriben todos o ninguno. `agregarEventos` ya lo
+hace así.
 
 ## Colección `customer_memory`
 
@@ -130,9 +216,9 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 | `_id` | texto | sí | |
 | `content` | texto | sí | Lo que se recuerda, en una frase. De él se calcula el vector |
 | `memory_embedding` | arreglo de 1024 números | sí | `voyage-4-large`, igual que la base de conocimiento |
-| `metadata.customer_id` | entero largo | sí | `cliente_id` de PostgreSQL |
+| `metadata.customer_id` | entero largo | sí | `cliente_id` de PostgreSQL, mayor que cero |
 | `metadata.kind` | texto | sí | `fact`: dato o preferencia. `summary`: resumen de una conversación |
-| `metadata.key` | texto | solo en `fact` | Qué dato es, por ejemplo `refund_preference`. Uno por cliente |
+| `metadata.key` | texto | solo en `fact` | Qué dato es, por ejemplo `return_preference`. Uno por cliente |
 | `metadata.session_id` | texto | sí | Conversación en la que se propuso |
 | `metadata.approved_by` | texto | sí | Operador que aprobó guardarla |
 | `metadata.approved_at` | fecha y hora | sí | |
@@ -142,11 +228,11 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 ```json
 {
   "_id": "m1",
-  "content": "Prefiere el reembolso en tarjeta de regalo.",
+  "content": "Prefiere devolver en la tienda.",
   "metadata": {
     "customer_id": 7,
     "kind": "fact",
-    "key": "refund_preference",
+    "key": "return_preference",
     "session_id": "9f2c6a1e-5b7d-4c13-8a40-2e6f0d3b7c11",
     "approved_by": "ana.operadora",
     "approved_at": "2026-12-10T23:44:52Z",
@@ -158,13 +244,17 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 ```
 
 - **Datos (`fact`).** Cada uno tiene una clave y un cliente solo puede tener un dato por
-  clave. Guardar otro con la misma clave reemplaza al anterior. Así se cumple el criterio de
-  RF-04: cada memoria tiene alcance (el cliente), clave y fecha.
+  clave. Guardar otro con la misma clave reemplaza al anterior, en una sola operación. Así se
+  cumple el criterio de RF-04: cada memoria tiene alcance (el cliente), clave y fecha.
+- **Solo preferencias que una política permite.** El ejemplo es una preferencia válida: en
+  los países con tienda, el cliente elige devolver en tienda o por paquetería (H-029). El
+  medio de reembolso, en cambio, no se elige: vuelve al método de pago original (H-034).
 - **Resúmenes (`summary`).** No llevan clave y un cliente puede tener muchos.
 - **Solo lo aprobado.** La propuesta del copiloto vive en la conversación. La memoria se
   crea cuando el operador la aprueba, y guarda quién la aprobó.
 - **Sin datos de contacto.** El cliente se identifica solo por `customer_id`. Nombre, correo
-  y teléfono siguen en PostgreSQL.
+  y teléfono siguen en PostgreSQL. El documento es cerrado: el validador rechaza cualquier
+  campo que no esté en la tabla.
 
 ## Cómo se usa en un turno
 
@@ -176,7 +266,9 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 5. Busca en `faq` y `policy` con el tipo de búsqueda elegido.
 6. El modelo responde con todo ese contexto.
 7. La aplicación agrega a la bitácora la pregunta, las llamadas a herramientas y la
-   respuesta, y renueva la caducidad de las memorias usadas.
+   respuesta con su rastro, y renueva la caducidad de las memorias usadas. «Usadas» son
+   las que quedan en `metadata.memory_ids` de la respuesta. Una memoria que solo se
+   recuperó, sin usarse, no se renueva.
 8. Si el copiloto propone recordar algo y el operador lo aprueba, se guarda en
    `customer_memory`.
 
@@ -195,7 +287,7 @@ compararse.
 |---|---|---|
 | Conversación y sus eventos | 30 días después del último mensaje | Índice TTL sobre `expires_at` en las dos colecciones |
 | Memoria del cliente | 12 meses después de su último uso | Índice TTL sobre `metadata.expires_at` |
-| Todo lo de un cliente | Cuando el cliente lo pide (POL-PRIV-003) | `eliminarDatosDeCliente`: borra sus memorias, sus conversaciones y los eventos de estas |
+| Todo lo de un cliente | Cuando el cliente lo pide (POL-PRIV-003) | `eliminarDatosDeCliente`: borra sus memorias, sus conversaciones y los eventos de estas, en una transacción |
 
 En cada turno, la caducidad de la conversación y la de todos sus eventos se mueven a la
 misma fecha. Por eso se borran juntos y no quedan eventos huérfanos.
@@ -215,6 +307,7 @@ Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.
 | `session` | `session_operador`: `principal_name` + `created_at` | Conversaciones de un operador |
 | `session_event` | `evento_orden`: `session_id` + `seq`, único | Leer la bitácora en orden e impedir dos eventos con el mismo orden |
 | `session_event` | `evento_caducidad`, TTL sobre `expires_at` | Borrar los eventos junto con su conversación |
+| `session_event` | `evento_compactacion`: `session_id` + `seq`, solo eventos `COMPACTION` | Encontrar la compactación más reciente, de donde parte la vista activa |
 | `customer_memory` | `memoria_caducidad`, TTL sobre `metadata.expires_at` | Borrar la memoria sin uso |
 | `customer_memory` | `memoria_dato_unico`: `customer_id` + `key`, único, solo en `fact` | Un dato por cliente y clave |
 | `customer_memory` | `memoria_cliente`: `customer_id` + `kind` + `approved_at` | Listar y borrar las memorias de un cliente |
@@ -222,7 +315,9 @@ Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.
 
 Las tres colecciones tienen un validador `$jsonSchema` en modo estricto. Entre otras cosas,
 rechaza una conversación sin operador, una memoria sin operador que la apruebe, un dato sin
-clave y un vector que no tenga 1024 dimensiones.
+clave, un vector que no tenga 1024 dimensiones, un número de cliente que no sea un entero
+largo positivo, un paso del rastro con un estado que no existe y cualquier campo fuera del
+modelo en la raíz de las tres colecciones o en los metadatos de `customer_memory`.
 
 ## Scripts
 
@@ -231,6 +326,7 @@ clave y un vector que no tenga 1024 dimensiones.
 | [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.js) | Crea las tres colecciones con sus validadores y sus índices. Se puede repetir: no borra documentos |
 | [05-consultas-memoria.js](05-consultas-memoria.js) | Define las operaciones de memoria como funciones. No ejecuta nada |
 | [06-prueba-memoria.js](06-prueba-memoria.js) | Prueba todo en la base desechable `wellmart_prueba` y la borra. Tarda cerca de un minuto |
+| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
 | [modelo-memoria.html](modelo-memoria.html) | Diagrama interactivo de las tres colecciones. Su fuente es `.archify/erd-memoria-wellmart-20261210-190509/candidate.json` |
 
 ```text
@@ -243,21 +339,32 @@ mongosh "<uri>" 06-prueba-memoria.js
 Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 
 - `04` se ejecuta dos veces sin error, junto con `01`, y deja el índice vectorial consultable.
-- `06` pasa sus 28 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
-  nada; la búsqueda nunca devuelve memorias de otro cliente; un dato con la misma clave
-  reemplaza al anterior; y MongoDB borra por sí solo una conversación caducada con sus
-  eventos.
+- `06` pasa sus 39 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
+  nada; un turno posterior no cambia un evento ya escrito; la búsqueda nunca devuelve
+  memorias de otro cliente; un dato con la misma clave reemplaza al anterior; el rastro de
+  un turno se reúne por su `turn_id`; y MongoDB borra por sí solo una conversación caducada
+  con sus eventos.
+- `06` pasa también con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
+  desechable. No necesita permisos sobre el clúster, así que puede correr en Atlas.
+- Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y
+  buscar memorias y eliminar los datos de un cliente. No se puede escribir en `faq` ni en
+  `policy`, ni borrar colecciones, ni crear índices, ni cambiar validadores.
 
 No comprobado todavía:
 
 - **El almacén de Spring AI.** Falta escribir la clase que conecta Session Memory con estas
-  colecciones. El contenido exacto de `payload` se confirma con ella.
+  colecciones. El contenido exacto de `payload` se confirma con ella. También la forma en
+  que el evento `COMPACTION` nombra los eventos de la vista: `vistaActiva` recibe esos
+  identificadores ya leídos. Los módulos `spring-ai-session` y `spring-ai-session-advisor`
+  están en el BOM de Spring AI 2.1.0 y se agregan al `pom.xml` al escribir el almacén.
+- **Atlas.** Las pruebas no se han ejecutado todavía en el clúster de la demo.
 - **Vectores reales.** La prueba usa vectores sintéticos.
 - **La regla de datos sensibles.** Depende de las reglas del agente, que aún no existen.
 
 ## Pendiente
 
-- Definir cómo se identifica el operador (`principal_name`). La aplicación todavía no tiene
-  inicio de sesión.
-- La pantalla donde el operador aprueba o descarta una memoria propuesta.
+- Construir el inicio de sesión del operador (RF-29): de ahí sale `principal_name`.
+- La pantalla donde el operador aprueba o descarta una memoria propuesta (RF-04).
 - Decidir cuándo se da por terminada una conversación para proponer su resumen.
+- Ejecutar `04-memoria-colecciones-e-indices.js` y crear los roles de
+  `07-usuarios-y-roles.js` en Atlas. En la base local ya están aplicados.

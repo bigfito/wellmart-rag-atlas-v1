@@ -51,21 +51,52 @@ sale.
   <img src="docs/img/arquitectura.png" alt="Diagrama de arquitectura de Wellmart ROC" width="100%">
 </p>
 
-Así viaja una consulta:
-
-1. 🧑‍💼 El **operador** identifica al cliente y escribe su pregunta en la pantalla de chat.
-2. 💬 El **backend** recupera la conversación en curso y las memorias aprobadas de ese cliente.
-3. 🧠 Convierte la pregunta en un vector con **Voyage AI**.
-4. 🔎 **MongoDB Search** devuelve los fragmentos de políticas y FAQs más relevantes, con el
-   tipo de búsqueda que eligió el operador: texto, semántica o híbrida.
-5. 🛒 Si la pregunta trata de un pedido, el modelo pide sus datos y el backend los lee de
-   **PostgreSQL** con un rol de solo lectura.
-6. ✍️ **Claude** redacta la respuesta con ese contexto.
-7. 📎 El operador recibe la respuesta con sus **fuentes citadas**.
-
 El modelo nunca habla directo con las bases de datos: todo pasa por el backend. La versión
 interactiva del diagrama está en
 [docs/wellmart-roc-architecture.html](docs/wellmart-roc-architecture.html).
+
+### 🧭 El flujo de un turno
+
+El flujo se orquesta con **Spring AI**, sin LangGraph. No hay un grafo aparte: el flujo es
+una secuencia fija de pasos en el código, y cada paso es un nodo del diagrama. Los pasos 1,
+3, 4, 6 y 7 ocurren siempre y en ese orden. El paso 2 se omite en una consulta general. El
+paso 5 solo ocurre si el modelo lo pide.
+
+| Paso | Qué hace | Quién decide | Qué lee o escribe |
+|:-:|---|---|---|
+| — | 🧑‍💼 Recibir la pregunta del operador | Código | El operador ya inició sesión. El cliente ya está identificado, o es una consulta general |
+| 1 | 💬 Cargar la conversación | Código | Lee `session` y la vista activa de `session_event` |
+| 2 | 🧠 Recuperar la memoria del cliente | Código | `$vectorSearch` en `customer_memory`, filtrado por el cliente. Solo si hay cliente |
+| 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según el tipo que eligió el operador |
+| 4 | ✍️ Llamar al modelo | **Modelo** | Claude recibe la pregunta, la memoria y los pasajes. Responde, o pide datos de un pedido |
+| 5 | 🛒 Ejecutar la herramienta de pedidos | Código | Solo si el modelo la pide. Consulta fija y parametrizada en PostgreSQL, con el rol de solo lectura. Vuelve al paso 4 |
+| 6 | ✅ Comprobar la respuesta | Código | Cada dato de política lleva una fuente vigente; sin respaldo, la respuesta es «no tengo información suficiente». Marca si el caso se escala |
+| 7 | 📝 Guardar el turno | Código | Agrega a `session_event` la pregunta, las herramientas y la respuesta con su rastro, en una transacción |
+| — | 📎 Mostrar la respuesta | Código | Con sus fuentes citadas, el rastro y, si aplica, el aviso de escalamiento |
+
+Lo que **decide el modelo**: si necesita datos de un pedido y cuáles, cómo redactar la
+respuesta, si el caso debe escalarse y qué dato del cliente propone recordar.
+
+Lo que **nunca decide el modelo**: qué herramientas existen, el SQL que se ejecuta, los
+filtros de vigencia y de cliente, cuántas veces puede llamar herramientas en un turno y qué
+se guarda en la memoria de largo plazo. Guardar un dato del cliente exige que el operador
+lo apruebe.
+
+Tres barreras impiden una acción no permitida: las herramientas son solo de lectura, el
+usuario de PostgreSQL solo puede leer vistas y el usuario de MongoDB no puede escribir en
+la base de conocimiento.
+
+### 🐘 Por qué los pedidos siguen en PostgreSQL
+
+1. **Es su sistema de origen.** Los escriben el punto de venta y el comercio electrónico. El
+   copiloto solo los lee: no hay una segunda copia que mantener al día.
+2. **Menos datos personales en movimiento.** Nombre, correo, teléfono y dirección no se
+   copian a MongoDB ni se envían al modelo.
+3. **MongoDB guarda lo que es propio del copiloto:** el conocimiento que se busca por
+   significado y la memoria. Ahí están las cinco capacidades que pide la demo.
+
+Es un supuesto del diseño. Llevar los pedidos a MongoDB como capa de datos operativa es
+posible y no cambia el flujo: cambia la herramienta del paso 5.
 
 ## 🧰 Stack tecnológico
 
@@ -104,9 +135,9 @@ interactiva del diagrama está en
 
 | Carpeta | Contenido principal |
 |---|---|
-| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-27, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
+| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-40, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
 | 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto y verificación; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
-| 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) y de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) |
+| 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) , de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
 | 🎨 [`branding/`](branding/) | [BRANDING.md](branding/BRANDING.md): colores, tipografía, componentes y variables CSS |
 | ☕ [`src/main/resources/`](src/main/resources/) | `application.yml`, 55 PDF en `policies/` y 5 PDF en `faqs/` |
@@ -121,6 +152,12 @@ Necesitas Docker Desktop y Java 25. Maven no hace falta: lo descarga el wrapper.
    ```powershell
    Copy-Item .env.example .env
    ```
+
+   La aplicación no usa los administradores de las bases. Usa dos usuarios con
+   privilegios mínimos, que se crean en los pasos de
+   [Datos de pedidos](#-datos-de-pedidos-en-postgresql) y de
+   [Crear las colecciones](#️-crear-las-colecciones-y-probarlas). Sus contraseñas van en
+   `MONGODB_URI` y en `POSTGRES_COPILOT_PASSWORD`.
 
 2. **Levanta los servicios:**
 
@@ -151,7 +188,13 @@ El primer arranque inicia el replica set `rs0` y crea el usuario root y `mongotU
 `searchCoordinator`). Si defines `MONGO_ADMIN_USERNAME` y `MONGO_ADMIN_PASSWORD`, también
 crea ese administrador con `root` y `searchCoordinator`. Solo lo crea si no existe: cambiar
 su contraseña en `.env` no la actualiza en la base. Lo hace el healthcheck de `mongod` con
-[scripts/mongod-init.js](scripts/mongod-init.js) y se puede repetir sin efectos.
+[scripts/mongod-init.js](scripts/mongod-init.js), una vez por contenedor; después el
+healthcheck solo comprueba que el nodo siga siendo primario.
+
+> [!IMPORTANT]
+> Para cambiar la contraseña del usuario root, cámbiala primero en la base
+> (`db.changeUserPassword`) y después en `.env`. Si solo cambia en `.env`, `mongod` queda
+> como no saludable y su healthcheck lo explica.
 
 ## 🔌 Servicios y conexiones
 
@@ -164,10 +207,16 @@ su contraseña en `.env` no la actualiza en la base. Lo hace el healthcheck de `
 | 🧮 | `embeddings` | `ghcr.io/ggml-org/llama.cpp:server-b13151` | http://127.0.0.1:8082 |
 | 🔐 | `mongo-secrets` | igual que `mongod`; se ejecuta una vez | — |
 
-**MongoDB**, con mongosh o desde una aplicación en Windows:
+**MongoDB**, con mongosh, para administrar:
 
 ```text
 mongodb://admin:<contraseña>@127.0.0.1:27017/?authSource=admin&directConnection=true
+```
+
+La aplicación entra con su propio usuario, `wellmart_app`:
+
+```text
+mongodb://wellmart_app:<contraseña>@127.0.0.1:27017/wellmart?authSource=admin&directConnection=true
 ```
 
 Usa `directConnection=true`: el miembro del replica set se anuncia como `mongod:27017`, un
@@ -223,8 +272,8 @@ con `voyage-4-nano` y usar `voyage-4-large` por API en la demo sin cambiar los �
   <img src="docs/img/modelo-postgresql.png" alt="Diagrama del modelo relacional de pedidos" width="85%">
 </p>
 
-El esquema `retail` tiene 11 tablas: países, tiendas, catálogo, precios por país, clientes,
-direcciones, pedidos, líneas, pagos y devoluciones. Los datos son sintéticos:
+El esquema `retail` tiene 11 tablas: países, tiendas, categorías, productos, precios por
+país, clientes, direcciones, pedidos, líneas, pagos y devoluciones. Los datos son sintéticos:
 
 - 🎯 **35 pedidos curados** (`WM-0001` a `WM-0035`), que son los casos de demostración.
 - 📈 **Un volumen determinista** hasta llegar a 200 clientes y 1,000 pedidos en 7 países.
@@ -256,13 +305,14 @@ Para cargarlos, con los valores de `.env.example`:
    docker compose exec postgres psql -U wellmart -d wellmart -f /tmp/modelo/02b-datos-volumen.sql
    ```
 
-5. Crea el rol de solo lectura, con una contraseña tuya:
+5. Crea el rol de solo lectura, con una contraseña tuya. Es la misma que va en
+   `POSTGRES_COPILOT_PASSWORD` de `.env`:
 
    ```powershell
    docker compose exec postgres psql -U wellmart -d wellmart -v copilot_password="<contraseña>" -f /tmp/modelo/03-rol-solo-lectura.sql
    ```
 
-6. Verifica los datos. Las 36 reglas deben dar `0`:
+6. Verifica los datos. Las 50 reglas deben dar `0`:
 
    ```powershell
    docker compose exec postgres psql -U wellmart -d wellmart -f /tmp/modelo/05-verificar-datos.sql
@@ -274,12 +324,13 @@ Para cargarlos, con los valores de `.env.example`:
 
 > [!IMPORTANT]
 > Las fechas de los pedidos son relativas al día de carga: un pedido "enviado hace 2 días"
-> envejece con el calendario. Repite los pasos 3 y 4 el día de la demo.
+> envejece con el calendario. Repite los pasos 3 y 4 el día de la demo. «Hoy» es el día de
+> la Ciudad de México, sin importar la zona del servidor.
 
 ## 🥬 Modelo de datos en MongoDB
 
-La base `wellmart` tiene cinco colecciones. Dos guardan la **base de conocimiento** y tres, la
-**memoria** del copiloto.
+La base `wellmart` tiene seis colecciones. Dos guardan la **base de conocimiento**; tres, la
+**memoria** del copiloto, y una, los **operadores** que inician sesión.
 
 | | Colección | Un documento es | Para qué |
 |:-:|---|---|---|
@@ -288,6 +339,7 @@ La base `wellmart` tiene cinco colecciones. Dos guardan la **base de conocimient
 | 💬 | `session` | Una conversación | Recordar la conversación en curso |
 | 🧾 | `session_event` | Un mensaje, respuesta o resultado de herramienta | La bitácora de la conversación |
 | 🧠 | `customer_memory` | Algo que se recuerda de un cliente | Conservar datos útiles entre conversaciones |
+| 🔐 | `USUARIO` | Un operador | Iniciar sesión |
 
 ### 📚 Base de conocimiento
 
@@ -296,7 +348,7 @@ La base `wellmart` tiene cinco colecciones. Dos guardan la **base de conocimient
 </p>
 
 Cada documento guarda su texto en `content`, sus metadatos en `metadata` y un vector de 1024
-dimensiones calculado con `voyage-4-large`. El operador elige entre tres tipos de búsqueda:
+dimensiones de la familia `voyage-4`. El operador elige entre tres tipos de búsqueda:
 
 1. 🔤 **Texto**, con `$search` y un analizador en español: encuentra palabras y códigos exactos.
 2. 🧭 **Semántica**, con `$vectorSearch`: encuentra por significado, aunque cambien las palabras.
@@ -312,15 +364,26 @@ Las tres dejan fuera los documentos no vigentes. El detalle está en
 </p>
 
 1. 💬 **Conversación en curso.** `session_event` es una bitácora a la que solo se agregan
-   eventos. Caduca sola 30 días después del último mensaje.
+   eventos: el contenido de un evento nunca cambia. Caduca sola 30 días después del último
+   mensaje. Cada respuesta guarda su rastro: pasos, fuentes consultadas y citadas.
 2. 🧠 **Memoria del cliente.** El copiloto propone qué recordar y **el operador lo aprueba**.
    Se recupera por significado, filtrando siempre por el cliente, y caduca a los 12 meses sin
    uso.
 3. 🔒 **Privacidad.** No se guardan datos de salud, de pago ni de contacto, y todo lo de un
-   cliente se puede borrar cuando lo pida.
+   cliente se puede borrar cuando lo pida. Las herramientas del modelo no devuelven datos
+   personales, así que tampoco llegan a la bitácora.
 
 El detalle está en
 [MODELO-MEMORIA-MONGODB.md](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md).
+
+### 🔐 Operadores
+
+La colección `USUARIO` guarda el nombre de usuario de cada operador, el hash BCrypt de su
+contraseña y el nombre que se muestra en pantalla. La contraseña nunca se guarda, y la
+aplicación solo puede leer esta colección.
+
+El detalle está en
+[MODELO-OPERADORES-MONGODB.md](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md).
 
 ### ▶️ Crear las colecciones y probarlas
 
@@ -344,23 +407,52 @@ Con `mongod` y `mongot` levantados:
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 04-memoria-colecciones-e-indices.js'
    ```
 
-4. Prueba la base de conocimiento. Deben pasar las 25 comprobaciones:
+4. Crea la colección de los operadores:
+
+   ```powershell
+   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 08-operadores-coleccion-e-indices.js'
+   ```
+
+5. Prueba la base de conocimiento. Deben pasar las 36 comprobaciones:
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 03-prueba-indices.js'
    ```
 
-5. Prueba la memoria. Deben pasar las 28 comprobaciones; tarda cerca de un minuto:
+6. Prueba la memoria. Deben pasar las 39 comprobaciones; tarda cerca de un minuto:
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 06-prueba-memoria.js'
    ```
 
-> [!TIP]
-> Las dos pruebas trabajan en una base desechable, `wellmart_prueba`, y la borran al terminar.
-> No tocan la base `wellmart`.
+7. Prueba la colección de los operadores. Deben pasar las 20 comprobaciones:
 
-Las colecciones quedan creadas y vacías: la carga de los PDF todavía no existe.
+   ```powershell
+   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 09-prueba-operadores.js'
+   ```
+
+8. Crea los usuarios de MongoDB: el de la aplicación, el de las pruebas y el del alta de
+   operadores, cada uno con su contraseña. La de `wellmart_app` es la que va en `MONGODB_URI`
+   de `.env`, y la de `wellmart_alta`, en `MONGODB_ALTA_URI`:
+
+   ```powershell
+   docker compose exec -e WELLMART_APP_PASSWORD="<contraseña>" -e WELLMART_PRUEBAS_PASSWORD="<otra contraseña>" -e WELLMART_ALTA_PASSWORD="<otra más>" mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 07-usuarios-y-roles.js'
+   ```
+
+9. Carga la base de conocimiento: 87 FAQs y 227 secciones de políticas, con sus vectores.
+   Necesita el servicio `embeddings` levantado y tarda cerca de un minuto:
+
+   ```powershell
+   python knowledge-base\carga\cargar_base_conocimiento.py
+   ```
+
+> [!TIP]
+> Las tres pruebas trabajan en una base desechable, `wellmart_prueba`, y la borran al terminar.
+> No tocan la base `wellmart`. Pueden ejecutarse con el usuario `wellmart_pruebas`, que solo
+> tiene permisos sobre esa base.
+
+La carga también sirve para MongoDB Atlas: los pasos están en
+[knowledge-base/README.md](knowledge-base/README.md).
 
 ## 📚 Corpus de políticas y FAQs
 
@@ -375,8 +467,8 @@ PostgreSQL: tarifas de envío, umbrales, plazos y promociones coinciden en los d
 | 🧾 | Textos fuente | 60 archivos de texto editables | [`knowledge-base/fuentes/`](knowledge-base/fuentes/) |
 
 Cada política lleva un encabezado con 23 metadatos y secciones numeradas; cada FAQ es un
-bloque con una sola intención y la política que la respalda. La aplicación cargará cada
-sección y cada FAQ como un fragmento independiente.
+bloque con una sola intención y la política que la respalda. La carga guarda cada sección y
+cada FAQ como un documento independiente en MongoDB.
 
 Para cambiar el corpus se edita el texto fuente, nunca el PDF. Con Java 25 y Python 3.13:
 
@@ -391,6 +483,12 @@ Para cambiar el corpus se edita el texto fuente, nunca el PDF. Con Java 25 y Pyt
 
    ```powershell
    python knowledge-base\verificar_corpus.py
+   ```
+
+4. Vuelve a cargar MongoDB, para que la base tenga el texto nuevo:
+
+   ```powershell
+   python knowledge-base\carga\cargar_base_conocimiento.py
    ```
 
 La primera ejecución descarga Apache PDFBox 3.0.4 de Maven Central a
@@ -422,15 +520,28 @@ Por ahora es solo el esqueleto.
 ```
 
 - 🔢 Usa el puerto **8081** porque Compass Web ocupa el 8080.
-- 🔑 Lee las variables del `.env` de esta carpeta: `MONGODB_URI`, `POSTGRES_*`,
+- 🔑 Lee las variables del `.env` de esta carpeta: `MONGODB_URI`, `MONGODB_DATABASE`,
+  `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_COPILOT_USER`, `POSTGRES_COPILOT_PASSWORD`,
   `ANTHROPIC_API_KEY` y `VOYAGE_API_KEY`.
-- 🧭 El vector store de MongoDB está desactivado (`spring.ai.vectorstore.type: none` en
-  `application.yml`) hasta que exista el modelo de embeddings de Voyage AI.
+- 🔒 Se conecta a PostgreSQL con el rol de solo lectura `wellmart_copilot` y a MongoDB con
+  el usuario `wellmart_app`. Nunca con los administradores. Si falta una contraseña, lo
+  avisa al arrancar y esa conexión falla.
+- 🗄️ La base de MongoDB es siempre `wellmart` (`spring.mongodb.database`), aunque la cadena
+  de conexión no la indique. Así una cadena de Atlas sin base no escribe en `test`.
+- 🕒 La zona horaria es `America/Mexico_City`, definida en una sola propiedad:
+  `wellmart.zona-horaria`.
+- 🧭 El almacén de vectores autoconfigurado de Spring AI está desactivado
+  (`spring.ai.vectorstore.type: none`): maneja una sola colección y aquí hay tres. Las
+  búsquedas son agregaciones propias.
 - 📝 Escribe el log en consola y en `target/logs/wellmart-rag.log`, con rotación a los 10 MB
   y 7 archivos de historial. `mvnw clean` borra ese archivo.
-- 🔬 El paquete `cloud.bigfito.rag` está en DEBUG. También registra el SQL que va a
-  PostgreSQL y las consultas de MongoTemplate; esos niveles son para desarrollo, porque
-  incluyen el contenido de las consultas.
+- 🔬 Por omisión el log está en INFO y no registra el contenido de las consultas. El perfil
+  `dev` pone en DEBUG el paquete `cloud.bigfito.rag`, el SQL que va a PostgreSQL, las
+  consultas de MongoTemplate y las peticiones al modelo. Úsalo solo con datos sintéticos:
+
+  ```powershell
+  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+  ```
 
 ## 🔎 Probar MongoDB Search
 
@@ -453,14 +564,15 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales RF-01 a RF-27 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales RF-01 a RF-40 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Modelo de datos de MongoDB: base de conocimiento y memoria | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Corpus de políticas y FAQs | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Guía de imagen corporativa | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟠 | Aplicación wellmart-rag: solo el esqueleto | $\color{#C26337}{\textsf{En curso}}$ |
-| ⚪ | Carga del corpus y los tres tipos de búsqueda | $\color{#7B6F60}{\textsf{Pendiente}}$ |
+| 🟢 | Carga del corpus en MongoDB y consultas de los tres tipos de búsqueda | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| ⚪ | Los tres tipos de búsqueda dentro de la aplicación | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Reglas del agente y memoria de la conversación | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Interfaz del operador | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Despliegue de la demo en MongoDB Atlas | $\color{#7B6F60}{\textsf{Pendiente}}$ |
@@ -480,7 +592,10 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
    gestiona los índices de búsqueda desde el shell (botón *Open MongoDB shell*). Compass
    Desktop oficial se conecta con la cadena de arriba y sí incluye esa interfaz.
 3. **Contraseñas en la URI.** Las contraseñas se insertan tal cual en la URI de Compass Web.
-   Evita los caracteres `@ : / ? # %`.
+   Evita los caracteres `@ : / ? # %`. Compass Web entra como administrador y su shell
+   puede ejecutar cualquier comando; solo se publica en `127.0.0.1`. Para que el navegador
+   pida usuario y contraseña, define `COMPASS_USERNAME` y `COMPASS_PASSWORD` en `.env`. Para
+   quitar el shell, define `COMPASS_ENABLE_SHELL=false`.
 4. **Datos de MongoDB en carpetas del proyecto.** `./mongo-data` guarda la base y
    `./mongot-data`, los índices de Search. Para borrar los datos, detén los servicios y
    vacía las dos carpetas. Si vacías solo `mongo-data`, los índices de `mongot-data`

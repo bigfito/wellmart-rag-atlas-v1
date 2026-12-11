@@ -254,6 +254,21 @@ Todas las etiquetas usan icono Tabler de 16 px, trazo 2 px, texto visible de 12 
 
 **Mapeo documental:** `active` se presenta como `Vigente`; `under_review` y `revisión`, como `En revisión`; `expired`, `superseded`, `archived` y `obsoleto`, como `Obsoleta`, conservando el estado original en el detalle de la fuente. Una fuente no vigente no se presenta como respaldo de una respuesta actual.
 
+### 6.7 Forma de pago y motivo de devolución
+
+No son estados: se muestran solo como texto, sin color ni icono propios. La interfaz nunca muestra el valor interno.
+
+| Dato | Valor interno | Texto en la interfaz |
+|---|---|---|
+| Forma de pago | `tarjeta` | Tarjeta |
+| Forma de pago | `paypal` | PayPal |
+| Forma de pago | `gift_card` | Tarjeta de regalo |
+| Forma de pago | `efectivo_tienda` | Efectivo en tienda |
+| Motivo de devolución | `cambio_de_opinion` | Cambio de opinión |
+| Motivo de devolución | `producto_defectuoso` | Producto defectuoso |
+| Motivo de devolución | `producto_equivocado` | Producto equivocado |
+| Motivo de devolución | `dano_en_transito` | Daño en tránsito |
+
 ## 7. Tipografía
 
 ### Familias, existencia y licencia

@@ -6220,7 +6220,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / LÁMINA 04">
-      <svg viewBox="0 0 1116 1286" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-erd-ui="cards" data-reader-fit="intrinsic-height" data-reader-min-text="7.5">
+      <svg viewBox="0 0 1116 1306" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-erd-ui="cards" data-reader-fit="intrinsic-height" data-reader-min-text="7.5">
         <title id="archify-diagram-title">Wellmart — pedidos en PostgreSQL 18.7</title>
         <desc id="archify-diagram-description">Un diagrama de entidad-relación generado por Archify.</desc>
         <!-- Definitions -->
@@ -6243,6 +6243,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <!-- Cardinality symbols -->
           <marker id="er-one-end" markerWidth="24" markerHeight="18" refX="22" refY="8" orient="auto" markerUnits="userSpaceOnUse" class="a-default" style="stroke: var(--text-muted)" stroke-width="1.75">
             <path d="M 17 1 L 17 15"/>
+          </marker>
+          <marker id="er-one-optional-end" markerWidth="24" markerHeight="18" refX="22" refY="8" orient="auto" markerUnits="userSpaceOnUse" class="a-default" style="stroke: var(--text-muted)" stroke-width="1.75">
+            <path d="M 17 1 L 17 15"/>
+            <circle cx="3.5" cy="8" r="2.6" class="c-mask"/>
+            <circle cx="3.5" cy="8" r="2.6"/>
           </marker>
           <marker id="er-many-start" markerWidth="24" markerHeight="18" refX="0" refY="8" orient="auto" markerUnits="userSpaceOnUse" class="a-default" style="stroke: var(--text-muted)" stroke-width="1.75">
             <path d="M 14 8 L 0 1 M 14 8 L 0 8 M 14 8 L 0 15"/>
@@ -6312,24 +6317,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
              to the shared side, so a cardinality glyph that reaches further out
              has to stay readable over it, and the ring's mask has to be able to
              punch through) -->
-        <path data-er-trunk="" data-composition-points="426,332;426,694" d="M 426 332 L 426 694" class="a-dashed" stroke-width="1.5"/>
-        <path data-er-trunk="" data-composition-points="426,742;426,1120" d="M 426 742 L 426 1120" class="a-dashed" stroke-width="1.5"/>
+        <path data-er-trunk="" data-composition-points="426,352;426,714" d="M 426 352 L 426 714" class="a-dashed" stroke-width="1.5"/>
+        <path data-er-trunk="" data-composition-points="426,762;426,1140" d="M 426 762 L 426 1140" class="a-dashed" stroke-width="1.5"/>
 
         <!-- Relationship paths (before entities for correct z-order) -->
-        <path data-edge-from="direccion" data-edge-to="cliente" data-edge-label="libreta" data-edge-key="0" data-edge-id="direccion_cliente" data-er-ends="many one optional" data-composition-points="150,1012;150,604" d="M 150 1012 L 150 604" class="a-dashed" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="orden" data-edge-to="cliente" data-edge-label="compra" data-edge-key="1" data-edge-id="orden_cliente" data-er-ends="many one" data-composition-points="442,718;364,718;364,526;286,526" d="M 442 718 L 372 718 Q 364 718 364 710 L 364 534 Q 364 526 356 526 L 286 526" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="tienda" data-edge-to="pais" data-edge-label="país" data-edge-key="2" data-edge-id="tienda_pais" data-er-ends="many one" data-composition-points="174,264;174,136" d="M 174 264 L 174 136" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="direccion" data-edge-to="pais" data-edge-label="país" data-edge-key="3" data-edge-id="direccion_pais" data-er-ends="many one" data-composition-points="174,1012;174,988;28,988;28,88;52,88" d="M 174 1012 L 174 996 Q 174 988 166 988 L 36 988 Q 28 988 28 980 L 28 96 Q 28 88 36 88 L 52 88" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="precio_producto" data-edge-to="producto" data-edge-label="lista" data-edge-key="4" data-edge-id="precio_producto_producto" data-er-ends="many one" data-composition-points="712,88;769.5,88;769.5,128;827,128" d="M 712 88 L 761.5 88 Q 769.5 88 769.5 96 L 769.5 120 Q 769.5 128 777.5 128 L 827 128" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="direccion" data-edge-to="cliente" data-edge-label="libreta" data-edge-key="0" data-edge-id="direccion_cliente" data-er-ends="many one optional" data-composition-points="150,1032;150,624" d="M 150 1032 L 150 624" class="a-dashed" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="orden" data-edge-to="cliente" data-edge-label="compra" data-edge-key="1" data-edge-id="orden_cliente" data-er-ends="many one" data-composition-points="442,738;364,738;364,546;286,546" d="M 442 738 L 372 738 Q 364 738 364 730 L 364 554 Q 364 546 356 546 L 286 546" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="tienda" data-edge-to="pais" data-edge-label="país" data-edge-key="2" data-edge-id="tienda_pais" data-er-ends="many one" data-composition-points="174,284;174,136" d="M 174 284 L 174 136" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="direccion" data-edge-to="pais" data-edge-label="país" data-edge-key="3" data-edge-id="direccion_pais" data-er-ends="many one" data-composition-points="174,1032;174,1008;28,1008;28,88;52,88" d="M 174 1032 L 174 1016 Q 174 1008 166 1008 L 36 1008 Q 28 1008 28 1000 L 28 96 Q 28 88 36 88 L 52 88" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="precio_producto" data-edge-to="producto" data-edge-label="lista" data-edge-key="4" data-edge-id="precio_producto_producto" data-er-ends="many one" data-composition-points="712,88;769.5,88;769.5,138;827,138" d="M 712 88 L 761.5 88 Q 769.5 88 769.5 96 L 769.5 130 Q 769.5 138 777.5 138 L 827 138" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
         <path data-edge-from="precio_producto" data-edge-to="pais" data-edge-label="moneda del país" data-edge-key="5" data-edge-id="precio_producto_pais" data-er-ends="many one" data-composition-points="452,76;272,76" d="M 452 76 L 272 76" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="orden" data-edge-to="pais" data-edge-label="país y moneda" data-edge-key="6" data-edge-id="orden_pais" data-er-ends="many one" data-composition-points="442,670;357,670;357,100;272,100" d="M 442 670 L 365 670 Q 357 670 357 662 L 357 108 Q 357 100 349 100 L 272 100" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="orden" data-edge-to="tienda" data-edge-label="mismo país" data-edge-key="7" data-edge-id="orden_tienda" data-er-ends="many one optional" data-composition-points="442,694;426,694;426,332;286,332" d="M 442 694 L 426 694 M 426 332 L 286 332" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="orden" data-edge-to="direccion" data-edge-label="mismo cliente" data-edge-key="8" data-edge-id="orden_direccion" data-er-ends="many one optional" data-composition-points="442,742;426,742;426,1120;292,1120" d="M 442 742 L 426 742 M 426 1120 L 292 1120" class="a-dashed" data-animate="edge" style="--step:8" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="detalle_orden" data-edge-to="orden" data-edge-label="líneas" data-edge-key="9" data-edge-id="detalle_orden_orden" data-er-ends="many one" data-composition-points="822,526;772,526;772,706;722,706" d="M 822 526 L 780 526 Q 772 526 772 534 L 772 698 Q 772 706 764 706 L 722 706" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="detalle_orden" data-edge-to="producto" data-edge-label="un sku" data-edge-key="10" data-edge-id="detalle_producto" data-er-ends="many one" data-composition-points="822,510;798,510;798,144;827,144" d="M 822 510 L 806 510 Q 798 510 798 502 L 798 152 Q 798 144 806 144 L 827 144" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="producto" data-edge-to="categoria" data-edge-label="catálogo" data-edge-key="11" data-edge-id="producto_categoria" data-er-ends="many one" data-composition-points="969,216;969,264" d="M 969 216 L 969 264" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="pago" data-edge-to="orden" data-edge-label="cobros" data-edge-key="12" data-edge-id="pago_orden" data-er-ends="many one optional" data-composition-points="582,1012;582,964" d="M 582 1012 L 582 964" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="devolucion" data-edge-to="detalle_orden" data-edge-label="devolución" data-edge-key="13" data-edge-id="devolucion_detalle" data-er-ends="many one optional" data-composition-points="957,1012;957,604" d="M 957 1012 L 957 604" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="orden" data-edge-to="pais" data-edge-label="país y moneda" data-edge-key="6" data-edge-id="orden_pais" data-er-ends="many one" data-composition-points="442,690;357,690;357,100;272,100" d="M 442 690 L 365 690 Q 357 690 357 682 L 357 108 Q 357 100 349 100 L 272 100" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="orden" data-edge-to="tienda" data-edge-label="mismo país" data-edge-key="7" data-edge-id="orden_tienda" data-er-ends="many one optional" data-composition-points="442,714;426,714;426,352;286,352" d="M 442 714 L 426 714 M 426 352 L 286 352" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-optional-end)"/>
+        <path data-edge-from="orden" data-edge-to="direccion" data-edge-label="mismo cliente" data-edge-key="8" data-edge-id="orden_direccion" data-er-ends="many one optional" data-composition-points="442,762;426,762;426,1140;292,1140" d="M 442 762 L 426 762 M 426 1140 L 292 1140" class="a-dashed" data-animate="edge" style="--step:8" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-optional-end)"/>
+        <path data-edge-from="detalle_orden" data-edge-to="orden" data-edge-label="líneas" data-edge-key="9" data-edge-id="detalle_orden_orden" data-er-ends="many one" data-composition-points="822,546;772,546;772,726;722,726" d="M 822 546 L 780 546 Q 772 546 772 554 L 772 718 Q 772 726 764 726 L 722 726" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="detalle_orden" data-edge-to="producto" data-edge-label="un sku" data-edge-key="10" data-edge-id="detalle_producto" data-er-ends="many one" data-composition-points="822,530;798,530;798,154;827,154" d="M 822 530 L 806 530 Q 798 530 798 522 L 798 162 Q 798 154 806 154 L 827 154" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="producto" data-edge-to="categoria" data-edge-label="catálogo" data-edge-key="11" data-edge-id="producto_categoria" data-er-ends="many one" data-composition-points="969,236;969,284" d="M 969 236 L 969 284" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="pago" data-edge-to="orden" data-edge-label="cobros" data-edge-key="12" data-edge-id="pago_orden" data-er-ends="many one optional" data-composition-points="582,1032;582,984" d="M 582 1032 L 582 984" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="devolucion" data-edge-to="detalle_orden" data-edge-label="devolución" data-edge-key="13" data-edge-id="devolucion_detalle" data-er-ends="many one optional" data-composition-points="957,1032;957,624" d="M 957 1032 L 957 624" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-optional-start)" marker-end="url(#er-one-end)"/>
 
         <!-- Entities -->
         <g id="node-pais" data-node-id="pais" data-node-label="pais" tabindex="0" role="button" aria-label="Enfocar pais, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
@@ -6404,36 +6409,36 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <g id="node-categoria" data-node-id="categoria" data-node-label="categoria" tabindex="0" role="button" aria-label="Enfocar categoria, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>categoria · Entidad</title>
-          <rect x="833" y="264" width="248" height="76" rx="8" class="c-mask"/>
-          <rect x="833" y="264" width="248" height="76" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 841 264 H 1073 A 8 8 0 0 1 1081 272 V 294 H 833 V 272 A 8 8 0 0 1 841 264 Z"/>
-          <path class="er-table-cap" d="M 845 265.4 H 1069" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(841 271) scale(0.875)">
+          <rect x="833" y="284" width="248" height="76" rx="8" class="c-mask"/>
+          <rect x="833" y="284" width="248" height="76" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 841 284 H 1073 A 8 8 0 0 1 1081 292 V 314 H 833 V 292 A 8 8 0 0 1 841 284 Z"/>
+          <path class="er-table-cap" d="M 845 285.4 H 1069" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(841 291) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="957" y="283" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">categoria</text>
-          <line x1="833" y1="294" x2="1081" y2="294" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="957" y="303" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">categoria</text>
+          <line x1="833" y1="314" x2="1081" y2="314" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="833" y1="294" x2="1081" y2="294" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="833" y1="314" x2="1081" y2="314" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="843" y="299" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="854" y="309" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="875" y="309" class="t-primary er-name-pk" font-size="11">categoria_id</text>
-            <text data-detail="context" x="1069" y="309" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+            <rect x="843" y="319" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="854" y="329" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="875" y="329" class="t-primary er-name-pk" font-size="11">categoria_id</text>
+            <text data-detail="context" x="1069" y="329" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="833" y1="314" x2="1081" y2="314" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="837" y="315" width="240" height="18" rx="4" class="er-zebra"/>
-            <rect x="843" y="319" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="854" y="329" class="t-muted" font-size="9" font-weight="600">UK</text>
-            <text data-detail="context" x="875" y="329" class="t-primary" font-size="11">nombre</text>
-            <text data-detail="context" x="1069" y="329" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <line x1="833" y1="334" x2="1081" y2="334" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="837" y="335" width="240" height="18" rx="4" class="er-zebra"/>
+            <rect x="843" y="339" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="854" y="349" class="t-muted" font-size="9" font-weight="600">UK</text>
+            <text data-detail="context" x="875" y="349" class="t-primary" font-size="11">nombre</text>
+            <text data-detail="context" x="1069" y="349" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
         </g>
 
         <g id="node-producto" data-node-id="producto" data-node-label="producto" tabindex="0" role="button" aria-label="Enfocar producto, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>producto · Entidad</title>
-          <rect x="827" y="40" width="260" height="176" rx="8" class="c-mask"/>
-          <rect x="827" y="40" width="260" height="176" rx="8" class="c-database er-table" data-animate="node" style="--step:5" stroke-width="1.2"/>
+          <rect x="827" y="40" width="260" height="196" rx="8" class="c-mask"/>
+          <rect x="827" y="40" width="260" height="196" rx="8" class="c-database er-table" data-animate="node" style="--step:5" stroke-width="1.2"/>
           <path class="er-table-header" d="M 835 40 H 1079 A 8 8 0 0 1 1087 48 V 70 H 827 V 48 A 8 8 0 0 1 835 40 Z"/>
           <path class="er-table-cap" d="M 839 41.4 H 1075" stroke-width="2.6" stroke-linecap="round" fill="none"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(835 47) scale(0.875)">
@@ -6488,648 +6493,655 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <line x1="827" y1="190" x2="1087" y2="190" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="869" y="205" class="t-primary" font-size="11">activo</text>
-            <text data-detail="context" x="1075" y="205" class="er-type" font-size="10.5" text-anchor="end">boolean</text>
+            <text data-detail="context" x="869" y="205" class="t-primary" font-size="11">peso_gramos</text>
+            <text data-detail="context" x="1075" y="205" class="er-type" font-size="10.5" text-anchor="end">integer</text>
+          </g>
+          <g data-detail="context" data-er-row="7">
+            <line x1="827" y1="210" x2="1087" y2="210" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="831" y="211" width="252" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="869" y="225" class="t-primary" font-size="11">activo</text>
+            <text data-detail="context" x="1075" y="225" class="er-type" font-size="10.5" text-anchor="end">boolean</text>
           </g>
         </g>
 
         <g id="node-tienda" data-node-id="tienda" data-node-label="tienda" tabindex="0" role="button" aria-label="Enfocar tienda, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>tienda · Entidad</title>
-          <rect x="38" y="264" width="248" height="136" rx="8" class="c-mask"/>
-          <rect x="38" y="264" width="248" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:2" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 46 264 H 278 A 8 8 0 0 1 286 272 V 294 H 38 V 272 A 8 8 0 0 1 46 264 Z"/>
-          <path class="er-table-cap" d="M 50 265.4 H 274" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(46 271) scale(0.875)">
+          <rect x="38" y="284" width="248" height="136" rx="8" class="c-mask"/>
+          <rect x="38" y="284" width="248" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:2" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 46 284 H 278 A 8 8 0 0 1 286 292 V 314 H 38 V 292 A 8 8 0 0 1 46 284 Z"/>
+          <path class="er-table-cap" d="M 50 285.4 H 274" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(46 291) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="162" y="283" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">tienda</text>
-          <line x1="38" y1="294" x2="286" y2="294" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="162" y="303" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">tienda</text>
+          <line x1="38" y1="314" x2="286" y2="314" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="38" y1="294" x2="286" y2="294" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="38" y1="314" x2="286" y2="314" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="48" y="299" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="59" y="309" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="80" y="309" class="t-primary er-name-pk" font-size="11">tienda_id</text>
-            <text data-detail="context" x="274" y="309" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+            <rect x="48" y="319" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="59" y="329" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="80" y="329" class="t-primary er-name-pk" font-size="11">tienda_id</text>
+            <text data-detail="context" x="274" y="329" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="38" y1="314" x2="286" y2="314" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="42" y="315" width="240" height="18" rx="4" class="er-zebra"/>
-            <rect x="48" y="319" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="59" y="329" class="t-muted" font-size="9" font-weight="600">UK</text>
-            <text data-detail="context" x="80" y="329" class="t-primary" font-size="11">codigo</text>
-            <text data-detail="context" x="274" y="329" class="er-type" font-size="10.5" text-anchor="end">text</text>
-          </g>
-          <g data-detail="context" data-er-row="2">
             <line x1="38" y1="334" x2="286" y2="334" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-
-            <text data-detail="context" x="80" y="349" class="t-primary" font-size="11">nombre</text>
+            <rect x="42" y="335" width="240" height="18" rx="4" class="er-zebra"/>
+            <rect x="48" y="339" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="59" y="349" class="t-muted" font-size="9" font-weight="600">UK</text>
+            <text data-detail="context" x="80" y="349" class="t-primary" font-size="11">codigo</text>
             <text data-detail="context" x="274" y="349" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="3">
+          <g data-detail="context" data-er-row="2">
             <line x1="38" y1="354" x2="286" y2="354" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="42" y="355" width="240" height="18" rx="4" class="er-zebra"/>
-            <rect x="48" y="359" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="59" y="369" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="80" y="369" class="t-primary" font-size="11">pais</text>
+
+
+            <text data-detail="context" x="80" y="369" class="t-primary" font-size="11">nombre</text>
             <text data-detail="context" x="274" y="369" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="4">
+          <g data-detail="context" data-er-row="3">
             <line x1="38" y1="374" x2="286" y2="374" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-
-            <text data-detail="context" x="80" y="389" class="t-primary" font-size="11">ciudad</text>
+            <rect x="42" y="375" width="240" height="18" rx="4" class="er-zebra"/>
+            <rect x="48" y="379" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="59" y="389" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="80" y="389" class="t-primary" font-size="11">pais</text>
             <text data-detail="context" x="274" y="389" class="er-type" font-size="10.5" text-anchor="end">text</text>
+          </g>
+          <g data-detail="context" data-er-row="4">
+            <line x1="38" y1="394" x2="286" y2="394" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="80" y="409" class="t-primary" font-size="11">ciudad</text>
+            <text data-detail="context" x="274" y="409" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
         </g>
 
         <g id="node-cliente" data-node-id="cliente" data-node-label="cliente" tabindex="0" role="button" aria-label="Enfocar cliente, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>cliente · Entidad</title>
-          <rect x="38" y="448" width="248" height="156" rx="8" class="c-mask"/>
-          <rect x="38" y="448" width="248" height="156" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 46 448 H 278 A 8 8 0 0 1 286 456 V 478 H 38 V 456 A 8 8 0 0 1 46 448 Z"/>
-          <path class="er-table-cap" d="M 50 449.4 H 274" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(46 455) scale(0.875)">
+          <rect x="38" y="468" width="248" height="156" rx="8" class="c-mask"/>
+          <rect x="38" y="468" width="248" height="156" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 46 468 H 278 A 8 8 0 0 1 286 476 V 498 H 38 V 476 A 8 8 0 0 1 46 468 Z"/>
+          <path class="er-table-cap" d="M 50 469.4 H 274" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(46 475) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="162" y="467" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">cliente</text>
-          <line x1="38" y1="478" x2="286" y2="478" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="162" y="487" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">cliente</text>
+          <line x1="38" y1="498" x2="286" y2="498" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="38" y1="478" x2="286" y2="478" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="38" y1="498" x2="286" y2="498" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="48" y="483" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="59" y="493" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="80" y="493" class="t-primary er-name-pk" font-size="11">cliente_id</text>
-            <text data-detail="context" x="274" y="493" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+            <rect x="48" y="503" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="59" y="513" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="80" y="513" class="t-primary er-name-pk" font-size="11">cliente_id</text>
+            <text data-detail="context" x="274" y="513" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="38" y1="498" x2="286" y2="498" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="42" y="499" width="240" height="18" rx="4" class="er-zebra"/>
-
-            <text data-detail="context" x="80" y="513" class="t-primary" font-size="11">nombre</text>
-            <text data-detail="context" x="274" y="513" class="er-type" font-size="10.5" text-anchor="end">text</text>
-          </g>
-          <g data-detail="context" data-er-row="2">
             <line x1="38" y1="518" x2="286" y2="518" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="42" y="519" width="240" height="18" rx="4" class="er-zebra"/>
 
-
-            <text data-detail="context" x="80" y="533" class="t-primary" font-size="11">apellido</text>
+            <text data-detail="context" x="80" y="533" class="t-primary" font-size="11">nombre</text>
             <text data-detail="context" x="274" y="533" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="3">
+          <g data-detail="context" data-er-row="2">
             <line x1="38" y1="538" x2="286" y2="538" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="42" y="539" width="240" height="18" rx="4" class="er-zebra"/>
-            <rect x="48" y="543" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="59" y="553" class="t-muted" font-size="9" font-weight="600">UK</text>
-            <text data-detail="context" x="80" y="553" class="t-primary" font-size="11">correo</text>
+
+
+            <text data-detail="context" x="80" y="553" class="t-primary" font-size="11">apellido</text>
             <text data-detail="context" x="274" y="553" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="4">
+          <g data-detail="context" data-er-row="3">
             <line x1="38" y1="558" x2="286" y2="558" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-
-            <text data-detail="context" x="80" y="573" class="t-primary" font-size="11">telefono</text>
+            <rect x="42" y="559" width="240" height="18" rx="4" class="er-zebra"/>
+            <rect x="48" y="563" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="59" y="573" class="t-muted" font-size="9" font-weight="600">UK</text>
+            <text data-detail="context" x="80" y="573" class="t-primary" font-size="11">correo</text>
             <text data-detail="context" x="274" y="573" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="5">
+          <g data-detail="context" data-er-row="4">
             <line x1="38" y1="578" x2="286" y2="578" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="42" y="579" width="240" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="80" y="593" class="t-primary" font-size="11">creado_en</text>
-            <text data-detail="context" x="274" y="593" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
+
+            <text data-detail="context" x="80" y="593" class="t-primary" font-size="11">telefono</text>
+            <text data-detail="context" x="274" y="593" class="er-type" font-size="10.5" text-anchor="end">text?</text>
+          </g>
+          <g data-detail="context" data-er-row="5">
+            <line x1="38" y1="598" x2="286" y2="598" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="42" y="599" width="240" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="80" y="613" class="t-primary" font-size="11">creado_en</text>
+            <text data-detail="context" x="274" y="613" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
           </g>
         </g>
 
         <g id="node-direccion" data-node-id="direccion" data-node-label="direccion" tabindex="0" role="button" aria-label="Enfocar direccion, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>direccion · Entidad</title>
-          <rect x="32" y="1012" width="260" height="216" rx="8" class="c-mask"/>
-          <rect x="32" y="1012" width="260" height="216" rx="8" class="c-database er-table" data-animate="node" style="--step:0" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 40 1012 H 284 A 8 8 0 0 1 292 1020 V 1042 H 32 V 1020 A 8 8 0 0 1 40 1012 Z"/>
-          <path class="er-table-cap" d="M 44 1013.4 H 280" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(40 1019) scale(0.875)">
+          <rect x="32" y="1032" width="260" height="216" rx="8" class="c-mask"/>
+          <rect x="32" y="1032" width="260" height="216" rx="8" class="c-database er-table" data-animate="node" style="--step:0" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 40 1032 H 284 A 8 8 0 0 1 292 1040 V 1062 H 32 V 1040 A 8 8 0 0 1 40 1032 Z"/>
+          <path class="er-table-cap" d="M 44 1033.4 H 280" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(40 1039) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="162" y="1031" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">direccion</text>
-          <line x1="32" y1="1042" x2="292" y2="1042" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="162" y="1051" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">direccion</text>
+          <line x1="32" y1="1062" x2="292" y2="1062" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="32" y1="1042" x2="292" y2="1042" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-            <rect x="42" y="1047" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="53" y="1057" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="74" y="1057" class="t-primary er-name-pk" font-size="11">direccion_id</text>
-            <text data-detail="context" x="280" y="1057" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
-          </g>
-          <g data-detail="context" data-er-row="1">
             <line x1="32" y1="1062" x2="292" y2="1062" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="36" y="1063" width="252" height="18" rx="4" class="er-zebra"/>
-            <rect x="42" y="1067" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="53" y="1077" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="74" y="1077" class="t-primary" font-size="11">cliente_id</text>
+
+            <rect x="42" y="1067" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="53" y="1077" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="74" y="1077" class="t-primary er-name-pk" font-size="11">direccion_id</text>
             <text data-detail="context" x="280" y="1077" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
-          <g data-detail="context" data-er-row="2">
+          <g data-detail="context" data-er-row="1">
             <line x1="32" y1="1082" x2="292" y2="1082" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-
-            <text data-detail="context" x="74" y="1097" class="t-primary" font-size="11">linea1</text>
-            <text data-detail="context" x="280" y="1097" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <rect x="36" y="1083" width="252" height="18" rx="4" class="er-zebra"/>
+            <rect x="42" y="1087" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="53" y="1097" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="74" y="1097" class="t-primary" font-size="11">cliente_id</text>
+            <text data-detail="context" x="280" y="1097" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
-          <g data-detail="context" data-er-row="3">
+          <g data-detail="context" data-er-row="2">
             <line x1="32" y1="1102" x2="292" y2="1102" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="36" y="1103" width="252" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="74" y="1117" class="t-primary" font-size="11">linea2</text>
+
+            <text data-detail="context" x="74" y="1117" class="t-primary" font-size="11">linea1</text>
             <text data-detail="context" x="280" y="1117" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="4">
+          <g data-detail="context" data-er-row="3">
             <line x1="32" y1="1122" x2="292" y2="1122" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="36" y="1123" width="252" height="18" rx="4" class="er-zebra"/>
 
-
-            <text data-detail="context" x="74" y="1137" class="t-primary" font-size="11">ciudad</text>
-            <text data-detail="context" x="280" y="1137" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="74" y="1137" class="t-primary" font-size="11">linea2</text>
+            <text data-detail="context" x="280" y="1137" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
-          <g data-detail="context" data-er-row="5">
+          <g data-detail="context" data-er-row="4">
             <line x1="32" y1="1142" x2="292" y2="1142" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="36" y="1143" width="252" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="74" y="1157" class="t-primary" font-size="11">region</text>
+
+            <text data-detail="context" x="74" y="1157" class="t-primary" font-size="11">ciudad</text>
             <text data-detail="context" x="280" y="1157" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="6">
+          <g data-detail="context" data-er-row="5">
             <line x1="32" y1="1162" x2="292" y2="1162" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="36" y="1163" width="252" height="18" rx="4" class="er-zebra"/>
 
-
-            <text data-detail="context" x="74" y="1177" class="t-primary" font-size="11">codigo_postal</text>
+            <text data-detail="context" x="74" y="1177" class="t-primary" font-size="11">region</text>
             <text data-detail="context" x="280" y="1177" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="7">
+          <g data-detail="context" data-er-row="6">
             <line x1="32" y1="1182" x2="292" y2="1182" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="36" y="1183" width="252" height="18" rx="4" class="er-zebra"/>
-            <rect x="42" y="1187" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="53" y="1197" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="74" y="1197" class="t-primary" font-size="11">pais</text>
+
+
+            <text data-detail="context" x="74" y="1197" class="t-primary" font-size="11">codigo_postal</text>
             <text data-detail="context" x="280" y="1197" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="8">
+          <g data-detail="context" data-er-row="7">
             <line x1="32" y1="1202" x2="292" y2="1202" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="36" y="1203" width="252" height="18" rx="4" class="er-zebra"/>
+            <rect x="42" y="1207" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="53" y="1217" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="74" y="1217" class="t-primary" font-size="11">pais</text>
+            <text data-detail="context" x="280" y="1217" class="er-type" font-size="10.5" text-anchor="end">text</text>
+          </g>
+          <g data-detail="context" data-er-row="8">
+            <line x1="32" y1="1222" x2="292" y2="1222" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="74" y="1217" class="t-primary" font-size="11">es_predeterminada</text>
-            <text data-detail="context" x="280" y="1217" class="er-type" font-size="10.5" text-anchor="end">boolean</text>
+            <text data-detail="context" x="74" y="1237" class="t-primary" font-size="11">es_predeterminada</text>
+            <text data-detail="context" x="280" y="1237" class="er-type" font-size="10.5" text-anchor="end">boolean</text>
           </g>
         </g>
 
         <g id="node-orden" data-node-id="orden" data-node-label="orden" tabindex="0" role="button" aria-label="Enfocar orden, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>orden · Entidad</title>
-          <rect x="442" y="448" width="280" height="516" rx="8" class="c-mask"/>
-          <rect x="442" y="448" width="280" height="516" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 450 448 H 714 A 8 8 0 0 1 722 456 V 478 H 442 V 456 A 8 8 0 0 1 450 448 Z"/>
-          <path class="er-table-cap" d="M 454 449.4 H 710" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(450 455) scale(0.875)">
+          <rect x="442" y="468" width="280" height="516" rx="8" class="c-mask"/>
+          <rect x="442" y="468" width="280" height="516" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 450 468 H 714 A 8 8 0 0 1 722 476 V 498 H 442 V 476 A 8 8 0 0 1 450 468 Z"/>
+          <path class="er-table-cap" d="M 454 469.4 H 710" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(450 475) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="582" y="467" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">orden</text>
-          <line x1="442" y1="478" x2="722" y2="478" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="582" y="487" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">orden</text>
+          <line x1="442" y1="498" x2="722" y2="498" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="442" y1="478" x2="722" y2="478" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="498" x2="722" y2="498" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="452" y="483" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="463" y="493" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="484" y="493" class="t-primary er-name-pk" font-size="11">orden_id</text>
-            <text data-detail="context" x="710" y="493" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+            <rect x="452" y="503" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="463" y="513" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="484" y="513" class="t-primary er-name-pk" font-size="11">orden_id</text>
+            <text data-detail="context" x="710" y="513" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="442" y1="498" x2="722" y2="498" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="499" width="272" height="18" rx="4" class="er-zebra"/>
-            <rect x="452" y="503" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="463" y="513" class="t-muted" font-size="9" font-weight="600">UK</text>
-            <text data-detail="context" x="484" y="513" class="t-primary" font-size="11">numero_orden</text>
-            <text data-detail="context" x="710" y="513" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <line x1="442" y1="518" x2="722" y2="518" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="519" width="272" height="18" rx="4" class="er-zebra"/>
+            <rect x="452" y="523" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="463" y="533" class="t-muted" font-size="9" font-weight="600">UK</text>
+            <text data-detail="context" x="484" y="533" class="t-primary" font-size="11">numero_orden</text>
+            <text data-detail="context" x="710" y="533" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="442" y1="518" x2="722" y2="518" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="538" x2="722" y2="538" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="452" y="523" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="533" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="484" y="533" class="t-primary" font-size="11">cliente_id</text>
-            <text data-detail="context" x="710" y="533" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+            <rect x="452" y="543" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="553" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="484" y="553" class="t-primary" font-size="11">cliente_id</text>
+            <text data-detail="context" x="710" y="553" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="442" y1="538" x2="722" y2="538" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="539" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="558" x2="722" y2="558" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="559" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="553" class="t-primary" font-size="11">canal</text>
-            <text data-detail="context" x="710" y="553" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="573" class="t-primary" font-size="11">canal</text>
+            <text data-detail="context" x="710" y="573" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
           <g data-detail="context" data-er-row="4">
-            <line x1="442" y1="558" x2="722" y2="558" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="578" x2="722" y2="578" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="452" y="563" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="573" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="484" y="573" class="t-primary" font-size="11">tienda_id</text>
-            <text data-detail="context" x="710" y="573" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+            <rect x="452" y="583" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="593" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="484" y="593" class="t-primary" font-size="11">tienda_id</text>
+            <text data-detail="context" x="710" y="593" class="er-type" font-size="10.5" text-anchor="end">bigint?</text>
           </g>
           <g data-detail="context" data-er-row="5">
-            <line x1="442" y1="578" x2="722" y2="578" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="579" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="598" x2="722" y2="598" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="599" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="593" class="t-primary" font-size="11">tipo_entrega</text>
-            <text data-detail="context" x="710" y="593" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="613" class="t-primary" font-size="11">tipo_entrega</text>
+            <text data-detail="context" x="710" y="613" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
           <g data-detail="context" data-er-row="6">
-            <line x1="442" y1="598" x2="722" y2="598" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="618" x2="722" y2="618" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="452" y="603" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="613" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="484" y="613" class="t-primary" font-size="11">direccion_id</text>
-            <text data-detail="context" x="710" y="613" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+            <rect x="452" y="623" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="633" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="484" y="633" class="t-primary" font-size="11">direccion_id</text>
+            <text data-detail="context" x="710" y="633" class="er-type" font-size="10.5" text-anchor="end">bigint?</text>
           </g>
           <g data-detail="context" data-er-row="7">
-            <line x1="442" y1="618" x2="722" y2="618" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="619" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="638" x2="722" y2="638" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="639" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="633" class="t-primary" font-size="11">envio_linea1</text>
-            <text data-detail="context" x="710" y="633" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="653" class="t-primary" font-size="11">envio_linea1</text>
+            <text data-detail="context" x="710" y="653" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="8">
-            <line x1="442" y1="638" x2="722" y2="638" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="658" x2="722" y2="658" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="484" y="653" class="t-primary" font-size="11">envio_linea2</text>
-            <text data-detail="context" x="710" y="653" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="673" class="t-primary" font-size="11">envio_linea2</text>
+            <text data-detail="context" x="710" y="673" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="9">
-            <line x1="442" y1="658" x2="722" y2="658" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="659" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="678" x2="722" y2="678" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="679" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="673" class="t-primary" font-size="11">envio_ciudad</text>
-            <text data-detail="context" x="710" y="673" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="693" class="t-primary" font-size="11">envio_ciudad</text>
+            <text data-detail="context" x="710" y="693" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="10">
-            <line x1="442" y1="678" x2="722" y2="678" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="698" x2="722" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="484" y="693" class="t-primary" font-size="11">envio_region</text>
-            <text data-detail="context" x="710" y="693" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="713" class="t-primary" font-size="11">envio_region</text>
+            <text data-detail="context" x="710" y="713" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="11">
-            <line x1="442" y1="698" x2="722" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="699" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="718" x2="722" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="719" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="713" class="t-primary" font-size="11">envio_codigo_postal</text>
-            <text data-detail="context" x="710" y="713" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="733" class="t-primary" font-size="11">envio_codigo_postal</text>
+            <text data-detail="context" x="710" y="733" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="12">
-            <line x1="442" y1="718" x2="722" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="738" x2="722" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="452" y="723" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="733" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="484" y="733" class="t-primary" font-size="11">envio_pais</text>
-            <text data-detail="context" x="710" y="733" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <rect x="452" y="743" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="753" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="484" y="753" class="t-primary" font-size="11">envio_pais</text>
+            <text data-detail="context" x="710" y="753" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="13">
-            <line x1="442" y1="738" x2="722" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="739" width="272" height="18" rx="4" class="er-zebra"/>
-            <rect x="452" y="743" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="753" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="484" y="753" class="t-primary" font-size="11">pais</text>
-            <text data-detail="context" x="710" y="753" class="er-type" font-size="10.5" text-anchor="end">text</text>
-          </g>
-          <g data-detail="context" data-er-row="14">
             <line x1="442" y1="758" x2="722" y2="758" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-
-            <text data-detail="context" x="484" y="773" class="t-primary" font-size="11">moneda</text>
+            <rect x="446" y="759" width="272" height="18" rx="4" class="er-zebra"/>
+            <rect x="452" y="763" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="463" y="773" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="484" y="773" class="t-primary" font-size="11">pais</text>
             <text data-detail="context" x="710" y="773" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="15">
+          <g data-detail="context" data-er-row="14">
             <line x1="442" y1="778" x2="722" y2="778" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="779" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="793" class="t-primary" font-size="11">codigo_promocion</text>
+
+            <text data-detail="context" x="484" y="793" class="t-primary" font-size="11">moneda</text>
             <text data-detail="context" x="710" y="793" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="16">
+          <g data-detail="context" data-er-row="15">
             <line x1="442" y1="798" x2="722" y2="798" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="799" width="272" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="484" y="813" class="t-primary" font-size="11">codigo_promocion</text>
+            <text data-detail="context" x="710" y="813" class="er-type" font-size="10.5" text-anchor="end">text?</text>
+          </g>
+          <g data-detail="context" data-er-row="16">
+            <line x1="442" y1="818" x2="722" y2="818" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="484" y="813" class="t-primary" font-size="11">estado</text>
-            <text data-detail="context" x="710" y="813" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="833" class="t-primary" font-size="11">estado</text>
+            <text data-detail="context" x="710" y="833" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
           <g data-detail="context" data-er-row="17">
-            <line x1="442" y1="818" x2="722" y2="818" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="819" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="838" x2="722" y2="838" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="839" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="833" class="t-primary" font-size="11">fecha_orden</text>
-            <text data-detail="context" x="710" y="833" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
+            <text data-detail="context" x="484" y="853" class="t-primary" font-size="11">fecha_orden</text>
+            <text data-detail="context" x="710" y="853" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
           </g>
           <g data-detail="context" data-er-row="18">
-            <line x1="442" y1="838" x2="722" y2="838" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="858" x2="722" y2="858" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="484" y="853" class="t-primary" font-size="11">fecha_envio</text>
-            <text data-detail="context" x="710" y="853" class="er-type" font-size="10.5" text-anchor="end">date</text>
+            <text data-detail="context" x="484" y="873" class="t-primary" font-size="11">fecha_envio</text>
+            <text data-detail="context" x="710" y="873" class="er-type" font-size="10.5" text-anchor="end">date?</text>
           </g>
           <g data-detail="context" data-er-row="19">
-            <line x1="442" y1="858" x2="722" y2="858" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="859" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="878" x2="722" y2="878" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="879" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="873" class="t-primary" font-size="11">paqueteria</text>
-            <text data-detail="context" x="710" y="873" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="893" class="t-primary" font-size="11">paqueteria</text>
+            <text data-detail="context" x="710" y="893" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="20">
-            <line x1="442" y1="878" x2="722" y2="878" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="898" x2="722" y2="898" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="484" y="893" class="t-primary" font-size="11">numero_guia</text>
-            <text data-detail="context" x="710" y="893" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="484" y="913" class="t-primary" font-size="11">numero_guia</text>
+            <text data-detail="context" x="710" y="913" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="21">
-            <line x1="442" y1="898" x2="722" y2="898" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="899" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="918" x2="722" y2="918" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="919" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="913" class="t-primary" font-size="11">costo_envio</text>
-            <text data-detail="context" x="710" y="913" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
+            <text data-detail="context" x="484" y="933" class="t-primary" font-size="11">costo_envio</text>
+            <text data-detail="context" x="710" y="933" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
           </g>
           <g data-detail="context" data-er-row="22">
-            <line x1="442" y1="918" x2="722" y2="918" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="442" y1="938" x2="722" y2="938" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="484" y="933" class="t-primary" font-size="11">fecha_entrega_estimada</text>
-            <text data-detail="context" x="710" y="933" class="er-type" font-size="10.5" text-anchor="end">date</text>
+            <text data-detail="context" x="484" y="953" class="t-primary" font-size="11">fecha_entrega_estimada</text>
+            <text data-detail="context" x="710" y="953" class="er-type" font-size="10.5" text-anchor="end">date?</text>
           </g>
           <g data-detail="context" data-er-row="23">
-            <line x1="442" y1="938" x2="722" y2="938" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="446" y="939" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="442" y1="958" x2="722" y2="958" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="446" y="959" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="484" y="953" class="t-primary" font-size="11">fecha_entrega</text>
-            <text data-detail="context" x="710" y="953" class="er-type" font-size="10.5" text-anchor="end">date</text>
+            <text data-detail="context" x="484" y="973" class="t-primary" font-size="11">fecha_entrega</text>
+            <text data-detail="context" x="710" y="973" class="er-type" font-size="10.5" text-anchor="end">date?</text>
           </g>
         </g>
 
         <g id="node-detalle_orden" data-node-id="detalle_orden" data-node-label="detalle_orden" tabindex="0" role="button" aria-label="Enfocar detalle_orden, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>detalle_orden · Entidad</title>
-          <rect x="822" y="448" width="270" height="156" rx="8" class="c-mask"/>
-          <rect x="822" y="448" width="270" height="156" rx="8" class="c-database er-table" data-animate="node" style="--step:9" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 830 448 H 1084 A 8 8 0 0 1 1092 456 V 478 H 822 V 456 A 8 8 0 0 1 830 448 Z"/>
-          <path class="er-table-cap" d="M 834 449.4 H 1080" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(830 455) scale(0.875)">
+          <rect x="822" y="468" width="270" height="156" rx="8" class="c-mask"/>
+          <rect x="822" y="468" width="270" height="156" rx="8" class="c-database er-table" data-animate="node" style="--step:9" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 830 468 H 1084 A 8 8 0 0 1 1092 476 V 498 H 822 V 476 A 8 8 0 0 1 830 468 Z"/>
+          <path class="er-table-cap" d="M 834 469.4 H 1080" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(830 475) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="957" y="467" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">detalle_orden</text>
-          <line x1="822" y1="478" x2="1092" y2="478" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="957" y="487" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">detalle_orden</text>
+          <line x1="822" y1="498" x2="1092" y2="498" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="822" y1="478" x2="1092" y2="478" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-            <rect x="832" y="483" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="843" y="493" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="864" y="493" class="t-primary er-name-pk" font-size="11">detalle_orden_id</text>
-            <text data-detail="context" x="1080" y="493" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
-          </g>
-          <g data-detail="context" data-er-row="1">
             <line x1="822" y1="498" x2="1092" y2="498" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="826" y="499" width="262" height="18" rx="4" class="er-zebra"/>
-            <rect x="832" y="503" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="843" y="513" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="864" y="513" class="t-primary" font-size="11">orden_id</text>
+
+            <rect x="832" y="503" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="843" y="513" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="864" y="513" class="t-primary er-name-pk" font-size="11">detalle_orden_id</text>
             <text data-detail="context" x="1080" y="513" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
-          <g data-detail="context" data-er-row="2">
+          <g data-detail="context" data-er-row="1">
             <line x1="822" y1="518" x2="1092" y2="518" class="c-grid er-row-rule" stroke-width="0.5"/>
-
+            <rect x="826" y="519" width="262" height="18" rx="4" class="er-zebra"/>
             <rect x="832" y="523" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="843" y="533" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="864" y="533" class="t-primary" font-size="11">producto_id</text>
+            <text data-detail="context" x="864" y="533" class="t-primary" font-size="11">orden_id</text>
             <text data-detail="context" x="1080" y="533" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
-          <g data-detail="context" data-er-row="3">
+          <g data-detail="context" data-er-row="2">
             <line x1="822" y1="538" x2="1092" y2="538" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="826" y="539" width="262" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="864" y="553" class="t-primary" font-size="11">cantidad</text>
-            <text data-detail="context" x="1080" y="553" class="er-type" font-size="10.5" text-anchor="end">integer</text>
+            <rect x="832" y="543" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="843" y="553" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="864" y="553" class="t-primary" font-size="11">producto_id</text>
+            <text data-detail="context" x="1080" y="553" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+          </g>
+          <g data-detail="context" data-er-row="3">
+            <line x1="822" y1="558" x2="1092" y2="558" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="826" y="559" width="262" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="864" y="573" class="t-primary" font-size="11">cantidad</text>
+            <text data-detail="context" x="1080" y="573" class="er-type" font-size="10.5" text-anchor="end">integer</text>
           </g>
           <g data-detail="context" data-er-row="4">
-            <line x1="822" y1="558" x2="1092" y2="558" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="822" y1="578" x2="1092" y2="578" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="864" y="573" class="t-primary" font-size="11">precio_unitario</text>
-            <text data-detail="context" x="1080" y="573" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
+            <text data-detail="context" x="864" y="593" class="t-primary" font-size="11">precio_unitario</text>
+            <text data-detail="context" x="1080" y="593" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
           </g>
           <g data-detail="context" data-er-row="5">
-            <line x1="822" y1="578" x2="1092" y2="578" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="826" y="579" width="262" height="18" rx="4" class="er-zebra"/>
+            <line x1="822" y1="598" x2="1092" y2="598" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="826" y="599" width="262" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="864" y="593" class="t-primary" font-size="11">descuento</text>
-            <text data-detail="context" x="1080" y="593" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
+            <text data-detail="context" x="864" y="613" class="t-primary" font-size="11">descuento</text>
+            <text data-detail="context" x="1080" y="613" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
           </g>
         </g>
 
         <g id="node-pago" data-node-id="pago" data-node-label="pago" tabindex="0" role="button" aria-label="Enfocar pago, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>pago · Entidad</title>
-          <rect x="457" y="1012" width="250" height="176" rx="8" class="c-mask"/>
-          <rect x="457" y="1012" width="250" height="176" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 465 1012 H 699 A 8 8 0 0 1 707 1020 V 1042 H 457 V 1020 A 8 8 0 0 1 465 1012 Z"/>
-          <path class="er-table-cap" d="M 469 1013.4 H 695" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(465 1019) scale(0.875)">
+          <rect x="457" y="1032" width="250" height="176" rx="8" class="c-mask"/>
+          <rect x="457" y="1032" width="250" height="176" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 465 1032 H 699 A 8 8 0 0 1 707 1040 V 1062 H 457 V 1040 A 8 8 0 0 1 465 1032 Z"/>
+          <path class="er-table-cap" d="M 469 1033.4 H 695" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(465 1039) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="582" y="1031" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">pago</text>
-          <line x1="457" y1="1042" x2="707" y2="1042" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="582" y="1051" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">pago</text>
+          <line x1="457" y1="1062" x2="707" y2="1062" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="457" y1="1042" x2="707" y2="1042" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-            <rect x="467" y="1047" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="478" y="1057" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="499" y="1057" class="t-primary er-name-pk" font-size="11">pago_id</text>
-            <text data-detail="context" x="695" y="1057" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
-          </g>
-          <g data-detail="context" data-er-row="1">
             <line x1="457" y1="1062" x2="707" y2="1062" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="461" y="1063" width="242" height="18" rx="4" class="er-zebra"/>
-            <rect x="467" y="1067" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="478" y="1077" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="499" y="1077" class="t-primary" font-size="11">orden_id</text>
+
+            <rect x="467" y="1067" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="478" y="1077" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="499" y="1077" class="t-primary er-name-pk" font-size="11">pago_id</text>
             <text data-detail="context" x="695" y="1077" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
-          <g data-detail="context" data-er-row="2">
+          <g data-detail="context" data-er-row="1">
             <line x1="457" y1="1082" x2="707" y2="1082" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-
-            <text data-detail="context" x="499" y="1097" class="t-primary" font-size="11">forma_pago</text>
-            <text data-detail="context" x="695" y="1097" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <rect x="461" y="1083" width="242" height="18" rx="4" class="er-zebra"/>
+            <rect x="467" y="1087" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="478" y="1097" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="499" y="1097" class="t-primary" font-size="11">orden_id</text>
+            <text data-detail="context" x="695" y="1097" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
-          <g data-detail="context" data-er-row="3">
+          <g data-detail="context" data-er-row="2">
             <line x1="457" y1="1102" x2="707" y2="1102" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="461" y="1103" width="242" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="499" y="1117" class="t-primary" font-size="11">estado</text>
+
+            <text data-detail="context" x="499" y="1117" class="t-primary" font-size="11">forma_pago</text>
             <text data-detail="context" x="695" y="1117" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="4">
+          <g data-detail="context" data-er-row="3">
             <line x1="457" y1="1122" x2="707" y2="1122" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="461" y="1123" width="242" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="499" y="1137" class="t-primary" font-size="11">estado</text>
+            <text data-detail="context" x="695" y="1137" class="er-type" font-size="10.5" text-anchor="end">text</text>
+          </g>
+          <g data-detail="context" data-er-row="4">
+            <line x1="457" y1="1142" x2="707" y2="1142" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="499" y="1137" class="t-primary" font-size="11">monto</text>
-            <text data-detail="context" x="695" y="1137" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
+            <text data-detail="context" x="499" y="1157" class="t-primary" font-size="11">monto</text>
+            <text data-detail="context" x="695" y="1157" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
           </g>
           <g data-detail="context" data-er-row="5">
-            <line x1="457" y1="1142" x2="707" y2="1142" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="461" y="1143" width="242" height="18" rx="4" class="er-zebra"/>
+            <line x1="457" y1="1162" x2="707" y2="1162" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="461" y="1163" width="242" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="499" y="1157" class="t-primary" font-size="11">referencia</text>
-            <text data-detail="context" x="695" y="1157" class="er-type" font-size="10.5" text-anchor="end">text</text>
+            <text data-detail="context" x="499" y="1177" class="t-primary" font-size="11">referencia</text>
+            <text data-detail="context" x="695" y="1177" class="er-type" font-size="10.5" text-anchor="end">text?</text>
           </g>
           <g data-detail="context" data-er-row="6">
-            <line x1="457" y1="1162" x2="707" y2="1162" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="457" y1="1182" x2="707" y2="1182" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="499" y="1177" class="t-primary" font-size="11">pagado_en</text>
-            <text data-detail="context" x="695" y="1177" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
+            <text data-detail="context" x="499" y="1197" class="t-primary" font-size="11">pagado_en</text>
+            <text data-detail="context" x="695" y="1197" class="er-type" font-size="10.5" text-anchor="end">timestamptz?</text>
           </g>
         </g>
 
         <g id="node-devolucion" data-node-id="devolucion" data-node-label="devolucion" tabindex="0" role="button" aria-label="Enfocar devolucion, Entidad" aria-pressed="false" data-node-kind="database" data-node-context="Entidad" class="er-hue-database">
           <title>devolucion · Entidad</title>
-          <rect x="822" y="1012" width="270" height="196" rx="8" class="c-mask"/>
-          <rect x="822" y="1012" width="270" height="196" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 830 1012 H 1084 A 8 8 0 0 1 1092 1020 V 1042 H 822 V 1020 A 8 8 0 0 1 830 1012 Z"/>
-          <path class="er-table-cap" d="M 834 1013.4 H 1080" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(830 1019) scale(0.875)">
+          <rect x="822" y="1032" width="270" height="196" rx="8" class="c-mask"/>
+          <rect x="822" y="1032" width="270" height="196" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 830 1032 H 1084 A 8 8 0 0 1 1092 1040 V 1062 H 822 V 1040 A 8 8 0 0 1 830 1032 Z"/>
+          <path class="er-table-cap" d="M 834 1033.4 H 1080" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(830 1039) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="957" y="1031" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">devolucion</text>
-          <line x1="822" y1="1042" x2="1092" y2="1042" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="957" y="1051" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">devolucion</text>
+          <line x1="822" y1="1062" x2="1092" y2="1062" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="822" y1="1042" x2="1092" y2="1042" class="c-grid er-row-rule" stroke-width="0.5"/>
-
-            <rect x="832" y="1047" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="843" y="1057" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="864" y="1057" class="t-primary er-name-pk" font-size="11">devolucion_id</text>
-            <text data-detail="context" x="1080" y="1057" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
-          </g>
-          <g data-detail="context" data-er-row="1">
             <line x1="822" y1="1062" x2="1092" y2="1062" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="826" y="1063" width="262" height="18" rx="4" class="er-zebra"/>
-            <rect x="832" y="1067" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="843" y="1077" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="864" y="1077" class="t-primary" font-size="11">detalle_orden_id</text>
+
+            <rect x="832" y="1067" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="843" y="1077" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="864" y="1077" class="t-primary er-name-pk" font-size="11">devolucion_id</text>
             <text data-detail="context" x="1080" y="1077" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
           </g>
-          <g data-detail="context" data-er-row="2">
+          <g data-detail="context" data-er-row="1">
             <line x1="822" y1="1082" x2="1092" y2="1082" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="826" y="1083" width="262" height="18" rx="4" class="er-zebra"/>
+            <rect x="832" y="1087" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="843" y="1097" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="864" y="1097" class="t-primary" font-size="11">detalle_orden_id</text>
+            <text data-detail="context" x="1080" y="1097" class="er-type" font-size="10.5" text-anchor="end">bigint</text>
+          </g>
+          <g data-detail="context" data-er-row="2">
+            <line x1="822" y1="1102" x2="1092" y2="1102" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="864" y="1097" class="t-primary" font-size="11">cantidad</text>
-            <text data-detail="context" x="1080" y="1097" class="er-type" font-size="10.5" text-anchor="end">integer</text>
+            <text data-detail="context" x="864" y="1117" class="t-primary" font-size="11">cantidad</text>
+            <text data-detail="context" x="1080" y="1117" class="er-type" font-size="10.5" text-anchor="end">integer</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="822" y1="1102" x2="1092" y2="1102" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="826" y="1103" width="262" height="18" rx="4" class="er-zebra"/>
-
-            <text data-detail="context" x="864" y="1117" class="t-primary" font-size="11">motivo</text>
-            <text data-detail="context" x="1080" y="1117" class="er-type" font-size="10.5" text-anchor="end">text</text>
-          </g>
-          <g data-detail="context" data-er-row="4">
             <line x1="822" y1="1122" x2="1092" y2="1122" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="826" y="1123" width="262" height="18" rx="4" class="er-zebra"/>
 
-
-            <text data-detail="context" x="864" y="1137" class="t-primary" font-size="11">estado</text>
+            <text data-detail="context" x="864" y="1137" class="t-primary" font-size="11">motivo</text>
             <text data-detail="context" x="1080" y="1137" class="er-type" font-size="10.5" text-anchor="end">text</text>
           </g>
-          <g data-detail="context" data-er-row="5">
+          <g data-detail="context" data-er-row="4">
             <line x1="822" y1="1142" x2="1092" y2="1142" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="826" y="1143" width="262" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="864" y="1157" class="t-primary" font-size="11">monto_reembolsado</text>
-            <text data-detail="context" x="1080" y="1157" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
+
+            <text data-detail="context" x="864" y="1157" class="t-primary" font-size="11">estado</text>
+            <text data-detail="context" x="1080" y="1157" class="er-type" font-size="10.5" text-anchor="end">text</text>
+          </g>
+          <g data-detail="context" data-er-row="5">
+            <line x1="822" y1="1162" x2="1092" y2="1162" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="826" y="1163" width="262" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="864" y="1177" class="t-primary" font-size="11">monto_reembolsado</text>
+            <text data-detail="context" x="1080" y="1177" class="er-type" font-size="10.5" text-anchor="end">numeric(12,2)</text>
           </g>
           <g data-detail="context" data-er-row="6">
-            <line x1="822" y1="1162" x2="1092" y2="1162" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="822" y1="1182" x2="1092" y2="1182" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="864" y="1177" class="t-primary" font-size="11">fecha_solicitud</text>
-            <text data-detail="context" x="1080" y="1177" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
+            <text data-detail="context" x="864" y="1197" class="t-primary" font-size="11">fecha_solicitud</text>
+            <text data-detail="context" x="1080" y="1197" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
           </g>
           <g data-detail="context" data-er-row="7">
-            <line x1="822" y1="1182" x2="1092" y2="1182" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="826" y="1183" width="262" height="18" rx="4" class="er-zebra"/>
+            <line x1="822" y1="1202" x2="1092" y2="1202" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="826" y="1203" width="262" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="864" y="1197" class="t-primary" font-size="11">fecha_resolucion</text>
-            <text data-detail="context" x="1080" y="1197" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
+            <text data-detail="context" x="864" y="1217" class="t-primary" font-size="11">fecha_resolucion</text>
+            <text data-detail="context" x="1080" y="1217" class="er-type" font-size="10.5" text-anchor="end">timestamptz?</text>
           </g>
         </g>
 
         <!-- Relationship labels -->
         <g data-detail="context" data-edge-from="direccion" data-edge-to="cliente" data-edge-label="libreta" data-edge-key="0" data-edge-id="direccion_cliente" data-er-ends="many one optional">
-          <rect x="94.94" y="801" width="49.06" height="14" rx="3" class="c-mask"/>
-          <text x="119.47" y="811" class="t-messagebus" font-size="9" text-anchor="middle">libreta</text>
+          <rect x="94.94" y="821" width="49.06" height="14" rx="3" class="c-mask"/>
+          <text x="119.47" y="831" class="t-messagebus" font-size="9" text-anchor="middle">libreta</text>
         </g>
         <g data-detail="context" data-edge-from="orden" data-edge-to="cliente" data-edge-label="compra" data-edge-key="1" data-edge-id="orden_cliente" data-er-ends="many one">
-          <rect x="361.76" y="698" width="43.48" height="14" rx="3" class="c-mask"/>
-          <text x="383.5" y="708" class="t-muted" font-size="9" text-anchor="middle">compra</text>
+          <rect x="361.76" y="718" width="43.48" height="14" rx="3" class="c-mask"/>
+          <text x="383.5" y="728" class="t-muted" font-size="9" text-anchor="middle">compra</text>
         </g>
         <g data-detail="context" data-edge-from="tienda" data-edge-to="pais" data-edge-label="país" data-edge-key="2" data-edge-id="tienda_pais" data-er-ends="many one">
-          <rect x="135.68" y="193" width="32.32" height="14" rx="3" class="c-mask"/>
-          <text x="151.84" y="203" class="t-muted" font-size="9" text-anchor="middle">país</text>
+          <rect x="135.68" y="203" width="32.32" height="14" rx="3" class="c-mask"/>
+          <text x="151.84" y="213" class="t-muted" font-size="9" text-anchor="middle">país</text>
         </g>
         <g data-detail="context" data-edge-from="direccion" data-edge-to="pais" data-edge-label="país" data-edge-key="3" data-edge-id="direccion_pais" data-er-ends="many one">
-          <rect x="84.84" y="968" width="32.32" height="14" rx="3" class="c-mask"/>
-          <text x="101" y="978" class="t-muted" font-size="9" text-anchor="middle">país</text>
+          <rect x="84.84" y="988" width="32.32" height="14" rx="3" class="c-mask"/>
+          <text x="101" y="998" class="t-muted" font-size="9" text-anchor="middle">país</text>
         </g>
         <g data-detail="context" data-edge-from="precio_producto" data-edge-to="producto" data-edge-label="lista" data-edge-key="4" data-edge-id="precio_producto_producto" data-er-ends="many one">
-          <rect x="750.55" y="88" width="37.9" height="14" rx="3" class="c-mask"/>
-          <text x="769.5" y="98" class="t-muted" font-size="9" text-anchor="middle">lista</text>
+          <rect x="750.55" y="93" width="37.9" height="14" rx="3" class="c-mask"/>
+          <text x="769.5" y="103" class="t-muted" font-size="9" text-anchor="middle">lista</text>
         </g>
         <g data-detail="context" data-edge-from="precio_producto" data-edge-to="pais" data-edge-label="moneda del país" data-edge-key="5" data-edge-id="precio_producto_pais" data-er-ends="many one">
           <rect x="315.15" y="56" width="93.7" height="14" rx="3" class="c-mask"/>
           <text x="362" y="66" class="t-muted" font-size="9" text-anchor="middle">moneda del país</text>
         </g>
         <g data-detail="context" data-edge-from="orden" data-edge-to="pais" data-edge-label="país y moneda" data-edge-key="6" data-edge-id="orden_pais" data-er-ends="many one">
-          <rect x="268.46000000000004" y="235.5" width="82.54" height="14" rx="3" class="c-mask"/>
-          <text x="309.73" y="245.5" class="t-muted" font-size="9" text-anchor="middle">país y moneda</text>
+          <rect x="268.46000000000004" y="240.5" width="82.54" height="14" rx="3" class="c-mask"/>
+          <text x="309.73" y="250.5" class="t-muted" font-size="9" text-anchor="middle">país y moneda</text>
         </g>
         <g data-detail="context" data-edge-from="orden" data-edge-to="tienda" data-edge-label="mismo país" data-edge-key="7" data-edge-id="orden_tienda" data-er-ends="many one optional">
-          <rect x="375.6" y="312" width="65.8" height="14" rx="3" class="c-mask"/>
-          <text x="408.5" y="322" class="t-messagebus" font-size="9" text-anchor="middle">mismo país</text>
+          <rect x="375.6" y="332" width="65.8" height="14" rx="3" class="c-mask"/>
+          <text x="408.5" y="342" class="t-messagebus" font-size="9" text-anchor="middle">mismo país</text>
         </g>
         <g data-detail="context" data-edge-from="orden" data-edge-to="direccion" data-edge-label="mismo cliente" data-edge-key="8" data-edge-id="orden_direccion" data-er-ends="many one optional">
-          <rect x="317.73" y="1092" width="82.54" height="14" rx="3" class="c-mask"/>
-          <text x="359" y="1102" class="t-messagebus" font-size="9" text-anchor="middle">mismo cliente</text>
+          <rect x="317.73" y="1112" width="82.54" height="14" rx="3" class="c-mask"/>
+          <text x="359" y="1122" class="t-messagebus" font-size="9" text-anchor="middle">mismo cliente</text>
         </g>
         <g data-detail="context" data-edge-from="detalle_orden" data-edge-to="orden" data-edge-label="líneas" data-edge-key="9" data-edge-id="detalle_orden_orden" data-er-ends="many one">
-          <rect x="750.26" y="596" width="43.48" height="14" rx="3" class="c-mask"/>
-          <text x="772" y="606" class="t-muted" font-size="9" text-anchor="middle">líneas</text>
+          <rect x="750.26" y="616" width="43.48" height="14" rx="3" class="c-mask"/>
+          <text x="772" y="626" class="t-muted" font-size="9" text-anchor="middle">líneas</text>
         </g>
         <g data-detail="context" data-edge-from="detalle_orden" data-edge-to="producto" data-edge-label="un sku" data-edge-key="10" data-edge-id="detalle_producto" data-er-ends="many one">
-          <rect x="776.26" y="307" width="43.48" height="14" rx="3" class="c-mask"/>
-          <text x="798" y="317" class="t-muted" font-size="9" text-anchor="middle">un sku</text>
+          <rect x="776.26" y="322" width="43.48" height="14" rx="3" class="c-mask"/>
+          <text x="798" y="332" class="t-muted" font-size="9" text-anchor="middle">un sku</text>
         </g>
         <g data-detail="context" data-edge-from="producto" data-edge-to="categoria" data-edge-label="catálogo" data-edge-key="11" data-edge-id="producto_categoria" data-er-ends="many one">
-          <rect x="900.3599999999999" y="233" width="54.64" height="14" rx="3" class="c-mask"/>
-          <text x="927.68" y="243" class="t-muted" font-size="9" text-anchor="middle">catálogo</text>
+          <rect x="900.3599999999999" y="253" width="54.64" height="14" rx="3" class="c-mask"/>
+          <text x="927.68" y="263" class="t-muted" font-size="9" text-anchor="middle">catálogo</text>
         </g>
         <g data-detail="context" data-edge-from="pago" data-edge-to="orden" data-edge-label="cobros" data-edge-key="12" data-edge-id="pago_orden" data-er-ends="many one optional">
-          <rect x="524.52" y="981" width="43.48" height="14" rx="3" class="c-mask"/>
-          <text x="546.26" y="991" class="t-messagebus" font-size="9" text-anchor="middle">cobros</text>
+          <rect x="524.52" y="1001" width="43.48" height="14" rx="3" class="c-mask"/>
+          <text x="546.26" y="1011" class="t-messagebus" font-size="9" text-anchor="middle">cobros</text>
         </g>
         <g data-detail="context" data-edge-from="devolucion" data-edge-to="detalle_orden" data-edge-label="devolución" data-edge-key="13" data-edge-id="devolucion_detalle" data-er-ends="many one optional">
-          <rect x="885.2" y="801" width="65.8" height="14" rx="3" class="c-mask"/>
-          <text x="918.1" y="811" class="t-messagebus" font-size="9" text-anchor="middle">devolución</text>
+          <rect x="885.2" y="821" width="65.8" height="14" rx="3" class="c-mask"/>
+          <text x="918.1" y="831" class="t-messagebus" font-size="9" text-anchor="middle">devolución</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="24" y="1250" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
-          <g data-legend-semantic-kind="pk" data-legend-x="24" data-legend-baseline="1270" data-legend-width="153">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Clave primaria" x="18" y="1255" width="165" height="22" rx="11"/><rect x="24" y="1260" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text x="35" y="1270" class="t-database" text-anchor="middle" font-size="9" font-weight="600">PK</text>
-            <text x="54" y="1270" class="t-primary" font-size="12" font-weight="600">Clave primaria</text>
+          <text x="24" y="1270" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
+          <g data-legend-semantic-kind="pk" data-legend-x="24" data-legend-baseline="1290" data-legend-width="153">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Clave primaria" x="18" y="1275" width="165" height="22" rx="11"/><rect x="24" y="1280" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text x="35" y="1290" class="t-database" text-anchor="middle" font-size="9" font-weight="600">PK</text>
+            <text x="54" y="1290" class="t-primary" font-size="12" font-weight="600">Clave primaria</text>
           </g>
-          <g data-legend-semantic-kind="fk" data-legend-x="199" data-legend-baseline="1270" data-legend-width="144">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Clave foránea" x="193" y="1255" width="156" height="22" rx="11"/><rect x="199" y="1260" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text x="210" y="1270" class="t-messagebus" text-anchor="middle" font-size="9" font-weight="600">FK</text>
-            <text x="229" y="1270" class="t-primary" font-size="12" font-weight="600">Clave foránea</text>
+          <g data-legend-semantic-kind="fk" data-legend-x="199" data-legend-baseline="1290" data-legend-width="144">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Clave foránea" x="193" y="1275" width="156" height="22" rx="11"/><rect x="199" y="1280" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text x="210" y="1290" class="t-messagebus" text-anchor="middle" font-size="9" font-weight="600">FK</text>
+            <text x="229" y="1290" class="t-primary" font-size="12" font-weight="600">Clave foránea</text>
           </g>
-          <g data-legend-semantic-kind="uk" data-legend-x="365" data-legend-baseline="1270" data-legend-width="126">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Clave única" x="359" y="1255" width="138" height="22" rx="11"/><rect x="365" y="1260" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text x="376" y="1270" class="t-muted" text-anchor="middle" font-size="9" font-weight="600">UK</text>
-            <text x="395" y="1270" class="t-primary" font-size="12" font-weight="600">Clave única</text>
+          <g data-legend-semantic-kind="uk" data-legend-x="365" data-legend-baseline="1290" data-legend-width="126">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Clave única" x="359" y="1275" width="138" height="22" rx="11"/><rect x="365" y="1280" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text x="376" y="1290" class="t-muted" text-anchor="middle" font-size="9" font-weight="600">UK</text>
+            <text x="395" y="1290" class="t-primary" font-size="12" font-weight="600">Clave única</text>
           </g>
-          <g data-legend-semantic-kind="one" data-legend-x="513" data-legend-baseline="1270" data-legend-width="75">
-            <line x1="509" y1="1258" x2="509" y2="1274" class="er-legend-divider" stroke-width="1"/><rect class="er-legend-hit" tabindex="0" role="img" aria-label="Uno" x="517" y="1255" width="77" height="22" rx="11"/><line x1="523" y1="1266" x2="551" y2="1266" class="er-legend-route" stroke-width="1.5"/><line x1="551" y1="1259" x2="551" y2="1273" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(529 1258)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 17 1 L 17 15"/></g>
-            <text x="561" y="1270" class="t-primary" font-size="12" font-weight="600">Uno</text>
+          <g data-legend-semantic-kind="one" data-legend-x="513" data-legend-baseline="1290" data-legend-width="75">
+            <line x1="509" y1="1278" x2="509" y2="1294" class="er-legend-divider" stroke-width="1"/><rect class="er-legend-hit" tabindex="0" role="img" aria-label="Uno" x="517" y="1275" width="77" height="22" rx="11"/><line x1="523" y1="1286" x2="551" y2="1286" class="er-legend-route" stroke-width="1.5"/><line x1="551" y1="1279" x2="551" y2="1293" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(529 1278)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 17 1 L 17 15"/></g>
+            <text x="561" y="1290" class="t-primary" font-size="12" font-weight="600">Uno</text>
           </g>
-          <g data-legend-semantic-kind="many" data-legend-x="610" data-legend-baseline="1270" data-legend-width="91">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Muchos" x="604" y="1255" width="103" height="22" rx="11"/><line x1="610" y1="1266" x2="638" y2="1266" class="er-legend-route" stroke-width="1.5"/><line x1="638" y1="1259" x2="638" y2="1273" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(616 1258)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 8 8 L 22 1 M 8 8 L 22 8 M 8 8 L 22 15"/></g>
-            <text x="648" y="1270" class="t-primary" font-size="12" font-weight="600">Muchos</text>
+          <g data-legend-semantic-kind="many" data-legend-x="610" data-legend-baseline="1290" data-legend-width="91">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Muchos" x="604" y="1275" width="103" height="22" rx="11"/><line x1="610" y1="1286" x2="638" y2="1286" class="er-legend-route" stroke-width="1.5"/><line x1="638" y1="1279" x2="638" y2="1293" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(616 1278)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 8 8 L 22 1 M 8 8 L 22 8 M 8 8 L 22 15"/></g>
+            <text x="648" y="1290" class="t-primary" font-size="12" font-weight="600">Muchos</text>
           </g>
-          <g data-legend-semantic-kind="optional" data-legend-x="723" data-legend-baseline="1270" data-legend-width="108">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Opcional" x="717" y="1255" width="120" height="22" rx="11"/><line x1="723" y1="1266" x2="751" y2="1266" class="er-legend-route" stroke-width="1.5"/><line x1="751" y1="1259" x2="751" y2="1273" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(729 1258)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><circle cx="3.5" cy="8" r="2.6" class="c-mask"/><circle cx="3.5" cy="8" r="2.6"/></g>
-            <text x="761" y="1270" class="t-primary" font-size="12" font-weight="600">Opcional</text>
+          <g data-legend-semantic-kind="optional" data-legend-x="723" data-legend-baseline="1290" data-legend-width="108">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="Opcional" x="717" y="1275" width="120" height="22" rx="11"/><line x1="723" y1="1286" x2="751" y2="1286" class="er-legend-route" stroke-width="1.5"/><line x1="751" y1="1279" x2="751" y2="1293" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(729 1278)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><circle cx="3.5" cy="8" r="2.6" class="c-mask"/><circle cx="3.5" cy="8" r="2.6"/></g>
+            <text x="761" y="1290" class="t-primary" font-size="12" font-weight="600">Opcional</text>
           </g>
         </g>
       </svg>
@@ -7365,7 +7377,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>numero_orden es el folio que dictan por teléfono</li>
           <li>Guía, costo y fechas están en orden</li>
           <li>pago no guarda el número de tarjeta</li>
-          <li>devolucion cuelga de la línea, con motivo producto_defectuoso</li>
+          <li>devolucion cuelga de la línea, con uno de cuatro motivos</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>Lo que el diagrama no dibuja</h3>
+        </div>
+        <ul>
+          <li>Un tipo con ? acepta NULL</li>
+          <li>Claves compuestas: orden (pais, moneda), (tienda_id, pais) y (direccion_id, cliente_id)</li>
+          <li>El copiloto lee 6 vistas v_*, nunca las tablas</li>
+          <li>peso_gramos decide el tramo de envío en España y Portugal</li>
+          <li>orden.envio_pais también referencia a pais: es el país al que se envía, y puede faltar</li>
         </ul>
       </div>
     </div>

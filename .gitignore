@@ -4,8 +4,9 @@
 # Maven
 target/
 
-# Configuración local de editores
+# Configuración local de editores y de asistentes: guarda rutas del equipo
 .vscode/
+.claude/settings.local.json
 
 # Salida de graphify: caché local que se regenera
 graphify-out/

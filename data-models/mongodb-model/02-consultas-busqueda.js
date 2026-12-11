@@ -5,8 +5,9 @@
 //   const base = db.getSiblingDB("wellmart")
 //   busquedaTexto(base, "faq", "plazo de devolución", { category: "returns" }, 5).toArray()
 //
-// La aplicación ejecuta estas mismas consultas. La semántica la resuelve el almacén
-// de Spring AI; la de texto y la híbrida son consultas propias.
+// La aplicación ejecuta estas mismas consultas, las tres como agregaciones propias.
+// El filtro de Spring AI 2.1.0 (Filter.Expression) no sabe expresar "el campo no
+// existe" ($exists), que los filtros de policy necesitan: se comprobó en el JAR.
 //
 // filtros (todos opcionales):
 //   category         faq y policy   categoría exacta
@@ -35,8 +36,11 @@ const CANDIDATOS = 200;
 // Resultados que cada búsqueda aporta a la fusión de la híbrida.
 const POR_BUSQUEDA = 20;
 
-// Una política sin canal restringido vale "all": buscar "online" debe incluirla.
-// Una política sin origen de compra no tiene el campo: buscar un origen debe incluirla.
+// Regla de los filtros de policy: una política que no restringe un campo vale para
+// cualquier valor. "No restringe" se escribe de dos formas y las dos se aceptan:
+//   canal              "all", o el campo ausente
+//   origen de compra   el campo ausente
+//   categoría de producto   el campo ausente
 
 function filtroVectorial(coleccion, filtros) {
   const f = filtros || {};
@@ -47,7 +51,9 @@ function filtroVectorial(coleccion, filtros) {
     if (f.productCategory) {
       y.push({ $or: [{ "metadata.product_category": f.productCategory }, { "metadata.product_category": { $exists: false } }] });
     }
-    if (f.channel) y.push({ "metadata.channel": { $in: [f.channel, "all"] } });
+    if (f.channel) {
+      y.push({ $or: [{ "metadata.channel": { $in: [f.channel, "all"] } }, { "metadata.channel": { $exists: false } }] });
+    }
     if (f.purchaseOrigin) {
       y.push({ $or: [{ "metadata.purchase_origin": f.purchaseOrigin }, { "metadata.purchase_origin": { $exists: false } }] });
     }
@@ -71,24 +77,48 @@ function filtroDeTexto(coleccion, filtros) {
   if (coleccion === "faq" && f.productName) y.push({ equals: { path: "metadata.product_name", value: f.productName } });
   if (coleccion === "policy") {
     if (f.productCategory) y.push(valorOAusente("metadata.product_category", f.productCategory));
-    if (f.channel) y.push({ in: { path: "metadata.channel", value: [f.channel, "all"] } });
+    if (f.channel) {
+      y.push({
+        compound: {
+          should: [
+            { in: { path: "metadata.channel", value: [f.channel, "all"] } },
+            { compound: { mustNot: [{ exists: { path: "metadata.channel" } }] } },
+          ],
+          minimumShouldMatch: 1,
+        },
+      });
+    }
     if (f.purchaseOrigin) y.push(valorOAusente("metadata.purchase_origin", f.purchaseOrigin));
   }
   return y;
 }
 
 // Etapa $search. Busca las palabras en el texto y, además, da prioridad al documento
-// cuyo identificador es exactamente lo que se escribió ("FAQ-DEVO-001", "POL-DEVO-002").
+// cuyo identificador es exactamente lo que se escribió: "FAQ-DEVO-001", "POL-DEVO-002"
+// (todas sus secciones) o "POL-DEVO-002#5" (esa sección, primero).
 function etapaTexto(coleccion, consulta, filtros) {
   const c = CONFIG[coleccion];
+  const escrito = consulta.trim().toUpperCase();
+  const seccion = coleccion === "policy" ? /^(POL-[A-Z]{3,4}-[0-9]{3})#([0-9]+)$/.exec(escrito) : null;
+  const porIdentificador = [
+    { equals: { path: c.idCampo, value: seccion ? seccion[1] : escrito, score: { boost: { value: 10 } } } },
+  ];
+  if (seccion) {
+    porIdentificador.push({
+      compound: {
+        must: [
+          { equals: { path: "metadata.policy_id", value: seccion[1] } },
+          { equals: { path: "metadata.section_number", value: Number(seccion[2]) } },
+        ],
+        score: { boost: { value: 20 } },
+      },
+    });
+  }
   return {
     $search: {
       index: c.texto.indice,
       compound: {
-        should: [
-          { text: { query: consulta, path: c.texto.rutas } },
-          { equals: { path: c.idCampo, value: consulta.trim().toUpperCase(), score: { boost: { value: 10 } } } },
-        ],
+        should: [{ text: { query: consulta, path: c.texto.rutas } }].concat(porIdentificador),
         minimumShouldMatch: 1,
         filter: filtroDeTexto(coleccion, filtros),
       },
@@ -96,8 +126,9 @@ function etapaTexto(coleccion, consulta, filtros) {
   };
 }
 
-// Etapa $vectorSearch. vectorConsulta es el vector de la pregunta, calculado con
-// Voyage AI (voyage-4-large, input_type "query").
+// Etapa $vectorSearch. vectorConsulta es el vector de la pregunta, de 1024 dimensiones
+// y calculado como consulta, no como documento. El contrato completo está en
+// MODELO-DATOS-MONGODB.md, sección "Cómo se calcula un vector".
 function etapaVectorial(coleccion, vectorConsulta, filtros, limite) {
   const c = CONFIG[coleccion];
   return {

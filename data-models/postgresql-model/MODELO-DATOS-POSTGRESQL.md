@@ -17,14 +17,17 @@ Reejecutar `01-esquema.sql` borra el esquema `retail`, incluidas las vistas y lo
 - **Tienda de la orden.** Si `tienda_id` viene informado, la orden es del país de esa tienda: clave foránea `(tienda_id, pais)` → `tienda (tienda_id, pais)`.
 - **Envío de e-commerce sin sucursal.** `tienda_id` es NULL cuando `canal = 'ecommerce'` y `tipo_entrega = 'envio'`.
 - **Tres formas de entrega.** `envio` a domicilio. `recogida` es un pedido de e-commerce que se entrega en tienda. `mostrador` es la venta POS: exige `canal = 'pos'` y tienda, y prohíbe dirección, paquetería, guía y costo.
-- **Precio de catálogo por país.** `precio_producto (producto_id, pais, precio_lista)`. La moneda es la del país. En WM-0001 a WM-0020 el precio de lista es el cobrado en esa línea. Los demás SKU del país salen de la mediana de cobrado/precio de México, con redondeo comercial: COP al millar (cociente 270.52), CLP a la decena (58.7), ARS a la centena (71.5), PEN al décimo (0.313), EUR de España al décimo (0.0633) y EUR de Portugal al décimo (0.0842).
+- **Precio de catálogo por país.** `precio_producto (producto_id, pais, precio_lista)`. La moneda es la del país. El precio sale del de México por un cociente, con redondeo comercial: COP al millar (cociente 270.52), CLP a la decena (58.7), ARS a la centena (71.5), PEN al décimo (0.313) y EUR al décimo (0.0633). España y Portugal comparten moneda y precio. Dos productos de la misma línea y tamaño cuestan lo mismo dentro de un país: así es posible el cambio directo de fragancia de H-033. Toda línea de pedido cobra el precio de lista de su país.
+- **Peso para el envío.** `producto.peso_gramos` es el peso neto que cuenta para el tramo de envío de España y Portugal (H-015). Un producto en mililitros cuenta 1 g por mililitro y el sachet de 3 piezas cuenta 90 g. La regla está también en `POL-ENVI-001`, sección 3.
 - **Impuestos.** Precios de línea y `costo_envio` ya incluyen impuestos. `v_orden_resumen.total = subtotal - descuento + costo_envio`.
-- **Envío desde punto de venta.** Un POS puede hacer un envío a domicilio (`canal = 'pos'` y `tipo_entrega = 'envio'`). Exige tienda, porque todo POS la exige, y exige dirección, porque todo envío la exige. Los datos no incluyen ese caso.
-- **Devolución.** Solo si la orden está en `entregada`, `parcialmente_devuelta` o `devuelta`. `FOR NO KEY UPDATE` sobre la línea serializa dos altas concurrentes. La suma de unidades no rechazadas no pasa la cantidad vendida, y la suma de `monto_reembolsado` no pasa el importe de la línea (`cantidad * precio_unitario - descuento`). Una devolución `rechazada` no cuenta. `pago.monto` no se reescribe. Si el reembolso no cubre todo lo cobrado, el pago queda en `parcialmente_reembolsado` (caso `WM-0009`: cobro 101000, reembolso 89000).
+- **Envío desde punto de venta.** Un POS puede hacer un envío a domicilio (`canal = 'pos'` y `tipo_entrega = 'envio'`). Exige tienda, porque todo POS la exige, y exige dirección, porque todo envío la exige. Es el caso de `WM-0032` y de 27 pedidos del volumen.
+- **Devolución.** Solo si la orden está en `entregada`, `parcialmente_devuelta` o `devuelta`. `FOR NO KEY UPDATE` sobre la línea serializa dos altas concurrentes. La suma de unidades no rechazadas no pasa la cantidad vendida, y la suma de `monto_reembolsado` no pasa el importe de la línea (`cantidad * precio_unitario - descuento`). Una devolución `rechazada` no cuenta. Una devolución `reembolsada` puede llevar importe cero, pero solo en un pedido `TRIO3X2` (ver «Devolución parcial con TRIO3X2»). El motivo de un rechazo no se guarda en esta base: en los datos solo se rechazan devoluciones por cambio de opinión (H-027). `pago.monto` no se reescribe. Si el reembolso no cubre todo lo cobrado, el pago queda en `parcialmente_reembolsado` (caso `WM-0009`: cobro 101000, reembolso 89000).
 - **Estados de una sola fila.** `enviada` exige paquetería, guía y fecha de envío. `entregada`, `parcialmente_devuelta` y `devuelta` exigen `fecha_entrega`. `lista_para_recoger` solo aplica a `recogida`. `cancelada` no puede tener `fecha_entrega`. Si hay fecha de envío y de entrega, la entrega no es anterior al envío. Esas dos fechas son `date` y no se comparan con `fecha_orden`.
 - **Tarjeta.** No se guarda PAN, CVV ni vencimiento. `pago.referencia` es un folio de autorización.
 - **Folio.** `numero_orden` es único y es lo que el cliente dicta. `orden_id` es interno.
-- **Fechas de la demo.** Salen de `current_date`. `WM-0004` va en tránsito con entrega estimada por delante. `WM-0016` va enviada con la fecha prometida vencida. `WM-0010` se entregó hace 4 días, dentro de un plazo de referencia de 30 días que no es una regla de la base.
+- **Zona horaria.** Los tres scripts de datos (`02`, `02b` y `05`) fijan la zona `America/Mexico_City` para su sesión (RF-22). «Hoy», los días transcurridos y las horas de compra son de la Ciudad de México, sin importar la zona del servidor. Las ventas en tienda caen dentro del horario de 11:00 a 20:00 (H-056).
+- **Fechas de la demo.** Salen de `current_date`, salvo `WM-0006`, que tiene fecha fija. `WM-0004` va en tránsito con entrega estimada por delante. `WM-0016` va enviada con la fecha prometida vencida. `WM-0010` se entregó hace 4 días, dentro de un plazo de referencia de 30 días que no es una regla de la base. Los códigos tienen vigencia fija: los datos son coherentes si se cargan entre el 16 de octubre de 2026 y el 31 de mayo de 2027. Fuera de ese periodo, `05` lo señala.
+- **Folios.** Los 35 casos curados tienen folio fijo. Los del volumen (`WM-0036` en adelante) se numeran en orden cronológico: un folio mayor nunca es más antiguo.
 
 ## Diagrama
 
@@ -54,7 +57,7 @@ Sucursal. `pais` → `pais`. `UNIQUE (tienda_id, pais)` es la ancla de la orden.
 
 ### `categoria` / `producto`
 
-`producto.sku` único. El precio no vive aquí.
+`producto.sku` único. `tamano` es la presentación que ve el cliente y `peso_gramos`, el peso neto para el envío. El precio no vive aquí.
 
 ### `precio_producto`
 
@@ -97,7 +100,7 @@ Varios por orden. `forma_pago`: `tarjeta`, `paypal`, `gift_card`, `efectivo_tien
 
 ### `devolucion`
 
-`motivo`: `producto_defectuoso`, `cambio_de_opinion`, `producto_equivocado`, `dano_en_transito`. `estado`: `solicitada`, `aprobada`, `rechazada`, `reembolsada`. Solo se inserta si la orden está entregada, parcialmente devuelta o devuelta. El tope de unidades y de dinero lo aplica `fn_devolucion_no_excede`.
+`motivo`: `producto_defectuoso`, `cambio_de_opinion`, `producto_equivocado`, `dano_en_transito`. `estado`: `solicitada`, `aprobada`, `rechazada`, `reembolsada`. El pedido pasa a `parcialmente_devuelta` o `devuelta` solo con devoluciones `reembolsada` (H-061). Solo se inserta si la orden está entregada, parcialmente devuelta o devuelta. El tope de unidades y de dinero lo aplica `fn_devolucion_no_excede`.
 
 ## Índices y la consulta que los usa
 
@@ -105,7 +108,8 @@ PostgreSQL no indexa solo las claves foráneas. Estos sí:
 
 | Índice | Consulta del copiloto |
 |---|---|
-| `orden_numero_uk` | Pedido, envío, líneas, pagos y devoluciones por `numero_orden`. |
+| `orden_numero_uk` | Pedido, envío, líneas, pagos y devoluciones por `numero_orden`. También llevar de un folio a su cliente. |
+| `cliente_pkey` | Cliente por su número. |
 | `cliente_correo_lower_uk` | `lower(correo) = lower(:correo)`. |
 | `cliente_telefono_idx` | `telefono = :telefono`. Parcial, solo no nulos. |
 | `orden_cliente_fecha_idx` `(cliente_id, fecha_orden DESC)` | Pedidos de un cliente, del más reciente al más antiguo. |
@@ -115,11 +119,142 @@ PostgreSQL no indexa solo las claves foráneas. Estos sí:
 
 También hay índice en las claves foráneas que no quedaron cubiertas (`direccion.cliente_id`, `producto.categoria_id`, `orden.tienda_id`, `orden.direccion_id`, `detalle_orden.producto_id`).
 
-Con 1000 pedidos el folio, las líneas, los pagos y las devoluciones entran por índice. Con 200 clientes el optimizador lee `cliente` completo para el correo y el teléfono: la tabla cabe en pocas páginas. El precio de lista entra por `producto_sku_uk` y filtra `precio_producto` (105 filas). Los planes medidos están más abajo.
+Con 1000 pedidos el folio, las líneas, los pagos y las devoluciones entran por índice. Con 200 clientes el optimizador puede leer `cliente` completo: la tabla cabe en pocas páginas. La búsqueda por nombre siempre la lee completa. El precio de lista entra por `producto_sku_uk` y filtra `precio_producto` (105 filas). Los planes medidos están más abajo.
 
 ## Planes de `04-consultas-copiloto.sql`
 
-Salida real de `EXPLAIN (COSTS OFF)` en la base `wellmart` de PostgreSQL 18.7, con las 1000 órdenes cargadas.
+Salida real de `EXPLAIN (COSTS OFF)` en PostgreSQL 18.7, con las 1000 órdenes cargadas. Las consultas `pan_*` son para la pantalla del operador y traen datos personales; las `cop_*` son para las herramientas del modelo y no los traen.
+
+`pan_cliente_por_correo('ana.solis@correo.demo')`:
+
+```text
+Seq Scan on cliente
+  Filter: (lower(correo) = 'ana.solis@correo.demo'::text)
+  SubPlan 1
+    ->  Aggregate
+          ->  Nested Loop
+                ->  Seq Scan on cliente c
+                      Filter: (cliente_id = cliente.cliente_id)
+                ->  Index Only Scan using orden_cliente_fecha_idx on orden o
+                      Index Cond: (cliente_id = cliente.cliente_id)
+```
+
+`pan_cliente_por_telefono('+525500010001')`:
+
+```text
+Sort
+  Sort Key: cliente.cliente_id
+  ->  Seq Scan on cliente
+        Filter: (telefono = '+525500010001'::text)
+        SubPlan 1
+          ->  Aggregate
+                ->  Nested Loop
+                      ->  Seq Scan on cliente c
+                            Filter: (cliente_id = cliente.cliente_id)
+                      ->  Index Only Scan using orden_cliente_fecha_idx on orden o
+                            Index Cond: (cliente_id = cliente.cliente_id)
+```
+
+`pan_cliente_por_numero(1)`:
+
+```text
+Seq Scan on cliente
+  Filter: (cliente_id = '1'::bigint)
+  SubPlan 1
+    ->  Aggregate
+          ->  Nested Loop
+                ->  Seq Scan on cliente c
+                      Filter: (cliente_id = cliente.cliente_id)
+                ->  Index Only Scan using orden_cliente_fecha_idx on orden o
+                      Index Cond: (cliente_id = cliente.cliente_id)
+```
+
+`pan_cliente_por_nombre('solís')`:
+
+```text
+Limit
+  ->  Result
+        ->  Sort
+              Sort Key: cliente.apellido, cliente.nombre, cliente.cliente_id
+              ->  Seq Scan on cliente
+                    Filter: (((nombre || ' '::text) || apellido) ~~* '%solís%'::text)
+        SubPlan 1
+          ->  Aggregate
+                ->  Nested Loop
+                      ->  Seq Scan on cliente c
+                            Filter: (cliente_id = cliente.cliente_id)
+                      ->  Index Only Scan using orden_cliente_fecha_idx on orden o
+                            Index Cond: (cliente_id = cliente.cliente_id)
+```
+
+`pan_cliente_por_folio('WM-0010')`:
+
+```text
+Hash Join
+  Hash Cond: (c.cliente_id = o.cliente_id)
+  ->  Seq Scan on cliente c
+  ->  Hash
+        ->  Index Scan using orden_numero_uk on orden o
+              Index Cond: (numero_orden = 'WM-0010'::text)
+```
+
+`pan_pedidos_de_cliente(1)`:
+
+```text
+Sort
+  Sort Key: o.fecha_orden DESC
+  ->  Nested Loop Left Join
+        ->  Nested Loop Left Join
+              ->  Nested Loop
+                    ->  Seq Scan on cliente c
+                          Filter: (cliente_id = '1'::bigint)
+                    ->  Bitmap Heap Scan on orden o
+                          Recheck Cond: (cliente_id = '1'::bigint)
+                          ->  Bitmap Index Scan on orden_cliente_fecha_idx
+                                Index Cond: (cliente_id = '1'::bigint)
+              ->  Aggregate
+                    ->  Index Scan using detalle_orden_producto_uk on detalle_orden d
+                          Index Cond: (orden_id = o.orden_id)
+        ->  Aggregate
+              ->  Hash Join
+                    Hash Cond: (dv.detalle_orden_id = d_1.detalle_orden_id)
+                    ->  Seq Scan on devolucion dv
+                    ->  Hash
+                          ->  Index Scan using detalle_orden_producto_uk on detalle_orden d_1
+                                Index Cond: (orden_id = o.orden_id)
+```
+
+`pan_resumen_de_pedido('WM-0010')`:
+
+```text
+Nested Loop Left Join
+  ->  Nested Loop Left Join
+        ->  Nested Loop Left Join
+              ->  Nested Loop Left Join
+                    ->  Hash Join
+                          Hash Cond: (c.cliente_id = o.cliente_id)
+                          ->  Seq Scan on cliente c
+                          ->  Hash
+                                ->  Index Scan using orden_numero_uk on orden o
+                                      Index Cond: (numero_orden = 'WM-0010'::text)
+                    ->  Index Scan using tienda_id_pais_uk on tienda t
+                          Index Cond: (tienda_id = o.tienda_id)
+              ->  Aggregate
+                    ->  Index Scan using detalle_orden_producto_uk on detalle_orden d
+                          Index Cond: (orden_id = o.orden_id)
+        ->  Aggregate
+              ->  Hash Join
+                    Hash Cond: (dv.detalle_orden_id = d_1.detalle_orden_id)
+                    ->  Seq Scan on devolucion dv
+                    ->  Hash
+                          ->  Index Scan using detalle_orden_producto_uk on detalle_orden d_1
+                                Index Cond: (orden_id = o.orden_id)
+  ->  Aggregate
+        ->  Sort
+              Sort Key: p.pago_id
+              ->  Index Scan using pago_orden_idx on pago p
+                    Index Cond: (orden_id = o.orden_id)
+```
 
 `cop_por_numero('WM-0010')`:
 
@@ -153,38 +288,23 @@ Nested Loop Left Join
                     Index Cond: (orden_id = o.orden_id)
 ```
 
-`cop_por_correo('ana.solis@correo.demo')`:
+`cop_pedidos_de_cliente(1)`:
 
 ```text
-Sort
-  Sort Key: o.fecha_orden DESC
-  ->  Nested Loop Left Join
-        ->  Nested Loop
-              ->  Hash Join
-                    Hash Cond: (c.cliente_id = cliente.cliente_id)
+Limit
+  ->  Sort
+        Sort Key: o.fecha_orden DESC
+        ->  Nested Loop Left Join
+              ->  Nested Loop
                     ->  Seq Scan on cliente c
-                    ->  Hash
-                          ->  Seq Scan on cliente
-                                Filter: (lower(correo) = 'ana.solis@correo.demo'::text)
-              ->  Index Scan using orden_cliente_fecha_idx on orden o
-                    Index Cond: (cliente_id = c.cliente_id)
-        ->  Aggregate
-              ->  Index Scan using detalle_orden_producto_uk on detalle_orden d
-                    Index Cond: (orden_id = o.orden_id)
-```
-
-`cop_por_telefono('+525500010001')`:
-
-```text
-Sort
-  Sort Key: o.fecha_orden DESC
-  ->  Nested Loop
-        ->  Seq Scan on cliente c
-              Filter: (telefono = '+525500010001'::text)
-        ->  Bitmap Heap Scan on orden o
-              Recheck Cond: (cliente_id = c.cliente_id)
-              ->  Bitmap Index Scan on orden_cliente_fecha_idx
-                    Index Cond: (cliente_id = c.cliente_id)
+                          Filter: (cliente_id = '1'::bigint)
+                    ->  Bitmap Heap Scan on orden o
+                          Recheck Cond: (cliente_id = '1'::bigint)
+                          ->  Bitmap Index Scan on orden_cliente_fecha_idx
+                                Index Cond: (cliente_id = '1'::bigint)
+              ->  Aggregate
+                    ->  Index Scan using detalle_orden_producto_uk on detalle_orden d
+                          Index Cond: (orden_id = o.orden_id)
 ```
 
 `cop_envio('WM-0004')`:
@@ -264,28 +384,50 @@ Nested Loop
         Index Cond: (codigo = 'MX'::text)
 ```
 
+`cop_catalogo('MX')`:
+
+```text
+Sort
+  Sort Key: c.nombre, p.linea, p.nombre
+  ->  Nested Loop
+        ->  Index Only Scan using pais_codigo_moneda_uk on pais pa
+              Index Cond: (codigo = 'MX'::text)
+        ->  Nested Loop
+              ->  Hash Join
+                    Hash Cond: (p.producto_id = pp.producto_id)
+                    ->  Seq Scan on producto p
+                          Filter: activo
+                    ->  Hash
+                          ->  Seq Scan on precio_producto pp
+                                Filter: (pais = 'MX'::text)
+              ->  Index Scan using categoria_pkey on categoria c
+                    Index Cond: (categoria_id = p.categoria_id)
+```
+
 ## Vistas
 
 `security_invoker = false`: el dueño de la vista lee las tablas; el copiloto no tiene `SELECT` sobre ellas.
 
 - `v_cliente` — nombre, apellido, correo, teléfono.
-- `v_orden_resumen` — una fila por pedido, con totales, guía, tienda y pagos resumidos.
+- `v_orden_resumen` — una fila por pedido, con totales, guía, tienda y pagos resumidos. `unidades_devueltas` cuenta solo devoluciones reembolsadas; las solicitadas o aprobadas van en `unidades_en_devolucion`.
 - `v_detalle_orden` — precio, descuento e importe de cada línea.
 - `v_pago` — forma, estado, monto y folio de autorización.
 - `v_devolucion` — motivo, estado, unidades y monto reembolsado.
-- `v_precio_producto` — SKU, nombre, línea, tamaño, categoría, país, moneda y precio de lista, solo productos activos.
+- `v_precio_producto` — SKU, nombre, línea, tamaño, peso, categoría, país, moneda y precio de lista, solo productos activos.
 
 ## Seguridad y datos personales
 
 Rol `wellmart_copilot`. La contraseña no está en el archivo: `psql -v copilot_password=... -f 03-rol-solo-lectura.sql`.
 
-Al iniciar sesión el rol tiene `search_path = retail`, `default_transaction_read_only = on` y `statement_timeout = 10s`. Esos dos últimos se aplican en el login, no con `SET ROLE`. Tiene `CONNECT` sobre la base en la que se ejecuta el script, `USAGE` sobre `retail` y `SELECT` solo sobre las cinco vistas.
+Al iniciar sesión el rol tiene `search_path = retail`, `default_transaction_read_only = on` y `statement_timeout = 10s`. Esos dos últimos se aplican en el login, no con `SET ROLE`. Tiene `CONNECT` sobre la base en la que se ejecuta el script, `USAGE` sobre `retail` y `SELECT` solo sobre las seis vistas. La aplicación se conecta con este rol (`POSTGRES_COPILOT_USER` y `POSTGRES_COPILOT_PASSWORD` en `.env`), nunca con el dueño de la base.
 
 Datos personales: nombre, apellido, correo y teléfono; líneas y código postal de `direccion`; la copia `envio_*` en la orden.
 
+**Los datos personales no salen hacia el modelo ni hacia MongoDB.** `04-consultas-copiloto.sql` separa dos grupos. Las consultas `pan_*` alimentan la pantalla del operador y sí traen nombre, correo, teléfono y dirección. Las consultas `cop_*` son las que usan las herramientas del modelo de lenguaje: solo traen datos del pedido y el `cliente_id`. Así el resultado de una herramienta, que Spring AI guarda en `session_event`, no lleva datos de contacto.
+
 ## Datos sintéticos
 
-`02-datos-sinteticos.sql` carga catálogos y los casos WM-0001 a WM-0035. `02b-datos-volumen.sql` agrega 190 clientes y los pedidos WM-0036 a WM-1000. El detalle de casos y el volumen están más arriba.
+`02-datos-sinteticos.sql` carga catálogos y los casos WM-0001 a WM-0035. `02b-datos-volumen.sql` agrega 190 clientes y los pedidos WM-0036 a WM-1000. El detalle de casos y el volumen están más abajo.
 
 ## Scripts
 
@@ -298,7 +440,7 @@ psql -f 04-consultas-copiloto.sql
 psql -f 05-verificar-datos.sql
 ```
 
-`01` se puede ejecutar más de una vez y después exige repetir `03`. `02` vacía las tablas y vuelve a cargar catálogos y casos curados. `02b` borra solo el volumen (`WM-0036` en adelante y los clientes `vol####@correo.demo`) y lo regenera. `03` crea el rol o le actualiza contraseña y parámetros. `05` lista reglas de coherencia; cada una debe devolver 0 violaciones.
+`01` se puede ejecutar más de una vez y después exige repetir `03`. `02` vacía las tablas y vuelve a cargar catálogos y casos curados. `02b` borra solo el volumen (`WM-0036` en adelante y los clientes `vol####@correo.demo`) y lo regenera. `03` crea el rol o le actualiza contraseña y parámetros. `05` lista 50 reglas de coherencia; cada una debe devolver 0 violaciones.
 
 ## Casos de demostración
 
@@ -309,7 +451,7 @@ psql -f 05-verificar-datos.sql
 | WM-0003 | Diego Quispe | Preparando, envío PE |
 | WM-0004 | Elena Vargas | Enviada dentro de plazo, CL |
 | WM-0005 | Hugo Martín | Lista para recoger, ES |
-| WM-0006 | Facundo Pereyra | Entregada, AR |
+| WM-0006 | Facundo Pereyra | Entregada, AR. Código vencido `SOL20`: compra del 20 de agosto de 2026, con fechas fijas |
 | WM-0007 | Gloria Nunes | Cancelada sin cargo, PT tramo ligero |
 | WM-0008 | Irene Campos | Devolución parcial por producto defectuoso |
 | WM-0009 | Camila Restrepo | Devuelta por cambio de opinión; el envío no se reembolsa |
@@ -325,8 +467,8 @@ psql -f 05-verificar-datos.sql
 | WM-0019 | Gloria Nunes | Pagada, PT tramo regular (vela) |
 | WM-0020 | Irene Campos | Mostrador cancelada con reembolso |
 | WM-0021 | Irene Campos | Devolución rechazada |
-| WM-0022 | Bruno Keller | Devolución solicitada, sin reembolso |
-| WM-0023 | Camila Restrepo | Devolución aprobada, sin reembolso; envío CO a tarifa |
+| WM-0022 | Bruno Keller | Devolución solicitada ayer, sin reembolso; dentro del plazo de H-034 |
+| WM-0023 | Camila Restrepo | Devolución aprobada, solicitada hace 2 días, sin reembolso; envío CO a tarifa |
 | WM-0024 | Diego Quispe | Devolución por producto equivocado |
 | WM-0025 | Elena Vargas | Devolución por daño en tránsito |
 | WM-0026 | Facundo Pereyra | Entregada hace 45 días, fuera del plazo de 30 días |
@@ -338,9 +480,20 @@ psql -f 05-verificar-datos.sql
 | WM-0032 | Ana Solís | Punto de venta con envío a domicilio |
 | WM-0033 | Julián Ortiz | Cancelada después de pagada, con reembolso |
 | WM-0034 | Ana Solís | Mostrador; con el resto, Ana compra en los dos canales |
-| WM-0035 | Ana Solís | Segundo mostrador de Ana |
+| WM-0035 | Ana Solís | Segundo mostrador de Ana. Trío Aromático 3x2: tres brumas, una bonificada |
 
-Los códigos vigentes `BIENVENIDA` y `NUBES15` están en WM-0010 y WM-0016. `BIENVENIDA` es un uso por cliente, no exige que sea la primera compra. `TRIO3X2` lo aplica el volumen cuando hay tres o más unidades elegibles y el pedido no lleva otro código. `SOL20` está vencido: solo entra si la fecha del pedido cae entre el 1 de junio y el 31 de agosto de 2026.
+Los códigos vigentes `BIENVENIDA` y `NUBES15` están en WM-0010 y WM-0016. `BIENVENIDA` es un uso por cliente, no exige que sea la primera compra. `TRIO3X2` está en WM-0035 y el volumen lo aplica cuando hay tres o más unidades elegibles y el pedido no lleva otro código. `SOL20` está vencido: está en WM-0006 y en el volumen solo entra si la fecha del pedido cae entre el 1 de junio y el 31 de agosto de 2026.
+
+### Devolución parcial con TRIO3X2
+
+Regla de H-036, que aplican `02b` y `05`:
+
+1. La unidad bonificada no genera reembolso: no se pagó nada por ella.
+2. Una unidad pagada se reembolsa a su precio.
+3. Si la devolución es por cambio de opinión y el pedido conserva menos de 3 unidades elegibles, del reembolso se descuenta el precio de la unidad bonificada. El pedido dejó de cumplir la promoción.
+4. Si se devuelven todas las unidades, se reembolsa el neto pagado de cada línea.
+
+Por eso una devolución `reembolsada` puede tener importe cero. Ejemplo: tres brumas iguales, una bonificada; el cliente devuelve una por cambio de opinión y conserva dos, que valen lo que pagó.
 
 ## Volumen
 
@@ -350,30 +503,34 @@ Cifras tras `01`, `02` y `02b`:
 |---|---|
 | pais | 7 |
 | tienda | 5 |
+| categoria | 3 |
 | producto | 15 |
 | precio_producto | 105 |
 | cliente | 200 |
 | direccion | 391 |
 | orden | 1000 |
 | detalle_orden | 2895 |
-| pago | 1088 |
-| devolucion | 57 |
+| pago | 1097 |
+| devolucion | 54 |
 
-Pedidos por país: MX 399, CO 147, PE 120, CL 115, AR 105, ES 59, PT 55. Canal: ecommerce 684, pos 316. Estado: entregada 747, enviada 62, pagada 49, preparando 44, recibida 32, cancelada 32, parcialmente_devuelta 17, devuelta 9, lista_para_recoger 8.
+Pedidos por país: MX 399, CO 147, PE 120, CL 115, AR 105, ES 59, PT 55. Canal: ecommerce 684, pos 316. Estado: entregada 744, enviada 62, pagada 57, preparando 44, cancelada 32, recibida 28, parcialmente_devuelta 16, devuelta 9, lista_para_recoger 8.
 
-Alrededor del 8.8 % de los pedidos tiene dos pagos. Alrededor del 5.2 % de los pedidos entregados, devueltos o parcialmente devueltos tiene una devolución. En el volumen hay 622 canastas distintas, los 15 SKU se venden en cada país y canal donde aplica, 124 pedidos llevan `TRIO3X2` y 11 envíos siguen en tránsito con la fecha prometida vencida entre 1 y 6 días. De las devoluciones abiertas del volumen, 7 tienen la solicitud de hace 0 a 3 días y 2 de hace 4 y 8 días.
+El 9.7 % de los pedidos tiene dos pagos: tarjeta de regalo y otro medio. El 4.8 % de los pedidos entregados, devueltos o parcialmente devueltos tiene una devolución. Seis pedidos tienen a la vez dos pagos y una devolución; en ellos se ve la regla de H-034: el reembolso parcial va primero al medio que no es tarjeta de regalo. En el volumen hay 622 canastas distintas, los 15 SKU se venden en cada país y canal donde aplica, 125 pedidos llevan `TRIO3X2` (5 con devolución parcial) y 11 envíos siguen en tránsito con la fecha prometida vencida entre 1 y 6 días. De las 9 devoluciones abiertas, 7 tienen la solicitud de hace 0 a 3 días y 2 de hace 4 y 8 días: estas dos están atrasadas a propósito, para probar el escalamiento. Las 3 devoluciones rechazadas son por cambio de opinión.
+
+Un pedido de tienda nunca queda en `recibida` ni con el pago pendiente: en tienda se cobra en caja. La referencia del cobro empieza con `GC-` en tarjeta de regalo, `POS-` en tienda y `AUT-` en línea.
 
 ## Parámetros de negocio
 
 Viven al inicio de `02b-datos-volumen.sql`, cada uno con su hecho (`H-015` a `H-016`, `H-038`, `H-039`, `H-040`, `H-042`, `H-008`, `H-026`).
 
-Hoja usada: `knowledge-base/hechos-wellmart.md`. SHA-256: `8001bcda1340e813375ed79bf1ab0c0f92cd24975570705a1b5f55a582fc421b`.
+Hoja usada: `knowledge-base/hechos-wellmart.md`.
 
 ## Supuestos
 
-- El catálogo no trae peso en gramos para los tamaños en mililitros ni para el sachet. Para el tramo de España y Portugal, 1 ml cuenta como 1 g y el sachet de 3 piezas cuenta como 90 g. Vela de Hogar y Difusor de Ambiente van siempre al tramo regular.
+- Para el tramo de España y Portugal, el peso es `producto.peso_gramos`: 1 ml cuenta como 1 g y el sachet de 3 piezas cuenta como 90 g (H-015). Vela de Hogar y Difusor de Ambiente van siempre al tramo regular.
 - H-040 registra el pedido con `TRIO3X2`. Con tres o más unidades de Cuidado corporal o Fragancia, y sin otro código, se descuenta una unidad de la más barata, en línea y en tienda. Los puntos de H-041 no se guardan en PostgreSQL (H-043).
 - H-025 fija el importe al comprar una tarjeta de regalo. El saldo usado en un pedido no se limita con ese mínimo y máximo. Un pedido de dos pagos parte alrededor del 40 % a la gift card y el resto al otro medio.
+- El motivo por el que se rechaza una devolución no se guarda en PostgreSQL. El copiloto explica las condiciones de la política y, si el cliente no está de acuerdo, escala el caso.
 - El reembolso de defecto, equivocación o daño en tránsito cubre el neto de las unidades, no el envío. El reintegro del flete, cuando aplica, lo escala un operador (H-030) y no está en estas filas.
 
 ## Integridad
@@ -398,4 +555,5 @@ Hoja usada: `knowledge-base/hechos-wellmart.md`. SHA-256: `8001bcda1340e813375ed
 | Correo | `cliente_correo_lower_uk` | El mismo correo con otra capitalización. |
 | No borrar pedidos | `detalle_orden_fk` `ON DELETE RESTRICT` | `DELETE` de una orden con líneas (`23001`). |
 | Un producto por orden | `detalle_orden_producto_uk` | El mismo SKU dos veces. |
+| Peso del producto | `producto_peso_ck` | Un peso de cero o negativo. |
 | Unidades, reembolso y entrega | `fn_devolucion_no_excede` | Devolver más unidades que las vendidas, reembolsar más que el importe, o devolver una orden que no está en `entregada`, `parcialmente_devuelta` o `devuelta`. `FOR NO KEY UPDATE` hace esperar a la segunda sesión. |

@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Registra en el log con qué configuración arrancó la aplicación.
- * Nunca escribe credenciales: de MongoDB solo toma servidores y base de datos.
+ * Nunca escribe credenciales: de MongoDB solo toma servidores y base de datos, y de
+ * PostgreSQL, la URL y el nombre del usuario.
  */
 @Component
 class StartupLogger {
@@ -28,12 +29,19 @@ class StartupLogger {
         log.info("Wellmart ROC listo. Puerto: {}. Modelo LLM: {}.",
                 env.getProperty("local.server.port", env.getProperty("server.port", "8080")),
                 env.getProperty("spring.ai.anthropic.chat.model"));
-        log.debug("MongoDB: {}. PostgreSQL: {}. Vector store: {}.",
+        log.info("MongoDB: {}. PostgreSQL: {} con el usuario {}. Zona horaria: {}.",
                 mongoTarget(),
                 env.getProperty("spring.datasource.url"),
-                env.getProperty("spring.ai.vectorstore.type", "activo"));
+                env.getProperty("spring.datasource.username"),
+                env.getProperty("wellmart.zona-horaria"));
         if (env.getProperty("spring.ai.anthropic.api-key", "").isBlank()) {
             log.warn("ANTHROPIC_API_KEY no está definida: las llamadas al LLM fallarán.");
+        }
+        if (env.getProperty("spring.datasource.password", "").isBlank()) {
+            log.warn("POSTGRES_COPILOT_PASSWORD no está definida: las consultas de pedidos fallarán.");
+        }
+        if (new ConnectionString(env.getProperty("spring.mongodb.uri", "mongodb://localhost")).getCredential() == null) {
+            log.warn("MONGODB_URI no lleva usuario: MongoDB rechazará las consultas.");
         }
     }
 
@@ -43,6 +51,7 @@ class StartupLogger {
             return "sin configurar";
         }
         ConnectionString cs = new ConnectionString(uri);
-        return cs.getHosts() + "/" + cs.getDatabase();
+        // La base es la de spring.mongodb.database; la de la URI solo vale si esa falta.
+        return cs.getHosts() + "/" + env.getProperty("spring.mongodb.database", String.valueOf(cs.getDatabase()));
     }
 }

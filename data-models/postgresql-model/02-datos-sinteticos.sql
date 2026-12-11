@@ -3,8 +3,14 @@
 -- Las fechas salen de current_date para que el conjunto siga siendo reciente.
 -- El pedido entregado hace 4 días queda dentro de un plazo de devolución de 30 días.
 -- Ese plazo no es una regla de la base: solo ubica este dato.
+-- "Hoy" es el día de la Ciudad de México (RF-22), sin importar la zona del servidor.
+-- Los códigos BIENVENIDA, NUBES15 y TRIO3X2 tienen vigencia fija: este script deja
+-- datos coherentes si se carga entre el 2026-10-16 y el 2027-05-31.
+-- 05-verificar-datos.sql avisa si se carga fuera de ese periodo.
 
 BEGIN;
+
+SET LOCAL TIME ZONE 'America/Mexico_City';
 
 TRUNCATE
     retail.devolucion,
@@ -41,28 +47,31 @@ INSERT INTO retail.categoria (nombre) VALUES
     ('Fragancia'),
     ('Hogar');
 
-INSERT INTO retail.producto (categoria_id, sku, nombre, linea, tamano) VALUES
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2401', 'Luna de Azahar', 'Crema Corporal Seda', '226 g'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2402', 'Cedro Nocturno', 'Crema Corporal Seda', '226 g'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2403', 'Marea Salada', 'Gel de Ducha', '295 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2404', 'Jardín de Higo', 'Loción de Manos', '88 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2405', 'Naranja en Flor', 'Bálsamo', '15 g'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3101', 'Ámbar de Mercado', 'Bruma Perfumada', '236 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3102', 'Té Blanco Andino', 'Bruma Perfumada', '236 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3103', 'Rosa de Patio', 'Bruma Perfumada', '236 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3104', 'Cítricos de Lisboa', 'Bruma Perfumada', '100 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3105', 'Bosque de Pino', 'Bruma Perfumada', '236 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4201', 'Vainilla de Nube', 'Vela de Hogar', '411 g'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4202', 'Lino Limpio', 'Vela de Hogar', '411 g'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4203', 'Madera de Olivo', 'Difusor de Ambiente', '100 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4204', 'Cacao de Selva', 'Difusor de Ambiente', '100 ml'),
-    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4205', 'Flor de Algodón', 'Sachet de Cajón', '3 piezas');
+-- peso_gramos: 1 ml cuenta como 1 g; el sachet de 3 piezas cuenta 90 g (H-015).
+INSERT INTO retail.producto (categoria_id, sku, nombre, linea, tamano, peso_gramos) VALUES
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2401', 'Luna de Azahar', 'Crema Corporal Seda', '226 g', 226),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2402', 'Cedro Nocturno', 'Crema Corporal Seda', '226 g', 226),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2403', 'Marea Salada', 'Gel de Ducha', '295 ml', 295),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2404', 'Jardín de Higo', 'Loción de Manos', '88 ml', 88),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Cuidado corporal'), 'WM-CC-2405', 'Naranja en Flor', 'Bálsamo', '15 g', 15),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3101', 'Ámbar de Mercado', 'Bruma Perfumada', '236 ml', 236),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3102', 'Té Blanco Andino', 'Bruma Perfumada', '236 ml', 236),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3103', 'Rosa de Patio', 'Bruma Perfumada', '236 ml', 236),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3104', 'Cítricos de Lisboa', 'Bruma Perfumada', '100 ml', 100),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Fragancia'), 'WM-FR-3105', 'Bosque de Pino', 'Bruma Perfumada', '236 ml', 236),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4201', 'Vainilla de Nube', 'Vela de Hogar', '411 g', 411),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4202', 'Lino Limpio', 'Vela de Hogar', '411 g', 411),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4203', 'Madera de Olivo', 'Difusor de Ambiente', '100 ml', 100),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4204', 'Cacao de Selva', 'Difusor de Ambiente', '100 ml', 100),
+    ((SELECT categoria_id FROM retail.categoria WHERE nombre = 'Hogar'), 'WM-HG-4205', 'Flor de Algodón', 'Sachet de Cajón', '3 piezas', 90);
 
--- Precio de lista explícito. Si el SKU se vendió en WM-0001..WM-0020, el precio
--- es el cobrado ahí. El resto sale de la mediana de (cobrado / precio MX) de
--- esos anclajes, con redondeo comercial: COP al millar, CLP a la decena,
--- ARS a la centena, PEN y EUR al décimo.
--- Cocientes: CO 270.52, PE 0.313, CL 58.7, AR 71.5, ES 0.0633, PT 0.0842.
+-- Precio de lista explícito por país. Sale del precio de México por un cociente,
+-- con redondeo comercial: COP al millar, CLP a la decena, ARS a la centena,
+-- PEN y EUR al décimo.
+-- Cocientes: CO 270.52, PE 0.313, CL 58.7, AR 71.5, ES y PT 0.0633.
+-- Dos productos de la misma línea y tamaño cuestan lo mismo dentro de un país,
+-- para que el cambio directo de fragancia de H-033 sea posible.
+-- España y Portugal comparten moneda y precio.
 INSERT INTO retail.precio_producto (producto_id, pais, precio_lista)
 SELECT p.producto_id, v.pais, v.precio_lista
   FROM retail.producto p
@@ -122,14 +131,14 @@ SELECT p.producto_id, v.pais, v.precio_lista
           ('WM-FR-3102', 'CL', 19310.00),
           ('WM-FR-3103', 'CL', 19310.00),
           ('WM-FR-3104', 'CL', 15200.00),
-          ('WM-FR-3105', 'CL', 16990.00),
+          ('WM-FR-3105', 'CL', 19310.00),
           ('WM-HG-4201', 'CL', 18990.00),
           ('WM-HG-4202', 'CL', 11090.00),
           ('WM-HG-4203', 'CL', 23420.00),
           ('WM-HG-4204', 'CL', 23420.00),
           ('WM-HG-4205', 'CL', 7570.00),
           ('WM-CC-2401', 'AR', 28500.00),
-          ('WM-CC-2402', 'AR', 25000.00),
+          ('WM-CC-2402', 'AR', 28500.00),
           ('WM-CC-2403', 'AR', 13500.00),
           ('WM-CC-2404', 'AR', 10700.00),
           ('WM-CC-2405', 'AR', 5600.00),
@@ -140,7 +149,7 @@ SELECT p.producto_id, v.pais, v.precio_lista
           ('WM-FR-3105', 'AR', 23500.00),
           ('WM-HG-4201', 'AR', 20700.00),
           ('WM-HG-4202', 'AR', 13500.00),
-          ('WM-HG-4203', 'AR', 24500.00),
+          ('WM-HG-4203', 'AR', 28500.00),
           ('WM-HG-4204', 'AR', 28500.00),
           ('WM-HG-4205', 'AR', 9200.00),
           ('WM-CC-2401', 'ES', 22.10),
@@ -156,23 +165,23 @@ SELECT p.producto_id, v.pais, v.precio_lista
           ('WM-HG-4201', 'ES', 18.30),
           ('WM-HG-4202', 'ES', 12.00),
           ('WM-HG-4203', 'ES', 25.30),
-          ('WM-HG-4204', 'ES', 22.00),
+          ('WM-HG-4204', 'ES', 25.30),
           ('WM-HG-4205', 'ES', 8.20),
-          ('WM-CC-2401', 'PT', 29.40),
-          ('WM-CC-2402', 'PT', 29.40),
-          ('WM-CC-2403', 'PT', 15.90),
-          ('WM-CC-2404', 'PT', 12.50),
-          ('WM-CC-2405', 'PT', 6.50),
-          ('WM-FR-3101', 'PT', 27.70),
-          ('WM-FR-3102', 'PT', 27.70),
-          ('WM-FR-3103', 'PT', 27.70),
-          ('WM-FR-3104', 'PT', 21.80),
-          ('WM-FR-3105', 'PT', 27.70),
-          ('WM-HG-4201', 'PT', 24.90),
-          ('WM-HG-4202', 'PT', 15.90),
-          ('WM-HG-4203', 'PT', 33.60),
-          ('WM-HG-4204', 'PT', 33.60),
-          ('WM-HG-4205', 'PT', 10.90)
+          ('WM-CC-2401', 'PT', 22.10),
+          ('WM-CC-2402', 'PT', 22.10),
+          ('WM-CC-2403', 'PT', 12.00),
+          ('WM-CC-2404', 'PT', 9.40),
+          ('WM-CC-2405', 'PT', 5.00),
+          ('WM-FR-3101', 'PT', 20.80),
+          ('WM-FR-3102', 'PT', 20.80),
+          ('WM-FR-3103', 'PT', 20.80),
+          ('WM-FR-3104', 'PT', 18.50),
+          ('WM-FR-3105', 'PT', 20.80),
+          ('WM-HG-4201', 'PT', 18.30),
+          ('WM-HG-4202', 'PT', 12.00),
+          ('WM-HG-4203', 'PT', 25.30),
+          ('WM-HG-4204', 'PT', 25.30),
+          ('WM-HG-4205', 'PT', 8.20)
   ) AS v (sku, pais, precio_lista) ON v.sku = p.sku;
 
 INSERT INTO retail.cliente (nombre, apellido, correo, telefono, creado_en) VALUES
@@ -215,6 +224,9 @@ INSERT INTO retail.direccion (
 
 -- Envío de e-commerce: sin tienda. Los enteros son días respecto de current_date
 -- (positivo = pasado, negativo = futuro).
+-- La hora de compra es fija por pedido, entre las 12:00 y las 18:59 de la Ciudad de
+-- México: dentro del horario de las tiendas (H-056). Un pedido de hoy nunca queda
+-- en el futuro.
 INSERT INTO retail.orden (
     numero_orden, cliente_id, canal, tienda_id, tipo_entrega, direccion_id,
     envio_linea1, envio_linea2, envio_ciudad, envio_region, envio_codigo_postal, envio_pais,
@@ -226,7 +238,12 @@ SELECT
     v.numero_orden, c.cliente_id, 'ecommerce', NULL, 'envio', d.direccion_id,
     d.linea1, d.linea2, d.ciudad, d.region, d.codigo_postal, d.pais,
     v.pais, v.moneda, v.codigo_promocion, v.estado,
-    current_timestamp - make_interval(days => v.dias_orden),
+    LEAST(
+        current_timestamp,
+        date_trunc('day', current_timestamp) - make_interval(days => v.dias_orden)
+            + make_interval(hours => 12 + right(v.numero_orden, 2)::integer % 7,
+                            mins => (right(v.numero_orden, 2)::integer * 7) % 60)
+    ),
     CASE WHEN v.dias_envio IS NULL THEN NULL ELSE current_date - v.dias_envio END,
     v.paqueteria, v.numero_guia, v.costo_envio,
     current_date - v.dias_eta,
@@ -242,7 +259,8 @@ SELECT
           -- En tránsito, entrega estimada todavía por delante.
           ('WM-0004', 'elena.vargas@correo.demo', 'CL', 'CLP', NULL,
               'enviada', 2, 1, 'Andes Express', 'AE-44021', 3990.00, -3, NULL),
-          ('WM-0006', 'facundo.pereyra@correo.demo', 'AR', 'ARS', NULL,
+          -- Código vencido SOL20 (H-042). Sus fechas se fijan más abajo: 20 de agosto de 2026.
+          ('WM-0006', 'facundo.pereyra@correo.demo', 'AR', 'ARS', 'SOL20',
               'entregada', 40, 38, 'Rio Guía', 'RG-18820', 4500.00, 35, 35),
           ('WM-0007', 'gloria.nunes@correo.demo', 'PT', 'EUR', NULL,
               'cancelada', 3, NULL, NULL, NULL, 3.95, -4, NULL),
@@ -275,7 +293,12 @@ INSERT INTO retail.orden (
 SELECT
     v.numero_orden, c.cliente_id, v.canal, t.tienda_id, v.tipo_entrega,
     v.pais, v.moneda, v.estado,
-    current_timestamp - make_interval(days => v.dias_orden),
+    LEAST(
+        current_timestamp,
+        date_trunc('day', current_timestamp) - make_interval(days => v.dias_orden)
+            + make_interval(hours => 12 + right(v.numero_orden, 2)::integer % 7,
+                            mins => (right(v.numero_orden, 2)::integer * 7) % 60)
+    ),
     0,
     current_date - v.dias_eta,
     CASE WHEN v.dias_entrega IS NULL THEN NULL ELSE current_date - v.dias_entrega END
@@ -313,8 +336,8 @@ SELECT o.orden_id, p.producto_id, v.cantidad, v.precio_unitario, v.descuento
           ('WM-0003', 'WM-CC-2403', 1, 59.90, 0),
           ('WM-0004', 'WM-HG-4201', 1, 18990.00, 0),
           ('WM-0005', 'WM-FR-3104', 1, 18.50, 0),
-          ('WM-0006', 'WM-HG-4203', 1, 24500.00, 0),
-          ('WM-0007', 'WM-CC-2405', 1, 6.50, 0),
+          ('WM-0006', 'WM-CC-2403', 1, 13500.00, 2700.00),
+          ('WM-0007', 'WM-CC-2405', 1, 5.00, 0),
           ('WM-0008', 'WM-CC-2402', 2, 349.00, 0),
           ('WM-0009', 'WM-FR-3102', 1, 89000.00, 0),
           ('WM-0010', 'WM-CC-2401', 1, 349.00, 34.90),
@@ -322,12 +345,12 @@ SELECT o.orden_id, p.producto_id, v.cantidad, v.precio_unitario, v.descuento
           ('WM-0011', 'WM-FR-3103', 1, 329.00, 0),
           ('WM-0012', 'WM-CC-2403', 1, 45000.00, 0),
           ('WM-0013', 'WM-HG-4205', 2, 39.90, 0),
-          ('WM-0014', 'WM-FR-3105', 1, 16990.00, 0),
-          ('WM-0015', 'WM-HG-4204', 1, 22.00, 0),
+          ('WM-0014', 'WM-FR-3105', 1, 19310.00, 0),
+          ('WM-0015', 'WM-HG-4204', 1, 25.30, 0),
           ('WM-0016', 'WM-FR-3101', 1, 329.00, 32.90),
           ('WM-0017', 'WM-CC-2404', 1, 149.00, 0),
           ('WM-0018', 'WM-CC-2401', 1, 28500.00, 0),
-          ('WM-0019', 'WM-HG-4201', 1, 24.90, 0),
+          ('WM-0019', 'WM-HG-4201', 1, 18.30, 0),
           ('WM-0020', 'WM-FR-3105', 1, 329.00, 0)
   ) AS v (numero_orden, sku, cantidad, precio_unitario, descuento)
   JOIN retail.orden o ON o.numero_orden = v.numero_orden
@@ -343,8 +366,8 @@ SELECT o.orden_id, v.forma_pago, v.estado, v.monto, v.referencia,
           ('WM-0003', 'tarjeta', 'autorizado', 74.90, 'AUT-2003', false),
           ('WM-0004', 'tarjeta', 'capturado', 22980.00, 'AUT-2004', true),
           ('WM-0005', 'tarjeta', 'capturado', 18.50, 'AUT-2005', true),
-          ('WM-0006', 'tarjeta', 'capturado', 29000.00, 'AUT-2006', true),
-          ('WM-0007', 'paypal', 'pendiente', 10.45, NULL, false),
+          ('WM-0006', 'tarjeta', 'capturado', 15300.00, 'AUT-2006', true),
+          ('WM-0007', 'paypal', 'pendiente', 8.95, NULL, false),
           ('WM-0008', 'tarjeta', 'parcialmente_reembolsado', 797.00, 'AUT-2008', true),
           -- Se cobraron 101000 y se devolvieron 89000: el pago no está reembolsado por completo.
           ('WM-0009', 'tarjeta', 'parcialmente_reembolsado', 101000.00, 'AUT-2009', true),
@@ -353,12 +376,12 @@ SELECT o.orden_id, v.forma_pago, v.estado, v.monto, v.referencia,
           ('WM-0011', 'efectivo_tienda', 'capturado', 329.00, 'POS-3011', true),
           ('WM-0012', 'tarjeta', 'capturado', 45000.00, 'POS-3012', true),
           ('WM-0013', 'efectivo_tienda', 'capturado', 79.80, 'POS-3013', true),
-          ('WM-0014', 'tarjeta', 'capturado', 16990.00, 'POS-3014', true),
-          ('WM-0015', 'tarjeta', 'capturado', 22.00, 'POS-3015', true),
+          ('WM-0014', 'tarjeta', 'capturado', 19310.00, 'POS-3014', true),
+          ('WM-0015', 'tarjeta', 'capturado', 25.30, 'POS-3015', true),
           ('WM-0016', 'tarjeta', 'capturado', 395.10, 'AUT-2016', true),
           ('WM-0017', 'tarjeta', 'capturado', 149.00, 'AUT-2017', true),
           ('WM-0018', 'tarjeta', 'capturado', 33000.00, 'AUT-2018', true),
-          ('WM-0019', 'paypal', 'capturado', 29.40, 'AUT-2019', true),
+          ('WM-0019', 'paypal', 'capturado', 22.80, 'AUT-2019', true),
           ('WM-0020', 'efectivo_tienda', 'reembolsado', 329.00, 'POS-3020', true)
   ) AS v (numero_orden, forma_pago, estado, monto, referencia, pagado)
   JOIN retail.orden o ON o.numero_orden = v.numero_orden;
@@ -406,7 +429,12 @@ SELECT
     CASE WHEN v.tipo_entrega = 'envio' THEN d.codigo_postal END,
     CASE WHEN v.tipo_entrega = 'envio' THEN d.pais END,
     v.pais, v.moneda, v.estado,
-    current_timestamp - make_interval(days => v.dias_orden),
+    LEAST(
+        current_timestamp,
+        date_trunc('day', current_timestamp) - make_interval(days => v.dias_orden)
+            + make_interval(hours => 12 + right(v.numero_orden, 2)::integer % 7,
+                            mins => (right(v.numero_orden, 2)::integer * 7) % 60)
+    ),
     CASE WHEN v.dias_envio IS NULL THEN NULL ELSE current_date - v.dias_envio END,
     v.paqueteria, v.numero_guia, v.costo_envio,
     current_date - v.dias_eta,
@@ -451,7 +479,7 @@ SELECT
               'MX', 'MXN', 'entregada', 12, 11, 'Centro Envíos', 'CE-0032', 99.00, 8, 8),
           -- Cancelada después de pagada, reembolso del total. Bruma CO bajo el umbral: tarifa H-015.
           ('WM-0033', 'julian.ortiz@correo.demo', 'ecommerce', NULL, 'envio', NULL,
-              'CO', 'COP', 'cancelada', 6, NULL, NULL, NULL, 12000.00, -3, NULL),
+              'CO', 'COP', 'cancelada', 6, NULL, NULL, NULL, 12000.00, -2, NULL),
           -- Ana llega a pedidos en ambos canales.
           ('WM-0034', 'ana.solis@correo.demo', 'pos', 'WM-MX-REF', 'mostrador', NULL,
               'MX', 'MXN', 'entregada', 2, NULL, NULL, NULL, 0.00, 2, 2),
@@ -485,11 +513,35 @@ SELECT o.orden_id, p.producto_id, v.cantidad, pp.precio_lista, 0
           ('WM-0032', 'WM-CC-2401', 1),
           ('WM-0033', 'WM-FR-3101', 1),
           ('WM-0034', 'WM-CC-2404', 1),
-          ('WM-0035', 'WM-FR-3105', 1)
+          ('WM-0035', 'WM-FR-3105', 3)
   ) AS v (numero_orden, sku, cantidad)
   JOIN retail.orden o ON o.numero_orden = v.numero_orden
   JOIN retail.producto p ON p.sku = v.sku
   JOIN retail.precio_producto pp ON pp.producto_id = p.producto_id AND pp.pais = o.pais;
+
+-- WM-0035: Trío Aromático 3x2 en tienda (H-040). Tres brumas iguales: se bonifica una.
+UPDATE retail.detalle_orden d
+   SET descuento = d.precio_unitario
+  FROM retail.orden o
+ WHERE o.orden_id = d.orden_id
+   AND o.numero_orden = 'WM-0035';
+
+UPDATE retail.orden SET codigo_promocion = 'TRIO3X2' WHERE numero_orden = 'WM-0035';
+
+-- WM-0006: compra del 20 de agosto de 2026, dentro de la vigencia de SOL20 (H-042).
+-- Es el único pedido curado con fechas fijas.
+UPDATE retail.orden
+   SET fecha_orden = TIMESTAMPTZ '2026-08-20 13:10 America/Mexico_City',
+       fecha_envio = DATE '2026-08-21',
+       fecha_entrega_estimada = DATE '2026-08-25',
+       fecha_entrega = DATE '2026-08-25'
+ WHERE numero_orden = 'WM-0006';
+
+UPDATE retail.pago p
+   SET pagado_en = o.fecha_orden
+  FROM retail.orden o
+ WHERE o.orden_id = p.orden_id
+   AND o.numero_orden = 'WM-0006';
 
 -- Pagos de los casos curados: el monto es el total del pedido.
 INSERT INTO retail.pago (orden_id, forma_pago, estado, monto, referencia, pagado_en)
@@ -511,7 +563,7 @@ SELECT o.orden_id, v.forma_pago, v.estado,
           ('WM-0029', 'paypal', 'capturado', 'AUT-0029', true),
           ('WM-0030', 'tarjeta', 'capturado', 'AUT-0030', true),
           ('WM-0031', 'paypal', 'capturado', 'AUT-0031', true),
-          ('WM-0032', 'tarjeta', 'capturado', 'AUT-0032', true),
+          ('WM-0032', 'tarjeta', 'capturado', 'POS-0032', true),
           ('WM-0033', 'tarjeta', 'reembolsado', 'AUT-0033', true),
           ('WM-0034', 'efectivo_tienda', 'capturado', 'POS-0034', true),
           ('WM-0035', 'tarjeta', 'capturado', 'POS-0035', true)
@@ -526,16 +578,21 @@ SELECT d.detalle_orden_id, v.cantidad, v.motivo, v.estado,
            WHEN v.reembolsa_linea THEN d.cantidad * d.precio_unitario - d.descuento
            ELSE 0
        END,
-       o.fecha_entrega::timestamptz + interval '1 day',
+       CASE
+           WHEN v.dias_solicitud IS NULL THEN o.fecha_entrega::timestamptz + interval '1 day'
+           ELSE (current_date - v.dias_solicitud)::timestamp + time '12:00'
+       END,
        CASE WHEN v.con_resolucion THEN o.fecha_entrega::timestamptz + interval '2 days' END
   FROM (
       VALUES
-          ('WM-0021', 1, 'cambio_de_opinion', 'rechazada', false, true),
-          ('WM-0022', 1, 'cambio_de_opinion', 'solicitada', false, false),
-          ('WM-0023', 1, 'cambio_de_opinion', 'aprobada', false, false),
-          ('WM-0024', 1, 'producto_equivocado', 'reembolsada', true, true),
-          ('WM-0025', 1, 'dano_en_transito', 'reembolsada', true, true)
-  ) AS v (numero_orden, cantidad, motivo, estado, reembolsa_linea, con_resolucion)
+          ('WM-0021', 1, 'cambio_de_opinion', 'rechazada', false, true, NULL::integer),
+          -- Abiertas y dentro del plazo de resolución de 1 a 3 días (H-034):
+          -- solicitada ayer y aprobada hace 2 días.
+          ('WM-0022', 1, 'cambio_de_opinion', 'solicitada', false, false, 1),
+          ('WM-0023', 1, 'cambio_de_opinion', 'aprobada', false, false, 2),
+          ('WM-0024', 1, 'producto_equivocado', 'reembolsada', true, true, NULL),
+          ('WM-0025', 1, 'dano_en_transito', 'reembolsada', true, true, NULL)
+  ) AS v (numero_orden, cantidad, motivo, estado, reembolsa_linea, con_resolucion, dias_solicitud)
   JOIN retail.orden o ON o.numero_orden = v.numero_orden
   JOIN retail.detalle_orden d ON d.orden_id = o.orden_id;
 

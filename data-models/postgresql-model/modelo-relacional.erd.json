@@ -21,9 +21,19 @@
       "col": 0,
       "width": 220,
       "attributes": [
-        { "name": "codigo", "type": "text", "key": "pk" },
-        { "name": "nombre", "type": "text" },
-        { "name": "moneda", "type": "text" }
+        {
+          "name": "codigo",
+          "type": "text",
+          "key": "pk"
+        },
+        {
+          "name": "nombre",
+          "type": "text"
+        },
+        {
+          "name": "moneda",
+          "type": "text"
+        }
       ]
     },
     {
@@ -33,9 +43,28 @@
       "col": 1,
       "width": 260,
       "attributes": [
-        { "name": "producto_id", "type": "bigint", "key": ["pk", "fk"], "references": "producto.producto_id" },
-        { "name": "pais", "type": "text", "key": ["pk", "fk"], "references": "pais.codigo" },
-        { "name": "precio_lista", "type": "numeric(12,2)" }
+        {
+          "name": "producto_id",
+          "type": "bigint",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "producto.producto_id"
+        },
+        {
+          "name": "pais",
+          "type": "text",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "pais.codigo"
+        },
+        {
+          "name": "precio_lista",
+          "type": "numeric(12,2)"
+        }
       ]
     },
     {
@@ -44,8 +73,16 @@
       "row": 1,
       "col": 2,
       "attributes": [
-        { "name": "categoria_id", "type": "bigint", "key": "pk" },
-        { "name": "nombre", "type": "text", "key": "uk" }
+        {
+          "name": "categoria_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "nombre",
+          "type": "text",
+          "key": "uk"
+        }
       ]
     },
     {
@@ -55,13 +92,42 @@
       "col": 2,
       "width": 260,
       "attributes": [
-        { "name": "producto_id", "type": "bigint", "key": "pk" },
-        { "name": "categoria_id", "type": "bigint", "key": "fk", "references": "categoria.categoria_id" },
-        { "name": "sku", "type": "text", "key": "uk" },
-        { "name": "nombre", "type": "text" },
-        { "name": "linea", "type": "text" },
-        { "name": "tamano", "type": "text" },
-        { "name": "activo", "type": "boolean" }
+        {
+          "name": "producto_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "categoria_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "categoria.categoria_id"
+        },
+        {
+          "name": "sku",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "nombre",
+          "type": "text"
+        },
+        {
+          "name": "linea",
+          "type": "text"
+        },
+        {
+          "name": "tamano",
+          "type": "text"
+        },
+        {
+          "name": "peso_gramos",
+          "type": "integer"
+        },
+        {
+          "name": "activo",
+          "type": "boolean"
+        }
       ]
     },
     {
@@ -70,11 +136,30 @@
       "row": 1,
       "col": 0,
       "attributes": [
-        { "name": "tienda_id", "type": "bigint", "key": "pk" },
-        { "name": "codigo", "type": "text", "key": "uk" },
-        { "name": "nombre", "type": "text" },
-        { "name": "pais", "type": "text", "key": "fk", "references": "pais.codigo" },
-        { "name": "ciudad", "type": "text" }
+        {
+          "name": "tienda_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "codigo",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "nombre",
+          "type": "text"
+        },
+        {
+          "name": "pais",
+          "type": "text",
+          "key": "fk",
+          "references": "pais.codigo"
+        },
+        {
+          "name": "ciudad",
+          "type": "text"
+        }
       ]
     },
     {
@@ -83,12 +168,32 @@
       "row": 2,
       "col": 0,
       "attributes": [
-        { "name": "cliente_id", "type": "bigint", "key": "pk" },
-        { "name": "nombre", "type": "text" },
-        { "name": "apellido", "type": "text" },
-        { "name": "correo", "type": "text", "key": "uk" },
-        { "name": "telefono", "type": "text" },
-        { "name": "creado_en", "type": "timestamptz" }
+        {
+          "name": "cliente_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "nombre",
+          "type": "text"
+        },
+        {
+          "name": "apellido",
+          "type": "text"
+        },
+        {
+          "name": "correo",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "telefono",
+          "type": "text?"
+        },
+        {
+          "name": "creado_en",
+          "type": "timestamptz"
+        }
       ]
     },
     {
@@ -98,15 +203,47 @@
       "col": 0,
       "width": 260,
       "attributes": [
-        { "name": "direccion_id", "type": "bigint", "key": "pk" },
-        { "name": "cliente_id", "type": "bigint", "key": "fk", "references": "cliente.cliente_id" },
-        { "name": "linea1", "type": "text" },
-        { "name": "linea2", "type": "text" },
-        { "name": "ciudad", "type": "text" },
-        { "name": "region", "type": "text" },
-        { "name": "codigo_postal", "type": "text" },
-        { "name": "pais", "type": "text", "key": "fk", "references": "pais.codigo" },
-        { "name": "es_predeterminada", "type": "boolean" }
+        {
+          "name": "direccion_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "cliente_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "cliente.cliente_id"
+        },
+        {
+          "name": "linea1",
+          "type": "text"
+        },
+        {
+          "name": "linea2",
+          "type": "text?"
+        },
+        {
+          "name": "ciudad",
+          "type": "text"
+        },
+        {
+          "name": "region",
+          "type": "text"
+        },
+        {
+          "name": "codigo_postal",
+          "type": "text"
+        },
+        {
+          "name": "pais",
+          "type": "text",
+          "key": "fk",
+          "references": "pais.codigo"
+        },
+        {
+          "name": "es_predeterminada",
+          "type": "boolean"
+        }
       ]
     },
     {
@@ -116,30 +253,114 @@
       "col": 1,
       "width": 280,
       "attributes": [
-        { "name": "orden_id", "type": "bigint", "key": "pk" },
-        { "name": "numero_orden", "type": "text", "key": "uk" },
-        { "name": "cliente_id", "type": "bigint", "key": "fk", "references": "cliente.cliente_id" },
-        { "name": "canal", "type": "text" },
-        { "name": "tienda_id", "type": "bigint", "key": "fk", "references": "tienda.tienda_id" },
-        { "name": "tipo_entrega", "type": "text" },
-        { "name": "direccion_id", "type": "bigint", "key": "fk", "references": "direccion.direccion_id" },
-        { "name": "envio_linea1", "type": "text" },
-        { "name": "envio_linea2", "type": "text" },
-        { "name": "envio_ciudad", "type": "text" },
-        { "name": "envio_region", "type": "text" },
-        { "name": "envio_codigo_postal", "type": "text" },
-        { "name": "envio_pais", "type": "text", "key": "fk", "references": "pais.codigo" },
-        { "name": "pais", "type": "text", "key": "fk", "references": "pais.codigo" },
-        { "name": "moneda", "type": "text" },
-        { "name": "codigo_promocion", "type": "text" },
-        { "name": "estado", "type": "text" },
-        { "name": "fecha_orden", "type": "timestamptz" },
-        { "name": "fecha_envio", "type": "date" },
-        { "name": "paqueteria", "type": "text" },
-        { "name": "numero_guia", "type": "text" },
-        { "name": "costo_envio", "type": "numeric(12,2)" },
-        { "name": "fecha_entrega_estimada", "type": "date" },
-        { "name": "fecha_entrega", "type": "date" }
+        {
+          "name": "orden_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "numero_orden",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "cliente_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "cliente.cliente_id"
+        },
+        {
+          "name": "canal",
+          "type": "text"
+        },
+        {
+          "name": "tienda_id",
+          "type": "bigint?",
+          "key": "fk",
+          "references": "tienda.tienda_id"
+        },
+        {
+          "name": "tipo_entrega",
+          "type": "text"
+        },
+        {
+          "name": "direccion_id",
+          "type": "bigint?",
+          "key": "fk",
+          "references": "direccion.direccion_id"
+        },
+        {
+          "name": "envio_linea1",
+          "type": "text?"
+        },
+        {
+          "name": "envio_linea2",
+          "type": "text?"
+        },
+        {
+          "name": "envio_ciudad",
+          "type": "text?"
+        },
+        {
+          "name": "envio_region",
+          "type": "text?"
+        },
+        {
+          "name": "envio_codigo_postal",
+          "type": "text?"
+        },
+        {
+          "name": "envio_pais",
+          "type": "text?",
+          "key": "fk",
+          "references": "pais.codigo"
+        },
+        {
+          "name": "pais",
+          "type": "text",
+          "key": "fk",
+          "references": "pais.codigo"
+        },
+        {
+          "name": "moneda",
+          "type": "text"
+        },
+        {
+          "name": "codigo_promocion",
+          "type": "text?"
+        },
+        {
+          "name": "estado",
+          "type": "text"
+        },
+        {
+          "name": "fecha_orden",
+          "type": "timestamptz"
+        },
+        {
+          "name": "fecha_envio",
+          "type": "date?"
+        },
+        {
+          "name": "paqueteria",
+          "type": "text?"
+        },
+        {
+          "name": "numero_guia",
+          "type": "text?"
+        },
+        {
+          "name": "costo_envio",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "fecha_entrega_estimada",
+          "type": "date?"
+        },
+        {
+          "name": "fecha_entrega",
+          "type": "date?"
+        }
       ]
     },
     {
@@ -149,12 +370,35 @@
       "col": 2,
       "width": 270,
       "attributes": [
-        { "name": "detalle_orden_id", "type": "bigint", "key": "pk" },
-        { "name": "orden_id", "type": "bigint", "key": "fk", "references": "orden.orden_id" },
-        { "name": "producto_id", "type": "bigint", "key": "fk", "references": "producto.producto_id" },
-        { "name": "cantidad", "type": "integer" },
-        { "name": "precio_unitario", "type": "numeric(12,2)" },
-        { "name": "descuento", "type": "numeric(12,2)" }
+        {
+          "name": "detalle_orden_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "orden_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "orden.orden_id"
+        },
+        {
+          "name": "producto_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "producto.producto_id"
+        },
+        {
+          "name": "cantidad",
+          "type": "integer"
+        },
+        {
+          "name": "precio_unitario",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "descuento",
+          "type": "numeric(12,2)"
+        }
       ]
     },
     {
@@ -164,13 +408,37 @@
       "col": 1,
       "width": 250,
       "attributes": [
-        { "name": "pago_id", "type": "bigint", "key": "pk" },
-        { "name": "orden_id", "type": "bigint", "key": "fk", "references": "orden.orden_id" },
-        { "name": "forma_pago", "type": "text" },
-        { "name": "estado", "type": "text" },
-        { "name": "monto", "type": "numeric(12,2)" },
-        { "name": "referencia", "type": "text" },
-        { "name": "pagado_en", "type": "timestamptz" }
+        {
+          "name": "pago_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "orden_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "orden.orden_id"
+        },
+        {
+          "name": "forma_pago",
+          "type": "text"
+        },
+        {
+          "name": "estado",
+          "type": "text"
+        },
+        {
+          "name": "monto",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "referencia",
+          "type": "text?"
+        },
+        {
+          "name": "pagado_en",
+          "type": "timestamptz?"
+        }
       ]
     },
     {
@@ -180,14 +448,41 @@
       "col": 2,
       "width": 270,
       "attributes": [
-        { "name": "devolucion_id", "type": "bigint", "key": "pk" },
-        { "name": "detalle_orden_id", "type": "bigint", "key": "fk", "references": "detalle_orden.detalle_orden_id" },
-        { "name": "cantidad", "type": "integer" },
-        { "name": "motivo", "type": "text" },
-        { "name": "estado", "type": "text" },
-        { "name": "monto_reembolsado", "type": "numeric(12,2)" },
-        { "name": "fecha_solicitud", "type": "timestamptz" },
-        { "name": "fecha_resolucion", "type": "timestamptz" }
+        {
+          "name": "devolucion_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "detalle_orden_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "detalle_orden.detalle_orden_id"
+        },
+        {
+          "name": "cantidad",
+          "type": "integer"
+        },
+        {
+          "name": "motivo",
+          "type": "text"
+        },
+        {
+          "name": "estado",
+          "type": "text"
+        },
+        {
+          "name": "monto_reembolsado",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "fecha_solicitud",
+          "type": "timestamptz"
+        },
+        {
+          "name": "fecha_resolucion",
+          "type": "timestamptz?"
+        }
       ]
     }
   ],
@@ -260,7 +555,8 @@
       "fromOptional": true,
       "toCardinality": "one",
       "identifying": false,
-      "variant": "dashed"
+      "variant": "dashed",
+      "toOptional": true
     },
     {
       "id": "orden_direccion",
@@ -271,7 +567,8 @@
       "fromOptional": true,
       "toCardinality": "one",
       "identifying": false,
-      "variant": "dashed"
+      "variant": "dashed",
+      "toOptional": true
     },
     {
       "id": "detalle_orden_orden",
@@ -347,7 +644,18 @@
         "numero_orden es el folio que dictan por teléfono",
         "Guía, costo y fechas están en orden",
         "pago no guarda el número de tarjeta",
-        "devolucion cuelga de la línea, con motivo producto_defectuoso"
+        "devolucion cuelga de la línea, con uno de cuatro motivos"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Lo que el diagrama no dibuja",
+      "items": [
+        "Un tipo con ? acepta NULL",
+        "Claves compuestas: orden (pais, moneda), (tienda_id, pais) y (direccion_id, cliente_id)",
+        "El copiloto lee 6 vistas v_*, nunca las tablas",
+        "peso_gramos decide el tramo de envío en España y Portugal",
+        "orden.envio_pais también referencia a pais: es el país al que se envía, y puede faltar"
       ]
     }
   ]
