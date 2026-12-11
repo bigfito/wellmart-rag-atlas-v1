@@ -81,9 +81,10 @@ SELECT numero_orden, estado, canal, tipo_entrega, fecha_orden, moneda, total,
 
 EXPLAIN (COSTS OFF) EXECUTE pan_pedidos_de_cliente(1);
 
--- Resumen completo de un pedido, con cliente y dirección de entrega.
+-- Resumen completo de un pedido del cliente identificado, con dirección de entrega.
+-- Exige que el folio pertenezca a ese cliente ($2) para impedir acceso cruzado (PG-03).
 -- Índice: orden_numero_uk.
-PREPARE pan_resumen_de_pedido (text) AS
+PREPARE pan_resumen_de_pedido (text, bigint) AS
 SELECT numero_orden, estado, canal, pais, moneda, tipo_entrega, fecha_orden,
        cliente_id, nombre, apellido, correo, telefono,
        tienda_codigo, tienda_nombre, tienda_ciudad,
@@ -92,27 +93,31 @@ SELECT numero_orden, estado, canal, pais, moneda, tipo_entrega, fecha_orden,
        paqueteria, numero_guia, fecha_envio, fecha_entrega_estimada, fecha_entrega,
        unidades_devueltas, unidades_en_devolucion, monto_reembolsado
   FROM retail.v_orden_resumen
- WHERE numero_orden = $1;
+ WHERE numero_orden = $1
+   AND cliente_id = $2;
 
-EXPLAIN (COSTS OFF) EXECUTE pan_resumen_de_pedido('WM-0010');
+EXPLAIN (COSTS OFF) EXECUTE pan_resumen_de_pedido('WM-0010', 1);
 
 -- =====================================================================
 -- Herramientas del modelo: sin datos personales
+-- En todas las consultas de un pedido concreto, $2 (:clienteId) lo fija el backend a
+-- partir del cliente identificado en la sesión (nunca el modelo). Si el folio pertenece
+-- a otro cliente, la consulta devuelve cero filas (PG-03).
 -- =====================================================================
 
--- Pedido por folio. Trae cliente_id para comprobar que el pedido es del cliente
--- de la conversación, y fecha_orden para los plazos (ajuste de precio, H-035).
--- Índice: orden_numero_uk.
-PREPARE cop_por_numero (text) AS
+-- Pedido por folio del cliente de la conversación, con fecha_orden para los plazos
+-- (ajuste de precio, H-035). Índice: orden_numero_uk.
+PREPARE cop_por_numero (text, bigint) AS
 SELECT numero_orden, cliente_id, estado, canal, pais, moneda, tipo_entrega, fecha_orden,
        tienda_codigo, tienda_nombre, tienda_ciudad,
        subtotal, descuento, costo_envio, total, codigo_promocion, pagos,
        paqueteria, numero_guia, fecha_envio, fecha_entrega_estimada, fecha_entrega,
        unidades_devueltas, unidades_en_devolucion, monto_reembolsado
   FROM retail.v_orden_resumen
- WHERE numero_orden = $1;
+ WHERE numero_orden = $1
+   AND cliente_id = $2;
 
-EXPLAIN (COSTS OFF) EXECUTE cop_por_numero('WM-0010');
+EXPLAIN (COSTS OFF) EXECUTE cop_por_numero('WM-0010', 1);
 
 -- Pedidos del cliente de la conversación. Índice: orden_cliente_fecha_idx.
 PREPARE cop_pedidos_de_cliente (bigint) AS
@@ -125,43 +130,47 @@ SELECT numero_orden, estado, canal, tipo_entrega, fecha_orden, moneda, total
 EXPLAIN (COSTS OFF) EXECUTE cop_pedidos_de_cliente(1);
 
 -- ¿Dónde está mi pedido? Índice: orden_numero_uk.
-PREPARE cop_envio (text) AS
+PREPARE cop_envio (text, bigint) AS
 SELECT numero_orden, estado, tipo_entrega, paqueteria, numero_guia,
        fecha_orden, fecha_envio, fecha_entrega_estimada, fecha_entrega, costo_envio,
        tienda_nombre, tienda_ciudad
   FROM retail.v_orden_resumen
- WHERE numero_orden = $1;
+ WHERE numero_orden = $1
+   AND cliente_id = $2;
 
-EXPLAIN (COSTS OFF) EXECUTE cop_envio('WM-0004');
+EXPLAIN (COSTS OFF) EXECUTE cop_envio('WM-0004', 5);
 
 -- Líneas de esa orden (tamaño, precio y descuento). Índice: detalle_orden_producto_uk.
-PREPARE cop_lineas (text) AS
+PREPARE cop_lineas (text, bigint) AS
 SELECT sku, nombre, linea, tamano, cantidad, precio_unitario, descuento, importe
   FROM retail.v_detalle_orden
  WHERE numero_orden = $1
+   AND cliente_id = $2
  ORDER BY detalle_orden_id;
 
-EXPLAIN (COSTS OFF) EXECUTE cop_lineas('WM-0010');
+EXPLAIN (COSTS OFF) EXECUTE cop_lineas('WM-0010', 1);
 
 -- Devoluciones, incluido el reclamo por defecto. Índices: orden_numero_uk,
 -- detalle_orden_producto_uk y devolucion_detalle_idx.
-PREPARE cop_devolucion (text) AS
+PREPARE cop_devolucion (text, bigint) AS
 SELECT devolucion_id, numero_orden, sku, producto, cantidad, motivo, estado,
        monto_reembolsado, fecha_solicitud, fecha_resolucion
   FROM retail.v_devolucion
  WHERE numero_orden = $1
+   AND cliente_id = $2
  ORDER BY fecha_solicitud;
 
-EXPLAIN (COSTS OFF) EXECUTE cop_devolucion('WM-0008');
+EXPLAIN (COSTS OFF) EXECUTE cop_devolucion('WM-0008', 9);
 
 -- Formas de pago de la orden. Índice: pago_orden_idx, llegando por orden_numero_uk.
-PREPARE cop_pagos (text) AS
+PREPARE cop_pagos (text, bigint) AS
 SELECT forma_pago, estado, monto, referencia, pagado_en
   FROM retail.v_pago
  WHERE numero_orden = $1
+   AND cliente_id = $2
  ORDER BY pago_id;
 
-EXPLAIN (COSTS OFF) EXECUTE cop_pagos('WM-0010');
+EXPLAIN (COSTS OFF) EXECUTE cop_pagos('WM-0010', 1);
 
 -- Precio de lista vigente de un SKU en un país. Índice: producto_sku_uk y precio_producto_pk.
 PREPARE cop_precio (text, text) AS

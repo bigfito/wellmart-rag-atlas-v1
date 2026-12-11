@@ -528,6 +528,53 @@ def main() -> int:
     )
 
     # ------------------------------------------------------------------
+    # k) Rendimiento y efectividad de filtros sobre el corpus real (MDB-04)
+    # ------------------------------------------------------------------
+    rend = estado1["rendimiento_busqueda"]
+    lat = rend["latencia_par_faq_policy_ms"]
+    errores_filtros: list[str] = []
+
+    for pf in estado1["pruebas_filtros_reales"]:
+        nombre_pf = pf["nombre"]
+        for modo in ("texto", "semantica", "hibrida"):
+            docs_modo = pf[modo]
+            if not docs_modo:
+                errores_filtros.append(f"{nombre_pf} ({modo}) no devolvió resultados.")
+                continue
+            for d in docs_modo:
+                if pf["coleccion"] == "faq" and d["status"] != "activo":
+                    errores_filtros.append(f"{nombre_pf} ({modo}) devolvió FAQ no vigente: {d}")
+                if pf["coleccion"] == "policy" and d["status"] != "active":
+                    errores_filtros.append(f"{nombre_pf} ({modo}) devolvió sección no vigente: {d}")
+                if nombre_pf == "faq_category_returns" and d["category"] != "returns":
+                    errores_filtros.append(f"{nombre_pf} ({modo}) filtró mal categoría: {d}")
+                elif nombre_pf == "faq_product_luna_azahar" and d["product_name"] != "Luna de Azahar":
+                    errores_filtros.append(f"{nombre_pf} ({modo}) filtró mal producto: {d}")
+                elif nombre_pf == "policy_channel_online" and d["channel"] not in (None, "online", "all"):
+                    errores_filtros.append(f"{nombre_pf} ({modo}) dejó pasar canal exclusivo tienda: {d}")
+                elif nombre_pf == "policy_channel_store" and d["channel"] not in (None, "store", "all"):
+                    errores_filtros.append(f"{nombre_pf} ({modo}) dejó pasar canal exclusivo online: {d}")
+                elif nombre_pf == "policy_origin_online" and d["purchase_origin"] not in (None, "online"):
+                    errores_filtros.append(f"{nombre_pf} ({modo}) dejó pasar origen distinto de online: {d}")
+                elif nombre_pf == "policy_product_category_cuidado" and d["product_category"] not in (
+                    None,
+                    "Cuidado corporal",
+                ):
+                    errores_filtros.append(f"{nombre_pf} ({modo}) dejó pasar otra categoría de producto: {d}")
+
+    if errores_filtros:
+        errores.extend(f"[k] {e}" for e in errores_filtros)
+
+    print(
+        f"[k] Índices y filtros en corpus real (numCandidates={rend['num_candidates_vector']}, "
+        f"porBusquedaHibrida={rend['por_busqueda_hibrida']}): "
+        f"latencia media faq+policy texto={lat['texto']['promedio_ms']} ms (máx {lat['texto']['max_ms']} ms), "
+        f"semántica={lat['semantica']['promedio_ms']} ms (máx {lat['semantica']['max_ms']} ms), "
+        f"híbrida={lat['hibrida']['promedio_ms']} ms (máx {lat['hibrida']['max_ms']} ms); "
+        f"18 consultas con filtros verificadas -> {'OK' if not errores_filtros else 'FALLO'}"
+    )
+
+    # ------------------------------------------------------------------
     # j) Repetibilidad (segunda carga completa y comparación íntegra)
     # ------------------------------------------------------------------
     info_repetibilidad: dict[str, object] = {"ejecutada": not args.skip_repeat}
@@ -590,6 +637,8 @@ def main() -> int:
                 "hibrida": aciertos_hibrida,
             },
             "busquedas_10": estado1["busquedas_10"],
+            "rendimiento_busqueda": estado1["rendimiento_busqueda"],
+            "pruebas_filtros_reales": estado1["pruebas_filtros_reales"],
             "busqueda_exacta": estado1["busqueda_exacta"],
             "vigencia_secciones_cargadas": conteo_secciones_no_vig,
             "repetibilidad": info_repetibilidad,

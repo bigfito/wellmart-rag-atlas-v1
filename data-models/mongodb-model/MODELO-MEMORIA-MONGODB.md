@@ -216,7 +216,7 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 |---|---|:-:|---|
 | `_id` | texto | sí | |
 | `content` | texto | sí | Lo que se recuerda, en una frase. De él se calcula el vector |
-| `memory_embedding` | arreglo de 1024 números | sí | `voyage-4-nano`, igual que la base de conocimiento |
+| `memory_embedding` | arreglo de 1024 números | sí | `voyage-4-nano`, calculado sobre `content` con el prefijo de documento (`Represent the document for retrieval: `), igual que la base de conocimiento |
 | `metadata.customer_id` | entero largo | sí | `cliente_id` de PostgreSQL, mayor que cero |
 | `metadata.kind` | texto | sí | `fact`: dato o preferencia. `summary`: resumen de una conversación |
 | `metadata.key` | texto | solo en `fact` | Qué dato es, por ejemplo `return_preference`. Uno por cliente |
@@ -275,12 +275,16 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 
 ## Búsqueda de memorias
 
-`$vectorSearch` sobre `memory_embedding`, con filtro por `customer_id`. Es una búsqueda
-exacta (`exact: true`), no aproximada: un cliente tiene pocas memorias y el filtro deja muy
-pocos candidatos, así que comparar contra todos es rápido y no deja ninguno fuera.
+`$vectorSearch` sobre `memory_embedding`, con filtro por `customer_id` y `expires_at > ahora`.
+La pregunta del turno se vectoriza con el prefijo de consulta
+(`Represent the query for retrieving supporting documents: `), siguiendo el mismo contrato de
+[MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.md). Es una búsqueda exacta (`exact: true`),
+no aproximada: un cliente tiene pocas memorias y el filtro deja muy pocos candidatos, así que
+comparar contra todos es rápido y no deja ninguno fuera.
 
-El filtro por cliente va dentro de la búsqueda. Una memoria de otro cliente nunca llega a
-compararse.
+El filtro por cliente va dentro de la búsqueda y se refuerza después con `$match`: una memoria
+de otro cliente o ya caducada nunca llega a compararse ni a devolverse. `renovarUso` exige
+igualmente `customer_id` y vigencia para impedir extender memorias ajenas o ya vencidas.
 
 ## Caducidad y eliminación
 
@@ -292,6 +296,11 @@ compararse.
 
 En cada turno, la caducidad de la conversación y la de todos sus eventos se mueven a la
 misma fecha. Por eso se borran juntos y no quedan eventos huérfanos.
+
+Como el monitor TTL de MongoDB corre en segundo plano (~60 s) y no borra en el milisegundo
+exacto del vencimiento, todas las operaciones de lectura y escritura de
+[05-consultas-memoria.js](05-consultas-memoria.js) exigen además `expires_at > ahora`. Así la
+aplicación nunca lee ni resucita una conversación o memoria cuyo plazo ya expiró.
 
 **Datos sensibles.** La memoria no guarda datos de salud ni de pago. La base de datos no
 puede reconocer el significado de un texto: esta regla la aplican las reglas del agente
@@ -312,7 +321,7 @@ Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.
 | `customer_memory` | `memoria_caducidad`, TTL sobre `metadata.expires_at` | Borrar la memoria sin uso |
 | `customer_memory` | `memoria_dato_unico`: `customer_id` + `key`, único, solo en `fact` | Un dato por cliente y clave |
 | `customer_memory` | `memoria_cliente`: `customer_id` + `kind` + `approved_at` | Listar y borrar las memorias de un cliente |
-| `customer_memory` | `memory_vector_index`: vectorial, 1024, coseno, filtros `customer_id` y `kind` | Recuperar memorias por significado |
+| `customer_memory` | `memory_vector_index`: vectorial, 1024, coseno, filtros `customer_id`, `kind` y `expires_at` | Recuperar memorias vigentes del cliente por significado |
 
 Las tres colecciones tienen un validador `$jsonSchema` en modo estricto. Entre otras cosas,
 rechaza una conversación sin operador, una memoria sin operador que la apruebe, un dato sin
@@ -340,11 +349,12 @@ mongosh "<uri>" 06-prueba-memoria.js
 Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 
 - `04` se ejecuta dos veces sin error, junto con `01`, y deja el índice vectorial consultable.
-- `06` pasa sus 39 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
-  nada; un turno posterior no cambia un evento ya escrito; la búsqueda nunca devuelve
-  memorias de otro cliente; un dato con la misma clave reemplaza al anterior; el rastro de
-  un turno se reúne por su `turn_id`; y MongoDB borra por sí solo una conversación caducada
-  con sus eventos.
+- `06` pasa sus 44 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
+  nada; un turno posterior no cambia un evento ya escrito; una conversación o memoria ya
+  caducada no puede leerse ni resucitarse aunque siga en disco antes del barrido TTL; la
+  búsqueda y la renovación nunca tocan memorias de otro cliente; un dato con la misma clave
+  reemplaza al anterior; el rastro de un turno se reúne por su `turn_id`; y MongoDB borra por
+  sí solo una conversación caducada con sus eventos.
 - `06` pasa también con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
   desechable.
 - Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y

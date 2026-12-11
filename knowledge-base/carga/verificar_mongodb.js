@@ -384,20 +384,40 @@ if (!indicesListos) {
 
 // ------------------------------------------------------------------
 // g) Las 10 preguntas con las 3 funciones de 02-consultas-busqueda.js
+//    (incluye medición de latencias por modo para MDB-04)
 // ------------------------------------------------------------------
 const resultadosPreguntas = [];
+const tiemposTextoMs = [];
+const tiemposSemanticaMs = [];
+const tiemposHibridaMs = [];
+
+function medirMs(fn) {
+  const t0 = Date.now();
+  const res = fn();
+  return { res: res, ms: Date.now() - t0 };
+}
+
 for (const item of entrada.preguntas) {
   const vec = aVectorDoble(item.vector);
   const q = item.pregunta;
 
-  const txtFaq = busquedaTexto(base, "faq", q, {}, 3).toArray();
-  const txtPol = busquedaTexto(base, "policy", q, {}, 3).toArray();
+  const mTxt = medirMs(() => ({
+    faq: busquedaTexto(base, "faq", q, {}, 3).toArray(),
+    policy: busquedaTexto(base, "policy", q, {}, 3).toArray(),
+  }));
+  tiemposTextoMs.push(mTxt.ms);
 
-  const semFaq = busquedaSemantica(base, "faq", vec, {}, 3).toArray();
-  const semPol = busquedaSemantica(base, "policy", vec, {}, 3).toArray();
+  const mSem = medirMs(() => ({
+    faq: busquedaSemantica(base, "faq", vec, {}, 3).toArray(),
+    policy: busquedaSemantica(base, "policy", vec, {}, 3).toArray(),
+  }));
+  tiemposSemanticaMs.push(mSem.ms);
 
-  const hibFaq = busquedaHibrida(base, "faq", q, vec, {}, 3).toArray();
-  const hibPol = busquedaHibrida(base, "policy", q, vec, {}, 3).toArray();
+  const mHib = medirMs(() => ({
+    faq: busquedaHibrida(base, "faq", q, vec, {}, 3).toArray(),
+    policy: busquedaHibrida(base, "policy", q, vec, {}, 3).toArray(),
+  }));
+  tiemposHibridaMs.push(mHib.ms);
 
   const mapRes = (arr) =>
     arr.map((d) => ({
@@ -410,10 +430,20 @@ for (const item of entrada.preguntas) {
     numero: item.numero,
     pregunta: q,
     esperados: item.esperados,
-    texto: { faq: mapRes(txtFaq), policy: mapRes(txtPol) },
-    semantica: { faq: mapRes(semFaq), policy: mapRes(semPol) },
-    hibrida: { faq: mapRes(hibFaq), policy: mapRes(hibPol) },
+    latencia_ms: { texto: mTxt.ms, semantica: mSem.ms, hibrida: mHib.ms },
+    texto: { faq: mapRes(mTxt.res.faq), policy: mapRes(mTxt.res.policy) },
+    semantica: { faq: mapRes(mSem.res.faq), policy: mapRes(mSem.res.policy) },
+    hibrida: { faq: mapRes(mHib.res.faq), policy: mapRes(mHib.res.policy) },
   });
+}
+
+function resumenTiempos(arr) {
+  if (!arr.length) return { promedio_ms: 0, max_ms: 0 };
+  const suma = arr.reduce((a, b) => a + b, 0);
+  return {
+    promedio_ms: Number((suma / arr.length).toFixed(2)),
+    max_ms: Math.max(...arr),
+  };
 }
 
 // ------------------------------------------------------------------
@@ -456,6 +486,46 @@ for (const sonda of entrada.sondas_no_vigentes) {
   });
 }
 
+// ------------------------------------------------------------------
+// k) Efectividad de filtros sobre el corpus real (MDB-04)
+// ------------------------------------------------------------------
+const qDevo = entrada.preguntas[0];
+const vDevo = aVectorDoble(qDevo.vector);
+const qProd = entrada.preguntas[5];
+const vProd = aVectorDoble(qProd.vector);
+
+function resumirDocsFiltro(arr) {
+  return arr.map((d) => ({
+    _id: d._id,
+    status: d.metadata.status,
+    category: d.metadata.category || null,
+    product_name: d.metadata.product_name || null,
+    channel: d.metadata.channel || null,
+    purchase_origin: d.metadata.purchase_origin || null,
+    product_category: d.metadata.product_category || null,
+  }));
+}
+
+function probarFiltroEnTresModos(nombre, coleccion, consultaTexto, vector, filtros, limite) {
+  return {
+    nombre: nombre,
+    coleccion: coleccion,
+    filtros: filtros,
+    texto: resumirDocsFiltro(busquedaTexto(base, coleccion, consultaTexto, filtros, limite).toArray()),
+    semantica: resumirDocsFiltro(busquedaSemantica(base, coleccion, vector, filtros, limite).toArray()),
+    hibrida: resumirDocsFiltro(busquedaHibrida(base, coleccion, consultaTexto, vector, filtros, limite).toArray()),
+  };
+}
+
+const pruebasFiltrosReales = [
+  probarFiltroEnTresModos("faq_category_returns", "faq", "devolución plazo", vDevo, { category: "returns" }, 10),
+  probarFiltroEnTresModos("faq_product_luna_azahar", "faq", "crema aroma azahar", vProd, { productName: "Luna de Azahar" }, 10),
+  probarFiltroEnTresModos("policy_channel_online", "policy", "devolución pedido", vDevo, { channel: "online" }, 15),
+  probarFiltroEnTresModos("policy_channel_store", "policy", "devolución tienda", vDevo, { channel: "store" }, 15),
+  probarFiltroEnTresModos("policy_origin_online", "policy", "devolución compra", vDevo, { purchaseOrigin: "online" }, 15),
+  probarFiltroEnTresModos("policy_product_category_cuidado", "policy", "ingredientes crema cuidado", vProd, { productCategory: "Cuidado corporal" }, 15),
+];
+
 const salida = {
   conteos: {
     total_faq: totalFaq,
@@ -477,6 +547,16 @@ const salida = {
   },
   indices: todosLosIndices,
   busquedas_10: resultadosPreguntas,
+  rendimiento_busqueda: {
+    num_candidates_vector: CANDIDATOS,
+    por_busqueda_hibrida: POR_BUSQUEDA,
+    latencia_par_faq_policy_ms: {
+      texto: resumenTiempos(tiemposTextoMs),
+      semantica: resumenTiempos(tiemposSemanticaMs),
+      hibrida: resumenTiempos(tiemposHibridaMs),
+    },
+  },
+  pruebas_filtros_reales: pruebasFiltrosReales,
   busqueda_exacta: {
     bienvenida_faq: exactaBienvenida,
     pol_devo_002_policy: exactaPolDevo002,

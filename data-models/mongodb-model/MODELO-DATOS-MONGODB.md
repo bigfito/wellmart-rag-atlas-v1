@@ -63,6 +63,25 @@ Reglas que se derivan:
 - Una base se carga y se consulta con el mismo modelo. La carga (`knowledge-base/carga/`) ya
   sigue este contrato.
 
+### Evolución y regeneración de vectores
+
+En esta versión existe un único modelo activo en toda la base (`MongoDB/voyage-4-nano-GGUF:Q8_0`
+servido por `llama.cpp`, 1024 dimensiones y similitud coseno); no conviven vectores de distintos
+modelos a la vez. Los validadores `$jsonSchema` de `faq`, `policy` y `customer_memory` son
+cerrados (`additionalProperties: false`), por lo que la configuración del modelo se gobierna a
+nivel de despliegue (`docker-compose.yml` y `application.yml`) y no como campo repetido en cada
+documento.
+
+Si en una versión futura cambia el modelo, la cuantización, el prefijo o la dimensión:
+
+1. Actualizar el modelo del servicio `embeddings` (y, si cambia la dimensión, la constante de
+   `01-colecciones-e-indices.js` y `04-memoria-colecciones-e-indices.js`).
+2. Regenerar `faq` y `policy` ejecutando `python knowledge-base\carga\cargar_base_conocimiento.py`,
+   que vuelve a vectorizar el corpus desde los PDF y reemplaza cada documento por `_id`.
+3. Re-vectorizar `customer_memory` leyendo `content` de cada memoria vigente con el prefijo de
+   documento (`Represent the document for retrieval: `) y actualizando `memory_embedding` antes
+   de habilitar consultas con el modelo nuevo.
+
 ## Colección `faq`
 
 Un documento por FAQ. El `_id` es el identificador de la FAQ, así que repetir la carga

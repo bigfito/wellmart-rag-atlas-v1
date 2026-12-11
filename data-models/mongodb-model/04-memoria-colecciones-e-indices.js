@@ -207,12 +207,13 @@ baseMemoria.customer_memory.createIndex(
   { name: "memoria_cliente" }
 );
 
-// La búsqueda por significado siempre filtra por cliente.
+// La búsqueda por significado siempre filtra por cliente y por vigencia (expires_at > ahora).
 const vectorMemoria = {
   fields: [
     { type: "vector", path: "memory_embedding", numDimensions: DIMENSIONES_MEMORIA, similarity: "cosine" },
     { type: "filter", path: "metadata.customer_id" },
     { type: "filter", path: "metadata.kind" },
+    { type: "filter", path: "metadata.expires_at" },
   ],
 };
 

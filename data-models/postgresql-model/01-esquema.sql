@@ -5,6 +5,34 @@
 -- No hay columna de impuesto. La moneda sale del catálogo de países.
 -- Reejecutar este script borra las vistas y, con ellas, los GRANT del rol.
 -- Después hay que volver a ejecutar 03-rol-solo-lectura.sql.
+-- Protección (PG-05): si retail.orden ya tiene pedidos, exige -v recrear_esquema=si.
+-- En una base nueva o vacía no pide ningún parámetro adicional.
+
+\if :{?recrear_esquema}
+\else
+\set recrear_esquema no
+\endif
+
+SELECT CASE
+           WHEN to_regclass('retail.orden') IS NOT NULL AND :'recrear_esquema' <> 'si' THEN 1
+           ELSE 0
+       END AS comprobar_pedidos_existentes
+\gset
+
+\set bloquear_recreacion 0
+\if :comprobar_pedidos_existentes
+SELECT CASE WHEN EXISTS (SELECT 1 FROM retail.orden LIMIT 1) THEN 1 ELSE 0 END AS bloquear_recreacion
+\gset
+\endif
+
+\if :bloquear_recreacion
+\set ON_ERROR_STOP on
+DO $$
+BEGIN
+    RAISE EXCEPTION 'retail.orden ya contiene pedidos. Para borrar y recrear el esquema ejecuta psql con -v recrear_esquema=si.';
+END
+$$;
+\endif
 
 BEGIN;
 
@@ -501,6 +529,7 @@ SELECT
     d.detalle_orden_id,
     d.orden_id,
     o.numero_orden,
+    o.cliente_id,
     d.producto_id,
     p.sku,
     p.nombre,

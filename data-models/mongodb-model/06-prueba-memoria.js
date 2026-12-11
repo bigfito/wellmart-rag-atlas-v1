@@ -137,6 +137,28 @@ const hist = sesionesDeCliente(pm, 9, { orden: "asc", pagina: 2, tamano: 50 });
 comprobarM("lista las conversaciones de un cliente, por página y en el orden pedido", sesionesDeCliente(pm, 7).sesiones.map((s) => s._id).join() === "s1" && hist.total === 60 && hist.sesiones.length === 10 && sesionesDeCliente(pm, 9, { orden: "desc" }).sesiones.length === 50 && sesionesDeCliente(pm, 9, { orden: "asc" }).sesiones[0].created_at <= hist.sesiones[0].created_at, JSON.stringify([hist.total, hist.sesiones.length]));
 comprobarM("solo admite páginas de 50, 75 o 100", codigoDe(() => sesionesDeCliente(pm, 9, { tamano: 10 })) !== 0, "aceptó 10");
 
+// MDB-07 en corto plazo: aunque el hilo TTL todavía no haya borrado el documento físico,
+// la aplicación no puede leer ni resucitar una conversación cuyo expires_at ya venció.
+const haceUnSegundo = new Date(Date.now() - 1000);
+pm.session.insertOne({ _id: "s-vencida-viva", created_at: haceUnSegundo, expires_at: haceUnSegundo, event_version: largo(1), last_seq: largo(1), metadata: { principal_name: "ana.operadora", customer_id: largo(77) } });
+pm.session_event.insertOne({ _id: "e-vencido-vivo", session_id: "s-vencida-viva", seq: largo(1), timestamp: haceUnSegundo, event_type: "MESSAGE", message_type: "USER", message_content: "ya caducó", payload: {}, metadata: { turn_id: "t-vencido" }, expires_at: haceUnSegundo });
+comprobarM(
+  "impide leer una conversación caducada aunque siga físicamente antes del TTL",
+  pm.session.countDocuments({ _id: "s-vencida-viva" }) === 1 &&
+    vistaActiva(pm, "s-vencida-viva").length === 0 &&
+    ultimosEventos(pm, "s-vencida-viva", 10).length === 0 &&
+    eventosDeTurno(pm, "s-vencida-viva", "t-vencido").length === 0 &&
+    sesionesDeCliente(pm, 77).total === 0,
+  "devolvió datos caducados"
+);
+comprobarM(
+  "impide agregar eventos o resucitar una conversación caducada",
+  agregarEventos(pm, "s-vencida-viva", [evento("e-resucita", "USER", "nuevo turno")], 1) === false &&
+    pm.session.findOne({ _id: "s-vencida-viva" }).expires_at.getTime() === haceUnSegundo.getTime() &&
+    pm.session_event.countDocuments({ session_id: "s-vencida-viva" }) === 1,
+  "resucitó la conversación"
+);
+
 print("\nMemoria del cliente (largo plazo)");
 const m1 = guardarMemoria(pm, { id: "m1", clienteId: 7, kind: "fact", key: "return_preference", content: "Prefiere devolver por paquetería.", vector: vectorTema("devolucion", 1), sesionId: "s1", aprobadaPor: "ana.operadora" });
 guardarMemoria(pm, { id: "m2", clienteId: 7, kind: "fact", key: "delivery_preference", content: "Pide que los envíos lleguen a la recepción de su edificio.", vector: vectorTema("envio", 1), sesionId: "s1", aprobadaPor: "ana.operadora" });
@@ -159,8 +181,65 @@ r = memoriasRelevantes(pm, 7, vectorTema("devolucion", 9), 10).toArray().map((x)
 comprobarM("nunca devuelve memorias de otro cliente", r.length === 4 && !r.includes("m4") && r[0] === "m1", JSON.stringify(r));
 comprobarM("no devuelve el vector en los resultados", memoriasRelevantes(pm, 7, vectorTema("envio", 9), 1).toArray().every((x) => !("memory_embedding" in x)), "trae el vector");
 const antes = pm.customer_memory.findOne({ _id: "m3" }).metadata.expires_at;
+const antesM4 = pm.customer_memory.findOne({ _id: "m4" }).metadata.expires_at;
 sleep(1100);
-comprobarM("usar una memoria renueva su caducidad", renovarUso(pm, ["m3"]) === 1 && pm.customer_memory.findOne({ _id: "m3" }).metadata.expires_at > antes, "no cambió");
+comprobarM("usar una memoria renueva su caducidad", renovarUso(pm, 7, ["m3"]) === 1 && pm.customer_memory.findOne({ _id: "m3" }).metadata.expires_at > antes, "no cambió");
+comprobarM(
+  "no permite renovar la caducidad de una memoria de otro cliente",
+  renovarUso(pm, 7, ["m4"]) === 0 && pm.customer_memory.findOne({ _id: "m4" }).metadata.expires_at.getTime() === antesM4.getTime(),
+  "renovó memoria ajena"
+);
+comprobarM(
+  "rechaza consultas de cliente sin clienteId positivo válido",
+  codigoDe(() => memoriasRelevantes(pm, null, vectorTema("envio", 1), 5)) !== 0 &&
+    codigoDe(() => memoriasRelevantes(pm, 0, vectorTema("envio", 1), 5)) !== 0 &&
+    codigoDe(() => memoriasRelevantes(pm, { $ne: 1 }, vectorTema("envio", 1), 5)) !== 0 &&
+    codigoDe(() => sesionesDeCliente(pm, -7)) !== 0 &&
+    codigoDe(() => renovarUso(pm, 0, ["m3"])) !== 0,
+  "aceptó clienteId inválido"
+);
+
+// MDB-07 en largo plazo: una memoria cuyo expires_at ya venció (pero sigue en disco antes
+// del barrido TTL) no puede recuperarse ni renovarse. Se usa el cliente 88 con una memoria
+// vigente testigo para confirmar que el índice vectorial ya sincronizó el lote.
+const memVencidaFecha = new Date(Date.now() - 1000);
+guardarMemoria(pm, {
+  id: "m-vigente-88",
+  clienteId: 88,
+  kind: "summary",
+  content: "Memoria vigente testigo del cliente 88.",
+  vector: vectorTema("devolucion", 1),
+  sesionId: "s2",
+  aprobadaPor: "ana.operadora",
+});
+pm.customer_memory.insertOne({
+  _id: "m-vencida-viva",
+  content: "Memoria vencida pendiente de barrido TTL.",
+  metadata: {
+    customer_id: largo(88),
+    kind: "summary",
+    session_id: "s2",
+    approved_by: "ana.operadora",
+    approved_at: memVencidaFecha,
+    last_used_at: memVencidaFecha,
+    expires_at: memVencidaFecha,
+  },
+  memory_embedding: vectorTema("devolucion", 2),
+});
+const testigo88Listo = esperarM(
+  () => memoriasRelevantes(pm, 88, vectorTema("devolucion", 2), 10).toArray().some((x) => x._id === "m-vigente-88"),
+  120
+);
+const ids88 = memoriasRelevantes(pm, 88, vectorTema("devolucion", 2), 10).toArray().map((x) => x._id);
+comprobarM(
+  "excluye memorias caducadas aunque sigan físicamente antes del TTL y no permite renovarlas",
+  testigo88Listo &&
+    pm.customer_memory.countDocuments({ _id: "m-vencida-viva" }) === 1 &&
+    ids88.length === 1 &&
+    ids88[0] === "m-vigente-88" &&
+    renovarUso(pm, 88, ["m-vencida-viva"]) === 0,
+  "devolvió o renovó memoria caducada: " + JSON.stringify(ids88)
+);
 
 print("\nDerecho de eliminación");
 const borrado = eliminarDatosDeCliente(pm, 7);
