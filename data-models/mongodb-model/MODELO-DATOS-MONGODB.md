@@ -5,7 +5,7 @@ metadatos y un vector calculado con Voyage AI. Sobre cada colección hay un índ
 y un índice de texto, que sostienen los tres tipos de búsqueda de RF-23.
 
 Este documento cubre solo la base de conocimiento. La memoria de corto y de largo plazo
-(RF-03 y RF-04) se modela aparte.
+(RF-03 y RF-04) está en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md).
 
 ## Decisiones tomadas
 
@@ -317,4 +317,3 @@ No comprobado todavía:
 
 - La carga de los PDF en estas colecciones (RF-06, RF-15 y RF-19).
 - La clase que conecta Spring AI con Voyage AI.
-- Las colecciones de memoria (RF-03 y RF-04).
