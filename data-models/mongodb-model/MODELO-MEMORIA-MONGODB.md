@@ -28,6 +28,9 @@ El catálogo completo vive en PostgreSQL, sin vectores.
 | Tema | Decisión |
 |---|---|
 | Conversación actual | Session Memory de Spring AI, con un almacén propio sobre MongoDB. Spring AI 2.1.0 solo trae almacén para bases SQL. |
+| Cuándo se guarda la pregunta | Antes de llamar al modelo. La respuesta se guarda al terminar. |
+| Turno que falla | Queda la pregunta y un evento `TURN_FAILED`, sin respuesta. Aprobado el 11 dic 2026. |
+| Contexto que recibe el modelo | La vista activa. Se compacta al pasar de 20 turnos y conserva los 10 más recientes, sin resumen. Aprobado el 11 dic 2026. |
 | Cliente de la conversación | El operador lo identifica al inicio. Una consulta general no lleva cliente y no usa memoria de largo plazo. |
 | Qué se recuerda del cliente | Datos y preferencias sueltos, y un resumen por conversación terminada. |
 | Cuándo termina una conversación | Cuando el operador pulsa «Terminar conversación». Entonces el copiloto propone el resumen. |
@@ -97,7 +100,8 @@ en la lista, y así cada conversación tiene un solo vector.
 ## Colección `session_event`
 
 La bitácora de la conversación. Un documento por evento: un mensaje del operador, una
-respuesta del copiloto, el resultado de una herramienta o una compactación. **Solo se
+respuesta del copiloto, el resultado de una herramienta, una compactación o un turno
+fallido. **Solo se
 agregan eventos**: el contenido de un evento no se modifica ni se borra mientras su
 conversación exista.
 
@@ -119,7 +123,7 @@ que es pequeño: una conversación tiene decenas de eventos.
 | `session_id` | texto | sí | `_id` de su conversación |
 | `seq` | entero largo | sí | Orden dentro de la conversación: 1, 2, 3… |
 | `timestamp` | fecha y hora | sí | |
-| `event_type` | texto | sí | `MESSAGE`, `COMPACTION` u otro tipo de Spring AI |
+| `event_type` | texto | sí | `MESSAGE`, `COMPACTION` u otro tipo de Spring AI, o `TURN_FAILED`, que agrega la aplicación (ver «Turno fallido») |
 | `message_type` | texto | no | `USER`, `ASSISTANT`, `SYSTEM` o `TOOL`; solo si el evento lleva un mensaje |
 | `message_content` | texto | no | Texto del mensaje, en su propio campo. Así la búsqueda de Spring AI dentro de una conversación (`searchEvents`) no abre el `payload`. No tiene índice propio: la búsqueda se acota por conversación con `evento_orden` |
 | `payload` | objeto | sí | Las partes del mensaje: texto, llamadas a herramientas y sus resultados. Sin datos personales (ver más abajo) |
@@ -212,6 +216,46 @@ identificador, los eventos con los que empieza la vista. Nada se borra ni se edi
 `vistaActiva` hace esa lectura y `ultimosEventos` lee el registro completo. El índice
 `evento_compactacion` encuentra la compactación más reciente.
 
+La ventana aprobada: cuando la vista pasa de 20 turnos, se compacta y conserva los 10 más
+recientes, sin resumen hecho por el modelo (`TurnCountTrigger` y
+`WindowCompactionStrategy`). Un turno es una pregunta del operador con sus herramientas y su
+respuesta. Los dos valores van en `application.yml`. La compactación corre al terminar el
+turno y no cuesta llamadas a Claude.
+
+### Turno fallido
+
+La pregunta se guarda antes de llamar al modelo. Si el modelo falla (error, rechazo,
+respuesta cortada o tiempo agotado), no se guarda ninguna respuesta: se agrega un evento
+`TURN_FAILED` con el mismo `turn_id` de la pregunta. Así la bitácora dice qué pasó, sin
+inventar una respuesta.
+
+- No lleva `message_type` ni `message_content`: no es un mensaje y no se envía al modelo.
+- `payload.reason` dice el motivo, sin detalles técnicos: `model_error`, `refusal`,
+  `truncated` o `timeout`.
+- `metadata.steps` termina con el paso `answer` en `error`, para el rastro (RF-10).
+- Se escribe con `agregarEventos`, como cualquier otro evento.
+
+El validador no cambia: `event_type` ya admite cualquier texto.
+
+```json
+{
+  "_id": "e5",
+  "session_id": "9f2c6a1e-5b7d-4c13-8a40-2e6f0d3b7c11",
+  "seq": 5,
+  "timestamp": "2026-12-10T23:46:03Z",
+  "event_type": "TURN_FAILED",
+  "payload": { "reason": "timeout" },
+  "metadata": {
+    "turn_id": "t3",
+    "steps": [
+      { "step": "knowledge_search", "at": "2026-12-10T23:45:01Z", "status": "ok", "count": 4 },
+      { "step": "answer", "at": "2026-12-10T23:46:03Z", "status": "error", "detail": "El copiloto no respondió a tiempo" }
+    ]
+  },
+  "expires_at": "2027-01-09T23:46:03Z"
+}
+```
+
 ### Dos escrituras a la vez
 
 Si dos peticiones escriben en la misma conversación, la segunda no debe pisar a la primera.
@@ -227,6 +271,11 @@ Si en el paso 1 la versión ya cambió, no escribe nada y devuelve "falso".
 Un índice único sobre `session_id` y `seq` impide dos eventos con el mismo orden. Los tres
 pasos van dentro de una transacción: o se escriben todos o ninguno. `agregarEventos` ya lo
 hace así.
+
+Spring AI guarda la pregunta sin comprobar la versión. Por eso la aplicación atiende un
+solo turno a la vez por conversación: si llega otra pregunta mientras un turno está en
+curso, la rechaza con 409 sin escribir nada. Ese control vive en la única instancia de la
+aplicación (RF-36).
 
 ## Colección `customer_memory`
 
@@ -286,12 +335,13 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 3. La aplicación lee de `session_event` la vista activa de la conversación.
 4. Si hay cliente, busca en `customer_memory` las memorias más cercanas a la pregunta.
 5. Busca en `faq` y `policy` con el tipo de búsqueda elegido.
-6. El modelo responde con todo ese contexto.
-7. La aplicación agrega a la bitácora la pregunta, las llamadas a herramientas y la
-   respuesta con su rastro, y renueva la caducidad de las memorias usadas. «Usadas» son
-   las que quedan en `metadata.memory_ids` de la respuesta. Una memoria que solo se
-   recuperó, sin usarse, no se renueva.
-8. Si el copiloto propone recordar algo y el operador lo aprueba, se guarda en
+6. Agrega la pregunta a la bitácora y llama al modelo con todo ese contexto.
+7. Agrega las llamadas a herramientas y la respuesta con su rastro, y renueva la caducidad
+   de las memorias usadas. «Usadas» son las que quedan en `metadata.memory_ids` de la
+   respuesta. Una memoria que solo se recuperó, sin usarse, no se renueva. Si el modelo
+   falló, agrega en su lugar el evento `TURN_FAILED`.
+8. Si la vista pasa de 20 turnos, la compacta.
+9. Si el copiloto propone recordar algo y el operador lo aprueba, se guarda en
    `customer_memory`.
 
 ## Búsqueda de memorias
