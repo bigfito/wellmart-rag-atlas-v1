@@ -26,3 +26,5 @@ postgres-data/*
 .archify/**
 !.archify/*/
 !.archify/*/candidate.json
+# Recibos de entrega de archify: guardan rutas locales
+*.delivery.json
