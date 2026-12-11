@@ -287,6 +287,7 @@ canales y 48 no restringen el origen: un filtro por igualdad simple las dejaría
 | [01-colecciones-e-indices.js](01-colecciones-e-indices.js) | Crea las colecciones con sus validadores, los cuatro índices normales y los cuatro de búsqueda. Se puede repetir: no borra documentos |
 | [02-consultas-busqueda.js](02-consultas-busqueda.js) | Define las tres búsquedas como funciones. No ejecuta nada |
 | [03-prueba-indices.js](03-prueba-indices.js) | Prueba validadores, índices, filtros y las tres búsquedas en la base desechable `wellmart_prueba`, y la borra |
+| [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. Su fuente es `.archify/erd-mongodb-wellmart-20261210-184428/candidate.json` |
 
 ```text
 mongosh "<uri>" 01-colecciones-e-indices.js

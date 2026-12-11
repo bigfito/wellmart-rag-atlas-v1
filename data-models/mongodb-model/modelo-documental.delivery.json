@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f9ad9fcd-62af-4733-8cab-798fa924817d",
+  "status": "current",
+  "command": "deliver",
+  "type": "erd",
+  "input": "E:\\02 - programming\\16 - mongodb-cluster\\.archify\\erd-mongodb-wellmart-20261210-184428\\candidate.json",
+  "output": "E:\\02 - programming\\16 - mongodb-cluster\\data-models\\mongodb-model\\modelo-documental.html",
+  "specification": {
+    "sha256": "d7b2a4927845e10c0baffdb4c4cdb97b3014c9e4113e909af84ad3004fba61b5",
+    "bytes": 6865
+  },
+  "artifact": {
+    "sha256": "fd088bf835299626001fbc8a3e1473806a40d93f9086cb77e1b9387d7596ef70",
+    "bytes": 958886
+  }
+}

@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Wellmart — base de conocimiento en MongoDB",
+    "locale": "es",
+    "output": "data-models/mongodb-model/modelo-documental.html",
+    "quality_profile": "showcase",
+    "translations": {
+      "legend.erd.pk": "Identificador del documento",
+      "legend.erd.fk": "Referencia a otra colección",
+      "legend.erd.uk": "Índice único"
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 150,
+    "gapY": 48
+  },
+  "entities": [
+    {
+      "id": "faq",
+      "label": "faq",
+      "sublabel": "una pregunta frecuente por documento",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "_id",
+          "type": "string",
+          "key": "pk"
+        },
+        {
+          "name": "content",
+          "type": "string"
+        },
+        {
+          "name": "faq_embedding",
+          "type": "double[1024]"
+        },
+        {
+          "name": "metadata.faq_id",
+          "type": "string"
+        },
+        {
+          "name": "metadata.category",
+          "type": "string"
+        },
+        {
+          "name": "metadata.subcategory",
+          "type": "string"
+        },
+        {
+          "name": "metadata.intent",
+          "type": "string"
+        },
+        {
+          "name": "metadata.scope",
+          "type": "string"
+        },
+        {
+          "name": "metadata.product_name",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.question",
+          "type": "string"
+        },
+        {
+          "name": "metadata.alt_questions",
+          "type": "string[]?"
+        },
+        {
+          "name": "metadata.answer",
+          "type": "string"
+        },
+        {
+          "name": "metadata.conditions",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.keywords",
+          "type": "string[]"
+        },
+        {
+          "name": "metadata.source",
+          "type": "string"
+        },
+        {
+          "name": "metadata.source_refs",
+          "type": "string[]?",
+          "key": "fk",
+          "references": "policy._id"
+        },
+        {
+          "name": "metadata.locale",
+          "type": "string"
+        },
+        {
+          "name": "metadata.is_time_sensitive",
+          "type": "bool"
+        },
+        {
+          "name": "metadata.last_verified",
+          "type": "fecha"
+        },
+        {
+          "name": "metadata.status",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "label": "policy",
+      "sublabel": "una sección de política por documento",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "_id",
+          "type": "string",
+          "key": "pk"
+        },
+        {
+          "name": "content",
+          "type": "string"
+        },
+        {
+          "name": "policy_embedding",
+          "type": "double[1024]"
+        },
+        {
+          "name": "metadata.policy_id",
+          "type": "string",
+          "key": "uk"
+        },
+        {
+          "name": "metadata.section_number",
+          "type": "int",
+          "key": "uk"
+        },
+        {
+          "name": "metadata.section_title",
+          "type": "string"
+        },
+        {
+          "name": "metadata.policy_name",
+          "type": "string"
+        },
+        {
+          "name": "metadata.policy_type",
+          "type": "string"
+        },
+        {
+          "name": "metadata.category",
+          "type": "string"
+        },
+        {
+          "name": "metadata.subcategory",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.market",
+          "type": "string"
+        },
+        {
+          "name": "metadata.locale",
+          "type": "string"
+        },
+        {
+          "name": "metadata.channel",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.customer_type",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.purchase_origin",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.product_category",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.effective_date",
+          "type": "fecha?"
+        },
+        {
+          "name": "metadata.expiration_date",
+          "type": "fecha?"
+        },
+        {
+          "name": "metadata.last_verified",
+          "type": "fecha"
+        },
+        {
+          "name": "metadata.version",
+          "type": "int"
+        },
+        {
+          "name": "metadata.supersedes",
+          "type": "string?"
+        },
+        {
+          "name": "metadata.source",
+          "type": "string"
+        },
+        {
+          "name": "metadata.source_type",
+          "type": "string"
+        },
+        {
+          "name": "metadata.authority_level",
+          "type": "int"
+        },
+        {
+          "name": "metadata.is_time_sensitive",
+          "type": "bool"
+        },
+        {
+          "name": "metadata.requires_human_escalation",
+          "type": "bool"
+        },
+        {
+          "name": "metadata.related_policy_ids",
+          "type": "string[]?"
+        },
+        {
+          "name": "metadata.related_faq_ids",
+          "type": "string[]?",
+          "key": "fk",
+          "references": "faq._id"
+        },
+        {
+          "name": "metadata.status",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "faq_cita_policy",
+      "from": "faq",
+      "to": "policy",
+      "label": "cita como fuente",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "many",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Forma del documento",
+      "items": [
+        "content: el texto del que se calcula el vector",
+        "metadata: los demás campos, anidados",
+        "El vector va en la raíz: voyage-4-large, 1024 dimensiones",
+        "Un tipo con ? es opcional: sin valor, el campo no se escribe"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Índices por colección",
+      "items": [
+        "Vectorial: coseno, con filtros por estado, categoría, producto, canal y origen",
+        "Texto: analizador en español sobre content",
+        "policy: policy_id + section_number es único",
+        "Un validador rechaza vectores que no tengan 1024 dimensiones"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Búsqueda (RF-23)",
+      "items": [
+        "Texto con $search, semántica con $vectorSearch",
+        "Híbrida con $rankFusion, dentro de cada colección",
+        "Solo aparecen documentos vigentes: activo en faq, active en policy",
+        "La relación no es una clave foránea: son listas de identificadores"
+      ]
+    }
+  ]
+}
