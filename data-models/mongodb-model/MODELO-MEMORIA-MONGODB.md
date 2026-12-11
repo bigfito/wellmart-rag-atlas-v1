@@ -383,7 +383,8 @@ Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
   búsquedas encuentran lo esperado y nunca devuelven conversaciones de otro cliente,
   caducadas ni sin título; la híbrida pone primero la que sale en las dos búsquedas.
 - `06` pasa también con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
-  desechable. Las comprobaciones del historial se ejecutaron con el usuario administrador.
+  desechable. Las comprobaciones del historial solo se han ejecutado con el usuario
+  administrador: repetirlas con `wellmart_pruebas` y `wellmart_app` es una prueba de RF-09.
 - Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y
   buscar memorias y eliminar los datos de un cliente. No se puede escribir en `faq` ni en
   `policy`, ni borrar colecciones, ni crear índices, ni cambiar validadores.
@@ -395,7 +396,11 @@ No comprobado todavía:
   que el evento `COMPACTION` nombra los eventos de la vista: `vistaActiva` recibe esos
   identificadores ya leídos. Los módulos `spring-ai-session` y `spring-ai-session-advisor`
   están en el BOM de Spring AI 2.1.0 y se agregan al `pom.xml` al escribir el almacén.
-- **Vectores reales.** La prueba usa vectores sintéticos.
+- **Vectores reales.** La prueba usa vectores sintéticos. Comprobar con vectores reales que
+  una memoria y un título se encuentran con una pregunta del mismo sentido es una prueba de
+  RF-34.
+- **El puntaje mínimo de la búsqueda semántica del historial.** Todavía no existe: se fija
+  con vectores reales (RF-30).
 - **La regla de datos sensibles.** Depende de las reglas del agente, que aún no existen.
 
 ## Pendiente
