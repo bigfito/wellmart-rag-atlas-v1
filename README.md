@@ -81,14 +81,15 @@ interactiva del diagrama está en
 | ☁️ | MongoDB Atlas | M10 | Destino de la demo |
 | 🐘 | PostgreSQL | 18.7 | Pedidos de tienda y de e-commerce |
 | ✨ | Claude Opus 5.5 | `claude-opus-5-5` | Modelo de lenguaje |
-| 🧭 | Voyage AI | familia `voyage-4` | Embeddings |
+| 🧭 | Voyage AI | familia `voyage-4` | Embeddings: `voyage-4-large` por API en la demo y `voyage-4-nano` en local |
+| 🦙 | llama.cpp | `server-b13151` | Sirve `voyage-4-nano` en local, sin llave de API |
 | 🐳 | Docker Compose | — | Entorno local |
 
 ## 🗂️ Estructura del repositorio
 
 ```text
 .
-├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web y PostgreSQL
+├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web, PostgreSQL y embeddings
 ├── 🔑 .env.example            plantilla de variables; cópiala a .env
 ├── 📦 pom.xml · mvnw          proyecto Maven con wrapper
 ├── ⚙️ config/                 mongod.conf y mongot.conf
@@ -98,7 +99,7 @@ interactiva del diagrama está en
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
-└── 💾 mongo-data/ · mongot-data/ · postgres-data/   datos locales (no se versionan)
+└── 💾 mongo-data/ · mongot-data/ · postgres-data/ · embeddings-data/   datos locales (no se versionan)
 ```
 
 | Carpeta | Contenido principal |
@@ -160,6 +161,7 @@ su contraseña en `.env` no la actualiza en la base. Lo hace el healthcheck de `
 | 🔎 | `mongot` | `mongodb/mongodb-community-search:1.79.1` | métricas en `127.0.0.1:9946` |
 | 🧭 | `compass` | `haohanyang/compass-web:0.5.2` (no oficial) | http://127.0.0.1:8080 |
 | 🐘 | `postgres` | `postgres:18.7` | `127.0.0.1:5432` |
+| 🧮 | `embeddings` | `ghcr.io/ggml-org/llama.cpp:server-b13151` | http://127.0.0.1:8082 |
 | 🔐 | `mongo-secrets` | igual que `mongod`; se ejecuta una vez | — |
 
 **MongoDB**, con mongosh o desde una aplicación en Windows:
@@ -180,6 +182,40 @@ postgresql://wellmart:<contraseña>@127.0.0.1:5432/wellmart
 La base, el usuario y la contraseña salen de `POSTGRES_DB`, `POSTGRES_USER` y
 `POSTGRES_PASSWORD` en `.env`. Solo se usan la primera vez que arranca con la carpeta
 `postgres-data` vacía: cambiarlos después no modifica la base existente.
+
+### 🧮 Embeddings en local
+
+El servicio `embeddings` calcula los vectores en tu equipo con **`voyage-4-nano`**, el modelo
+de pesos abiertos de Voyage AI (licencia Apache 2.0). No necesita llave de API.
+
+1. Levanta el servicio. La primera vez descarga el modelo, de 374 MB, a `./embeddings-data`:
+
+   ```powershell
+   docker compose up -d --wait embeddings
+   ```
+
+2. Pide un vector:
+
+   ```powershell
+   curl.exe -s http://127.0.0.1:8082/v1/embeddings -H "Content-Type: application/json" -d '{\"input\": [\"Represent the query for retrieving supporting documents: plazo de devolucion\"]}'
+   ```
+
+Tres cosas que la aplicación debe hacer al usarlo:
+
+1. ✂️ **Recortar a 1024.** El servidor entrega 2048 dimensiones. Se toman las primeras 1024 y
+   se vuelve a normalizar el vector, como indica la ficha del modelo.
+2. 🏷️ **Agregar el prefijo.** Una pregunta empieza con
+   `Represent the query for retrieving supporting documents: ` y un documento, con
+   `Represent the document for retrieval: `.
+3. 🔤 **Normalizar el texto a Unicode NFC** antes de enviarlo.
+
+Los vectores de la serie 4 de Voyage comparten el mismo espacio, así que se puede desarrollar
+con `voyage-4-nano` y usar `voyage-4-large` por API en la demo sin cambiar los índices.
+
+> [!NOTE]
+> En una prueba con las 85 FAQs y las 215 secciones vigentes, y diez preguntas escritas con
+> otras palabras que las del corpus, el documento esperado quedó primero en 9 y entre los
+> tres primeros en las 10. En CPU tardó unos 200 ms por documento y 40 ms por pregunta.
 
 ## 🛒 Datos de pedidos en PostgreSQL
 

@@ -17,6 +17,8 @@ mongot-data/*
 !mongot-data/.gitkeep
 postgres-data/*
 !postgres-data/.gitkeep
+embeddings-data/*
+!embeddings-data/.gitkeep
 
 # Archivos temporales de Office
 ~$*

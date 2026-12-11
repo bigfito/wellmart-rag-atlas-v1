@@ -1,4 +1,4 @@
-# MongoDB Community Server + MongoDB Search (mongot) + Compass Web + PostgreSQL
+# MongoDB Community Server + MongoDB Search (mongot) + Compass Web + PostgreSQL + embeddings
 #
 #   mongo-secrets : one-shot. Genera el keyfile del replica set y el archivo de
 #                   password de mongot en un volumen con permisos 400.
@@ -9,6 +9,9 @@
 #                   $vectorSearch vía gRPC (27028, solo red interna).
 #   compass       : Compass Web (imagen comunitaria, no oficial de MongoDB).
 #   postgres      : PostgreSQL 18.7 con los pedidos (POS y e-commerce).
+#   embeddings    : servidor de llama.cpp con voyage-4-nano, el modelo de pesos
+#                   abiertos de Voyage AI. Calcula los vectores en local, sin llave
+#                   de API. La primera vez descarga el modelo (374 MB).
 #
 # Uso: copiar .env.example a .env, ajustar passwords y `docker compose up -d`.
 
@@ -126,7 +129,43 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-# Datos: carpetas ./mongo-data, ./mongot-data y ./postgres-data del proyecto (bind mounts).
+  embeddings:
+    image: ghcr.io/ggml-org/llama.cpp:${LLAMACPP_VERSION:-server-b13151}
+    hostname: embeddings
+    # voyage-4-nano necesita llama.cpp b11729 o posterior.
+    # El contexto de 8192 tokens sobra para una FAQ o una sección de política.
+    command:
+      - "-hf"
+      - "${EMBEDDINGS_MODEL:-MongoDB/voyage-4-nano-GGUF:Q8_0}"
+      - "--embedding"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "8192"
+      - "-b"
+      - "8192"
+      - "-ub"
+      - "8192"
+    environment:
+      # Carpeta donde llama.cpp guarda el modelo descargado.
+      LLAMA_CACHE: /models
+    ports:
+      - "127.0.0.1:${EMBEDDINGS_PORT:-8082}:8080"
+    volumes:
+      - ./embeddings-data:/models
+    healthcheck:
+      # Responde 503 mientras descarga o carga el modelo.
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+    restart: unless-stopped
+
+# Datos: carpetas ./mongo-data, ./mongot-data, ./postgres-data y ./embeddings-data del
+# proyecto (bind mounts).
 # Los secretos siguen en un volumen con nombre porque el keyfile necesita
 # permisos 400, que una carpeta de Windows no conserva.
 volumes:
