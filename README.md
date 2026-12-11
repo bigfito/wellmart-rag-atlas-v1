@@ -18,14 +18,16 @@
 
 **Wellmart ROC** (*Retail Operations Copilot*) es un copiloto de IA para los operadores de
 atención a clientes de Wellmart. Responde preguntas en lenguaje natural con dos fuentes: las
-**políticas y preguntas frecuentes** de la empresa, recuperadas con búsqueda vectorial en
-MongoDB, y los **pedidos** del cliente, consultados en PostgreSQL. Cada respuesta cita la
-fuente de la que sale.
+**políticas y preguntas frecuentes** de la empresa, recuperadas por significado en MongoDB, y
+los **pedidos** del cliente, consultados en PostgreSQL. Recuerda la conversación en curso y
+lo que un operador aprobó guardar de cada cliente. Cada respuesta cita la fuente de la que
+sale.
 
 > [!NOTE]
-> El proyecto está en construcción. Hoy tiene listos el entorno local, los requerimientos, el
-> modelo y los datos de pedidos, el corpus de documentos y la guía de marca. La aplicación es
-> todavía un esqueleto. El detalle está en [Estado del proyecto](#-estado-del-proyecto).
+> El proyecto está en construcción. Hoy tiene listos el entorno local, los requerimientos, los
+> modelos de datos de PostgreSQL y de MongoDB, los datos de pedidos, el corpus de documentos y
+> la guía de marca. La aplicación es todavía un esqueleto. El detalle está en
+> [Estado del proyecto](#-estado-del-proyecto).
 
 ## 📑 Contenido
 
@@ -35,12 +37,13 @@ fuente de la que sale.
 4. [Puesta en marcha](#-puesta-en-marcha)
 5. [Servicios y conexiones](#-servicios-y-conexiones)
 6. [Datos de pedidos en PostgreSQL](#-datos-de-pedidos-en-postgresql)
-7. [Corpus de políticas y FAQs](#-corpus-de-políticas-y-faqs)
-8. [Imagen de marca](#-imagen-de-marca)
-9. [Aplicación wellmart-rag](#-aplicación-wellmart-rag)
-10. [Probar MongoDB Search](#-probar-mongodb-search)
-11. [Estado del proyecto](#-estado-del-proyecto)
-12. [Notas y limitaciones](#️-notas-y-limitaciones)
+7. [Modelo de datos en MongoDB](#-modelo-de-datos-en-mongodb)
+8. [Corpus de políticas y FAQs](#-corpus-de-políticas-y-faqs)
+9. [Imagen de marca](#-imagen-de-marca)
+10. [Aplicación wellmart-rag](#-aplicación-wellmart-rag)
+11. [Probar MongoDB Search](#-probar-mongodb-search)
+12. [Estado del proyecto](#-estado-del-proyecto)
+13. [Notas y limitaciones](#️-notas-y-limitaciones)
 
 ## 🏗️ Arquitectura
 
@@ -50,14 +53,15 @@ fuente de la que sale.
 
 Así viaja una consulta:
 
-1. 🧑‍💼 El **operador** escribe la pregunta del cliente en la pantalla de chat.
-2. 🧠 El **backend** convierte la pregunta en un vector con **Voyage AI**.
-3. 🔎 **MongoDB Search** devuelve con `$vectorSearch` los fragmentos de políticas y FAQs más
-   cercanos.
-4. 🛒 Si la pregunta trata de un pedido, el modelo pide sus datos y el backend los lee de
+1. 🧑‍💼 El **operador** identifica al cliente y escribe su pregunta en la pantalla de chat.
+2. 💬 El **backend** recupera la conversación en curso y las memorias aprobadas de ese cliente.
+3. 🧠 Convierte la pregunta en un vector con **Voyage AI**.
+4. 🔎 **MongoDB Search** devuelve los fragmentos de políticas y FAQs más relevantes, con el
+   tipo de búsqueda que eligió el operador: texto, semántica o híbrida.
+5. 🛒 Si la pregunta trata de un pedido, el modelo pide sus datos y el backend los lee de
    **PostgreSQL** con un rol de solo lectura.
-5. ✍️ **Claude** redacta la respuesta con ese contexto.
-6. 📎 El operador recibe la respuesta con sus **fuentes citadas**.
+6. ✍️ **Claude** redacta la respuesta con ese contexto.
+7. 📎 El operador recibe la respuesta con sus **fuentes citadas**.
 
 El modelo nunca habla directo con las bases de datos: todo pasa por el backend. La versión
 interactiva del diagrama está en
@@ -90,7 +94,7 @@ interactiva del diagrama está en
 ├── ⚙️ config/                 mongod.conf y mongot.conf
 ├── 📜 scripts/                mongod-init.js: replica set y usuarios
 ├── 📘 docs/                   requerimientos, reglas y arquitectura
-├── 🐘 data-models/            modelo relacional y datos de PostgreSQL
+├── 🗄️ data-models/            modelos de datos de PostgreSQL y de MongoDB
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
@@ -99,8 +103,9 @@ interactiva del diagrama está en
 
 | Carpeta | Contenido principal |
 |---|---|
-| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-22, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
+| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-23, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura |
 | 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto y verificación; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
+| 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) y de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
 | 🎨 [`branding/`](branding/) | [BRANDING.md](branding/BRANDING.md): colores, tipografía, componentes y variables CSS |
 | ☕ [`src/main/resources/`](src/main/resources/) | `application.yml`, 55 PDF en `policies/` y 5 PDF en `faqs/` |
@@ -178,6 +183,10 @@ La base, el usuario y la contraseña salen de `POSTGRES_DB`, `POSTGRES_USER` y
 
 ## 🛒 Datos de pedidos en PostgreSQL
 
+<p align="center">
+  <img src="docs/img/modelo-postgresql.png" alt="Diagrama del modelo relacional de pedidos" width="85%">
+</p>
+
 El esquema `retail` tiene 11 tablas: países, tiendas, catálogo, precios por país, clientes,
 direcciones, pedidos, líneas, pagos y devoluciones. Los datos son sintéticos:
 
@@ -230,6 +239,92 @@ Para cargarlos, con los valores de `.env.example`:
 > [!IMPORTANT]
 > Las fechas de los pedidos son relativas al día de carga: un pedido "enviado hace 2 días"
 > envejece con el calendario. Repite los pasos 3 y 4 el día de la demo.
+
+## 🥬 Modelo de datos en MongoDB
+
+La base `wellmart` tiene cinco colecciones. Dos guardan la **base de conocimiento** y tres, la
+**memoria** del copiloto.
+
+| | Colección | Un documento es | Para qué |
+|:-:|---|---|---|
+| ❓ | `faq` | Una pregunta frecuente | Responder dudas habituales |
+| 📜 | `policy` | Una sección de una política | Respaldar cada respuesta con su regla |
+| 💬 | `session` | Una conversación | Recordar la conversación en curso |
+| 🧾 | `session_event` | Un mensaje, respuesta o resultado de herramienta | La bitácora de la conversación |
+| 🧠 | `customer_memory` | Algo que se recuerda de un cliente | Conservar datos útiles entre conversaciones |
+
+### 📚 Base de conocimiento
+
+<p align="center">
+  <img src="docs/img/modelo-mongodb.png" alt="Diagrama de las colecciones faq y policy" width="75%">
+</p>
+
+Cada documento guarda su texto en `content`, sus metadatos en `metadata` y un vector de 1024
+dimensiones calculado con `voyage-4-large`. El operador elige entre tres tipos de búsqueda:
+
+1. 🔤 **Texto**, con `$search` y un analizador en español: encuentra palabras y códigos exactos.
+2. 🧭 **Semántica**, con `$vectorSearch`: encuentra por significado, aunque cambien las palabras.
+3. 🔀 **Híbrida**, con `$rankFusion`: combina las dos. Es la opción por omisión.
+
+Las tres dejan fuera los documentos no vigentes. El detalle está en
+[MODELO-DATOS-MONGODB.md](data-models/mongodb-model/MODELO-DATOS-MONGODB.md).
+
+### 🧠 Memoria
+
+<p align="center">
+  <img src="docs/img/modelo-memoria.png" alt="Diagrama de las colecciones de memoria" width="75%">
+</p>
+
+1. 💬 **Conversación en curso.** `session_event` es una bitácora a la que solo se agregan
+   eventos. Caduca sola 30 días después del último mensaje.
+2. 🧠 **Memoria del cliente.** El copiloto propone qué recordar y **el operador lo aprueba**.
+   Se recupera por significado, filtrando siempre por el cliente, y caduca a los 12 meses sin
+   uso.
+3. 🔒 **Privacidad.** No se guardan datos de salud, de pago ni de contacto, y todo lo de un
+   cliente se puede borrar cuando lo pida.
+
+El detalle está en
+[MODELO-MEMORIA-MONGODB.md](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md).
+
+### ▶️ Crear las colecciones y probarlas
+
+Con `mongod` y `mongot` levantados:
+
+1. Copia los scripts al contenedor:
+
+   ```powershell
+   docker compose cp data-models/mongodb-model mongod:/tmp/modelo-mongo
+   ```
+
+2. Crea las colecciones y los índices de la base de conocimiento:
+
+   ```powershell
+   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 01-colecciones-e-indices.js'
+   ```
+
+3. Crea las de la memoria:
+
+   ```powershell
+   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 04-memoria-colecciones-e-indices.js'
+   ```
+
+4. Prueba la base de conocimiento. Deben pasar las 25 comprobaciones:
+
+   ```powershell
+   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 03-prueba-indices.js'
+   ```
+
+5. Prueba la memoria. Deben pasar las 28 comprobaciones; tarda cerca de un minuto:
+
+   ```powershell
+   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 06-prueba-memoria.js'
+   ```
+
+> [!TIP]
+> Las dos pruebas trabajan en una base desechable, `wellmart_prueba`, y la borran al terminar.
+> No tocan la base `wellmart`.
+
+Las colecciones quedan creadas y vacías: la carga de los PDF todavía no existe.
 
 ## 📚 Corpus de políticas y FAQs
 
@@ -322,14 +417,14 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales RF-01 a RF-22 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales RF-01 a RF-23 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Modelo de datos de MongoDB: base de conocimiento y memoria | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Corpus de políticas y FAQs | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Guía de imagen corporativa | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟠 | Aplicación wellmart-rag: solo el esqueleto | $\color{#C26337}{\textsf{En curso}}$ |
-| ⚪ | Modelo de datos de MongoDB | $\color{#7B6F60}{\textsf{Pendiente}}$ |
-| ⚪ | Carga del corpus y búsqueda vectorial | $\color{#7B6F60}{\textsf{Pendiente}}$ |
+| ⚪ | Carga del corpus y los tres tipos de búsqueda | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Reglas del agente y memoria de la conversación | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Interfaz del operador | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 | ⚪ | Despliegue de la demo en MongoDB Atlas | $\color{#7B6F60}{\textsf{Pendiente}}$ |
