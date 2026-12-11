@@ -43,7 +43,7 @@
         </div>
       </section>
       <section class="surface state-group" aria-labelledby="index-home">
-        <div class="cluster"><span data-icon="home"></span><h2 id="index-home">Landing principal</h2></div>
+        <div class="cluster"><span data-icon="home"></span><h2 id="index-home">Pantalla principal</h2></div>
         <p class="muted">Archivo: <span class="mono">inicio.html</span></p>
         <div class="state-links">
           <a class="state-link" href="inicio.html" data-icon="world">Consulta general</a>
@@ -55,30 +55,35 @@
           <a class="state-link" href="inicio.html?estado=sin-conversaciones" data-icon="message-circle">Cliente sin conversaciones</a>
           <a class="state-link" href="inicio.html?estado=historial-cargando" data-icon="loader-2">Historial cargando</a>
           <a class="state-link" href="inicio.html?estado=historial-error" data-icon="alert-circle">Historial con error</a>
+          <a class="state-link" href="inicio.html?estado=historial-sin-resultados" data-icon="search">Historial sin resultados</a>
+          <a class="state-link" href="inicio.html?estado=conversacion" data-icon="message-circle">Conversación activa</a>
+          <a class="state-link" href="inicio.html?estado=error-envio" data-icon="alert-circle">Error al enviar</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=generando&amp;consulta=%C2%BFMe%20reembolsan%20el%20costo%20de%20env%C3%ADo%20original%20cuando%20devuelvo%20un%20pedido%3F" data-icon="loader-2">Generando respuesta</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=insuficiente" data-icon="info-circle">Información insuficiente</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=escalamiento" data-icon="arrow-up-right">Caso que debe escalarse</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=error-copiloto" data-icon="alert-circle">Error al generar</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=retrasado" data-icon="truck-delivery">Pedido retrasado</a>
+          <a class="state-link" href="inicio.html?estado=folio-general" data-icon="user">Consulta general con folio</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=folio-ajeno&amp;consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0008%3F" data-icon="search">Folio de otro cliente</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=folio-ajeno&amp;consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0099%3F" data-icon="search">Folio que no existe</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=recordar" data-icon="user">Propuesta para recordar</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=terminar" data-icon="message-circle">Terminar y guardar resumen</a>
+          <a class="state-link" href="inicio.html?general=1&amp;estado=terminar" data-icon="world">Terminar consulta general</a>
         </div>
       </section>
       <section class="surface state-group" aria-labelledby="index-results">
         <div class="cluster"><span data-icon="file-description"></span><h2 id="index-results">Resultados</h2></div>
         <p class="muted">Archivo: <span class="mono">resultados.html</span></p>
         <div class="state-links">
-          <a class="state-link" href="resultados.html" data-icon="sparkles">Con respuesta</a>
-          <a class="state-link" href="resultados.html?estado=generando" data-icon="loader-2">Generando respuesta</a>
-          <a class="state-link" href="resultados.html?estado=insuficiente" data-icon="info-circle">Información insuficiente</a>
-          <a class="state-link" href="resultados.html?estado=escalamiento&amp;consulta=Todas%20las%20unidades%20llegaron%20da%C3%B1adas%20y%20el%20cliente%20pide%20tambi%C3%A9n%20el%20reembolso%20del%20env%C3%ADo%20inicial." data-icon="arrow-up-right">Caso que debe escalarse</a>
-          <a class="state-link" href="resultados.html?estado=error-copiloto" data-icon="alert-circle">Error al generar</a>
-          <a class="state-link" href="resultados.html" data-icon="sparkles">Híbrida con resultados</a>
-          <a class="state-link" href="resultados.html?modo=texto" data-icon="file-description">Modo Texto</a>
-          <a class="state-link" href="resultados.html?modo=semantica" data-icon="brain">Modo Semántica</a>
-          <a class="state-link" href="resultados.html?estado=cargando" data-icon="loader-2">Cargando</a>
-          <a class="state-link" href="resultados.html?estado=sin-faqs" data-icon="info-circle">Sin FAQs; sí políticas</a>
-          <a class="state-link" href="resultados.html?estado=sin-politicas" data-icon="info-circle">Sin políticas; sí FAQs</a>
-          <a class="state-link" href="resultados.html?estado=sin-resultados" data-icon="search">Sin resultados en ninguna</a>
-          <a class="state-link" href="resultados.html?estado=error" data-icon="alert-circle">Error de búsqueda</a>
-          <a class="state-link" href="resultados.html?consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0016%3F" data-icon="truck-delivery">Pedido retrasado</a>
-          <a class="state-link" href="resultados.html?consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0099%3F" data-icon="search">Otro folio, sin resultados</a>
-          <a class="state-link" href="resultados.html?cliente=1&amp;consulta=El%20cliente%20dice%20que%20siempre%20prefiere%20devolver%20en%20la%20tienda.%20%C2%BFQu%C3%A9%20tiene%20que%20llevar%3F" data-icon="user">Propuesta para recordar</a>
-          <a class="state-link" href="resultados.html?cliente=1&amp;estado=terminar" data-icon="message-circle">Terminar y guardar resumen</a>
-          <a class="state-link" href="resultados.html?general=1&amp;estado=terminar" data-icon="world">Terminar consulta general</a>
+          <a class="state-link" href="resultados.html" data-icon="search">Sin consulta</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;modo=hibrida&amp;consulta=%C2%BFMe%20reembolsan%20el%20costo%20de%20env%C3%ADo%20original%20cuando%20devuelvo%20un%20pedido%3F" data-icon="sparkles">Híbrida con resultados</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;modo=texto&amp;consulta=%C2%BFMe%20reembolsan%20el%20costo%20de%20env%C3%ADo%20original%20cuando%20devuelvo%20un%20pedido%3F" data-icon="file-description">Modo Texto</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;modo=semantica&amp;consulta=%C2%BFMe%20reembolsan%20el%20costo%20de%20env%C3%ADo%20original%20cuando%20devuelvo%20un%20pedido%3F" data-icon="brain">Modo Semántica</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;estado=cargando&amp;consulta=%C2%BFMe%20reembolsan%20el%20costo%20de%20env%C3%ADo%20original%20cuando%20devuelvo%20un%20pedido%3F" data-icon="loader-2">Cargando</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;estado=sin-faqs&amp;consulta=xyzzy%20qwerty" data-icon="info-circle">Sin FAQs; sí políticas</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;estado=sin-politicas&amp;consulta=xyzzy%20qwerty" data-icon="info-circle">Sin políticas; sí FAQs</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;estado=sin-resultados&amp;consulta=xyzzy%20qwerty" data-icon="search">Sin resultados en ninguna</a>
+          <a class="state-link" href="resultados.html?cliente=1&amp;estado=error&amp;consulta=%C2%BFMe%20reembolsan%20el%20costo%20de%20env%C3%ADo%20original%20cuando%20devuelvo%20un%20pedido%3F" data-icon="alert-circle">Error de búsqueda</a>
         </div>
       </section>
       <section class="surface state-group" aria-labelledby="index-orders">

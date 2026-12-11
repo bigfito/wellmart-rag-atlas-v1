@@ -101,7 +101,10 @@
       buttons.push(`<button class="btn btn-tertiary page-number" type="button" data-${prefix}-page="${number}" ${number === page ? 'aria-current="page" aria-label="Página actual"' : `aria-label="Ir a la página ${number}"`}>${number}</button>`);
       previous = number;
     });
-    return `<nav class="pagination" aria-label="Paginación"><p class="pagination-summary">${start} a ${end} de ${total}</p><div class="pagination-buttons"><button class="btn btn-tertiary" type="button" data-${prefix}-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>${icon("chevron-left")}Anterior</button>${buttons.join("")}<button class="btn btn-tertiary" type="button" data-${prefix}-page="${page + 1}" ${page >= pages ? "disabled" : ""}>Siguiente${icon("chevron-right")}</button></div></nav>`;
+    const compact = prefix === "history";
+    const previousLabel = compact ? `${icon("chevron-left")}<span class="sr-only">Anterior</span>` : `${icon("chevron-left")}Anterior`;
+    const nextLabel = compact ? `<span class="sr-only">Siguiente</span>${icon("chevron-right")}` : `Siguiente${icon("chevron-right")}`;
+    return `<nav class="pagination" aria-label="Paginación"><p class="pagination-summary">${start} a ${end} de ${total}</p><div class="pagination-buttons"><button class="btn btn-tertiary" type="button" data-${prefix}-page="${page - 1}" ${page <= 1 ? "disabled" : ""} aria-label="Anterior">${previousLabel}</button>${buttons.join("")}<button class="btn btn-tertiary" type="button" data-${prefix}-page="${page + 1}" ${page >= pages ? "disabled" : ""} aria-label="Siguiente">${nextLabel}</button></div></nav>`;
   }
 
   function focusListStart(title) {
@@ -117,7 +120,8 @@
   const CLIENTS = window.WM_EJEMPLO.clients;
   const ORDERS = window.WM_EJEMPLO.orders;
   const HISTORY_AGENTS = window.WM_EJEMPLO.historyAgents;
-  const MEMORY_QUERY = normalize("El cliente dice que siempre prefiere devolver en la tienda. ¿Qué tiene que llevar?");
+  const MEMORY_QUERY_TEXT = "El cliente dice que siempre prefiere devolver en la tienda. ¿Qué tiene que llevar?";
+  const MEMORY_QUERY = normalize(MEMORY_QUERY_TEXT);
   const ORDER_BADGE = {
     recibida: ["Recibida", "info", "inbox"],
     pagada: ["Pagada", "success", "credit-card"],
@@ -230,6 +234,33 @@
     if (state === "cargando") { user.value = "maria.lopez"; password.value = "demostracion"; loading(true); }
   }
 
+  function workspaceAnswer(query, client, mode, agent) {
+    const faqs = scoreCollection(window.WM_DATOS.faqs, query, mode);
+    const folio = (query.match(/WM-\d{4}/i) || [])[0]?.toUpperCase() || "";
+    const known = folio ? ORDERS.find(item => item.folio === folio) : null;
+    if (folio && !client) return generalOrderNotice(query, folio, { modo: mode, agente: agent });
+    if (folio && known && client && known.clientId === client.id) return orderStatusAnswer(query, known);
+    if (folio) return orderMissingAnswer(query, folio, Boolean(client));
+    if (normalize(query) === MEMORY_QUERY) return storeReturnAnswer(query);
+    if (!faqs.length) return insufficientMarkup(query);
+    if (isEscalationQuery(query)) return escalationMarkup(query);
+    if (normalize(query) === SHIPPING_QUERY) return shippingAnswer(query);
+    return faqAnswer(query, faqs[0]);
+  }
+
+  function memoryOffer(query, client, choice) {
+    if (!client || normalize(query) !== MEMORY_QUERY) return "";
+    if (choice === "recordar") return `<div class="alert alert-success" id="memory-saved" tabindex="-1" role="status">${icon("circle-check")}<div><strong class="alert-title">Dato recordado</strong><p>Prefiere devolver en la tienda.</p></div></div>`;
+    if (choice === "descartar") return `<div class="alert alert-info" id="memory-saved" tabindex="-1" role="status">${icon("info-circle")}<div><strong class="alert-title">Dato descartado</strong><p>No se guardó nada del cliente.</p></div></div>`;
+    return `<section class="memory-proposal" aria-labelledby="memory-offer-title"><h3 id="memory-offer-title">¿Recordar esto del cliente?</h3><p>Prefiere devolver en la tienda.</p><div class="cluster"><button class="btn btn-primary" type="button" data-memory="recordar">Recordar</button><button class="btn btn-secondary" type="button" data-memory="descartar">Descartar</button></div></section>`;
+  }
+
+  function copyTurns(search) {
+    params.getAll("turno").forEach(turn => search.append("turno", turn));
+    if (params.get("borrador")) search.set("borrador", params.get("borrador"));
+    return search;
+  }
+
   function agentName(value) {
     if (normalize(value).replace(/ /g, "") === "marialopez" || normalize(value) === "maria lopez") return "María López";
     const local = value.trim().split("@")[0].replace(/[._-]+/g, " ");
@@ -242,62 +273,205 @@
     let historySort = "desc";
     let historySize = 50;
     let historyPage = 1;
+    let historySearch = "";
+    let sending = false;
+    let lastQuery = "";
+    let turns = [];
+    let memoryChoice = "";
+    let answerTimer = 0;
+    let answerToken = 0;
     const query = $("#customer-query");
     const clientQuery = $("#client-query");
     const feedback = $("#client-feedback");
     const selectedContainer = $("#client-selected");
     const historyContent = $("#history-content");
     const searchSubmit = $("#search-submit");
+    const sendSubmit = $("#send-submit");
     const searchHelp = $("#search-disabled-help");
-    const agent = params.get("agente") || "María López";
-    $("#agent-name").textContent = agent;
+    const session = window.WM_EJEMPLO.operator || { name: "María López", username: "maria.lopez" };
+    const agent = params.get("agente") || session.name;
+    const username = params.get("usuario") || (normalize(agent) === normalize(session.name) ? session.username : normalize(agent).replace(/ /g, "."));
+    const nameNode = $("#agent-name");
+    const userNode = $("#agent-username");
+    const initialsNode = $("#agent-initials");
+    if (nameNode) nameNode.textContent = agent;
+    if (userNode) userNode.textContent = username;
+    if (initialsNode) {
+      const parts = agent.split(" ").filter(Boolean);
+      initialsNode.textContent = ((parts[0]?.[0] || "") + (parts.length > 1 ? parts.at(-1)[0] : "")).toUpperCase();
+    }
+
+    function currentMode() {
+      return $("#search-mode")?.value || "hibrida";
+    }
+
+    function homeSearch(extra) {
+      const search = new URLSearchParams({ agente: agent, modo: currentMode() });
+      if (selected) search.set("cliente", selected.id);
+      else search.set("general", "1");
+      turns.forEach(turn => search.append("turno", turn));
+      const draft = query?.value.trim() || "";
+      if (draft && !turns.includes(draft)) search.set("borrador", draft);
+      if (extra) Object.entries(extra).forEach(([key, value]) => { if (value) search.set(key, value); });
+      return search;
+    }
+
+    function refreshLeaveHref(link) {
+      const raw = link.getAttribute("href") || "";
+      const file = raw.split("?")[0];
+      if (!["pedidos.html", "resultados.html", "conversacion.html"].includes(file)) return;
+      const current = new URLSearchParams(raw.includes("?") ? raw.slice(raw.indexOf("?") + 1) : "");
+      const search = homeSearch();
+      ["origen", "pedido", "conversacion"].forEach(key => { if (current.get(key)) search.set(key, current.get(key)); });
+      if (file === "pedidos.html" && !search.get("origen")) search.set("origen", "inicio");
+      if (file === "resultados.html") {
+        const asked = current.get("consulta") || query.value.trim() || turns.at(-1) || "";
+        if (asked) search.set("consulta", asked);
+      }
+      link.href = `${file}?${search}`;
+    }
+
+    function refreshLeaveLinks() {
+      $$("a[href]").forEach(refreshLeaveHref);
+    }
+
+    function cancelPending() {
+      answerToken += 1;
+      window.clearTimeout(answerTimer);
+      $(".thread-item-pending")?.remove();
+      if (query) query.readOnly = false;
+      setSending(false);
+    }
+
+    function updateEnd() {
+      const end = $("#end-conversation");
+      if (end) end.disabled = !$("#thread-list")?.children.length;
+    }
+
+    function setSearchOpen(open) {
+      const details = $("#client-search");
+      const summary = details?.querySelector("summary");
+      if (!details) return;
+      details.open = open;
+      const label = $("#client-search-label");
+      if (label) label.textContent = selected ? "Buscar otro cliente" : "Buscar cliente";
+    }
 
     function updateSearch() {
       const empty = !query.value.trim();
-      searchSubmit.disabled = empty;
-      searchHelp.textContent = empty ? "Escribe una consulta para activar la búsqueda." : `Buscarás en modo ${MODE_NAMES[$('input[name="mode"]:checked').value]}.`;
+      if (searchSubmit) searchSubmit.disabled = empty || sending;
+      if (sendSubmit) {
+        sendSubmit.disabled = empty || sending;
+        if (!sending) sendSubmit.textContent = "";
+      }
+      if (sendSubmit && !sending) {
+        sendSubmit.insertAdjacentHTML("afterbegin", icon("send"));
+        const label = document.createTextNode("Enviar consulta");
+        sendSubmit.append(label);
+      }
+      if (searchHelp) searchHelp.textContent = empty ? "Escribe una consulta para enviar." : `Enviarás la consulta y podrás buscar fuentes en modo ${MODE_NAMES[currentMode()]}.`;
+      updateNav();
+    }
+
+    function updateNav() {
+      const orders = $("#nav-orders");
+      const sources = $("#nav-sources");
+      if (orders) {
+        if (!selected) orders.href = "inicio.html#cliente";
+        else orders.href = `pedidos.html?${homeSearch({ origen: "inicio" })}`;
+      }
+      if (sources) {
+        const search = homeSearch();
+        const asked = query.value.trim() || turns.at(-1) || "";
+        if (asked) search.set("consulta", asked);
+        sources.href = `resultados.html?${search}`;
+      }
+      refreshLeaveLinks();
     }
 
     function renderSelected() {
+      if (!selectedContainer) return;
       if (!selected) {
         selectedContainer.hidden = true;
         selectedContainer.innerHTML = "";
+        setQueryHeading();
+        updateNav();
+        renderMemory();
         return;
       }
       selectedContainer.hidden = false;
-      const orders = new URLSearchParams({ cliente: selected.id, origen: "inicio", agente: agent });
-      if (query.value.trim()) orders.set("consulta", query.value.trim());
-      const selectedMode = $('input[name="mode"]:checked')?.value;
-      if (selectedMode) orders.set("modo", selectedMode);
-      selectedContainer.innerHTML = `<div class="client-card"><div class="client-data"><div class="client-name">${icon("circle-check", "icon-sm")}<strong>${escapeHtml(selected.name)}</strong></div><div><span class="mono">${clientNumber(selected.id)}</span></div><div><span>${escapeHtml(selected.email)}</span></div><div><span>${escapeHtml(selected.phone)}</span></div></div><div class="cluster"><a class="btn btn-secondary" data-icon="package" href="pedidos.html?${orders}">Ver pedidos</a><button class="btn btn-secondary" type="button" id="clear-client" data-icon="x">Quitar cliente</button></div></div>`;
+      const orders = homeSearch({ origen: "inicio" });
+      selectedContainer.innerHTML = `<div class="client-card"><div class="client-data"><div class="client-name">${icon("circle-check", "icon-sm")}<strong>${escapeHtml(selected.name)}</strong></div><div><span class="mono">${clientNumber(selected.id)}</span></div><div><span>${escapeHtml(selected.email)}</span></div><div><span>${escapeHtml(selected.phone)}</span></div></div><div class="cluster"><a class="btn btn-secondary" data-icon="package" href="pedidos.html?${orders}">Ver pedidos</a><button class="btn btn-secondary" type="button" id="open-client-history" data-icon="clock">Consultar historial</button><button class="btn btn-secondary" type="button" id="clear-client" data-icon="x">Quitar cliente</button></div></div>`;
       hydrateIcons(selectedContainer);
-      $("#clear-client").addEventListener("click", () => { clearClient(); clientQuery.focus(); });
+      setQueryHeading();
+      setSearchOpen(false);
+      updateNav();
+      renderMemory();
+      $("#clear-client").addEventListener("click", () => { clearClient(); clientQuery.focus(); setSearchOpen(true); });
+      $("#open-client-history").addEventListener("click", () => { selectTab("historial"); openHistory(); });
+    }
+
+    function setQueryHeading() {
+      const title = $("#query-title");
+      if (title) title.textContent = selected ? "Consulta del cliente" : "Consulta general";
+      const identify = $("#identify-title");
+      if (identify) identify.textContent = selected ? "Cliente" : "Identifica al cliente";
+    }
+
+    function resetThread() {
+      cancelPending();
+      lastQuery = "";
+      turns = [];
+      memoryChoice = "";
+      const list = $("#thread-list");
+      const empty = $("#thread-empty");
+      if (list) list.innerHTML = "";
+      if (empty) empty.hidden = false;
+      const subject = $("#thread-title");
+      if (subject) subject.textContent = "Nueva consulta";
+      const status = $("#thread-status");
+      if (status) status.textContent = "Listo para consultar";
+      const banner = $("#new-answer");
+      if (banner) banner.hidden = true;
+      updateEnd();
     }
 
     function clearClient() {
       selected = null;
       historyStatus = "normal";
       historyPage = 1;
+      historySearch = "";
+      const historyInput = $("#history-search");
+      if (historyInput) historyInput.value = "";
+      resetThread();
       renderSelected();
       renderHistory();
       feedback.innerHTML = "";
       clientQuery.removeAttribute("aria-invalid");
+      setSearchOpen(true);
     }
 
     function selectClient(client) {
+      if (selected && selected.id === client.id) {
+        feedback.innerHTML = "";
+        setSearchOpen(false);
+        return;
+      }
       selected = client;
       historyStatus = "normal";
       historyPage = 1;
+      historySearch = "";
+      const historyInput = $("#history-search");
+      if (historyInput) historyInput.value = "";
       feedback.innerHTML = "";
+      resetThread();
       renderSelected();
       renderHistory();
     }
 
     function showMatches(clients) {
       if (clients.length === 1) { selectClient(clients[0]); return; }
-      selected = null;
-      renderSelected();
-      renderHistory();
+      setSearchOpen(true);
       feedback.innerHTML = `<div class="stack"><div class="alert alert-info">${icon("users")}<div><strong class="alert-title">Varias coincidencias</strong><p>Encontramos ${clients.length} personas con ese nombre. Compara sus datos y elige una.</p></div></div><div class="matches">${clients.map(client => `<article class="match-row"><div><h3>${escapeHtml(client.name)}</h3><p class="small"><span class="mono">${clientNumber(client.id)}</span> · ${escapeHtml(client.email)}</p><p class="small">${escapeHtml(client.phone)}</p></div><button class="btn btn-secondary" type="button" data-client="${client.id}" data-icon="user">Elegir cliente</button></article>`).join("")}</div></div>`;
       hydrateIcons(feedback);
       $$('[data-client]', feedback).forEach(button => button.addEventListener("click", () => selectClient(CLIENTS.find(client => client.id === button.dataset.client))));
@@ -316,9 +490,7 @@
       $("#client-query-error").hidden = true;
       clientQuery.removeAttribute("aria-invalid");
       if (normalize(value) === "error") {
-        selected = null;
-        renderSelected();
-        renderHistory();
+        setSearchOpen(true);
         feedback.innerHTML = alertBlock("error", "No pudimos consultar el cliente", "La consulta no se completó. Conservamos el dato escrito; inténtalo de nuevo.", "alert-circle", '<button class="btn btn-secondary" type="button" id="retry-client" data-icon="refresh">Reintentar</button>');
         hydrateIcons(feedback);
         $("#retry-client").addEventListener("click", () => { clientQuery.value = "ana.solis@correo.demo"; identify(); });
@@ -336,9 +508,7 @@
         return nameMatch || emailMatch || idMatch || phoneMatch || folioMatch;
       });
       if (!matches.length) {
-        selected = null;
-        renderSelected();
-        renderHistory();
+        setSearchOpen(true);
         feedback.innerHTML = alertBlock("info", "Sin coincidencias", `No encontramos clientes para “${value}”. Revisa el dato o intenta con correo, número de cliente, teléfono o folio.`, "search");
         return;
       }
@@ -354,7 +524,13 @@
       });
     }
 
+    function syncHistoryClear() {
+      const button = $("#history-clear");
+      if (button) button.hidden = !historySearch;
+    }
+
     function renderHistory() {
+      syncHistoryClear();
       if (!selected) {
         historyContent.innerHTML = emptyState("Sin cliente identificado", "Identifica a una persona para ver sus conversaciones almacenadas. Tu consulta también puede ser general.", "message-circle");
         return;
@@ -371,32 +547,202 @@
         historyContent.innerHTML = emptyState("Sin conversaciones", `${selected.name} no tiene conversaciones en los últimos 30 días. Puedes iniciar una consulta nueva.`, "message-circle");
         return;
       }
-      all.sort((a, b) => historySort === "desc" ? b.timestamp.localeCompare(a.timestamp) : a.timestamp.localeCompare(b.timestamp));
-      const pages = Math.ceil(all.length / historySize);
+      const tokens = normalize(historySearch).split(" ").filter(Boolean);
+      const filtered = tokens.length
+        ? all.filter(item => tokens.every(token => normalize(`${item.title} ${item.id}`).includes(token)))
+        : all;
+      if (!filtered.length) {
+        historyContent.innerHTML = emptyState("Sin conversaciones para esa búsqueda", "No hay títulos que coincidan con esas palabras en el historial de este cliente. Prueba con otras o limpia la búsqueda.", "search");
+        return;
+      }
+      filtered.sort((a, b) => historySort === "desc" ? b.timestamp.localeCompare(a.timestamp) : a.timestamp.localeCompare(b.timestamp));
+      const pages = Math.ceil(filtered.length / historySize);
       historyPage = Math.min(historyPage, pages);
       const start = (historyPage - 1) * historySize;
-      const visible = all.slice(start, start + historySize);
+      const visible = filtered.slice(start, start + historySize);
       historyContent.innerHTML = `
         <div class="history-top">
-          <div class="history-controls"><div class="field"><label for="history-sort">Orden del historial</label><div class="select-wrap"><select id="history-sort"><option value="desc" ${historySort === "desc" ? "selected" : ""}>Recientes</option><option value="asc" ${historySort === "asc" ? "selected" : ""}>Antiguas</option></select>${icon("chevron-down")}</div></div><div class="field"><label for="history-size">Por página</label><div class="select-wrap"><select id="history-size">${[50, 75, 100].map(size => `<option value="${size}" ${historySize === size ? "selected" : ""}>${size}</option>`).join("")}</select>${icon("chevron-down")}</div></div></div>
-          <p class="meta cluster">${icon(historySort === "desc" ? "chevron-down" : "chevron-up", "icon-sm")}${all.length} conversaciones · orden ${historySort === "desc" ? "descendente" : "ascendente"}</p>
+          <div class="history-controls"><div class="field"><label for="history-sort">Orden</label><div class="select-wrap"><select id="history-sort"><option value="desc" ${historySort === "desc" ? "selected" : ""}>Recientes</option><option value="asc" ${historySort === "asc" ? "selected" : ""}>Antiguas</option></select>${icon("chevron-down")}</div></div><div class="field"><label for="history-size">Por página</label><div class="select-wrap"><select id="history-size">${[50, 75, 100].map(size => `<option value="${size}" ${historySize === size ? "selected" : ""}>${size}</option>`).join("")}</select>${icon("chevron-down")}</div></div></div>
+          <p class="meta cluster">${icon(historySort === "desc" ? "chevron-down" : "chevron-up", "icon-sm")}${filtered.length} conversaciones · orden ${historySort === "desc" ? "descendente" : "ascendente"}</p>
         </div>
         <div class="history-scroll" tabindex="0" aria-label="Conversaciones del cliente">
           <ol class="history-list">${visible.map(item => {
-            const href = new URLSearchParams({ cliente: selected.id, conversacion: String(item.id), agente: agent });
-            if (query.value.trim()) href.set("consulta", query.value.trim());
-            const selectedMode = $('input[name="mode"]:checked')?.value;
-            if (selectedMode) href.set("modo", selectedMode);
-            return `<li class="history-item"><a class="history-row" href="conversacion.html?${href}"><span class="history-title">${escapeHtml(item.title)}</span><span class="history-meta"><span>Atendió ${escapeHtml(item.agent)}</span><time datetime="${item.timestamp}">${icon("calendar", "icon-sm")}${formatMexico(item.timestamp)}</time></span></a></li>`;
+            const href = homeSearch({ conversacion: String(item.id), origen: "inicio" });
+            return `<li class="history-item"><a class="history-row" href="conversacion.html?${href}"><span class="history-title">${escapeHtml(item.title)}</span><span class="history-who">Atendió ${escapeHtml(item.agent)}</span><time datetime="${item.timestamp}">${formatMexico(item.timestamp)}</time></a></li>`;
           }).join("")}</ol>
         </div>
-        <div class="history-footer">${pagination({ page: historyPage, size: historySize, total: all.length, prefix: "history" })}</div>`;
+        <div class="history-footer">${pagination({ page: historyPage, size: historySize, total: filtered.length, prefix: "history" })}</div>`;
+    }
+
+    function renderMemory() {
+      const memoryContent = $("#memory-content");
+      if (!memoryContent) return;
+      if (!selected) {
+        memoryContent.innerHTML = emptyState("Sin cliente identificado", "Identifica a una persona para ver lo que se recuerda de ella.", "brain");
+        return;
+      }
+      const now = Date.now();
+      const memories = (window.WM_EJEMPLO.memories || []).filter(item => item.customerId === selected.id && new Date(item.expiresAt).getTime() > now);
+      if (!memories.length) {
+        memoryContent.innerHTML = emptyState("Sin memorias vigentes", `${selected.name} no tiene datos recordados vigentes.`, "brain");
+        return;
+      }
+      memoryContent.innerHTML = `<ul class="memory-list">${memories.map(item => `<li class="memory-item"><p>${escapeHtml(item.content)}</p><p class="meta">Aprobó ${escapeHtml(item.approvedBy)} · <time datetime="${item.approvedAt}">${formatMexico(item.approvedAt)}</time></p></li>`).join("")}</ul>`;
+    }
+
+    function selectTab(name) {
+      const history = name !== "memoria";
+      $("#history-title")?.setAttribute("aria-selected", String(history));
+      $("#tab-memory")?.setAttribute("aria-selected", String(!history));
+      $("#history-title")?.setAttribute("tabindex", history ? "0" : "-1");
+      $("#tab-memory")?.setAttribute("tabindex", history ? "-1" : "0");
+      const historyPanel = $("#panel-history");
+      const memoryPanel = $("#panel-memory");
+      if (historyPanel) historyPanel.hidden = !history;
+      if (memoryPanel) memoryPanel.hidden = history;
+    }
+
+    function openHistory() {
+      const panel = $("#context-panel");
+      const toggle = $("#nav-history");
+      if (panel && window.matchMedia("(max-width: 1279px)").matches) {
+        panel.classList.add("is-open");
+        $("#drawer-backdrop")?.classList.add("is-open");
+        if (toggle) toggle.setAttribute("aria-expanded", "true");
+      }
+      $("#history-title")?.focus();
+    }
+
+    function closeDrawers() {
+      $("#context-panel")?.classList.remove("is-open");
+      $("#app-nav")?.classList.remove("is-open");
+      $("#drawer-backdrop")?.classList.remove("is-open");
+      $("#nav-toggle")?.setAttribute("aria-expanded", "false");
+      $("#nav-history")?.setAttribute("aria-expanded", "false");
+    }
+
+    function threadNearBottom() {
+      const log = $("#thread-log");
+      if (!log) return true;
+      return log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    }
+
+    function revealAnswer() {
+      const last = $("#thread-list .thread-item-copilot:last-child, #thread-list .thread-item-error:last-child");
+      const banner = $("#new-answer");
+      if (!last) return;
+      if (banner) banner.hidden = true;
+      last.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+
+    function threadActions(text) {
+      const folio = (text.match(/WM-\d{4}/i) || [])[0]?.toUpperCase() || "";
+      const known = folio ? ORDERS.find(item => item.folio === folio) : null;
+      const own = selected && known && known.clientId === selected.id;
+      const source = homeSearch({ consulta: text });
+      const order = own ? `<a class="btn btn-secondary" data-icon="package" href="pedidos.html?${homeSearch({ origen: "inicio", consulta: text, pedido: known.folio })}">Consultar pedido</a>` : "";
+      return `<div class="thread-actions">${order}<a class="btn btn-secondary" data-icon="book-2" href="resultados.html?${source}">Buscar fuentes</a></div>`;
+    }
+
+    function appendOperator(text, at) {
+      const list = $("#thread-list");
+      const empty = $("#thread-empty");
+      if (!list) return;
+      if (empty) empty.hidden = true;
+      const item = document.createElement("li");
+      item.className = "thread-item thread-item-operator";
+      item.innerHTML = `<article class="msg-operator"><p></p><time></time></article>`;
+      item.querySelector("p").textContent = text;
+      const time = item.querySelector("time");
+      time.dateTime = at;
+      time.textContent = formatMexico(at);
+      list.append(item);
+      const subject = $("#thread-title");
+      if (subject && subject.textContent === "Nueva consulta") subject.textContent = text;
+    }
+
+    function appendCopilot(html, text) {
+      const list = $("#thread-list");
+      if (!list) return;
+      const item = document.createElement("li");
+      item.className = "thread-item thread-item-copilot";
+      item.innerHTML = `<div class="msg-copilot">${html}<div class="memory-slot">${memoryOffer(text, selected, memoryChoice)}</div>${threadActions(text)}</div>`;
+      list.append(item);
+      hydrateIcons(item);
+      updateEnd();
+    }
+
+    function appendSendError(text) {
+      const list = $("#thread-list");
+      if (!list) return;
+      const item = document.createElement("li");
+      item.className = "thread-item thread-item-error";
+      item.innerHTML = alertBlock("error", "No se envió", "No pudimos generar una respuesta. Tu consulta se conservó.", "alert-circle", '<button class="btn btn-secondary" type="button" id="send-retry" data-icon="refresh">Reintentar</button>');
+      list.append(item);
+      hydrateIcons(item);
+      $("#send-retry")?.addEventListener("click", () => { query.value = text; updateSearch(); sendQuery(text); });
+    }
+
+    function setSending(active) {
+      sending = active;
+      if (sendSubmit) {
+        sendSubmit.disabled = active || !query.value.trim();
+        sendSubmit.replaceChildren();
+        sendSubmit.insertAdjacentHTML("afterbegin", icon(active ? "loader-2" : "send"));
+        sendSubmit.append(document.createTextNode(active ? "Enviando consulta…" : "Enviar consulta"));
+        sendSubmit.setAttribute("aria-busy", String(active));
+      }
+      const status = $("#thread-status");
+      if (status && active) status.textContent = "Consultando pedidos y fuentes…";
+    }
+
+    function deliverAnswer(text, delay = 800) {
+      const token = ++answerToken;
+      const clientAtSend = selected ? selected.id : null;
+      const at = new Date().toISOString();
+      appendOperator(text, at);
+      const pending = document.createElement("li");
+      pending.className = "thread-item thread-item-copilot thread-item-pending";
+      pending.innerHTML = `<article class="copilot-card" aria-busy="true"><p class="loading-label">${icon("loader-2")}Consultando pedidos y fuentes…</p></article>`;
+      $("#thread-list")?.append(pending);
+      answerTimer = window.setTimeout(() => {
+        if (token !== answerToken) return;
+        if ((selected ? selected.id : null) !== clientAtSend) return;
+        pending.remove();
+        if (normalize(text) === "fallo de respuesta") {
+          appendSendError(text);
+          query.value = text;
+          setSending(false);
+          updateSearch();
+          const status = $("#thread-status");
+          if (status) status.textContent = "No se envió. Reintentar";
+          revealAnswer();
+          return;
+        }
+        turns.push(text);
+        appendCopilot(workspaceAnswer(text, selected, currentMode(), agent), text);
+        lastQuery = text;
+        query.value = "";
+        setSending(false);
+        updateSearch();
+        const status = $("#thread-status");
+        if (status) status.textContent = "Respuesta lista";
+        revealAnswer();
+      }, delay);
+    }
+
+    function sendQuery(text) {
+      const value = text.trim();
+      if (!value || sending) return;
+      if ($("#thread-empty")) $("#thread-empty").hidden = true;
+      setSending(true);
+      deliverAnswer(value);
     }
 
     $("#client-form").addEventListener("submit", event => { event.preventDefault(); identify(); });
     clientQuery.addEventListener("input", () => { clientQuery.removeAttribute("aria-invalid"); $("#client-query-error").hidden = true; });
     query.addEventListener("input", updateSearch);
-    $$('input[name="mode"]').forEach(input => input.addEventListener("change", updateSearch));
+    $("#search-mode")?.addEventListener("change", updateSearch);
     historyContent.addEventListener("change", event => {
       const controlId = event.target.id;
       if (controlId === "history-sort") { historySort = event.target.value; historyPage = 1; renderHistory(); }
@@ -411,17 +757,132 @@
       renderHistory();
       focusListStart($("#history-title"));
     });
-    $("#query-form").addEventListener("submit", event => {
+    $("#query-form")?.addEventListener("submit", event => {
       event.preventDefault();
+      if (!query.value.trim() || sending) { updateSearch(); query.focus(); return; }
+      sendQuery(query.value);
+    });
+    query?.addEventListener("keydown", event => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (!query.value.trim()) { updateSearch(); return; }
+      $("#query-form")?.requestSubmit();
+    });
+    searchSubmit?.addEventListener("click", () => {
       if (!query.value.trim()) { updateSearch(); query.focus(); return; }
-      const search = new URLSearchParams({ consulta: query.value.trim(), modo: $('input[name="mode"]:checked').value, agente: agent });
-      if (selected) search.set("cliente", selected.id); else search.set("general", "1");
-      window.location.href = `resultados.html?${search}`;
+      window.location.href = `resultados.html?${homeSearch({ consulta: query.value.trim() })}`;
+    });
+    $("#history-search-form")?.addEventListener("submit", event => {
+      event.preventDefault();
+      historySearch = $("#history-search")?.value.trim() || "";
+      historyPage = 1;
+      renderHistory();
+      $("#history-title")?.focus();
+    });
+    $("#history-clear")?.addEventListener("click", () => {
+      historySearch = "";
+      const historyInput = $("#history-search");
+      if (historyInput) historyInput.value = "";
+      historyPage = 1;
+      renderHistory();
+      historyInput?.focus();
+    });
+    $("#context-panel")?.addEventListener("keydown", event => {
+      const tabs = [$("#history-title"), $("#tab-memory")].filter(Boolean);
+      const index = tabs.indexOf(document.activeElement);
+      if (index < 0) return;
+      const next = { ArrowRight: 1, ArrowLeft: -1, Home: -index, End: tabs.length - 1 - index }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs[Math.min(tabs.length - 1, Math.max(0, index + (event.key === "Home" || event.key === "End" ? next : next)))];
+      target.focus();
+      selectTab(target.id === "tab-memory" ? "memoria" : "historial");
+    });
+    $("#nav-home")?.addEventListener("click", event => event.preventDefault());
+    document.addEventListener("click", event => {
+      const link = event.target.closest("a[href]");
+      if (!link || !link.closest("body")) return;
+      refreshLeaveHref(link);
+    }, true);
+    $("#nav-orders")?.addEventListener("click", event => {
+      if (selected) return;
+      event.preventDefault();
+      feedback.innerHTML = alertBlock("info", "Identifica al cliente", "Los pedidos se consultan solo del cliente identificado.", "info-circle");
+      clientQuery.focus();
+    });
+    $("#nav-history")?.addEventListener("click", () => { selectTab("historial"); openHistory(); });
+    $("#history-title")?.addEventListener("click", () => selectTab("historial"));
+    $("#tab-memory")?.addEventListener("click", () => selectTab("memoria"));
+    $("#nav-toggle")?.addEventListener("click", () => {
+      const nav = $("#app-nav");
+      const open = !nav.classList.contains("is-open");
+      closeDrawers();
+      if (open) {
+        nav.classList.add("is-open");
+        $("#drawer-backdrop")?.classList.add("is-open");
+        $("#nav-toggle").setAttribute("aria-expanded", "true");
+        nav.querySelector("a, button")?.focus();
+      }
+    });
+    $("#drawer-backdrop")?.addEventListener("click", () => {
+      const returnTo = $("#app-nav")?.classList.contains("is-open") ? $("#nav-toggle") : $("#nav-history");
+      closeDrawers();
+      returnTo?.focus();
+    });
+    $("#jump-answer")?.addEventListener("click", () => revealAnswer(true));
+    $("#thread")?.addEventListener("click", async event => {
+      const cite = event.target.closest("[data-cite]");
+      if (cite) {
+        event.preventDefault();
+        const label = $("#source-back .back-label");
+        if (label) label.textContent = "Volver a la respuesta";
+        openSource(cite.dataset.cite, cite);
+        return;
+      }
+      const more = event.target.closest("[data-more]");
+      if (more) {
+        const extra = more.parentElement?.querySelector(".copilot-extra");
+        if (!extra) return;
+        const open = extra.hidden;
+        extra.hidden = !open;
+        more.setAttribute("aria-expanded", String(open));
+        const label = more.querySelector("span");
+        if (label) label.textContent = open ? "Ver menos" : "Ver más";
+        return;
+      }
+      const copyButton = event.target.closest("[data-copy]");
+      if (copyButton) {
+        const root = copyButton.closest("[data-turn]");
+        const plain = root?.querySelector(".plain-copy");
+        const error = root?.querySelector(".copy-error");
+        try {
+          await navigator.clipboard.writeText(plain?.textContent || "");
+          if (error) error.hidden = true;
+          showToast(copyButton.dataset.copy === "resumen" ? "Resumen copiado." : "Respuesta copiada.");
+        } catch {
+          if (error) error.hidden = false;
+        }
+        return;
+      }
+      if (event.target.closest("[data-reformulate]")) query.focus();
+      if (event.target.closest("[data-see-sources]")) $("#thread .cite")?.focus();
+      if (event.target.closest("[data-open-history]")) openHistory();
+      if (event.target.closest("[data-need-client]")) {
+        feedback.innerHTML = alertBlock("info", "Identifica al cliente", "Consulta el pedido después de identificar a la persona.", "info-circle");
+        clientQuery.focus();
+      }
+      const memory = event.target.closest("[data-memory]");
+      if (memory) {
+        memoryChoice = memory.dataset.memory;
+        const slot = memory.closest(".memory-slot");
+        if (slot) slot.innerHTML = memoryOffer(lastQuery, selected, memoryChoice);
+        $("#memory-saved")?.focus();
+      }
     });
 
     const requestedMode = params.get("modo");
-    if (MODE_NAMES[requestedMode]) $(`input[name="mode"][value="${requestedMode}"]`).checked = true;
-    query.value = params.get("consulta") || "";
+    if (MODE_NAMES[requestedMode] && $("#search-mode")) $("#search-mode").value = requestedMode;
+    query.value = params.get("borrador") || "";
     const requestedClient = CLIENTS.find(client => client.id === params.get("cliente"));
     if (requestedClient) selectClient(requestedClient); else clearClient();
     const notices = {
@@ -440,7 +901,182 @@
     if (state === "sin-conversaciones") selectClient(CLIENTS.find(client => client.id === "2"));
     if (state === "historial-cargando") { selectClient(CLIENTS[0]); historyStatus = "cargando"; renderHistory(); }
     if (state === "historial-error") { selectClient(CLIENTS[0]); historyStatus = "error"; renderHistory(); }
+    if (state === "historial-sin-resultados") {
+      selectClient(CLIENTS[0]);
+      historySearch = "xyzzy";
+      const historyInput = $("#history-search");
+      if (historyInput) historyInput.value = "xyzzy";
+      renderHistory();
+    }
+    params.getAll("turno").forEach(text => seedTurn(text));
+    if (state === "conversacion" && !params.getAll("turno").length) {
+      selectClient(CLIENTS[0]);
+      seedTurn(DEFAULT_QUERY);
+      query.value = "";
+    }
+    if (state === "error-envio" || state === "error-copiloto") {
+      if (!selected && params.get("general") !== "1") selectClient(CLIENTS[0]);
+      seedError(params.get("consulta") || "¿Dónde está el pedido WM-0016?");
+    }
+    if (state === "generando") {
+      if (params.get("general") !== "1") selectClient(CLIENTS[0]);
+      const text = params.get("consulta") || DEFAULT_QUERY;
+      appendOperator(text, new Date().toISOString());
+      const pending = document.createElement("li");
+      pending.className = "thread-item thread-item-copilot thread-item-pending";
+      pending.innerHTML = `<article class="copilot-card" aria-busy="true"><p class="loading-label">${icon("loader-2")}Consultando pedidos y fuentes…</p></article>`;
+      $("#thread-list")?.append(pending);
+      if ($("#thread-empty")) $("#thread-empty").hidden = true;
+      query.value = text;
+      setSending(true);
+      const status = $("#thread-status");
+      if (status) status.textContent = "Consultando pedidos y fuentes…";
+    }
+    if (state === "insuficiente") {
+      selectClient(CLIENTS[0]);
+      if ($("#search-mode")) $("#search-mode").value = "texto";
+      seedTurn("xyzzy qwerty");
+      query.value = "";
+    }
+    if (state === "escalamiento") {
+      selectClient(CLIENTS[0]);
+      seedTurn(params.get("consulta") || "Todas las unidades llegaron dañadas y el cliente pide también el reembolso del envío inicial.");
+      query.value = "";
+    }
+    if (state === "retrasado") {
+      selectClient(CLIENTS[0]);
+      seedTurn("¿Dónde está el pedido WM-0016?");
+      query.value = "";
+    }
+    if (state === "folio-general") {
+      clearClient();
+      seedTurn("¿Dónde está el pedido WM-0016?");
+      query.value = "";
+    }
+    if (state === "folio-ajeno") {
+      selectClient(CLIENTS[0]);
+      seedTurn(params.get("consulta") || "¿Dónde está el pedido WM-0008?");
+      query.value = "";
+    }
+    if (state === "recordar") {
+      selectClient(CLIENTS[0]);
+      seedTurn(MEMORY_QUERY_TEXT);
+      query.value = "";
+    }
+    if (state === "terminar") {
+      if (params.get("general") === "1") clearClient();
+      else selectClient(CLIENTS[0]);
+      if (!turns.length) seedTurn(DEFAULT_QUERY);
+      query.value = "";
+      openEnd();
+    }
+    if (params.get("folio")) clientQuery.value = params.get("folio");
+    if (turns.includes(query.value.trim())) query.value = "";
     updateSearch();
+    refreshLeaveLinks();
+
+    function seedTurn(text) {
+      if ($("#thread-empty")) $("#thread-empty").hidden = true;
+      appendOperator(text, new Date().toISOString());
+      turns.push(text);
+      appendCopilot(workspaceAnswer(text, selected, currentMode(), agent), text);
+      lastQuery = text;
+      const status = $("#thread-status");
+      if (status) status.textContent = "Respuesta lista";
+      updateEnd();
+      refreshLeaveLinks();
+    }
+
+    function seedError(text) {
+      appendOperator(text, new Date().toISOString());
+      appendSendError(text);
+      query.value = text;
+      const status = $("#thread-status");
+      if (status) status.textContent = "No se envió. Reintentar";
+    }
+
+    function openEnd() {
+      const dialog = $("#end-dialog");
+      if (!dialog) return;
+      const current = lastQuery || query.value.trim();
+      if (selected) {
+        $("#end-lead").textContent = "Resumen propuesto. Nada se guarda hasta que elijas.";
+        $("#end-summary").hidden = false;
+        $("#end-summary").textContent = normalize(current) === SHIPPING_QUERY
+          ? "Preguntó si se reembolsa el costo de envío original al devolver un pedido. Se le explicó que no, en devoluciones por cambio de opinión ni en devoluciones parciales."
+          : (current ? `Preguntó: ${current}` : "No hay una consulta que resumir.");
+        $("#end-save").hidden = false;
+        $("#end-drop").hidden = false;
+        $("#end-confirm").hidden = true;
+      } else {
+        $("#end-lead").textContent = "¿Confirmas que quieres terminar esta consulta?";
+        $("#end-summary").hidden = true;
+        $("#end-save").hidden = true;
+        $("#end-drop").hidden = true;
+        $("#end-confirm").hidden = false;
+      }
+      dialog.hidden = false;
+      setDialogInert(true);
+      $("#end-stay").focus();
+    }
+
+    function closeEnd() {
+      const dialog = $("#end-dialog");
+      if (!dialog || dialog.hidden) return;
+      dialog.hidden = true;
+      setDialogInert(false);
+      $("#end-conversation")?.focus();
+    }
+
+    function closeHelp() {
+      const dialog = $("#help-dialog");
+      if (!dialog || dialog.hidden) return;
+      dialog.hidden = true;
+      setDialogInert(false);
+      $("#help-open")?.focus();
+    }
+
+    $("#end-conversation")?.addEventListener("click", openEnd);
+    $("#end-stay")?.addEventListener("click", closeEnd);
+    $("#end-close")?.addEventListener("click", closeEnd);
+    $("#end-save")?.addEventListener("click", () => { window.location.href = `inicio.html?${new URLSearchParams({ agente: agent, aviso: "resumen" })}`; });
+    $("#end-drop")?.addEventListener("click", () => { window.location.href = `inicio.html?${new URLSearchParams({ agente: agent, aviso: "sin-guardar" })}`; });
+    $("#end-confirm")?.addEventListener("click", () => { window.location.href = `inicio.html?${new URLSearchParams({ agente: agent, aviso: "consulta" })}`; });
+    $("#help-open")?.addEventListener("click", () => {
+      const dialog = $("#help-dialog");
+      if (!dialog) return;
+      dialog.hidden = false;
+      setDialogInert(true);
+      $("#help-title").focus();
+    });
+    $("#help-close")?.addEventListener("click", closeHelp);
+    $("#help-close-action")?.addEventListener("click", closeHelp);
+    $("#source-close")?.addEventListener("click", closeSource);
+    $("#source-back")?.addEventListener("click", closeSource);
+    document.addEventListener("keydown", event => {
+      const help = $("#help-dialog");
+      const endDialog = $("#end-dialog");
+      const source = $("#source-dialog");
+      const openDialog = [help, endDialog, source].find(dialog => dialog && !dialog.hidden);
+      if (openDialog) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (openDialog === help) closeHelp();
+          else if (openDialog === endDialog) closeEnd();
+          else closeSource();
+          return;
+        }
+        if (event.key !== "Tab") return;
+        const focusable = [...openDialog.querySelectorAll("button, a[href]")].filter(element => !element.disabled && !element.hidden);
+        const first = focusable[0];
+        const last = focusable.at(-1);
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        return;
+      }
+      if (event.key === "Escape") closeDrawers();
+    });
   }
 
   const CATEGORY = {
@@ -665,6 +1301,13 @@
     return answerCard({ query, title: "Respuesta del copiloto", body, plain: direct, sources: [], at: options.at, tool: { folio: order.folio, result: "1 pedido encontrado" } });
   }
 
+  function generalOrderNotice(query, folio, options = {}) {
+    const search = new URLSearchParams({ folio, consulta: query });
+    if (options.modo) search.set("modo", options.modo);
+    if (options.agente) search.set("agente", options.agente);
+    return `<div class="alert alert-info" role="status" data-turn="done" data-query="${escapeHtml(query)}">${icon("info-circle")}<div><strong class="alert-title">Identifica al cliente para consultar un pedido</strong><p>En una consulta general no puedo ver pedidos. Busca al cliente con el folio y vuelve a preguntar.</p><a class="btn btn-secondary" href="inicio.html?${search}">Identificar al cliente</a></div></div>`;
+  }
+
   function orderMissingAnswer(query, folio, identified) {
     const text = identified
       ? "No encontré ese pedido entre los del cliente identificado."
@@ -749,6 +1392,10 @@
     const topbar = $(".topbar");
     if (main) main.inert = active;
     if (topbar) topbar.inert = active;
+    const nav = $(".app-nav");
+    const toggle = $(".nav-toggle");
+    if (nav) nav.inert = active;
+    if (toggle) toggle.inert = active;
   }
 
   function openSource(key, trigger) {
@@ -810,17 +1457,18 @@
     const modeSelect = $("#results-mode");
     const grid = $("#results-grid");
     const feedback = $("#results-feedback");
-    const query = params.get("consulta") || DEFAULT_QUERY;
-    const general = params.get("general") === "1";
-    const client = general ? null : (CLIENTS.find(item => item.id === params.get("cliente")) || CLIENTS[0]);
+    const query = params.has("consulta") ? params.get("consulta") : "";
+    const general = params.get("general") === "1" || !params.get("cliente");
+    const client = general ? null : CLIENTS.find(item => item.id === params.get("cliente")) || null;
     const agent = params.get("agente") || "María López";
     $(".agent-name").textContent = agent;
     queryInput.value = query;
     modeSelect.value = mode;
 
     function updateBackLink() {
-      const back = new URLSearchParams({ consulta: queryInput.value.trim(), modo: modeSelect.value, agente: agent });
+      const back = new URLSearchParams({ modo: modeSelect.value, agente: agent });
       if (client) back.set("cliente", client.id); else back.set("general", "1");
+      copyTurns(back);
       $("#back-home").href = `inicio.html?${back}`;
       renderClientContext();
     }
@@ -830,7 +1478,7 @@
         $("#result-client-context").innerHTML = `<p class="client-context">${icon("world")}<strong>Consulta general</strong><span>Sin cliente identificado</span></p>`;
         return;
       }
-      const orders = new URLSearchParams({ cliente: client.id, origen: "resultados", consulta: queryInput.value.trim(), modo: modeSelect.value, agente: agent });
+      const orders = copyTurns(new URLSearchParams({ cliente: client.id, origen: "resultados", consulta: queryInput.value.trim(), modo: modeSelect.value, agente: agent }));
       $("#result-client-context").innerHTML = `<div class="client-context">${icon("user")}<strong>Consulta para ${escapeHtml(client.name)}</strong><span class="mono">${clientNumber(client.id)}</span><a class="btn btn-secondary" data-icon="package" href="pedidos.html?${orders}">Ver pedidos</a></div>`;
       hydrateIcons($("#result-client-context"));
     }
@@ -987,8 +1635,10 @@
       const faqs = scored.faqs || [];
       const folio = (query.match(/WM-\d{4}/i) || [])[0]?.toUpperCase() || "";
       const known = folio ? ORDERS.find(item => item.folio === folio) : null;
-      if (copilotMode !== "insuficiente" && folio && known && (!client || known.clientId === client.id)) {
-        const orderHref = client ? `pedidos.html?${new URLSearchParams({ cliente: client.id, pedido: known.folio, origen: "resultados", consulta: query, modo: modeSelect.value, agente: agent })}` : "";
+      if (copilotMode !== "insuficiente" && folio && !client) {
+        region.innerHTML = generalOrderNotice(query, folio, { modo: modeSelect.value, agente: agent });
+      } else if (copilotMode !== "insuficiente" && folio && known && known.clientId === client.id) {
+        const orderHref = `pedidos.html?${new URLSearchParams({ cliente: client.id, pedido: known.folio, origen: "resultados", consulta: query, modo: modeSelect.value, agente: agent })}`;
         region.innerHTML = orderStatusAnswer(query, known, { orderHref });
       } else if (copilotMode !== "insuficiente" && folio) {
         region.innerHTML = orderMissingAnswer(query, folio, Boolean(client));
@@ -1040,6 +1690,16 @@
       listState.policies.order = "default";
       feedback.innerHTML = "";
       grid.hidden = false;
+      if (!queryInput.value.trim() && status !== "cargando" && status !== "error" && status !== "sin-faqs" && status !== "sin-politicas" && status !== "sin-resultados") {
+        if ($("#retrieved-note")) $("#retrieved-note").hidden = true;
+        const invite = emptyState("Escribe una consulta", "Las preguntas frecuentes y las políticas aparecen cuando buscas.", "search");
+        $("#faqs-content").innerHTML = invite;
+        $("#policies-content").innerHTML = invite;
+        $("#faqs-count").textContent = "";
+        $("#policies-count").textContent = "";
+        return;
+      }
+      if ($("#retrieved-note")) $("#retrieved-note").hidden = false;
       status = withLoading ? "cargando" : status;
       if (status === "cargando") {
         $("#faqs-content").innerHTML = loadingState("Buscando preguntas frecuentes…", 3);
@@ -1052,6 +1712,7 @@
       }
       if (status === "error") {
         grid.hidden = true;
+        if ($("#retrieved-note")) $("#retrieved-note").hidden = true;
         feedback.innerHTML = alertBlock("error", "No pudimos completar la búsqueda", "Tu consulta y el modo elegido se conservaron. Inténtalo de nuevo.", "alert-circle", '<button class="btn btn-secondary" type="button" id="results-retry" data-icon="refresh">Reintentar</button>');
         hydrateIcons(feedback);
         $("#results-retry").addEventListener("click", () => { status = "cargando"; runSearch(false); window.setTimeout(() => { status = "normal"; copilotMode = "respuesta"; runSearch(false); }, 500); });
@@ -1105,7 +1766,7 @@
       if (cite) {
         event.preventDefault();
         const label = $("#source-back .back-label");
-        if (label) label.textContent = cite.dataset.back === "resultados" ? "Volver a los resultados" : "Volver a la respuesta";
+        if (label) label.textContent = "Volver a los resultados";
         openSource(cite.dataset.cite, cite);
         return;
       }
@@ -1207,18 +1868,20 @@
       const search = new URLSearchParams({ agente });
       if (cliente) search.set("cliente", cliente);
       ["consulta", "modo"].forEach(key => { if (params.get(key)) search.set(key, params.get(key)); });
+      copyTurns(search);
       return `resultados.html?${search}`;
     }
     if (origen === "conversacion") {
       const search = new URLSearchParams({ agente, cliente, conversacion: params.get("conversacion") || "1" });
       if (params.get("consulta")) search.set("consulta", params.get("consulta"));
       if (params.get("modo")) search.set("modo", params.get("modo"));
+      copyTurns(search);
       return `conversacion.html?${search}`;
     }
     const search = new URLSearchParams({ agente });
-    if (cliente) search.set("cliente", cliente);
-    if (params.get("consulta")) search.set("consulta", params.get("consulta"));
+    if (cliente) search.set("cliente", cliente); else search.set("general", "1");
     if (params.get("modo")) search.set("modo", params.get("modo"));
+    copyTurns(search);
     return `inicio.html?${search}`;
   }
 
@@ -1378,8 +2041,8 @@
     const id = Number(params.get("conversacion") || "1");
     const state = params.get("estado") || "normal";
     const back = new URLSearchParams({ cliente: client.id, agente: sessionAgent });
-    if (params.get("consulta")) back.set("consulta", params.get("consulta"));
     if (params.get("modo")) back.set("modo", params.get("modo"));
+    copyTurns(back);
     $("#back-history").href = `inicio.html?${back}`;
     const status = $("#conversation-status");
     if (state === "cargando") {
@@ -1418,7 +2081,7 @@
     const meta = $("#conversation-meta");
     meta.hidden = false;
     meta.innerHTML = `<h2 id="conversation-meta-title">Datos de la conversación</h2><dl class="meta-list"><div><dt>Cliente</dt><dd>${escapeHtml(client.name)} <span class="mono">${clientNumber(client.id)}</span></dd></div><div><dt>Agente</dt><dd>${escapeHtml(attendedBy)}</dd></div><div><dt>Inicio</dt><dd><time datetime="${first}">${escapeHtml(formatMexico(first))}</time></dd></div><div><dt>Caducidad</dt><dd><time datetime="${expiry}">${escapeHtml(formatMexico(expiry))}</time></dd></div></dl>`;
-    $("#conversation-thread").innerHTML = `<ol class="thread"><li><article class="thread-question"><h2>Pregunta</h2><p>${escapeHtml(question)}</p><p class="meta">Agente: ${escapeHtml(attendedBy)} · <time datetime="${first}">${escapeHtml(formatMexico(first))}</time></p></article>${firstAnswer}</li><li><article class="thread-question"><h2>Pregunta</h2><p>${escapeHtml(followUp)}</p><p class="meta">Agente: ${escapeHtml(attendedBy)} · <time datetime="${last}">${escapeHtml(formatMexico(last))}</time></p></article>${secondAnswer}</li></ol>`;
+    $("#conversation-thread").innerHTML = `<ol class="thread"><li><article class="thread-question"><h2>Pregunta del agente</h2><p>${escapeHtml(question)}</p><p class="meta">Agente: ${escapeHtml(attendedBy)} · <time datetime="${first}">${escapeHtml(formatMexico(first))}</time></p></article>${firstAnswer}</li><li><article class="thread-question"><h2>Pregunta del agente</h2><p>${escapeHtml(followUp)}</p><p class="meta">Agente: ${escapeHtml(attendedBy)} · <time datetime="${last}">${escapeHtml(formatMexico(last))}</time></p></article>${secondAnswer}</li></ol>`;
     bindReadOnlyAnswer();
   }
 

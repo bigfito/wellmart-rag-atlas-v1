@@ -1,4 +1,9 @@
 window.WM_EJEMPLO = {
+  operator: { name: "María López", username: "maria.lopez" },
+  memories: [
+    { id: "m1", customerId: "1", kind: "fact", key: "return_preference", content: "Prefiere devolver en la tienda.", approvedBy: "María López", approvedAt: "2026-12-01T15:00:00-06:00", expiresAt: "2027-12-01T15:00:00-06:00" },
+    { id: "m0", customerId: "1", kind: "fact", key: "expired_demo", content: "Esta memoria ya caducó y no debe mostrarse.", approvedBy: "maria.lopez", approvedAt: "2019-01-01T15:00:00-06:00", expiresAt: "2020-01-01T15:00:00-06:00" }
+  ],
   clients: [
     { id: "1", name: "Ana Solís", email: "ana.solis@correo.demo", phone: "+525500010001", conversations: 128 },
     { id: "2", name: "Bruno Keller", email: "bruno.keller@correo.demo", phone: "+525500010002", conversations: 0 },

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Identifica un cliente y busca en las fuentes de Wellmart ROC.">
+  <meta name="description" content="Espacio de trabajo del operador de Wellmart ROC: cliente, conversación, historial y memoria.">
   <title>Consulta de atención | Wellmart ROC</title>
   <link rel="stylesheet" href="css/wellmart.css">
   <link rel="stylesheet" href="css/mockups.css">
@@ -14,86 +14,180 @@
 </head>
 <body data-page="inicio">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <!-- th:fragment="cabecera" -->
   <header class="topbar">
-    <a class="brand" href="inicio.html" aria-label="Wellmart ROC, inicio">
-      <span class="brand-word">Wellmart</span><span class="brand-roc">ROC</span>
-    </a>
-    <div class="agent">
-      <span class="agent-name" id="agent-name">María López</span>
+    <div class="topbar-start">
+      <button class="btn btn-secondary nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="app-nav" data-icon="menu-2">Menú</button>
+      <a class="brand" href="inicio.html" aria-label="Wellmart ROC, inicio">
+        <span class="brand-word">Wellmart</span><span class="brand-roc">ROC</span>
+      </a>
+    </div>
+    <div class="topbar-actions">
+      <p class="session-status" id="session-status"><span data-icon="circle-check"></span>Sesión activa</p>
+      <button class="btn btn-tertiary btn-icon" id="help-open" type="button" data-icon="info-circle" aria-label="Ayuda contextual"></button>
+      <!-- th:fragment="perfil-operador" El nombre y el usuario llegan del contexto autenticado. -->
+      <div class="operator" id="operator">
+        <span class="initials" id="agent-initials" aria-hidden="true"></span>
+        <span class="operator-text">
+          <span class="operator-name" id="agent-name"></span>
+          <span class="operator-user mono" id="agent-username"></span>
+        </span>
+      </div>
       <a class="btn btn-tertiary" href="login.html?estado=cerrada" data-icon="logout">Cerrar sesión</a>
     </div>
   </header>
-  <main class="page" id="contenido">
-    <header class="page-header">
-      <h1>Consulta de atención</h1>
-      <p>Identifica al cliente si lo necesitas y busca respuestas en las preguntas frecuentes y políticas vigentes.</p>
-    </header>
-    <div class="landing-grid">
-      <section class="surface surface-lg identify" aria-labelledby="identify-title">
-        <div class="identify-top">
-          <h2 id="identify-title">Identifica al cliente</h2>
-          <ul class="criteria" aria-label="Criterios de identificación">
-            <li class="criterion" data-icon="user">Nombre</li>
-            <li class="criterion" data-icon="mail">Correo electrónico</li>
-            <li class="criterion" data-icon="hash">Número de cliente</li>
-            <li class="criterion" data-icon="phone">Teléfono celular</li>
-            <li class="criterion" data-icon="hash">Folio</li>
-          </ul>
-        </div>
-        <form id="client-form" novalidate>
-          <div class="form-grid">
+  <div class="app-frame">
+    <!-- th:fragment="navegacion" -->
+    <nav class="app-nav" id="app-nav" aria-label="Secciones">
+      <a href="inicio.html" id="nav-home" aria-current="page" data-icon="message-circle" title="Conversación"><span class="nav-label">Conversación</span></a>
+      <a href="pedidos.html?origen=inicio" id="nav-orders" data-icon="package" title="Pedidos"><span class="nav-label">Pedidos</span></a>
+      <a href="resultados.html?general=1" id="nav-sources" data-icon="book-2" title="Fuentes"><span class="nav-label">Fuentes</span></a>
+      <button type="button" id="nav-history" aria-expanded="false" aria-controls="context-panel" data-icon="clock" title="Historial"><span class="nav-label">Historial</span></button>
+    </nav>
+    <button class="drawer-backdrop" id="drawer-backdrop" type="button" aria-label="Cerrar panel"></button>
+    <main class="workspace" id="contenido">
+      <!-- th:fragment="identificacion-cliente" -->
+      <section class="client-panel surface" id="cliente" aria-labelledby="identify-title">
+        <h2 id="identify-title">Identifica al cliente</h2>
+        <div id="client-selected" hidden></div>
+        <details class="client-search" id="client-search" open>
+          <summary class="search-toggle"><span class="search-chevron" data-icon="chevron-right"></span><span id="client-search-label">Buscar cliente</span></summary>
+          <form id="client-form" novalidate>
             <div class="field">
               <label for="client-query">Dato del cliente</label>
               <input id="client-query" type="search" placeholder="Ejemplo: Ana Solís" autocomplete="off" aria-describedby="client-query-help client-query-error">
-              <p class="help" id="client-query-help">Escribe el dato completo, parte del nombre o el folio de un pedido. Si no identificas a nadie, la consulta será general.</p>
+              <p class="help" id="client-query-help">Puedes usar el nombre, el correo, el número de cliente, el teléfono o el folio de un pedido. Si no identificas a nadie, la consulta será general.</p>
               <p class="field-error" id="client-query-error" hidden></p>
             </div>
             <button class="btn btn-secondary" id="client-submit" type="submit" data-icon="search">Identificar cliente</button>
-          </div>
-        </form>
-        <div id="client-feedback" aria-live="polite"></div>
-        <div id="client-selected" hidden></div>
+          </form>
+          <div id="client-feedback" aria-live="polite"></div>
+        </details>
       </section>
 
-      <section class="surface surface-lg query-panel" aria-labelledby="query-title">
-        <h2 id="query-title">Consulta del cliente</h2>
-        <form class="stack" id="query-form">
+      <!-- th:fragment="conversacion" -->
+      <section class="thread-panel" aria-labelledby="thread-title">
+        <header class="thread-header">
+          <div class="thread-kicker">
+            <p class="copilot-mark" data-icon="sparkles">ROC</p>
+            <p id="query-title">Consulta general</p>
+          </div>
+          <button class="btn btn-secondary" id="end-conversation" type="button" data-icon="message-circle" disabled>Terminar conversación</button>
+          <h1 id="thread-title">Nueva consulta</h1>
+          <p id="thread-status" aria-live="polite">Listo para consultar</p>
+        </header>
+        <div class="thread-log" id="thread-log">
+          <div class="empty-state" id="thread-empty">
+            <span class="empty-icon" data-icon="message-circle"></span>
+            <h2>La conversación está vacía</h2>
+            <p>Escribe la consulta del cliente. Si identificas a la persona, la respuesta se limita a sus pedidos.</p>
+          </div>
+          <div id="thread">
+            <ol class="thread-list" id="thread-list" role="log" aria-relevant="additions" aria-label="Mensajes de esta consulta"></ol>
+          </div>
+        </div>
+        <div id="new-answer" class="new-answer" hidden>
+          <p>Hay una respuesta nueva</p>
+          <button class="btn btn-secondary" id="jump-answer" type="button">Ir a la respuesta</button>
+        </div>
+        <form class="composer" id="query-form">
           <div class="field">
-            <label for="customer-query">Texto de la consulta</label>
+            <label for="customer-query">Consulta del cliente</label>
             <textarea id="customer-query" aria-describedby="customer-query-help search-disabled-help" placeholder="Ejemplo: ¿Me reembolsan el costo de envío original si devuelvo un pedido?"></textarea>
             <p class="help" id="customer-query-help">No incluyas contraseñas, CVV ni números completos de tarjeta.</p>
+            <p class="field-error" id="customer-query-error" hidden></p>
           </div>
-          <fieldset class="modes">
-            <legend>Modo de búsqueda</legend>
-            <label class="mode-option">
-              <input type="radio" name="mode" value="texto">
-              <span><span class="mode-name" data-icon="file-description">Texto</span><span class="mode-description">Busca coincidencias por palabras.</span></span>
-            </label>
-            <label class="mode-option">
-              <input type="radio" name="mode" value="semantica">
-              <span><span class="mode-name" data-icon="brain">Semántica</span><span class="mode-description">Busca respuestas por significado.</span></span>
-            </label>
-            <label class="mode-option">
-              <input type="radio" name="mode" value="hibrida" checked>
-              <span><span class="mode-name" data-icon="sparkles">Híbrida</span><span class="mode-description">Combina palabras y significado.</span></span>
-            </label>
-          </fieldset>
-          <div class="search-action">
-            <button class="btn btn-primary" id="search-submit" type="submit" data-icon="search" disabled>Buscar fuentes</button>
-            <p class="help" id="search-disabled-help">Escribe una consulta para activar la búsqueda.</p>
+          <div class="composer-bar">
+            <div class="field mode-compact">
+              <label class="sr-only" for="search-mode">Tipo de búsqueda</label>
+              <div class="select-wrap">
+                <select id="search-mode">
+                  <option value="texto">Texto</option>
+                  <option value="semantica">Semántica</option>
+                  <option value="hibrida" selected>Híbrida</option>
+                </select>
+                <span data-icon="chevron-down"></span>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="send-submit" type="submit" data-icon="send" disabled>Enviar consulta</button>
+            <button class="btn btn-secondary" id="search-submit" type="button" data-icon="book-2" disabled>Buscar fuentes</button>
           </div>
+          <p class="help" id="search-disabled-help">Escribe una consulta para enviar.</p>
         </form>
       </section>
 
-      <aside class="surface history-panel" aria-labelledby="history-title">
-        <div class="between">
-          <h2 id="history-title" tabindex="-1">Historial del cliente</h2>
-          <span class="badge badge-neutral" data-icon="message-circle">30 días</span>
+      <!-- th:fragment="historial" -->
+      <aside class="context-panel" id="context-panel">
+        <div class="tablist" role="tablist" aria-label="Historial y memoria">
+          <button class="tab" id="history-title" type="button" role="tab" aria-selected="true" aria-controls="panel-history" tabindex="0">Historial</button>
+          <button class="tab" id="tab-memory" type="button" role="tab" aria-selected="false" aria-controls="panel-memory" tabindex="-1">Memoria</button>
         </div>
-        <p class="retention" data-icon="clock">Las conversaciones se conservan 30 días después de su último mensaje.</p>
-        <div id="history-content" aria-live="polite"></div>
+        <div id="panel-history" role="tabpanel" aria-labelledby="history-title">
+          <p class="retention" data-icon="clock">Se conservan 30 días desde el último mensaje.</p>
+          <form id="history-search-form" class="history-search-row">
+            <label class="sr-only" for="history-search">Buscar en el historial</label>
+            <input id="history-search" type="search" placeholder="Buscar en el historial" autocomplete="off">
+            <button class="btn btn-secondary" type="submit" data-icon="search">Buscar</button>
+            <button class="btn btn-tertiary" id="history-clear" type="button" data-icon="x" hidden>Limpiar</button>
+          </form>
+          <div id="history-content" aria-live="polite"></div>
+        </div>
+        <div id="panel-memory" role="tabpanel" aria-labelledby="tab-memory" hidden>
+          <div id="memory-content"></div>
+        </div>
       </aside>
+    </main>
+  </div>
+
+  <div id="source-dialog" class="source-dialog" hidden>
+    <div class="source-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="source-dialog-title">
+      <div class="source-dialog-top">
+        <h2 id="source-dialog-title" tabindex="-1"></h2>
+        <button class="btn btn-tertiary btn-icon" type="button" id="source-close" aria-label="Cerrar fuente"><span data-icon="x"></span></button>
+      </div>
+      <div class="source-dialog-body">
+        <p id="source-identifier"></p>
+        <div id="source-fragment"></div>
+        <dl class="source-meta" id="source-meta"></dl>
+      </div>
+      <div class="source-actions">
+        <button class="btn btn-secondary" type="button" id="source-back" data-icon="arrow-left"><span class="back-label">Volver a la respuesta</span></button>
+      </div>
     </div>
-  </main>
+  </div>
+  <div id="end-dialog" class="source-dialog" hidden>
+    <div class="source-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="end-dialog-title">
+      <div class="source-dialog-top">
+        <h2 id="end-dialog-title" tabindex="-1">Terminar conversación</h2>
+        <button class="btn btn-tertiary btn-icon" type="button" id="end-close" aria-label="Cerrar"><span data-icon="x"></span></button>
+      </div>
+      <div class="source-dialog-body">
+        <p id="end-lead"></p>
+        <p id="end-summary"></p>
+      </div>
+      <div class="source-actions end-actions">
+        <button class="btn btn-primary" type="button" id="end-save">Guardar resumen</button>
+        <button class="btn btn-secondary" type="button" id="end-drop">Terminar sin guardar</button>
+        <button class="btn btn-secondary" type="button" id="end-confirm" hidden>Confirmar</button>
+        <button class="btn btn-tertiary" type="button" id="end-stay">Seguir conversando</button>
+      </div>
+    </div>
+  </div>
+  <div id="help-dialog" class="source-dialog" hidden>
+    <div class="source-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="source-dialog-top">
+        <h2 id="help-title" tabindex="-1">Ayuda de la consulta</h2>
+        <button class="btn btn-tertiary btn-icon" type="button" id="help-close" aria-label="Cerrar ayuda"><span data-icon="x"></span></button>
+      </div>
+      <div class="source-dialog-body">
+        <p>Identifica al cliente antes de consultar un pedido. En una consulta general no puedo ver pedidos.</p>
+        <p>No escribas contraseñas, CVV ni números completos de tarjeta.</p>
+      </div>
+      <div class="source-actions">
+        <button class="btn btn-secondary" type="button" id="help-close-action">Cerrar</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden role="status"></div>
 </body>
 </html>
