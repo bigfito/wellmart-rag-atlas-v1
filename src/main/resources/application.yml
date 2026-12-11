@@ -71,10 +71,33 @@ wellmart:
       hibrida: 0.66
     # RF-08: palabras mínimas de la frase que el modelo copia de la fuente.
     palabras-minimas-cita: 3
+  # Acceso de operadores, sesión, alta (perfil seed) y límite de intentos fallidos (RF-29, RF-36, RF-38, RF-39).
+  acceso:
+    cookie-segura: ${WELLMART_COOKIE_SEGURA:false}
+    bcrypt-costo: 12
+    intentos:
+      maximo: 5
+      bloqueo: 15m
+      maximo-por-ip: 20
+      ventana-por-ip: 15m
+      capacidad-maxima: 10000
+    alta:
+      uri: ${MONGODB_ALTA_URI:}
+      archivo: ${WELLMART_ALTA_ARCHIVO:}
 
 server:
   # 8080 lo ocupa Compass Web en el docker compose.
   port: 8081
+  servlet:
+    session:
+      # RF-36: la sesión vence a las 8 horas sin actividad, viaja solo en la cookie y usa JSESSIONID endurecida.
+      timeout: 8h
+      tracking-modes: cookie
+      cookie:
+        name: JSESSIONID
+        http-only: true
+        same-site: lax
+        secure: ${wellmart.acceso.cookie-segura}
 
 logging:
   file:

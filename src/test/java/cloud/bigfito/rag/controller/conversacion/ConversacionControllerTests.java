@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -33,6 +34,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -44,6 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * y variables CSS de {@code branding/BRANDING.md} (T6, RF-01 parcial y RF-24).
  */
 @WebMvcTest(ConversacionController.class)
+@WithMockUser(username = "maria.lopez")
 class ConversacionControllerTests {
 
     private static final Pattern COLOR_LITERAL_EN_VALOR_CSS =
@@ -120,6 +123,7 @@ class ConversacionControllerTests {
                 .thenReturn(respuesta);
 
         mockMvc.perform(post("/home")
+                        .with(csrf())
                         .param("consulta", "¿me regresan el envío?")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -140,7 +144,7 @@ class ConversacionControllerTests {
     @Test
     void conservaConsultaEscritaCuandoFallaElModeloOFallaLaBusquedaOEstaVacia() throws Exception {
         // 1. Consulta vacía -> muestra error de validación
-        mockMvc.perform(post("/home").param("consulta", "   ").param("modo", "texto"))
+        mockMvc.perform(post("/home").with(csrf()).param("consulta", "   ").param("modo", "texto"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(ConversacionController.ERROR_CONSULTA_VACIA)))
                 .andExpect(content().string(containsString("<option value=\"texto\" selected=\"selected\">Texto</option>")));
@@ -167,6 +171,7 @@ class ConversacionControllerTests {
                 .thenReturn(falloModelo);
 
         mockMvc.perform(post("/home")
+                        .with(csrf())
                         .param("consulta", "¿cuánto cuesta el envío en México?")
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())
@@ -180,6 +185,7 @@ class ConversacionControllerTests {
                 .thenThrow(new ExcepcionEmbeddings(Codigo.SERVICIO_NO_DISPONIBLE, "Connection refused 127.0.0.1:8082"));
 
         mockMvc.perform(post("/home")
+                        .with(csrf())
                         .param("consulta", "pregunta con embeddings caído")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())

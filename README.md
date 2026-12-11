@@ -609,6 +609,64 @@ docker compose up -d --wait mongod mongot embeddings
   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
   ```
 
+### 🔐 Acceso
+
+Todas las pantallas y rutas de la aplicación, salvo `/login` y los recursos estáticos
+(`/css/**`, `/js/**` y `/assets/**`), exigen una sesión activa de operador:
+
+- 👤 **Autenticación sobre `USUARIO`.** La pantalla `/login` valida credenciales con Spring
+  Security (`formLogin`, BCrypt costo 12) leyendo la colección `USUARIO` con el usuario de solo
+  lectura `wellmart_app` y normalizando el nombre de usuario (`trim` y minúsculas). La barra
+  superior muestra el `displayName` del operador, la navegación de las cuatro áreas y el cierre
+  de sesión (`POST /logout` con CSRF).
+- 🍪 **Sesión y bloqueo temporal.** Al iniciar sesión rota el identificador `JSESSIONID`
+  (`HttpOnly`, `SameSite=Lax`, y `Secure` con `wellmart.acceso.cookie-segura=true`) con
+  vencimiento tras **8 horas** de inactividad (`server.servlet.session.timeout: 8h`). El control
+  de intentos fallidos (`wellmart.acceso.intentos.*`) opera en dos niveles: **5** fallos seguidos
+  de la pareja `usuario normalizado + IP` bloquean esa pareja durante **15 minutos** (un acceso
+  correcto reinicia esa pareja y los usuarios inexistentes se cuentan igual), y **20** fallos
+  desde una misma IP en una ventana de **15 minutos** bloquean toda la IP durante **15 minutos**
+  (`/login?locked`, sin reiniciarse por un acceso correcto).
+- 🌱 **Alta de operadores con el perfil `seed`.** No se ejecuta en un arranque normal ni levanta
+  el servidor web: lee un archivo JSON ubicado **fuera del repositorio**, se conecta con
+  `MONGODB_ALTA_URI` (`wellmart_alta`), valida cada contraseña (mínimo 12 caracteres y máximo
+  72 bytes en UTF-8), guarda `passwordHash` con BCrypt costo 12 sin `_class`, inserta o
+  actualiza sin duplicar y termina solo.
+
+Para dar de alta o actualizar los operadores de ejemplo:
+
+1. Crea el archivo JSON fuera del repositorio, por ejemplo en
+   `$env:TEMP\operadores-wellmart.json`, con contraseñas propias de al menos 12 caracteres:
+
+   ```json
+   [
+     { "username": "maria.lopez",    "displayName": "María López",    "password": "<contraseña-de-al-menos-12-caracteres>" },
+     { "username": "teresa.aguilar", "displayName": "Teresa Aguilar", "password": "<contraseña-de-al-menos-12-caracteres>" },
+     { "username": "raul.ceballos",  "displayName": "Raúl Ceballos",  "password": "<contraseña-de-al-menos-12-caracteres>" },
+     { "username": "ines.molinari",  "displayName": "Inés Molinari",  "password": "<contraseña-de-al-menos-12-caracteres>" }
+   ]
+   ```
+
+2. Ejecuta el alta indicando el perfil `seed` y la ruta del archivo:
+
+   ```powershell
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=seed" "-Dspring-boot.run.arguments=--wellmart.acceso.alta.archivo=$env:TEMP\operadores-wellmart.json"
+   ```
+
+3. Borra el archivo temporal de contraseñas al terminar:
+
+   ```powershell
+   Remove-Item "$env:TEMP\operadores-wellmart.json"
+   ```
+
+> [!NOTE]
+> La suite de integración (`-Pintegracion`) prueba el alta y el acceso contra MongoDB usando
+> exclusivamente cuatro operadores propios de prueba (`prueba.it.uno`, `prueba.it.dos`,
+> `prueba.it.tres` y `prueba.it.cuatro`), con contraseñas aleatorias temporales, y comprueba que
+> los `passwordHash` de `maria.lopez`, `teresa.aguilar`, `raul.ceballos` e `ines.molinari` no
+> cambian. Como `wellmart_alta` solo tiene permisos para leer, insertar y actualizar (no para
+> borrar), esos cuatro documentos de prueba permanecen en `USUARIO` con ese propósito.
+
 ## 🔎 Probar MongoDB Search
 
 Desde mongosh o desde el shell de Compass Web:

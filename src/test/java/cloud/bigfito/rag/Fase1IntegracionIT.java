@@ -33,6 +33,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,6 +45,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,6 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser(username = "maria.lopez")
 @TestPropertySource(properties = {
         "spring.ai.anthropic.api-key=clave-simulada-integracion"
 })
@@ -234,6 +237,7 @@ class Fase1IntegracionIT {
 
         String pregunta = "me cobraron el flete, ¿me lo regresan si mando de vuelta el paquete?";
         String html = mockMvc.perform(post("/home")
+                        .with(csrf())
                         .param("consulta", pregunta)
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -294,6 +298,7 @@ class Fase1IntegracionIT {
     @Test
     void unaPreguntaAjenaNoLlamaAlModeloYMuestraInformacionInsuficiente() throws Exception {
         mockMvc.perform(post("/home")
+                        .with(csrf())
                         .param("consulta", "¿Cuál es la capital de Australia?")
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())
@@ -327,6 +332,7 @@ class Fase1IntegracionIT {
 
         String pregunta = "¿cuántos días tengo para regresar algo que ya no quiero?";
         mockMvc.perform(post("/home")
+                        .with(csrf())
                         .param("consulta", pregunta)
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())
