@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <!-- Respuesta estructurada del copiloto (1. Respuesta directa -> 2. Detalles -> 3. Condiciones -> 4. Fuentes -> 5. Acciones).
+       Cada frase respaldada lleva su cita; al abrirla, el panel muestra la frase copiada de la fuente (RF-08). -->
+  <li class="thread-item thread-item-copilot" th:fragment="respuesta-copiloto(vista)">
+    <article class="copilot-card" data-turn="done">
+      <header class="copilot-head">
+        <h2>Respuesta del copiloto</h2>
+        <span class="copilot-mark"><span data-icon="sparkles"></span><span>ROC</span></span>
+        <time th:attr="datetime=${vista.instanteIso}" th:text="${vista.instanteFormateado}">11 dic 2026, 12:00:05 CST (UTC−06:00)</time>
+        <span class="badge badge-secondary" th:if="${!#lists.isEmpty(vista.citas)}">
+          <span data-icon="sparkles"></span><span>Respuesta generada con fuentes</span>
+        </span>
+      </header>
+      <div class="copilot-direct">
+        <p><th:block th:each="fr : ${vista.respuestaDirecta}"><th:block th:replace="~{fragments/copilot-response :: frase(${fr})}"></th:block> </th:block></p>
+      </div>
+      <section th:if="${!#lists.isEmpty(vista.detalles)}">
+        <h3>Detalles</h3>
+        <p><th:block th:each="fr : ${vista.detalles}"><th:block th:replace="~{fragments/copilot-response :: frase(${fr})}"></th:block> </th:block></p>
+      </section>
+      <section th:if="${!#lists.isEmpty(vista.condiciones)}">
+        <h3>Condiciones</h3>
+        <p><th:block th:each="fr : ${vista.condiciones}"><th:block th:replace="~{fragments/copilot-response :: frase(${fr})}"></th:block> </th:block></p>
+      </section>
+      <section th:if="${!#lists.isEmpty(vista.citas)}">
+        <h3>Fuentes</h3>
+        <div class="source-list">
+          <a class="cite"
+             th:each="f : ${vista.citas}"
+             th:href="'#fuente-' + ${f.claveDom}"
+             th:attr="data-cite=${f.claveDom}">
+            <span data-icon="book-2"></span>
+            <span th:text="${f.etiquetaCita}">POL-DEVO-002, sección 5</span>
+            <span data-icon="chevron-right"></span>
+          </a>
+        </div>
+      </section>
+      <div class="copilot-actions">
+        <label class="sr-only" for="texto-copiable-respuesta">Texto completo de la respuesta para copiar</label>
+        <textarea id="texto-copiable-respuesta" class="plain-copy" readonly tabindex="-1" th:text="${vista.textoParaCopiar}"></textarea>
+        <button class="btn btn-secondary" type="button" data-copy="respuesta" data-icon="copy">
+          <span>Copiar respuesta</span>
+        </button>
+      </div>
+    </article>
+  </li>
+
+  <!-- Una frase de la respuesta. La de fuente termina con su cita, que abre el detalle con la frase copiada. -->
+  <th:block th:fragment="frase(fr)"><span th:text="${fr.texto}">Frase de la respuesta.</span><a
+      th:if="${fr.esFuente}"
+      class="cite cite-inline"
+      th:href="'#fuente-' + ${fr.claveDom}"
+      th:attr="data-cite=${fr.claveDom},data-cita-textual=${fr.citaTextual},aria-label='Ver fuente ' + ${fr.etiquetaCita}"
+      th:text="${fr.etiquetaCita}">POL-DEVO-002, sección 5</a></th:block>
+</body>
+</html>

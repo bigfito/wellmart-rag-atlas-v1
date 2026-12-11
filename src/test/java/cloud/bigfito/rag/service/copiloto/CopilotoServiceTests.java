@@ -1,0 +1,394 @@
+package cloud.bigfito.rag.service.copiloto;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
+import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
+import cloud.bigfito.rag.model.busqueda.OrigenHibrido;
+import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
+import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
+import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
+import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
+import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.metadata.FinishReasonCategory;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.core.io.ClassPathResource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * Pruebas unitarias de {@link CopilotoService} con un {@link ChatModel} simulado (RF-08, RF-20 y RF-46).
+ */
+class CopilotoServiceTests {
+
+    private static final ZoneId ZONA_MEXICO = ZoneId.of("America/Mexico_City");
+    private static final Clock RELOJ_FIJO = Clock.fixed(Instant.parse("2026-12-11T18:00:00Z"), ZONA_MEXICO);
+
+    private static final String TEXTO_DEVO_001_2 =
+            "Tienes 30 días naturales desde la entrega para solicitar una devolución. "
+            + "El artículo debe conservar su empaque original.";
+    private static final String TEXTO_FAQ_DEVO_001 =
+            "Puedes devolver compras hechas en tienda o en línea dentro del plazo de la política.";
+
+    private BusquedaConocimientoService busquedaService;
+    private CopilotoProperties properties;
+    private final AtomicReference<Prompt> ultimoPromptEnviado = new AtomicReference<>();
+
+    @BeforeEach
+    void configurar() {
+        busquedaService = mock(BusquedaConocimientoService.class);
+        when(busquedaService.esFuenteVigente(any(ResultadoFuente.class), any(LocalDate.class))).thenReturn(true);
+        properties = CopilotoProperties.basicas(5, Duration.ofSeconds(30));
+    }
+
+    private CopilotoService crearServicio(ChatModel modeloSimulado, boolean conClaveApi) {
+        return crearServicio(modeloSimulado, conClaveApi, properties);
+    }
+
+    private CopilotoService crearServicio(ChatModel modeloSimulado, boolean conClaveApi, CopilotoProperties props) {
+        ChatClient chatClient = ChatClient.builder(modeloSimulado).build();
+        return new CopilotoService(
+                busquedaService,
+                chatClient,
+                props,
+                RELOJ_FIJO,
+                () -> conClaveApi,
+                new ClassPathResource(CopilotoService.RUTA_INSTRUCCIONES)
+        );
+    }
+
+    private ChatModel modeloConRespuestaJson(String json, String finishReason, FinishReasonCategory categoria) {
+        return (Prompt prompt) -> {
+            ultimoPromptEnviado.set(prompt);
+            ChatGenerationMetadata meta = ChatGenerationMetadata.builder()
+                    .finishReason(finishReason)
+                    .finishReasonCategory(categoria)
+                    .build();
+            Generation gen = new Generation(new AssistantMessage(json), meta);
+            return new ChatResponse(List.of(gen));
+        };
+    }
+
+    private ChatModel modeloOk(String json) {
+        return modeloConRespuestaJson(json, "end_turn", FinishReasonCategory.COMPLETED);
+    }
+
+    private void buscarDevuelve(List<ResultadoFuente> faqs, List<ResultadoFuente> politicas) {
+        when(busquedaService.buscar(any(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, faqs, politicas));
+    }
+
+    @Test
+    void conservaFrasesRespaldadasYEnviaComoMaximoCincoFuentesPorLista() {
+        List<ResultadoFuente> sietePoliticas = List.of(
+                crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2),
+                crearPolitica("POL-DEVO-002#3"),
+                crearPolitica("POL-DEVO-002#5"),
+                crearPolitica("POL-DEVO-007#4"),
+                crearPolitica("POL-DEVO-008#1"),
+                crearPolitica("POL-DEVO-009#1"),
+                crearPolitica("POL-DEVO-010#1")
+        );
+        List<ResultadoFuente> dosFaqs = List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001), crearFaq("FAQ-DEVO-009"));
+        when(busquedaService.buscar(eq("plazo de devolución"), eq(TipoBusqueda.HIBRIDA), anyInt()))
+                .thenReturn(new ResultadosBusqueda("plazo de devolución", TipoBusqueda.HIBRIDA, dosFaqs, sietePoliticas));
+
+        String jsonModelo = """
+                {
+                  "informacionSuficiente": true,
+                  "respuestaDirecta": [
+                    {"texto": "Tienes 30 días naturales desde la entrega para devolver.", "tipo": "FUENTE",
+                     "fuenteId": "POL-DEVO-001#2", "citaTextual": "Tienes 30 días naturales desde la entrega"}
+                  ],
+                  "detalles": [
+                    {"texto": "Aplica a compras en tienda y en línea.", "tipo": "FUENTE",
+                     "fuenteId": "FAQ-DEVO-001", "citaTextual": "compras hechas en tienda o en línea"},
+                    {"texto": "Revisa con el cliente la fecha de entrega.", "tipo": "ENLACE"}
+                  ],
+                  "condiciones": [
+                    {"texto": "El artículo debe conservar su empaque.", "tipo": "FUENTE",
+                     "fuenteId": "POL-DEVO-001#2", "citaTextual": "El artículo debe conservar su empaque original."}
+                  ],
+                  "explicacion": ""
+                }
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(jsonModelo), true)
+                .responder("plazo de devolución", TipoBusqueda.HIBRIDA);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.textoRespuestaDirecta()).contains("30 días naturales");
+        assertThat(respuesta.detalles()).hasSize(2);
+        assertThat(respuesta.condiciones()).extracting(FraseRespuesta::citaTextual)
+                .containsExactly("El artículo debe conservar su empaque original.");
+        assertThat(respuesta.citasVerificadas()).extracting(ResultadoFuente::id)
+                .containsExactly("POL-DEVO-001#2", "FAQ-DEVO-001");
+
+        String textoPrompt = ultimoPromptEnviado.get().getContents();
+        assertThat(textoPrompt).contains("POL-DEVO-008#1").doesNotContain("POL-DEVO-009#1").doesNotContain("POL-DEVO-010#1");
+    }
+
+    @Test
+    void quitaLaFraseConCitaInventadaYDevuelveSinInformacionSiNoQuedaNinguna() {
+        buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+
+        String soloInventada = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Tienes garantía vitalicia ilimitada.", "tipo": "FUENTE",
+                   "fuenteId": "POL-INVE-999#1", "citaTextual": "garantía vitalicia ilimitada en todo"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto r1 = crearServicio(modeloOk(soloInventada), true).responder("garantía", TipoBusqueda.HIBRIDA);
+        assertThat(r1.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(r1.citasVerificadas()).isEmpty();
+        assertThat(r1.mensaje()).startsWith("No tengo información suficiente");
+
+        String mixta = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [
+                   {"texto": "Tienes garantía vitalicia.", "tipo": "FUENTE", "fuenteId": "POL-INVE-999#1", "citaTextual": "garantía vitalicia ilimitada en todo"},
+                   {"texto": "Tienes 30 días naturales.", "tipo": "FUENTE", "fuenteId": "POL-DEVO-001#2", "citaTextual": "Tienes 30 días naturales desde la entrega"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto r2 = crearServicio(modeloOk(mixta), true).responder("plazo", TipoBusqueda.HIBRIDA);
+        assertThat(r2.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(r2.respuestaDirecta()).hasSize(1);
+        assertThat(r2.citasVerificadas()).extracting(ResultadoFuente::id).containsExactly("POL-DEVO-001#2");
+    }
+
+    @Test
+    void descartaLaCitaDeUnaFuenteQueNoSeRecuperoParaEsaPregunta() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-002#5")));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Escribe al área de privacidad.", "tipo": "FUENTE",
+                   "fuenteId": "POL-PRIV-003#2", "citaTextual": "escribe al área de privacidad"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true).responder("devolución", TipoBusqueda.SEMANTICA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.citasVerificadas()).isEmpty();
+    }
+
+    @Test
+    void quitaLaFraseCuyaCitaTextualNoEstaEnElFragmento() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Puedes devolver con o sin ticket.", "tipo": "FUENTE",
+                   "fuenteId": "POL-DEVO-001#2", "citaTextual": "se acepta con o sin ticket de compra"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true).responder("ticket", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+    }
+
+    @Test
+    void noMuestraUnaRespuestaConUnaCifraQueNoEstaEnLasFuentesCitadas() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Tienes 45 días naturales desde la entrega.", "tipo": "FUENTE",
+                   "fuenteId": "POL-DEVO-001#2", "citaTextual": "días naturales desde la entrega"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true).responder("plazo", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.mensaje()).isEqualTo(CopilotoService.MENSAJE_SIN_INFORMACION_POR_OMISION);
+    }
+
+    @Test
+    void aceptaUnaCifraQueVieneDeLaPregunta() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Con 40 días desde la entrega ya pasó el plazo de 30 días.", "tipo": "FUENTE",
+                   "fuenteId": "POL-DEVO-001#2", "citaTextual": "Tienes 30 días naturales desde la entrega"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true)
+                .responder("el cliente recibió su pedido hace 40 días", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+    }
+
+    @Test
+    void quitaUnaFraseDePoliticaSinCitaYUnaDeEnlaceConCifras() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [
+                   {"texto": "Tienes 30 días naturales.", "tipo": "FUENTE", "fuenteId": "POL-DEVO-001#2", "citaTextual": "Tienes 30 días naturales desde la entrega"},
+                   {"texto": "También hay reembolso del envío.", "tipo": "FUENTE", "fuenteId": "", "citaTextual": ""},
+                   {"texto": "Llama al 800 123 4567 si tienes dudas.", "tipo": "ENLACE"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true).responder("plazo", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.respuestaDirecta()).extracting(FraseRespuesta::texto).containsExactly("Tienes 30 días naturales.");
+    }
+
+    @Test
+    void noLlamaAlModeloSiNingunResultadoAlcanzaElUmbral() {
+        CopilotoProperties conUmbral = new CopilotoProperties(5, Duration.ofSeconds(30), "medium",
+                new CopilotoProperties.UmbralRelevancia(0, 0.66, 0.66), 3);
+        AtomicInteger llamadas = new AtomicInteger();
+        ChatModel contador = prompt -> {
+            llamadas.incrementAndGet();
+            throw new RuntimeException("Llamada al modelo simulada.");
+        };
+
+        // Semántica: el mejor puntaje es 0.62
+        when(busquedaService.buscar(eq("capital de Australia"), any(), anyInt())).thenReturn(new ResultadosBusqueda(
+                "capital de Australia", TipoBusqueda.SEMANTICA,
+                List.of(crearFaqConPuntaje("FAQ-PROD-001", 0.62d, 0.0d)), List.of(crearPoliticaConPuntaje("POL-ACCE-001#1", 0.61d, 0.0d))));
+        RespuestaCopiloto semantica = crearServicio(contador, true, conUmbral).responder("capital de Australia", TipoBusqueda.SEMANTICA);
+        assertThat(semantica.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+
+        // Híbrida: se mira el puntaje semántico de cada resultado, no el de la fusión
+        when(busquedaService.buscar(eq("receta de mole"), any(), anyInt())).thenReturn(new ResultadosBusqueda(
+                "receta de mole", TipoBusqueda.HIBRIDA,
+                List.of(crearFaqConPuntaje("FAQ-PROD-001", 0.0328d, 0.63d)), List.of()));
+        RespuestaCopiloto hibrida = crearServicio(contador, true, conUmbral).responder("receta de mole", TipoBusqueda.HIBRIDA);
+        assertThat(hibrida.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(hibrida.resultadosBusqueda().faqs()).hasSize(1);
+
+        // Texto: con umbral 0 no se aplica y sí se llama al modelo
+        when(busquedaService.buscar(eq("cupón"), any(), anyInt())).thenReturn(new ResultadosBusqueda(
+                "cupón", TipoBusqueda.TEXTO, List.of(crearFaqConPuntaje("FAQ-DESC-002", 0.5d, 0.0d)), List.of()));
+        RespuestaCopiloto texto = crearServicio(contador, true, conUmbral).responder("cupón", TipoBusqueda.TEXTO);
+        assertThat(texto.estado()).isEqualTo(EstadoRespuestaCopiloto.FALLO_MODELO);
+        assertThat(llamadas.get()).isEqualTo(1);
+    }
+
+    @Test
+    void devuelveSinInformacionCuandoNoHayFuentesOCuandoElModeloDeclaraInformacionInsuficiente() {
+        when(busquedaService.buscar(eq("consulta vacía"), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta vacía", TipoBusqueda.TEXTO, List.of(), List.of()));
+        RespuestaCopiloto rVacia = crearServicio(modeloQueFallaSiSeLlama(), true).responder("consulta vacía", TipoBusqueda.TEXTO);
+        assertThat(rVacia.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+
+        when(busquedaService.buscar(eq("tema ajeno"), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("tema ajeno", TipoBusqueda.HIBRIDA, List.of(crearFaq("FAQ-PROD-001")), List.of()));
+        String insuficiente = """
+                {"informacionSuficiente": false, "respuestaDirecta": [], "detalles": [], "condiciones": [],
+                 "explicacion": "Las fuentes consultadas no documentan horarios de vuelos."}
+                """;
+        RespuestaCopiloto rInsuf = crearServicio(modeloOk(insuficiente), true).responder("tema ajeno", TipoBusqueda.HIBRIDA);
+        assertThat(rInsuf.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(rInsuf.mensaje()).isEqualTo("Las fuentes consultadas no documentan horarios de vuelos.");
+
+        // Una explicación con cifras no se muestra: se usa el mensaje fijo
+        String conCifra = """
+                {"informacionSuficiente": false, "respuestaDirecta": [], "detalles": [], "condiciones": [],
+                 "explicacion": "No consta el plazo de 15 días para cambios."}
+                """;
+        RespuestaCopiloto rCifra = crearServicio(modeloOk(conCifra), true).responder("tema ajeno", TipoBusqueda.HIBRIDA);
+        assertThat(rCifra.mensaje()).isEqualTo(CopilotoService.MENSAJE_SIN_INFORMACION_POR_OMISION);
+    }
+
+    @Test
+    void manejaFalloRechazoRespuestaCortadaYAusenciaDeClaveConservandoLasFuentes() {
+        buscarDevuelve(List.of(crearFaq("FAQ-DEVO-009")), List.of(crearPolitica("POL-ENVI-001#3")));
+
+        ChatModel modeloConExcepcion = prompt -> {
+            throw new RuntimeException("HTTP 529 Overloaded - api.anthropic.com");
+        };
+        RespuestaCopiloto rError = crearServicio(modeloConExcepcion, true).responder("costo de envío", TipoBusqueda.HIBRIDA);
+        assertThat(rError.estado()).isEqualTo(EstadoRespuestaCopiloto.FALLO_MODELO);
+        assertThat(rError.avisoFalloModelo()).doesNotContain("529").doesNotContain("anthropic");
+        assertThat(rError.fuentesEnviadas()).hasSize(2);
+
+        String valido = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Texto que no debe mostrarse.", "tipo": "ENLACE"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto rRefusal = crearServicio(
+                modeloConRespuestaJson(valido, "refusal", FinishReasonCategory.FILTERED), true
+        ).responder("costo de envío", TipoBusqueda.HIBRIDA);
+        assertThat(rRefusal.estado()).isEqualTo(EstadoRespuestaCopiloto.FALLO_MODELO);
+
+        RespuestaCopiloto rCortada = crearServicio(
+                modeloConRespuestaJson("{\"informacionSuficiente\": true, \"respuestaDirecta\": [", "max_tokens",
+                        FinishReasonCategory.TRUNCATED), true
+        ).responder("costo de envío", TipoBusqueda.HIBRIDA);
+        assertThat(rCortada.estado()).isEqualTo(EstadoRespuestaCopiloto.FALLO_MODELO);
+
+        RespuestaCopiloto rSinClave = crearServicio(modeloQueFallaSiSeLlama(), false).responder("costo de envío", TipoBusqueda.HIBRIDA);
+        assertThat(rSinClave.estado()).isEqualTo(EstadoRespuestaCopiloto.FALLO_MODELO);
+        assertThat(rSinClave.resultadosBusqueda().politicas()).hasSize(1);
+        assertThat(rSinClave.resultadosBusqueda().faqs()).hasSize(1);
+    }
+
+    private static ChatModel modeloQueFallaSiSeLlama() {
+        return prompt -> {
+            throw new AssertionError("No debe invocarse al modelo.");
+        };
+    }
+
+    private static ResultadoFuente crearFaq(String id) {
+        return crearFaq(id, "Respuesta " + id);
+    }
+
+    private static ResultadoFuente crearFaq(String id, String respuesta) {
+        return new ResultadoFuente(
+                1, 0.85d, id, ColeccionConocimiento.FAQ, id, null,
+                "Pregunta " + id, null, respuesta, null, respuesta,
+                "faq", "returns", null, null, "es", "2026-12-10", null, null,
+                "activo", 5, false, new OrigenHibrido(1, 1, 0.85d)
+        );
+    }
+
+    private static ResultadoFuente crearFaqConPuntaje(String id, double puntaje, double puntajeSemantico) {
+        return new ResultadoFuente(
+                1, puntaje, id, ColeccionConocimiento.FAQ, id, null,
+                "Pregunta " + id, null, "Respuesta " + id, null, "Respuesta " + id,
+                "faq", "product", null, null, "es", "2026-12-10", null, null,
+                "activo", 5, false, new OrigenHibrido(0, 1, puntajeSemantico)
+        );
+    }
+
+    private static ResultadoFuente crearPolitica(String id) {
+        return crearPolitica(id, "Texto oficial de " + id);
+    }
+
+    private static ResultadoFuente crearPolitica(String id, String texto) {
+        return crearPoliticaCompleta(id, texto, 0.92d, 0.92d);
+    }
+
+    private static ResultadoFuente crearPoliticaConPuntaje(String id, double puntaje, double puntajeSemantico) {
+        return crearPoliticaCompleta(id, "Texto oficial de " + id, puntaje, puntajeSemantico);
+    }
+
+    private static ResultadoFuente crearPoliticaCompleta(String id, String texto, double puntaje, double puntajeSemantico) {
+        String docId = id.substring(0, id.indexOf('#'));
+        int seccion = Integer.parseInt(id.substring(id.indexOf('#') + 1));
+        return new ResultadoFuente(
+                1, puntaje, id, ColeccionConocimiento.POLICY, docId, seccion,
+                "Política " + docId, "Sección " + seccion, texto, null, texto,
+                "policy", "returns", 1, "global", "es", "2026-12-10", "2026-01-01", null,
+                "active", 1, false, new OrigenHibrido(1, 1, puntajeSemantico)
+        );
+    }
+}

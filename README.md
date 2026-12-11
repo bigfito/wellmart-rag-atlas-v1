@@ -516,11 +516,73 @@ en modo claro, con CSS propio y 175 variables listas para usar.
 ## ☕ Aplicación wellmart-rag
 
 Proyecto Maven en la raíz: `cloud.bigfito:wellmart-rag`, paquete base `cloud.bigfito.rag`.
-Por ahora es solo el esqueleto.
+
+### 🎯 Qué incluye la fase 1
+
+Recorrido completo de un turno sobre la base de conocimiento:
+
+- 🖥️ **Pantalla de consulta en `/home`** (`/` redirige a `/home`), con Thymeleaf, aviso de
+  privacidad, selector de modalidad (**Texto**, **Semántica** o **Híbrida** por omisión),
+  listas independientes de políticas y FAQs vigentes recuperadas, botón para copiar la
+  respuesta y ventana modal con el fragmento oficial de cada cita. Tipografías e iconos se
+  sirven en local desde `src/main/resources/static/` con las variables de `BRANDING.md`.
+- 🧮 **Componente único de vectores** (`VoyageLocalEmbeddingsService`) contra el servicio
+  local `embeddings` (`http://127.0.0.1:8082/v1/embeddings`): normalización Unicode NFC,
+  prefijo de documento o de consulta, recorte de 2048 a 1024 dimensiones y normalización L2.
+- 🔎 **Tres tipos de búsqueda** (`MongoConocimientoBusquedaRepository` y
+  `BusquedaConocimientoService`) sobre `faq` y `policy` por separado: **Texto** (`$search`,
+  sin calcular vectores), **Semántica** (`$vectorSearch`) e **Híbrida** (`$rankFusion`).
+  Filtran siempre por estado vigente (`activo` / `active`) y comprueban la vigencia por fechas
+  (`effective_date` y `expiration_date`) en `America/Mexico_City`.
+- 🤖 **Orquestación y verificación de citas** (`CopilotoService`): envía a `claude-opus-5-5`
+  las instrucciones de `src/main/resources/prompts/instrucciones-sistema.txt` y las primeras
+  5 fuentes de cada lista (`wellmart.copiloto.fuentes-por-lista`). Si Claude falla, rechaza
+  responder o corta la respuesta por el límite de tokens, o si no hay clave configurada, la
+  búsqueda sigue funcionando y la pantalla muestra las fuentes vigentes con un aviso sin
+  detalles técnicos.
+- 🛡️ **Comprobaciones de RF-08, en código y sin otra llamada al modelo**
+  (`VerificadorRespuesta`):
+  - **Umbral de relevancia.** Si el mejor resultado no alcanza el puntaje mínimo, no se llama
+    a Claude y la pantalla dice que no hay información suficiente. Semántica e híbrida:
+    `0.66`, sobre el puntaje semántico. Texto: sin umbral, porque su puntaje no separa las
+    preguntas buenas de las ajenas. Con las diez preguntas de `verificar_mongodb.py` y diez
+    preguntas ajenas a Wellmart pasan las diez buenas y se detienen nueve ajenas.
+  - **Cita textual por frase.** Claude entrega la respuesta frase por frase. Cada frase de
+    política o de FAQ trae su fuente y una frase copiada de ella, de al menos tres palabras;
+    si la frase copiada no está en la fuente, la frase se quita. Las frases de enlace no
+    pueden llevar cifras. Al abrir una cita, el panel muestra la frase copiada.
+  - **Cifras.** Cada número de la respuesta debe estar en la pregunta o en una fuente citada;
+    si uno no está, la respuesta no se muestra.
+- ⚙️ **Ajustes de Claude Opus 5.5:** `spring.ai.anthropic.chat.max-tokens: 16000`, porque el
+  razonamiento cuenta dentro de ese límite, y `wellmart.copiloto.esfuerzo: medium`. No se
+  envían `temperature`, `top_p` ni `top_k`.
+- 🚧 **Fuera del alcance de la fase 1:** inicio de sesión de operadores, identificación de
+  clientes, consulta de pedidos en PostgreSQL, memoria y guardado de conversaciones. Cada
+  pregunta se responde de forma independiente.
+
+### 🧪 Cómo ejecutar las suites de pruebas
+
+1. **Suite normal (pruebas unitarias y de capa web, sin Docker ni llamadas a Claude):**
+
+   ```powershell
+   .\mvnw.cmd verify
+   ```
+
+2. **Suite de integración (perfil `integracion` con Failsafe, sin llamadas reales a Claude):**
+   requiere `mongod`, `mongot` y `embeddings` levantados con el corpus cargado.
+
+   ```powershell
+   docker compose up -d --wait mongod mongot embeddings
+   .\mvnw.cmd verify -Pintegracion
+   ```
+
+### ▶️ Cómo arrancar la aplicación
+
+Con `mongod`, `mongot` y `embeddings` encendidos:
 
 ```powershell
-.\mvnw.cmd verify            # compila y ejecuta las pruebas
-.\mvnw.cmd spring-boot:run   # arranca en http://127.0.0.1:8081
+docker compose up -d --wait mongod mongot embeddings
+.\mvnw.cmd spring-boot:run   # abre http://127.0.0.1:8081/home
 ```
 
 - 🔢 Usa el puerto **8081** porque Compass Web ocupa el 8080.

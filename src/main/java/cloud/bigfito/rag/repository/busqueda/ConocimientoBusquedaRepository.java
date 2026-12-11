@@ -1,0 +1,35 @@
+package cloud.bigfito.rag.repository.busqueda;
+
+import java.util.List;
+
+import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
+import cloud.bigfito.rag.model.busqueda.FiltrosBusqueda;
+import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
+
+/**
+ * Operaciones de recuperación sobre las colecciones {@code faq} y {@code policy} de MongoDB (RF-05 y RF-23).
+ */
+public interface ConocimientoBusquedaRepository {
+
+    List<ResultadoFuente> buscarPorTexto(
+            ColeccionConocimiento coleccion,
+            String consulta,
+            FiltrosBusqueda filtros,
+            int limite
+    );
+
+    List<ResultadoFuente> buscarSemantica(
+            ColeccionConocimiento coleccion,
+            List<Double> vectorConsulta,
+            FiltrosBusqueda filtros,
+            int limite
+    );
+
+    List<ResultadoFuente> buscarHibrida(
+            ColeccionConocimiento coleccion,
+            String consulta,
+            List<Double> vectorConsulta,
+            FiltrosBusqueda filtros,
+            int limite
+    );
+}

@@ -27,6 +27,9 @@ spring:
       api-key: ${ANTHROPIC_API_KEY:}
       chat:
         model: claude-opus-5-5
+        # En Claude Opus 5.5 el razonamiento siempre está activo y cuenta dentro de este
+        # límite. El valor por omisión de Spring AI (4096) puede cortar la respuesta.
+        max-tokens: 16000
     vectorstore:
       # El almacén de vectores autoconfigurado de Spring AI no se usa: maneja una sola
       # colección y este modelo tiene tres (faq, policy y customer_memory), cada una
@@ -38,6 +41,36 @@ wellmart:
   # Zona horaria única de la aplicación (RF-22). Las fechas se guardan en UTC y se
   # muestran en esta zona. Es la única propiedad que la define.
   zona-horaria: America/Mexico_City
+  # Servicio local de embeddings con voyage-4-nano sobre llama.cpp (RF-34).
+  embeddings:
+    url: ${EMBEDDINGS_URL:http://127.0.0.1:8082/v1/embeddings}
+    modelo: voyage-4-nano
+    dimension: 1024
+    tiempo-maximo: 15s
+  # Límites de recuperación sobre las colecciones faq y policy (RF-05, RF-23).
+  busqueda:
+    candidatos-vector: 200
+    por-busqueda-hibrida: 20
+    limite-por-omision: 10
+    limite-maximo: 50
+  # Orquestación del copiloto y cantidad máxima de fuentes por colección (RF-08, RF-20).
+  copiloto:
+    fuentes-por-lista: 5
+    tiempo-maximo: 60s
+    # Esfuerzo de Claude Opus 5.5 (low, medium, high, xhigh o max). medium es su valor por
+    # omisión; se fija aquí para que no cambie sin aviso.
+    esfuerzo: medium
+    # RF-08: si el mejor resultado no alcanza este puntaje, no se llama al modelo.
+    # Medido el 11 dic 2026 con las diez preguntas de verificar_mongodb.py y diez preguntas
+    # ajenas a Wellmart. Semántica: la buena más baja sacó 0.674 y la ajena más alta 0.667;
+    # con 0.66 pasan las diez buenas y se detienen nueve ajenas. La híbrida usa el puntaje
+    # de su parte semántica. El puntaje de texto no separa unas de otras: queda en 0.
+    umbral-relevancia:
+      texto: 0
+      semantica: 0.66
+      hibrida: 0.66
+    # RF-08: palabras mínimas de la frase que el modelo copia de la fuente.
+    palabras-minimas-cita: 3
 
 server:
   # 8080 lo ocupa Compass Web en el docker compose.

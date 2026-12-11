@@ -1,0 +1,261 @@
+/* Interacciones de interfaz de Wellmart ROC (fase 1).
+ * Solo mejora progresiva del navegador: iconos SVG locales, diálogo accesible de detalle
+ * de fuente, copia al portapapeles y atajo de teclado en la caja de consulta.
+ * No contiene respuestas, puntajes ni datos simulados.
+ */
+(function () {
+  "use strict";
+
+  function insertarIconos(raiz) {
+    var mapa = window.WM_ICONOS || {};
+    var nodos = (raiz || document).querySelectorAll("[data-icon]");
+    for (var i = 0; i < nodos.length; i++) {
+      var nodo = nodos[i];
+      if (nodo.querySelector("svg.icon")) {
+        continue;
+      }
+      var nombre = nodo.getAttribute("data-icon");
+      var trazos = mapa[nombre];
+      if (!trazos) {
+        continue;
+      }
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "icon");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("focusable", "false");
+      svg.innerHTML = trazos;
+      if (nodo.tagName === "BUTTON" || nodo.tagName === "A") {
+        nodo.insertBefore(svg, nodo.firstChild);
+      } else {
+        nodo.appendChild(svg);
+      }
+    }
+  }
+
+  function mostrarAvisoEmergente(mensaje) {
+    var toast = document.getElementById("toast");
+    if (!toast) {
+      return;
+    }
+    toast.textContent = mensaje;
+    toast.hidden = false;
+    window.clearTimeout(toast._temporizador);
+    toast._temporizador = window.setTimeout(function () {
+      toast.hidden = true;
+    }, 5000);
+  }
+
+  function configurarCopiaRespuesta() {
+    var botonCopiar = document.querySelector("[data-copy='respuesta']");
+    var fuenteTexto = document.getElementById("texto-copiable-respuesta");
+    if (!botonCopiar || !fuenteTexto) {
+      return;
+    }
+    botonCopiar.addEventListener("click", function () {
+      var texto = fuenteTexto.value || fuenteTexto.textContent || "";
+      if (!texto) {
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(function () {
+          mostrarAvisoEmergente("Respuesta copiada.");
+        }).catch(function () {
+          copiarConSeleccion(fuenteTexto);
+        });
+      } else {
+        copiarConSeleccion(fuenteTexto);
+      }
+    });
+  }
+
+  function copiarConSeleccion(textarea) {
+    try {
+      textarea.select();
+      document.execCommand("copy");
+      mostrarAvisoEmergente("Respuesta copiada.");
+    } catch (_err) {
+      mostrarAvisoEmergente("No se pudo copiar automáticamente. Selecciona el texto manualmente.");
+    }
+  }
+
+  function configurarDialogoFuente() {
+    var dialogo = document.getElementById("source-dialog");
+    if (!dialogo) {
+      return;
+    }
+    var tituloEl = document.getElementById("source-dialog-title");
+    var idEl = document.getElementById("source-identifier");
+    var fragEl = document.getElementById("source-fragment");
+    var metaEl = document.getElementById("source-meta");
+    var btnCerrar = document.getElementById("source-close");
+    var btnVolver = document.getElementById("source-back");
+    var disparadorActivo = null;
+
+    function agregarMeta(termino, valor) {
+      var fila = document.createElement("div");
+      var dt = document.createElement("dt");
+      dt.textContent = termino;
+      var dd = document.createElement("dd");
+      dd.textContent = valor || "No registrado";
+      fila.appendChild(dt);
+      fila.appendChild(dd);
+      metaEl.appendChild(fila);
+    }
+
+    function abrirFuenteDesdeTarjeta(tarjeta, disparador) {
+      if (!tarjeta) {
+        return;
+      }
+      disparadorActivo = disparador || null;
+      tituloEl.textContent = tarjeta.getAttribute("data-titulo") || "Detalle de fuente";
+      idEl.textContent = tarjeta.getAttribute("data-identificador") || "";
+      idEl.className = "mono";
+
+      fragEl.innerHTML = "";
+      // RF-08: si se abrió desde una frase de la respuesta, primero la frase copiada de la fuente.
+      var citaTextual = disparador && disparador.getAttribute("data-cita-textual");
+      if (citaTextual) {
+        var etiquetaCita = document.createElement("p");
+        etiquetaCita.className = "source-quote-label";
+        etiquetaCita.textContent = "Frase que respalda la respuesta:";
+        fragEl.appendChild(etiquetaCita);
+        var bloqueCita = document.createElement("blockquote");
+        bloqueCita.className = "source-quote";
+        bloqueCita.textContent = citaTextual;
+        fragEl.appendChild(bloqueCita);
+      }
+      var bloque = document.createElement("blockquote");
+      bloque.className = "source-fragment";
+      bloque.textContent = tarjeta.getAttribute("data-fragmento") || "";
+      fragEl.appendChild(bloque);
+
+      var condiciones = tarjeta.getAttribute("data-condiciones");
+      if (condiciones) {
+        var parrafoCond = document.createElement("p");
+        parrafoCond.className = "small";
+        parrafoCond.textContent = "Condiciones: " + condiciones;
+        fragEl.appendChild(parrafoCond);
+      }
+
+      metaEl.innerHTML = "";
+      agregarMeta("Tipo:", tarjeta.getAttribute("data-tipo"));
+      agregarMeta("Versión:", tarjeta.getAttribute("data-version"));
+      agregarMeta("Mercado:", tarjeta.getAttribute("data-mercado"));
+      agregarMeta("Idioma:", tarjeta.getAttribute("data-idioma"));
+      agregarMeta("Última verificación:", tarjeta.getAttribute("data-verificacion"));
+      agregarMeta("Vigencia:", tarjeta.getAttribute("data-vigencia"));
+
+      dialogo.hidden = false;
+      document.body.classList.add("dialog-open");
+      tituloEl.focus();
+    }
+
+    function cerrarDialogo() {
+      if (dialogo.hidden) {
+        return;
+      }
+      dialogo.hidden = true;
+      document.body.classList.remove("dialog-open");
+      if (disparadorActivo && typeof disparadorActivo.focus === "function") {
+        disparadorActivo.focus();
+      }
+      disparadorActivo = null;
+    }
+
+    document.addEventListener("click", function (ev) {
+      var enlace = ev.target.closest("[data-cite]");
+      if (!enlace) {
+        return;
+      }
+      var clave = enlace.getAttribute("data-cite");
+      var tarjeta = document.getElementById("fuente-" + clave);
+      if (tarjeta) {
+        ev.preventDefault();
+        abrirFuenteDesdeTarjeta(tarjeta, enlace);
+      }
+    });
+
+    if (btnCerrar) {
+      btnCerrar.addEventListener("click", cerrarDialogo);
+    }
+    if (btnVolver) {
+      btnVolver.addEventListener("click", cerrarDialogo);
+    }
+    dialogo.addEventListener("click", function (ev) {
+      if (ev.target === dialogo) {
+        cerrarDialogo();
+      }
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (dialogo.hidden) {
+        return;
+      }
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        cerrarDialogo();
+        return;
+      }
+      if (ev.key === "Tab") {
+        var enfocables = dialogo.querySelectorAll("button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])");
+        if (enfocables.length === 0) {
+          return;
+        }
+        var primero = enfocables[0];
+        var ultimo = enfocables[enfocables.length - 1];
+        if (ev.shiftKey && document.activeElement === primero) {
+          ev.preventDefault();
+          ultimo.focus();
+        } else if (!ev.shiftKey && document.activeElement === ultimo) {
+          ev.preventDefault();
+          primero.focus();
+        }
+      }
+    });
+  }
+
+  function configurarFormularioConsulta() {
+    var formulario = document.getElementById("query-form");
+    var campo = document.getElementById("customer-query");
+    var boton = document.getElementById("send-submit");
+    var estado = document.getElementById("thread-status");
+    if (!formulario || !campo || !boton) {
+      return;
+    }
+
+    campo.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+        ev.preventDefault();
+        if (typeof formulario.requestSubmit === "function") {
+          formulario.requestSubmit();
+        } else {
+          formulario.submit();
+        }
+      }
+    });
+
+    formulario.addEventListener("submit", function () {
+      if (boton.getAttribute("aria-busy") === "true") {
+        return;
+      }
+      if (campo.value && campo.value.trim().length > 0) {
+        boton.setAttribute("aria-busy", "true");
+        boton.disabled = true;
+        var etiqueta = boton.querySelector("span:last-child");
+        if (etiqueta) {
+          etiqueta.textContent = "Consultando fuentes…";
+        }
+        if (estado) {
+          estado.textContent = "Consultando políticas y preguntas frecuentes…";
+        }
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    insertarIconos(document);
+    configurarCopiaRespuesta();
+    configurarDialogoFuente();
+    configurarFormularioConsulta();
+  });
+})();
