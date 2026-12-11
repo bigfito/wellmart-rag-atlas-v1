@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Índice de pantallas y estados de los mockups de Wellmart ROC.">
-  <title>Mockups | Wellmart ROC</title>
+  <meta name="description" content="Catálogo de demostración de las cinco páginas y seis componentes contextuales de Wellmart ROC.">
+  <title>Índice de mockups | Wellmart ROC</title>
   <link rel="stylesheet" href="css/wellmart.css">
   <link rel="stylesheet" href="css/mockups.css">
   <script src="js/iconos.js" defer></script>
   <script src="js/ejemplo.js" defer></script>
   <script src="js/datos.js" defer></script>
+  <script src="js/servicios.js" defer></script>
   <script src="js/mockups.js" defer></script>
 </head>
 <body data-page="index">
@@ -18,38 +19,40 @@
     <a class="brand" href="index.html" aria-label="Wellmart ROC, índice de mockups">
       <span class="brand-word">Wellmart</span><span class="brand-roc">ROC</span>
     </a>
-    <a class="btn btn-secondary" href="login.html" data-icon="login">Iniciar recorrido</a>
+    <a class="btn btn-primary" href="login.html" data-icon="login">Abrir HOME de acceso</a>
   </header>
   <main class="page" id="contenido">
     <header class="page-header">
-      <h1>Mockups de Wellmart ROC</h1>
-      <p>Cinco pantallas navegables con datos de ejemplo. Abre cada estado directamente o sigue el recorrido desde el acceso.</p>
+      <h1>Catálogo de mockups · Arquitectura visual v2</h1>
+      <p>Cinco páginas principales (<span class="mono">PAGE-01</span> a <span class="mono">PAGE-05</span>) y seis componentes contextuales reutilizables (<span class="mono">CMP-01</span> a <span class="mono">CMP-06</span>). Este archivo es únicamente el índice de demostración; el HOME real de autenticación de la aplicación es <span class="mono">login.html</span>.</p>
     </header>
     <div class="alert alert-info">
       <span data-icon="info-circle"></span>
-      <div><strong class="alert-title">Funcionamiento local</strong>Todo se abre sin servidor y sin conexión. No hay autenticación, persistencia ni consultas reales.</div>
+      <div><strong class="alert-title">Funcionamiento local con adaptador de demostración</strong>Todo se abre sin servidor y sin conexión (<span class="mono">file://</span> o servidor estático). Los servicios de cliente, pedidos, RAG y memoria están desacoplados en <span class="mono">js/servicios.js</span>.</div>
     </div>
     <div class="index-grid">
       <section class="surface state-group" aria-labelledby="index-login">
-        <div class="cluster"><span data-icon="login"></span><h2 id="index-login">Inicio de sesión</h2></div>
+        <div class="cluster"><span data-icon="login"></span><h2 id="index-login">PAGE-01 · HOME / Login</h2></div>
         <p class="muted">Archivo: <span class="mono">login.html</span></p>
         <div class="state-links">
           <a class="state-link" href="login.html" data-icon="circle-check">Normal</a>
-          <a class="state-link" href="login.html?estado=vacio" data-icon="alert-triangle">Campos vacíos</a>
+          <a class="state-link" href="login.html?estado=vacio" data-icon="alert-triangle">Campos incompletos</a>
+          <a class="state-link" href="login.html?estado=cargando" data-icon="loader-2">Autenticando</a>
           <a class="state-link" href="login.html?estado=incorrecto" data-icon="alert-circle">Credenciales incorrectas</a>
-          <a class="state-link" href="login.html?estado=bloqueado" data-icon="alert-circle">Demasiados intentos</a>
+          <a class="state-link" href="login.html?estado=bloqueado" data-icon="lock">Cuenta bloqueada</a>
           <a class="state-link" href="login.html?estado=cerrada" data-icon="logout">Sesión cerrada</a>
-          <a class="state-link" href="login.html?estado=cargando" data-icon="loader-2">Cargando</a>
+          <a class="state-link" href="login.html?estado=caducada" data-icon="clock">Sesión caducada</a>
         </div>
       </section>
       <section class="surface state-group" aria-labelledby="index-home">
-        <div class="cluster"><span data-icon="home"></span><h2 id="index-home">Pantalla principal</h2></div>
-        <p class="muted">Archivo: <span class="mono">inicio.html</span></p>
+        <div class="cluster"><span data-icon="message-circle"></span><h2 id="index-home">PAGE-02 · Workspace conversacional</h2></div>
+        <p class="muted">Archivo: <span class="mono">inicio.html</span> (incluye <span class="mono">CMP-01</span> a <span class="mono">CMP-06</span>)</p>
         <div class="state-links">
           <a class="state-link" href="inicio.html" data-icon="world">Consulta general</a>
-          <a class="state-link" href="inicio.html?estado=una" data-icon="user">Una coincidencia</a>
+          <a class="state-link" href="inicio.html?estado=una" data-icon="user">CMP-01 · Cliente identificado</a>
           <a class="state-link" href="inicio.html?estado=varias" data-icon="users">Varias coincidencias</a>
           <a class="state-link" href="inicio.html?estado=sin-cliente" data-icon="search">Sin coincidencias</a>
+          <a class="state-link" href="inicio.html?estado=cliente-cargando" data-icon="loader-2">Identificando cliente (cargando)</a>
           <a class="state-link" href="inicio.html?estado=error-cliente" data-icon="alert-circle">Error al identificar</a>
           <a class="state-link" href="inicio.html?estado=identificado" data-icon="message-circle">Cliente e historial</a>
           <a class="state-link" href="inicio.html?estado=sin-conversaciones" data-icon="message-circle">Cliente sin conversaciones</a>
@@ -57,6 +60,13 @@
           <a class="state-link" href="inicio.html?estado=historial-error" data-icon="alert-circle">Historial con error</a>
           <a class="state-link" href="inicio.html?estado=historial-sin-resultados" data-icon="search">Historial sin resultados</a>
           <a class="state-link" href="inicio.html?estado=conversacion" data-icon="message-circle">Conversación activa</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=conversacion&amp;cita=FAQ-DEVO-009" data-icon="book-2">CMP-02 · Detalle de fuente</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=memorias" data-icon="brain">CMP-03 · Memorias del cliente</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=recordar" data-icon="user">CMP-04 · Propuesta de memoria</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=propuesta-memoria" data-icon="circle-check">CMP-04 · Diálogo de confirmación</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=resumen-pedido&amp;pedido=WM-0010" data-icon="package">CMP-05 · Resumen de pedido</a>
+          <a class="state-link" href="inicio.html?cliente=1&amp;estado=terminar" data-icon="message-circle">CMP-06 · Finalizar y guardar resumen</a>
+          <a class="state-link" href="inicio.html?general=1&amp;estado=terminar" data-icon="world">CMP-06 · Finalizar consulta general</a>
           <a class="state-link" href="inicio.html?estado=error-envio" data-icon="alert-circle">Error al enviar</a>
           <a class="state-link" href="inicio.html?cliente=1&amp;estado=generando&amp;consulta=%C2%BFMe%20reembolsan%20el%20costo%20de%20env%C3%ADo%20original%20cuando%20devuelvo%20un%20pedido%3F" data-icon="loader-2">Generando respuesta</a>
           <a class="state-link" href="inicio.html?cliente=1&amp;estado=insuficiente" data-icon="info-circle">Información insuficiente</a>
@@ -66,13 +76,10 @@
           <a class="state-link" href="inicio.html?estado=folio-general" data-icon="user">Consulta general con folio</a>
           <a class="state-link" href="inicio.html?cliente=1&amp;estado=folio-ajeno&amp;consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0008%3F" data-icon="search">Folio de otro cliente</a>
           <a class="state-link" href="inicio.html?cliente=1&amp;estado=folio-ajeno&amp;consulta=%C2%BFD%C3%B3nde%20est%C3%A1%20el%20pedido%20WM-0099%3F" data-icon="search">Folio que no existe</a>
-          <a class="state-link" href="inicio.html?cliente=1&amp;estado=recordar" data-icon="user">Propuesta para recordar</a>
-          <a class="state-link" href="inicio.html?cliente=1&amp;estado=terminar" data-icon="message-circle">Terminar y guardar resumen</a>
-          <a class="state-link" href="inicio.html?general=1&amp;estado=terminar" data-icon="world">Terminar consulta general</a>
         </div>
       </section>
       <section class="surface state-group" aria-labelledby="index-results">
-        <div class="cluster"><span data-icon="file-description"></span><h2 id="index-results">Resultados</h2></div>
+        <div class="cluster"><span data-icon="book-2"></span><h2 id="index-results">PAGE-03 · Resultados y fuentes RAG</h2></div>
         <p class="muted">Archivo: <span class="mono">resultados.html</span></p>
         <div class="state-links">
           <a class="state-link" href="resultados.html" data-icon="search">Sin consulta</a>
@@ -87,11 +94,11 @@
         </div>
       </section>
       <section class="surface state-group" aria-labelledby="index-orders">
-        <div class="cluster"><span data-icon="package"></span><h2 id="index-orders">Pedidos</h2></div>
+        <div class="cluster"><span data-icon="package"></span><h2 id="index-orders">PAGE-04 · Pedidos del cliente</h2></div>
         <p class="muted">Archivo: <span class="mono">pedidos.html</span></p>
         <div class="state-links">
           <a class="state-link" href="pedidos.html?cliente=1&amp;origen=inicio" data-icon="package">Lista</a>
-          <a class="state-link" href="pedidos.html?cliente=1&amp;pedido=WM-0010&amp;origen=inicio" data-icon="file-description">Resumen</a>
+          <a class="state-link" href="pedidos.html?cliente=1&amp;pedido=WM-0010&amp;origen=inicio" data-icon="file-description">Detalle completo</a>
           <a class="state-link" href="pedidos.html?cliente=1&amp;estado=cargando" data-icon="loader-2">Cargando</a>
           <a class="state-link" href="pedidos.html?cliente=1&amp;estado=error" data-icon="alert-circle">Error</a>
           <a class="state-link" href="pedidos.html?cliente=2&amp;origen=inicio" data-icon="search">Cliente sin pedidos</a>
@@ -99,10 +106,10 @@
         </div>
       </section>
       <section class="surface state-group" aria-labelledby="index-conversation">
-        <div class="cluster"><span data-icon="message-circle"></span><h2 id="index-conversation">Conversación</h2></div>
+        <div class="cluster"><span data-icon="clock"></span><h2 id="index-conversation">PAGE-05 · Historial de conversación</h2></div>
         <p class="muted">Archivo: <span class="mono">conversacion.html</span></p>
         <div class="state-links">
-          <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1" data-icon="message-circle">Normal</a>
+          <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1" data-icon="message-circle">Transcripción y trazabilidad</a>
           <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1&amp;estado=cargando" data-icon="loader-2">Cargando</a>
           <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1&amp;estado=error" data-icon="alert-circle">Error</a>
           <a class="state-link" href="conversacion.html?cliente=1&amp;conversacion=1&amp;estado=caducada" data-icon="clock">Conversación caducada</a>

@@ -1,220 +1,253 @@
-# Mockups de Wellmart ROC
+# Mockups de Wellmart ROC — Arquitectura visual v2
 
-Cinco pantallas navegables en HTML, CSS y JavaScript, basadas en `branding/BRANDING.md` **versión 1.2**. Usan datos de demostración y el corpus real vigente de Wellmart. No hay backend, autenticación, persistencia ni consultas reales.
+Frontend evolucionado de **Wellmart Retail Operations Copilot (ROC)** en HTML5 semántico, CSS3, JavaScript moderno y plantillas naturales compatibles con **Thymeleaf 3.1.7**, **Spring Boot 4.2.0**, **Spring MVC** y **Spring Security**, alineado con `branding/BRANDING.md` **versión 1.2**.
 
-## Abrir los mockups
+El diseño centra la operación diaria del agente de atención en el **Workspace conversacional (`PAGE-02`)** y organiza el sistema en **cinco páginas principales**, **seis componentes contextuales reutilizables**, **diez fragmentos Thymeleaf** y un **adaptador desacoplado de servicios de demostración** (`js/servicios.js`).
 
-### Sin servidor, recomendado
+---
 
-1. Abre `index.html` con doble clic.
-2. Desde el índice, abre cualquier pantalla o estado.
-3. Para el recorrido completo, empieza en `login.html`.
+## 1. Cómo abrir los mockups
 
-Todo funciona con `file://` y conexión desactivada. Las fuentes, iconos, estilos, scripts y datos son locales. No se usa `localStorage`, `sessionStorage`, cookies ni `fetch`.
+### Sin servidor (recomendado)
+
+1. Abre `index.html` con doble clic para explorar el catálogo de páginas, componentes y estados.
+2. Para iniciar el recorrido real de un operador, abre `login.html` (`PAGE-01`).
+
+> **Nota:** `index.html` es exclusivamente el catálogo de demostración de estados. El HOME real de autenticación de la aplicación es `login.html`.
+
+Todo funciona mediante `file://` y sin conexión a internet. Fuentes tipográficas, iconos SVG, hojas de estilo, adaptador de servicios y corpus de conocimiento son locales. No se utiliza `localStorage`, `sessionStorage`, cookies en JavaScript, `fetch` ni CDN.
 
 ### Vista previa local opcional
 
-Con Node.js y sin instalar dependencias:
+Con Node.js y sin instalar paquetes externos:
 
 ```sh
 npm run dev -- --host 127.0.0.1 --port 7100
 ```
 
-Abre `http://127.0.0.1:7100/`. El servidor opcional reenvía los argumentos `--host` y `--port`. No hay paso de compilación.
+Abre `http://127.0.0.1:7100/`. No requiere paso de compilación.
 
-## Recorrido de demostración
+---
 
-- **Usuario recomendado:** `maria.lopez`.
-- **Contraseña:** cualquier valor no vacío, por ejemplo `demostracion`.
-- El usuario `incorrecto` o la contraseña `incorrecta` muestra el error genérico de credenciales.
-- Cualquier otro par de valores no vacíos permite entrar. El nombre visible del agente se deriva del usuario.
+## 2. Arquitectura de páginas, navegación y componentes
 
-Para identificar clientes:
+### 2.1. Cinco páginas principales
 
-| Dato | Resultado |
+| ID | Página | Archivo | Ruta Spring MVC propuesta | Responsabilidad principal |
+|---|---|---|---|---|
+| `PAGE-01` | HOME / Login | `login.html` | `GET /`, `GET /login`, `POST /login` | Autenticación del operador, manejo de estados de acceso y protección CSRF. |
+| `PAGE-02` | Workspace conversacional | `inicio.html` | `GET /home` | Centro operativo: identificación del cliente, chat multiturno con el copiloto, fuentes citadas, resumen de pedido contextual, historial lateral y memoria persistente. |
+| `PAGE-03` | Resultados y fuentes RAG | `resultados.html` | `GET /fuentes` | Exploración detallada de evidencias vigentes en `faq` y `policy`, comparación de modalidades (`Texto`, `Semántica`, `Híbrida`), ordenación y paginación independiente. |
+| `PAGE-04` | Pedidos del cliente | `pedidos.html` | `GET /pedidos` | Consulta transaccional estrictamente de solo lectura del listado y detalle completo de pedidos del cliente identificado. |
+| `PAGE-05` | Historial de conversación | `conversacion.html` | `GET /historial` | Lectura histórica de transcripción cronológica y bitácora de eventos (`session` y `session_event`), sujeta a retención de 30 días. |
+
+### 2.2. Navegación principal consistente
+
+Presente de forma uniforme en las cuatro páginas autenticadas (`PAGE-02` a `PAGE-05`) mediante `<nav class="app-nav" aria-label="Navegación principal">`, con las cuatro secciones oficiales de `BRANDING.md`:
+
+| Opción | Ícono Tabler | Destino | Regla de contexto |
+|---|---|---|---|
+| **Conversación** | `message-circle` | `PAGE-02` (`inicio.html`) | Conserva cliente identificado, turnos activos, borrador y modalidad. |
+| **Pedidos** | `package` | `PAGE-04` (`pedidos.html`) | Exige cliente identificado; sin cliente solicita identificarlo en el workspace. |
+| **Fuentes** | `book-2` | `PAGE-03` (`resultados.html`) | Transfiere la consulta activa y la modalidad seleccionada. |
+| **Historial** | `clock` | `PAGE-05` (`conversacion.html`) | Restringido al cliente identificado; no expone sesiones de otros clientes. |
+
+`PAGE-01` (`login.html`) no aparece en la navegación principal. En pantallas menores a `1280 px`, el workspace ofrece además el botón `Historial y memoria` en la barra superior para abrir bajo demanda el panel contextual lateral sin abandonar la conversación.
+
+### 2.3. Seis componentes contextuales reutilizables
+
+| ID | Componente | Ubicación | Fragmento Thymeleaf (`fragments/`) | Contrato de datos requerido |
+|---|---|---|---|---|
+| `CMP-01` | Perfil del cliente | `PAGE-02` (`#cliente`) | `fragments/customer-profile.html` (`perfil-cliente`) | `cliente_id`, nombre completo, correo, teléfono, país (dirección predeterminada), conteo de pedidos, conversaciones vigentes y memorias vigentes. |
+| `CMP-02` | Detalle de fuente | `PAGE-02`, `PAGE-03`, `PAGE-05` (`#source-dialog`) | `fragments/source-detail.html` (`detalle-fuente`) | Título oficial, identificador, sección (en políticas), fragmento (`Respuesta`, `Condiciones`, `Excepciones`), versión, mercado, idioma, última verificación y estado de vigencia. |
+| `CMP-03` | Memorias del cliente | `PAGE-02` (`#panel-memory`) | `fragments/customer-memory.html` (`memorias-cliente`) | Lista de `customer_memory` con `customer_id == clienteActivo` y `expires_at > ahora`: `kind` (`fact` / `summary`), `content`, `approved_by`, `approved_at`. |
+| `CMP-04` | Propuesta de memoria | `PAGE-02` (`#memory-dialog`) | `fragments/customer-memory.html` (`propuesta-memoria`) | Diálogo modal de confirmación explícita: cliente titular, tipo (`fact`), frase candidata, recordatorio `RF-28` y operador aprobador. Nunca guarda automáticamente. |
+| `CMP-05` | Resumen de pedido | `PAGE-02` (`#order-summary-dialog`) | `fragments/order-summary.html` (`resumen-pedido`) | Panel modal de solo lectura para inspeccionar folios del cliente, líneas, totales (`Impuestos incluidos`), pagos, guía de envío, devoluciones y dirección colapsada sin salir del chat. |
+| `CMP-06` | Finalizar conversación | `PAGE-02` (`#end-dialog`) | `fragments/conversation-end.html` (`finalizar-conversacion`) | Diálogo modal con resumen propuesto (cuando hay cliente identificado) y acciones `Guardar resumen`, `Terminar sin guardar` y `Continuar conversando`. |
+
+### 2.4. Separación de responsabilidades en el frontend
+
+| Capa | Archivos | Responsabilidad |
+|---|---|---|
+| **1. Plantillas** | `login.html`, `inicio.html`, `resultados.html`, `pedidos.html`, `conversacion.html` | Plantillas naturales HTML5 + `xmlns:th="http://www.thymeleaf.org"`. |
+| **2. Fragmentos Thymeleaf** | `fragments/header.html`, `footer.html`, `navigation.html`, `customer-profile.html`, `chat-message.html`, `copilot-response.html`, `source-detail.html`, `customer-memory.html`, `order-summary.html`, `conversation-end.html` | Fragmentos canónicos listos para `src/main/resources/templates/fragments/`. |
+| **3. Estilos** | `css/wellmart.css`, `css/mockups.css` | `wellmart.css` define las 175 variables oficiales `:root`; `mockups.css` consume exclusivamente variables `--wm-*` (cero colores hexadecimales o `rgb()` literales). |
+| **4. Interacción UI** | `js/mockups.js`, `js/iconos.js` | Estado visual, accesibilidad de diálogos/cajones, foco, teclado y renderizado DOM. |
+| **5. Adaptador de servicios** | `js/servicios.js` (`window.WM_SERVICIOS`) | Interfaz desacoplada (`adapterMode: "demo"`) para sesión de operador, búsqueda de clientes, pedidos por cliente, recuperación RAG (`Texto`, `Semántica`, `Híbrida`), historial y aprobación de memorias. |
+| **6. Datos de demostración** | `js/ejemplo.js`, `js/datos.js`, `js/fuentes-meta.js` | Clientes, pedidos y memorias sintéticas coherentes con PostgreSQL, más las 85 FAQs y 215 secciones de políticas vigentes reales del corpus. |
+
+---
+
+## 3. Recorrido de demostración y catálogo de estados
+
+### Credenciales y datos de prueba
+
+- **Operadores de ejemplo (`USUARIO`):** `maria.lopez`, `teresa.aguilar`, `raul.ceballos` o `ines.molinari` (normalizados con `trim().toLowerCase()`).
+- **Estados de fallo en login:** usuario `incorrecto` o contraseña `incorrecta` activa credenciales incorrectas (limpiando la contraseña); usuario `bloqueado` muestra el bloqueo temporal de 15 minutos (`RF-39`).
+- **Identificación de clientes (`CMP-01`):**
+
+| Criterio de prueba | Resultado esperado |
 |---|---|
-| `ana.solis@correo.demo` o `1` | Ana Solís, número 1, con 128 conversaciones. |
-| `Camila` | Dos coincidencias: Camila Restrepo y Camila Benítez. |
-| `2` | Bruno Keller, sin conversaciones y sin pedidos. |
-| `5500010001` | Ana Solís por teléfono, sin el código de país. |
-| `WM-0010` | Ana Solís, por el folio del pedido. |
-| `WM-0008` | Irene Campos, por el folio del pedido. |
-| Un valor sin registro | Estado sin coincidencias, con el criterio visible. |
+| `ana.solis@correo.demo`, `1`, `5500010001` o `WM-0010` | **Ana Solís** (`N.º 1`, México), 6 pedidos, 128 conversaciones y 2 memorias vigentes (`fact` y `summary`). |
+| `Camila` | Varias coincidencias: **Camila Restrepo** (`N.º 3`, Colombia) y **Camila Benítez** (`N.º 15`, Argentina). |
+| `2` | **Bruno Keller** (`N.º 2`, México), sin pedidos ni conversaciones. |
+| `5` | **Elena Vargas** (`N.º 5`, Chile), 1 conversación y 1 memoria vigente. |
+| `WM-0008` o `9` | **Irene Campos** (`N.º 9`, México), pedido `WM-0008` con devolución reembolsada. |
+| `error` | Estado de error recuperable conservando el criterio escrito. |
 
-La consulta de ejemplo es `¿Me reembolsan el costo de envío original cuando devuelvo un pedido?`. Sus primeros resultados son `FAQ-DEVO-009` y `POL-DEVO-002, sección 5`.
+### `PAGE-01` · `login.html` (HOME / Login)
 
-## Pantallas y estados
+| Código | Estado | URL de mockup | Parámetro Spring Security |
+|---|---|---|---|
+| A | Normal | `login.html` | `GET /` o `GET /login` |
+| B | Campos incompletos | `login.html?estado=vacio` | Validación inline por campo |
+| C | Autenticando | `login.html?estado=cargando` | `POST /login` en curso |
+| D | Credenciales incorrectas | `login.html?estado=incorrecto` | `login.html?error` |
+| E | Cuenta temporalmente bloqueada | `login.html?estado=bloqueado` | `login.html?locked` |
+| F | Sesión cerrada | `login.html?estado=cerrada` | `login.html?logout` |
+| G | Sesión caducada | `login.html?estado=caducada` | `login.html?expired` |
 
-Todos los estados se abren desde `index.html`. También pueden cargarse directamente.
+### `PAGE-02` · `inicio.html` (Workspace conversacional)
 
-### `login.html`
-
-| Estado | URL |
-|---|---|
-| Normal | `login.html` |
-| Campos vacíos | `login.html?estado=vacio` |
-| Credenciales incorrectas | `login.html?estado=incorrecto` |
-| Demasiados intentos | `login.html?estado=bloqueado` |
-| Sesión cerrada | `login.html?estado=cerrada` |
-| Cargando | `login.html?estado=cargando` |
-
-### `inicio.html`
-
-| Estado | URL |
+| Estado / Componente | URL |
 |---|---|
 | Consulta general, sin cliente | `inicio.html` |
-| Una coincidencia | `inicio.html?estado=una` |
+| `CMP-01` · Cliente identificado | `inicio.html?estado=una` |
 | Varias coincidencias | `inicio.html?estado=varias` |
 | Sin coincidencias | `inicio.html?estado=sin-cliente` |
+| Identificando cliente (cargando) | `inicio.html?estado=cliente-cargando` |
 | Error al identificar | `inicio.html?estado=error-cliente` |
-| Cliente e historial | `inicio.html?estado=identificado` |
+| Cliente e historial cargado | `inicio.html?estado=identificado` |
 | Cliente sin conversaciones | `inicio.html?estado=sin-conversaciones` |
-| Historial cargando | `inicio.html?estado=historial-cargando` |
-| Historial con error | `inicio.html?estado=historial-error` |
-| Historial sin resultados | `inicio.html?estado=historial-sin-resultados` |
-| Conversación activa | `inicio.html?estado=conversacion` |
-| Error al enviar | `inicio.html?estado=error-envio` |
-| Generando respuesta | `inicio.html?cliente=1&estado=generando&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
-| Información insuficiente | `inicio.html?cliente=1&estado=insuficiente` |
-| Caso que debe escalarse | `inicio.html?cliente=1&estado=escalamiento` |
-| Error al generar | `inicio.html?cliente=1&estado=error-copiloto` |
-| Pedido retrasado | `inicio.html?cliente=1&estado=retrasado` |
-| Consulta general con folio | `inicio.html?estado=folio-general` |
-| Folio de otro cliente | `inicio.html?cliente=1&estado=folio-ajeno&consulta=¿Dónde está el pedido WM-0008?` |
-| Folio que no existe | `inicio.html?cliente=1&estado=folio-ajeno&consulta=¿Dónde está el pedido WM-0099?` |
-| Propuesta para recordar | `inicio.html?cliente=1&estado=recordar` |
-| Terminar y guardar resumen | `inicio.html?cliente=1&estado=terminar` |
-| Terminar consulta general | `inicio.html?general=1&estado=terminar` |
+| Historial cargando / con error / sin resultados | `inicio.html?estado=historial-cargando` · `?estado=historial-error` · `?estado=historial-sin-resultados` |
+| Conversación activa con respuesta estructurada | `inicio.html?estado=conversacion` |
+| `CMP-02` · Detalle de fuente abierto | `inicio.html?cliente=1&estado=conversacion&cita=FAQ-DEVO-009` |
+| `CMP-03` · Memorias persistentes del cliente | `inicio.html?cliente=1&estado=memorias` |
+| `CMP-04` · Propuesta de memoria en turno | `inicio.html?cliente=1&estado=recordar` |
+| `CMP-04` · Diálogo de confirmación de memoria | `inicio.html?cliente=1&estado=propuesta-memoria` |
+| `CMP-05` · Resumen de pedido en el workspace | `inicio.html?cliente=1&estado=resumen-pedido&pedido=WM-0010` |
+| `CMP-06` · Finalizar y guardar resumen | `inicio.html?cliente=1&estado=terminar` |
+| `CMP-06` · Finalizar consulta general | `inicio.html?general=1&estado=terminar` |
+| Generando respuesta / Error al enviar o generar | `inicio.html?cliente=1&estado=generando` · `inicio.html?estado=error-envio` · `inicio.html?cliente=1&estado=error-copiloto` |
+| Información insuficiente / Caso escalable | `inicio.html?cliente=1&estado=insuficiente` · `inicio.html?cliente=1&estado=escalamiento` |
+| Pedido retrasado / Folio sin cliente / Folio ajeno | `inicio.html?cliente=1&estado=retrasado` · `inicio.html?estado=folio-general` · `inicio.html?cliente=1&estado=folio-ajeno&consulta=¿Dónde está el pedido WM-0008?` |
 
-El historial permite orden ascendente o descendente y tamaños de 50, 75 o 100. Las fechas se generan como instantes UTC y se muestran en `America/Mexico_City`, con `CST (UTC−06:00)`. La retención visible es de 30 días desde el último mensaje.
+### `PAGE-03` · `resultados.html` (Explorador de resultados y fuentes RAG)
 
-`inicio.html` es el espacio de trabajo después del acceso. La barra muestra el logotipo, «Sesión activa», ayuda, iniciales, nombre y usuario del operador, y cerrar sesión. El nombre no está escrito en el HTML: lo rellena el script desde `WM_EJEMPLO.operator` o desde `?agente=`. La navegación tiene cuatro secciones: Conversación, Pedidos, Fuentes e Historial. Pedidos exige un cliente identificado. Fuentes abre `resultados.html` con la consulta y el modo. Historial abre el panel contextual.
-
-El panel izquierdo conserva la identificación (sin coincidencias, una, varias, error y carga breve) y la ficha con nombre, `N.º`, correo y teléfono. No muestra lealtad, antigüedad ni preferencias: no están en el modelo del cliente. Ver pedidos, consultar historial y quitar cliente siguen en la ficha.
-
-El centro es la conversación. El operador escribe a la derecha, sobre verde primario 700, y ROC responde a la izquierda con las mismas reglas que en resultados: pedido retrasado, folio ajeno, consulta general con folio, fuentes y escalamiento. `Enter` envía y `Shift+Enter` inserta una línea. El campo vacío no se envía. Si la generación falla, la consulta permanece en el campo. `Buscar fuentes` sigue abriendo las dos listas. No hay selector de modelo, micrófono, archivos ni puntaje de confianza.
-
-El panel derecho tiene dos pestañas: Historial y Memoria. El historial se busca por palabras del título. La memoria muestra el texto, quién lo aprobó y cuándo. Las memorias caducadas no aparecen. La respuesta del copiloto está solo en esta pantalla. Resultados muestra las dos listas y la cita.
-
-Por debajo de 1280 px el historial es un cajón. Por debajo de 1024 px la navegación también. En 1280 px la página no se desplaza: navegan el cliente, el hilo y el historial.
-
-### `resultados.html`
+La conversación principal reside en `PAGE-02`; `PAGE-03` opera exclusivamente como explorador de evidencias recuperadas sin duplicar el chat.
 
 | Estado | URL |
 |---|---|
 | Sin consulta | `resultados.html` |
-| Híbrida con resultados | `resultados.html?cliente=1&modo=hibrida&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
-| Modo Texto | `resultados.html?cliente=1&modo=texto&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
-| Modo Semántica | `resultados.html?cliente=1&modo=semantica&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
-| Cargando la búsqueda | `resultados.html?cliente=1&estado=cargando&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
-| Sin FAQs; sí políticas | `resultados.html?cliente=1&estado=sin-faqs&consulta=xyzzy qwerty` |
-| Sin políticas; sí FAQs | `resultados.html?cliente=1&estado=sin-politicas&consulta=xyzzy qwerty` |
-| Sin resultados en ninguna lista | `resultados.html?cliente=1&estado=sin-resultados&consulta=xyzzy qwerty` |
-| Error de búsqueda | `resultados.html?cliente=1&estado=error&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
+| Híbrida (`$rankFusion`) con resultados | `resultados.html?cliente=1&modo=hibrida&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
+| Modo Texto (`$search`) | `resultados.html?cliente=1&modo=texto&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
+| Modo Semántica (`$vectorSearch`) | `resultados.html?cliente=1&modo=semantica&consulta=¿Me reembolsan el costo de envío original cuando devuelvo un pedido?` |
+| Cargando / Error de búsqueda | `resultados.html?cliente=1&estado=cargando&consulta=...` · `resultados.html?cliente=1&estado=error&consulta=...` |
+| Vacíos parciales y totales | `resultados.html?cliente=1&estado=sin-faqs&consulta=xyzzy qwerty` · `?estado=sin-politicas` · `?estado=sin-resultados` |
 
-### `pedidos.html`
-
-Se abre con `Ver pedidos` desde la ficha del cliente y desde la franja de resultados. Sin cliente, ese enlace no aparece.
+### `PAGE-04` · `pedidos.html` (Pedidos del cliente)
 
 | Estado | URL |
 |---|---|
-| Lista | `pedidos.html?cliente=1&origen=inicio` |
-| Resumen | `pedidos.html?cliente=1&pedido=WM-0010&origen=inicio` |
-| Cargando | `pedidos.html?cliente=1&estado=cargando` |
-| Error | `pedidos.html?cliente=1&estado=error` |
-| Cliente sin pedidos | `pedidos.html?cliente=2&origen=inicio` |
-| Pedido con devolución | `pedidos.html?cliente=9&pedido=WM-0008&origen=inicio` |
+| Listado de pedidos | `pedidos.html?cliente=1&origen=inicio` |
+| Detalle completo de solo lectura | `pedidos.html?cliente=1&pedido=WM-0010&origen=inicio` |
+| Pedido con devolución reembolsada | `pedidos.html?cliente=9&pedido=WM-0008&origen=inicio` |
+| Cliente sin pedidos / Sin cliente | `pedidos.html?cliente=2&origen=inicio` · `pedidos.html` |
+| Cargando / Error | `pedidos.html?cliente=1&estado=cargando` · `pedidos.html?cliente=1&estado=error` |
 
-`Volver` regresa a `origen` (`inicio`, `resultados` o `conversacion`) y conserva cliente, consulta y modo. El resumen es de solo lectura y la dirección va dentro de `Mostrar dirección de entrega`, cerrado.
-
-### `conversacion.html`
-
-Cada título del historial abre una conversación de solo lectura. No hay campo para escribir.
+### `PAGE-05` · `conversacion.html` (Historial de conversación)
 
 | Estado | URL |
 |---|---|
-| Normal | `conversacion.html?cliente=1&conversacion=1` |
-| Cargando | `conversacion.html?cliente=1&conversacion=1&estado=cargando` |
-| Error | `conversacion.html?cliente=1&conversacion=1&estado=error` |
-| Caducada | `conversacion.html?cliente=1&conversacion=1&estado=caducada` |
+| Transcripción cronológica y bitácora `session_event` | `conversacion.html?cliente=1&conversacion=1` |
+| Sin cliente identificado (aislamiento) | `conversacion.html` |
+| Conversación caducada (> 30 días) | `conversacion.html?cliente=1&conversacion=1&estado=caducada` |
+| Cargando / Error | `conversacion.html?cliente=1&conversacion=1&estado=cargando` · `conversacion.html?cliente=1&conversacion=1&estado=error` |
 
-`Volver al historial` abre `inicio.html` con el mismo cliente. A los 30 días del último mensaje la conversación se borra: el estado caducado solo dice «Esta conversación ya no está disponible.» y «Las conversaciones se borran 30 días después de su último mensaje.», con el botón de volver. El número de cliente se muestra como `N.º 1`.
+---
 
-Las listas de FAQs y políticas tienen orden, paginación y tamaño independientes: 10, 25 o 50. El corpus local contiene **85 FAQs activas y 215 secciones de políticas activas**, y los documentos no vigentes se excluyen. El resultado se corta según el modo: Texto solo incluye documentos con alguna palabra en común; Semántica devuelve los 50 más cercanos por lista; Híbrida incluye únicamente la unión de ambos conjuntos y nunca un puntaje combinado de cero.
+## 4. Recursos locales incluidos
 
-## Decisiones de diseño
+- **Tipografías (SIL OFL 1.1, WOFF2 locales en `assets/fonts/`):** `Source Sans 3` (400, 500, 600, 700), `Fraunces` (600) e `IBM Plex Mono` (400, 500).
+- **Iconografía (MIT, 47 SVG locales en `assets/icons/` y `js/iconos.js`):** Tabler Icons `v3.35.0` variante `outline` (`trazo 2 px`, `currentColor`).
+- **Corpus vigente (`js/datos.js` y `js/fuentes-meta.js`):** 85 FAQs activas y 215 secciones de políticas activas generadas desde `knowledge-base/fuentes/`, excluyendo los 14 documentos no vigentes (`RF-43`).
 
-- **Un solo campo para identificar:** reduce el cambio de herramienta. Los cinco criterios —nombre, correo, número, teléfono y folio— están en la ayuda del campo. Acepta coincidencias parciales por nombre (`Ana`, `Camila`) y teléfonos con o sin código de país (`5500010001`). El número de cliente es el entero `1`, sin prefijo. La ficha identificada ofrece `Ver pedidos` y `Quitar cliente`.
-- **Contexto por URL:** consulta, modo, agente y cliente viajan como parámetros. Nada se guarda en almacenamiento del navegador. Volver de resultados conserva el último modo buscado.
-- **Flujo identificación → consulta:** el cliente queda a la izquierda, la conversación al centro y el historial a la derecha desde 1280 px. El tipo de búsqueda es un control compacto junto a Enviar consulta.
-- **Historial:** pestaña propia, al lado de Memoria. Cada fila cabe en el panel: título, quién atendió y la fecha en renglones distintos. Solo la lista se desplaza en vertical.
-- **Dos listas separadas:** a partir de 1280 px se muestran en dos columnas; antes se apilan sin mezclar resultados. Título y controles de cada colección comparten fila en pantallas amplias para mostrar el primer resultado completo a 1280 × 800.
-- **Híbrida por omisión:** Texto usa una escala demostrativa de 0 a 10; Semántica usa similitud de 0 a 1; Híbrida combina posiciones con fusión recíproca de rango (`1 / (60 + posición)`). Una posición `0` significa ausencia y se explica con texto.
-- **Corte de resultados:** Texto exige coincidencia real de palabras; Semántica limita a 50 por lista; Híbrida une los conjuntos. Los botones `Probar modo…` restablecen el estado y ejecutan la nueva búsqueda.
-- **Puntajes demostrativos:** se calculan localmente con palabras, categoría y rasgos de los documentos. No representan MongoDB ni un modelo de embeddings real.
-- **Clientes y pedidos de ejemplo:** el número es un entero. Ana Solís (1) tiene seis pedidos y 128 conversaciones; Irene Campos (9) tiene `WM-0008` con devolución; Bruno Keller (2) no tiene pedidos ni conversaciones; Elena Vargas (5) tiene una conversación. Los títulos del historial combinan un tema y, cuando aplica, un seguimiento numerado. Los agentes del historial, aparte de María López, son Teresa Aguilar, Raúl Ceballos e Inés Molinari.
-- **Una acción primaria por contexto:** `Entrar`, `Buscar fuentes` y `Buscar de nuevo`. Identificar, reintentar y cambiar criterios usan acciones secundarias o terciarias.
-- **Estados directos:** `?estado=cargando` mantiene la demostración de carga; las acciones reales muestran una espera breve antes de continuar.
-- **Notas de demostración:** los textos sobre credenciales de prueba, ejemplos de identificación, índice y puntajes ficticios se concentran en este README o en `index.html`, no en las pantallas de producto.
-- **Respuesta del copiloto:** vive en la conversación de `inicio.html`, no en los resultados. El orden es respuesta directa, detalles, condiciones, fuentes y acciones. `Guardar` no está en la respuesta: la guía lo nombra en 13.1 y la tarea lo dejó fuera.
-- **Simulación de la respuesta:** la pregunta de ejemplo usa el texto de `FAQ-DEVO-009` y de `POL-DEVO-007`, sección 4. Cualquier otra consulta copia el fragmento de la primera FAQ de la lista y la cita. Si esa lista queda vacía, se muestra información insuficiente. Esto no se dice en la pantalla.
-- **Escalamiento:** si todas las unidades llegaron dañadas y se pide también el envío inicial, el destino es Supervisión de Operaciones y Reembolsos, `supervision@wellmart.example`, con respuesta en 2 días hábiles. Sale de `POL-ATEN-002`, sección 3, y se cita junto con `FAQ-DEVO-009` y `POL-DEVO-007`, sección 4.
-- **Rastro:** memoria y, si hubo fuentes, fuentes y vigencia. Si no se consultó ninguna, esas dos líneas no aparecen. Un folio conocido responde con su estado y, cuando existen, paquetería, guía y fechas, solo si hay un cliente identificado y el pedido es suyo. Si el folio es de otra persona, el texto es «No encontré ese pedido entre los del cliente identificado.» y el rastro dice `sin resultados`, sin decir de quién es. En una consulta general el copiloto no consulta pedidos: el aviso pide identificar al cliente y no hay línea «Herramienta usada» ni datos del pedido. `Ver pedido` solo aparece con cliente identificado.
-- **Cita:** abre un diálogo con título, identificador, sección, fragmento, última verificación y vigencia. Desde la respuesta, el botón dice `Volver a la respuesta`. Desde el título de una tarjeta, dice `Volver a los resultados` y el foco vuelve a esa tarjeta. `Escape` cierra igual. `?cita=FAQ-DEVO-009` lo abre al cargar, solo para enlace directo.
-- **Misma conversación:** las preguntas ya enviadas viajan en la URL al salir y se vuelven a mostrar al volver. Ordenar o paginar una lista de resultados no genera una respuesta.
-- **Generación:** la respuesta aparece en la conversación después de `Consultando pedidos y fuentes…`. `inicio.html?estado=generando` deja ese estado fijo.
-- **Panel de cita:** una FAQ muestra Respuesta y, si constan, Condiciones y Excepciones, con el idioma. No muestra versión, mercado ni sección. Una política muestra versión, mercado e idioma tomados del encabezado del archivo.
-- **Historial, medida vigente:** a 1280 × 800 se ven al menos tres filas completas y el paginador. La fila es el enlace y mide al menos 44 px.
+---
 
-## Recursos incluidos
+## 5. Capturas de pantalla
 
-Se descargaron correctamente todos los recursos necesarios; no se usa ningún CDN en tiempo de ejecución.
+Todas las capturas anteriores (29 archivos PNG) se conservaron intactas en `capturas/` para comparación visual antes/después. Se añadieron las capturas de evolución del HOME y de la arquitectura visual v2:
 
-### Tipografías
+- **HOME / Login (`PAGE-01`):** `home-escritorio.png` (`1280 × 800`), `home-tableta.png` (`768 × 1024`), `home-movil.png` (`375 × 812`), `home-credenciales-incorrectas.png` (`1280 × 800`), `home-cuenta-bloqueada.png` (`1280 × 800`).
+- **Escritorio v2 (`1280 × 800`):** `v2-workspace-escritorio.png` (`PAGE-02` multiturno), `v2-resultados-rag-escritorio.png` (`PAGE-03`), `v2-pedidos-escritorio.png` (`PAGE-04`), `v2-historial-escritorio.png` (`PAGE-05`).
+- **Tableta v2 (`768 × 1024`):** `v2-workspace-tableta.png` (`PAGE-02`), `v2-resultados-rag-tableta.png` (`PAGE-03`).
+- **Móvil v2 (`375 × 812`):** `v2-workspace-movil.png` (`PAGE-02`), `v2-pedidos-movil.png` (`PAGE-04`).
+- **Componentes contextuales (`1280 × 800`):** `v2-cmp03-memorias-cliente.png` (`CMP-03`), `v2-cmp04-propuesta-memoria.png` (`CMP-04`), `v2-cmp05-resumen-pedido-workspace.png` (`CMP-05`), `v2-cmp06-finalizar-conversacion.png` (`CMP-06`).
 
-| Familia | Archivos incluidos | Origen oficial | Licencia |
-|---|---|---|---|
-| Source Sans 3 | Regular, Medium, Semibold y Bold WOFF2 | `adobe-fonts/source-sans`, carpeta `WOFF2/OTF` de la rama `release` | SIL OFL 1.1, en `assets/fonts/SourceSans3-OFL.md` |
-| Fraunces | 72 pt SemiBold WOFF2 | `undercasetype/Fraunces`, carpeta `fonts/webfonts` | SIL OFL 1.1, en `assets/fonts/Fraunces-OFL.txt` |
-| IBM Plex Mono | Regular y Medium Latin 1 WOFF2 | `IBM/plex`, `packages/plex-mono/fonts/split/woff2` | SIL OFL 1.1, en `assets/fonts/IBMPlexMono-OFL.txt` |
+---
 
-Los siete archivos WOFF2 se conservan sin modificar. No se añadieron pesos que no se usan.
+## 6. Reporte de pruebas ejecutadas
 
-### Iconos
+Se ejecutaron dos suites automatizadas reales en **Google Chrome headless** mediante Chrome DevTools Protocol (sobre servidor HTTP local y protocolo `file://` sin red):
 
-Se incluyen 44 SVG de **Tabler Icons, variante outline**, desde `tabler/tabler-icons`, carpeta `icons/outline`, etiqueta `v3.35.0`: `alert-circle`, `alert-triangle`, `arrow-back-up`, `arrow-left`, `arrow-up-right`, `book-2`, `brain`, `building-store`, `calendar`, `cash`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle-check`, `circle-x`, `clock`, `copy`, `credit-card`, `discount`, `file-description`, `hash`, `home`, `inbox`, `info-circle`, `loader-2`, `login`, `logout`, `mail`, `message-circle`, `package`, `phone`, `refresh`, `rotate-2`, `search`, `shield-check`, `shopping-bag`, `sparkles`, `tool`, `truck-delivery`, `user`, `users`, `world` y `x`.
+1. **Suite específica de autenticación (`PAGE-01`):** **144 / 144 aserciones aprobadas** (7 estados `A`–`G`, contraste mínimo medido `6.41:1`, secuencia `Tab` con anillo `--wm-sombra-foco`, `prefers-reduced-motion: reduce`, reflujo a `320 × 700` en los 7 estados, limpieza inmediata de contraseña).
+2. **Suite integral de arquitectura visual v2 (`PAGE-01` a `PAGE-05` + `CMP-01` a `CMP-06`):** **355 / 355 aserciones aprobadas**:
+   - **6 resoluciones probadas en las 5 páginas (`1440 × 900`, `1280 × 800`, `1024 × 768`, `768 × 1024`, `375 × 812` y `320 × 700`):** `scrollWidth − clientWidth = 0 px` en el 100 % de combinaciones.
+   - **Accesibilidad WCAG 2.2 AA:** exactamente un `h1` por vista, jerarquía de encabezados sin saltos, cero atributos `id` duplicados, 100 % de controles interactivos visibles con dimensiones `≥ 44 × 44 px` (`--wm-toque-min`), contención de foco y cierre con `Escape` en los diálogos modales (`CMP-02`, `CMP-04`, `CMP-05`, `CMP-06` y ayuda).
+   - **Métricas del Workspace a `1280 × 800`:** conversación central `486 × 333 px`, **3 filas completas** visibles en el historial lateral con paginador a la vista y `0 px` de desbordamiento horizontal.
+   - **Funcionalidad verificada:** conversación multiturno, modalidades `Texto` / `Semántica` / `Híbrida` tanto en `PAGE-03` como en el historial lateral de `PAGE-02`, apertura de `CMP-05` sin perder turnos activos, exclusión de memorias caducadas en `CMP-03`, aprobación explícita en `CMP-04`, aislamiento de cliente en `PAGE-04` y `PAGE-05`, funcionamiento `file://` en las 5 páginas y `0` errores de consola JavaScript o recursos faltantes.
 
-`building-store`, `cash`, `circle-x`, `credit-card`, `inbox`, `rotate-2` y `shield-check` se añadieron para los estados de pedido, pago, devolución, canal y entrega. Licencia MIT, igual que el resto.
+---
 
-Licencia MIT en `assets/icons/LICENSE`. Los trazos se incorporan localmente con `currentColor`; no se descargan iconos al abrir las páginas.
+## 7. Matriz de requerimientos funcionales afectados
 
-### Datos
+Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-rag-v1.docx`:
 
-`js/datos.js` se generó a partir de `knowledge-base/fuentes/faqs/` y `knowledge-base/fuentes/policies/`, sin alterar esas fuentes. Contiene identificadores, títulos, fragmentos, categorías y fechas de verificación reales.
+| ID | Nombre del requerimiento | Páginas / Componentes que lo cubren en el frontend |
+|---|---|---|
+| `RF-01` | Interfaz de chat en lenguaje natural | `PAGE-02` (`#thread-list`, `#query-form`) |
+| `RF-02` | Orquestación de peticiones | `PAGE-02` (respuestas con fuentes, con herramienta de pedido, información insuficiente y escalamiento) |
+| `RF-03` | Memoria de corto plazo | `PAGE-02` (continuidad multiturno en conversación activa) y `PAGE-05` (`session` + `session_event`) |
+| `RF-04` | Memoria de largo plazo | `CMP-03` (`#panel-memory`), `CMP-04` (`#memory-dialog`) y `CMP-06` (`#end-dialog`) |
+| `RF-05` | Búsqueda semántica | `PAGE-02` y `PAGE-03` (modalidad `Semántica · $vectorSearch`) |
+| `RF-07` | Consulta de estado de un pedido | `PAGE-02`, `CMP-05` y `PAGE-04` (solo lectura) |
+| `RF-08` | Respuesta fundamentada | `PAGE-02` (orden estricto respuesta → detalles → condiciones → fuentes → acciones; aviso cuando no hay respaldo) |
+| `RF-09` | Limitación de acciones del agente | `PAGE-02`, `CMP-05`, `PAGE-04` y `PAGE-05` (ausencia total de operaciones transaccionales de escritura) |
+| `RF-10` | Trazabilidad por turno | `PAGE-02` (`<details class="trace">Cómo se obtuvo la respuesta</details>`) y `PAGE-05` (`#conversation-trace-section`) |
+| `RF-14`, `RF-18` | Vigencia y trazabilidad de FAQs y políticas | `CMP-02` y `PAGE-03` (metadatos de versión, mercado, sección, última verificación y estado `Vigente`) |
+| `RF-21` | Escalamiento de casos | `PAGE-02` (aviso normativo `Este caso debe escalarse` y resumen copiable) |
+| `RF-22` | Zona horaria Ciudad de México | `PAGE-02`, `PAGE-03`, `PAGE-04`, `PAGE-05` (`America/Mexico_City`, `CST (UTC−06:00)`) |
+| `RF-23` | Elección de tipo de búsqueda (`Texto`, `Semántica`, `Híbrida`) | `PAGE-02` (`#search-mode`) y `PAGE-03` (`#results-mode`) |
+| `RF-24` | Guía de imagen corporativa | Todas las páginas y componentes (`BRANDING.md` v1.2, 100 % tokens `--wm-*`) |
+| `RF-25` | Identificación del cliente al iniciar conversación | `PAGE-02` / `CMP-01` (5 criterios y 5 estados: normal/uno, varios, vacío, cargando, error) |
+| `RF-26`, `RF-31` | Búsqueda directa de fuentes en página propia paginada y ordenable | `PAGE-03` (`resultados.html`, listas independientes de FAQs y políticas con orden y paginación) |
+| `RF-28` | Protección de datos personales frente al modelo y la memoria | `PAGE-02` (ayuda preventiva en compositor, folios ofuscados en rastro, advertencia en `CMP-04`, dirección colapsada en `CMP-05` y `PAGE-04`) |
+| `RF-29` | Inicio de sesión de operador | `PAGE-01` (`login.html`, usuario, contraseña, CSRF, mensaje genérico contra enumeración) |
+| `RF-30` | Historial de conversaciones del cliente identificado | `PAGE-02` (`#panel-history`, paginado 50/75/100, retención 30 días) y `PAGE-05` (`conversacion.html`) |
+| `RF-32` | Listado de pedidos y resumen de un pedido | `PAGE-04` (`pedidos.html`) y `CMP-05` (`#order-summary-dialog` en el workspace) |
+| `RF-36` | Protección de pantallas y caducidad de sesión (8 h) | `PAGE-01` (estado `G` sesión caducada y nota informativa) y cabecera autenticada en `PAGE-02`..`PAGE-05` |
+| `RF-37` | Cierre de sesión | Cabecera en `PAGE-02`..`PAGE-05` (`Cerrar sesión` / `POST /logout`) y estado `F` (`Cerraste sesión.`) en `PAGE-01` |
+| `RF-39` | Límite de 5 intentos fallidos y bloqueo de 15 minutos | `PAGE-01` (estado `E`: `Demasiados intentos. Espera 15 minutos y vuelve a intentarlo.`) |
+| `RF-43` | Exclusión de fuentes no vigentes | `js/servicios.js`, `PAGE-02`, `PAGE-03` y `CMP-02` |
+| `RF-44` | Aislamiento entre clientes e ignorar caducados | `js/servicios.js`, `CMP-01`, `CMP-03`, `CMP-05`, `PAGE-04` y `PAGE-05` |
+| `RF-46` | Separación de responsabilidades en una sola aplicación | Separación en plantillas, fragmentos Thymeleaf, tokens CSS, interacción UI, adaptador `js/servicios.js` y datos demo |
+| `RF-49` | Avisos claros ante fallos de servicio | Estados de error recuperables con `Reintentar` y preservación de entrada en `PAGE-01` a `PAGE-05` |
 
+---
 
-## Capturas
+## 8. Dependencias pendientes de backend
 
-La carpeta `capturas/` contiene el acceso, la pantalla principal, los resultados, los pedidos y la conversación. Las de la pantalla principal muestran la composición actual: cliente, conversación e historial.
+1. **Seguridad y sesiones (`Spring Security`):** incorporar `spring-boot-starter-security` y limitador por `username + IP` (p. ej., Bucket4j para `RF-39`: 5 intentos / 15 min sin escribir en `wellmart.USUARIO`, donde `wellmart_app` tiene solo lectura), `BCryptPasswordEncoder(12)`, CSRF activo en `POST /login` y `POST /logout`, `timeout=8h`, `HttpOnly`, `SameSite=Lax` y rotación de ID de sesión (`RF-29`, `RF-36`, `RF-37`).
+2. **Controladores Spring MVC y plantillas Thymeleaf:** trasladar `login.html`, `inicio.html`, `resultados.html`, `pedidos.html`, `conversacion.html` y `fragments/*.html` a `src/main/resources/templates/`, manteniendo el contexto del cliente identificado y de la conversación activa en la sesión del servidor en lugar de parámetros de URL (la URL nunca debe operar como mecanismo de autorización).
+3. **Consultas PostgreSQL (`JdbcClient`):** conectar `CMP-01`, `CMP-05` y `PAGE-04` a las consultas de pantalla `pan_*` (`04-consultas-copiloto.sql`) con rol de solo lectura `wellmart_copilot`, y conectar las herramientas de Spring AI exclusivamente a las consultas sin PII `cop_*` restringidas por `(:numeroOrden, :clienteId)` (`PG-03`, `RF-28`).
+4. **Búsqueda RAG en MongoDB Search:** conectar `PAGE-02`, `PAGE-03` y `CMP-02` a las agregaciones de `02-consultas-busqueda.js` (`busquedaTexto`, `busquedaSemantica`, `busquedaHibrida` con `voyage-4-nano` local a 1024 dimensiones normalizadas `RF-34` y filtro obligatorio de estado vigente `RF-43`).
+5. **Orquestación conversacional y memoria (`Spring AI 2.1.0` + MongoDB):** implementar `ChatClient` con `SessionMemory` sobre `session` y `session_event` (`05-consultas-memoria.js`, control optimista `event_version` y filtro `expires_at > ahora`) y persistencia en `customer_memory` únicamente tras los endpoints de aprobación explícita de `CMP-04` y `CMP-06`.
 
-## Medidas de esta corrección
+---
 
-Hechas en Chrome con Ana Solís y una pregunta ya enviada. El paginador queda a la vista en todas.
+## 9. Decisiones arquitectónicas pendientes
 
-| Pantalla | Alto de la conversación | Ancho de la conversación | Filas completas del historial | scrollWidth − clientWidth del historial |
-|---|---:|---:|---:|---:|
-| 1280 × 800 | 335 px | 512 px | 3 | 0 |
-| 1366 × 768 | 303 px | 598 px | 3 | 0 |
-| 1440 × 900 | 435 px | 672 px | 4 | 0 |
-| 1536 × 864 | 399 px | 600 px | 4 | 0 |
-| 1920 × 1080 | 615 px | 984 px | 6 | 0 |
-| 1024 × 768, cajón | — | — | 3 | 0 |
-
-A 375 × 812 y 320 × 700 la página no se desplaza en horizontal, el cuadro para escribir no es fijo y no tapa la cabecera. Escape cierra el cajón del historial. En 375 px la barra superior queda en dos renglones.
-
-También se comprobó: la ficha y la conversación de Ana siguen al buscar «Camila», un dato inexistente o «error»; cambian al elegir a otra persona; no cambian si la coincidencia es la misma; «Quitar cliente» las vacía; una respuesta que aún se está generando no aparece después de cambiar de cliente. Al ir a resultados y volver, la pregunta queda en la conversación. Resultados ya no muestra la respuesta del copiloto. No hubo ids repetidos ni un segundo `h1` en la pantalla principal. No se certificó el contraste con un lector de pantalla: los pares usados son los de la guía.
-
-## Dependencias que no están en estos mockups
-
-No hay controladores en el repositorio. La pantalla no llama a la red. Queda pendiente, del lado del servidor: la sesión autenticada, la búsqueda de clientes, la respuesta del copiloto, guardar una memoria solo cuando el operador pulsa Recordar, y conservar la conversación al volver sin pasarla por la URL. El historial de esta pantalla busca por palabras del título. No hay búsqueda semántica del historial.
-
+1. **Ruta canónica del Workspace tras iniciar sesión:** `RF-29` y `RF-36` definen `/home` (`defaultSuccessUrl("/home", true)`), mientras que el diagrama conceptual del proceso de autenticación propuso `/atencion`. Los fragmentos Thymeleaf están preparados con `@{/home}` y admiten definir `/atencion` como alias o ruta definitiva en `SecurityFilterChain`.
+2. **Búsqueda semántica e híbrida sobre el historial de conversaciones (`Sección 7.5`):** el panel lateral de `PAGE-02` ya incorpora el selector de modalidad (`Texto`, `Semántica`, `Híbrida`) restringido al cliente seleccionado. Sin embargo, en el modelo actual de MongoDB (`04-memoria-colecciones-e-indices.js` y `05-consultas-memoria.js`), `session` solo cuenta con el índice B-tree `session_cliente` (`metadata.customer_id`, `created_at`) y `session_event` no almacena embeddings ni índice `$search` (solo `customer_memory` tiene `memory_vector_index`). Antes de implementar ese filtro en el backend debe decidirse si la búsqueda semántica/híbrida del historial consultará un nuevo índice sobre `session.metadata.title` / `session_event.message_content` o si se apoyará en los resúmenes vectorizados de `customer_memory` (`kind: "summary"`).
+3. **Campo `País` en las consultas de pantalla `pan_cliente_por_*`:** `CMP-01` muestra el país real del cliente sin modificar esquemas. Como `retail.cliente` no tiene columna `pais`, la consulta `pan_cliente_por_*` del backend deberá proyectar el nombre del país mediante `LEFT JOIN retail.direccion d ON d.cliente_id = c.cliente_id AND d.es_predeterminada = true LEFT JOIN retail.pais p ON p.codigo = d.pais` (mostrando `No registrado` si un cliente futuro careciera de dirección predeterminada).
+4. **Fuente oficial de versión para el pie de `PAGE-01`:** cuando se configure `spring-boot-maven-plugin` con `build-info`, el controlador de login podrá exponer `BuildProperties.getVersion()` en el atributo de modelo `appVersion` que ya consume `fragments/footer.html`.

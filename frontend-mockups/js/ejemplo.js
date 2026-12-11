@@ -1,16 +1,18 @@
 window.WM_EJEMPLO = {
   operator: { name: "María López", username: "maria.lopez" },
   memories: [
-    { id: "m1", customerId: "1", kind: "fact", key: "return_preference", content: "Prefiere devolver en la tienda.", approvedBy: "María López", approvedAt: "2026-12-01T15:00:00-06:00", expiresAt: "2027-12-01T15:00:00-06:00" },
-    { id: "m0", customerId: "1", kind: "fact", key: "expired_demo", content: "Esta memoria ya caducó y no debe mostrarse.", approvedBy: "maria.lopez", approvedAt: "2019-01-01T15:00:00-06:00", expiresAt: "2020-01-01T15:00:00-06:00" }
+    { id: "m1", customerId: "1", kind: "fact", key: "return_preference", content: "Prefiere devolver en la tienda.", sessionId: "SES-2026-0004", approvedBy: "María López", approvedAt: "2026-12-01T15:00:00-06:00", lastUsedAt: "2026-12-08T17:20:00-06:00", expiresAt: "2027-12-08T17:20:00-06:00" },
+    { id: "m2", customerId: "1", kind: "summary", content: "Consultó condiciones del código BIENVENIDA en WM-0010; se confirmó descuento del 10 % en Cuidado corporal.", sessionId: "SES-2026-0002", approvedBy: "Teresa Aguilar", approvedAt: "2026-12-04T11:15:00-06:00", lastUsedAt: "2026-12-04T11:15:00-06:00", expiresAt: "2027-12-04T11:15:00-06:00" },
+    { id: "m3", customerId: "5", kind: "fact", key: "contact_channel", content: "Solicita confirmación de seguimiento por correo electrónico.", sessionId: "SES-2026-0001", approvedBy: "Raúl Ceballos", approvedAt: "2026-12-05T10:30:00-06:00", lastUsedAt: "2026-12-05T10:30:00-06:00", expiresAt: "2027-12-05T10:30:00-06:00" },
+    { id: "m0", customerId: "1", kind: "fact", key: "expired_demo", content: "Esta memoria ya caducó y no debe mostrarse.", sessionId: "SES-2019-0001", approvedBy: "maria.lopez", approvedAt: "2019-01-01T15:00:00-06:00", lastUsedAt: "2019-01-01T15:00:00-06:00", expiresAt: "2020-01-01T15:00:00-06:00" }
   ],
   clients: [
-    { id: "1", name: "Ana Solís", email: "ana.solis@correo.demo", phone: "+525500010001", conversations: 128 },
-    { id: "2", name: "Bruno Keller", email: "bruno.keller@correo.demo", phone: "+525500010002", conversations: 0 },
-    { id: "3", name: "Camila Restrepo", email: "camila.restrepo@correo.demo", phone: "+57100010003", conversations: 0 },
-    { id: "5", name: "Elena Vargas", email: "elena.vargas@correo.demo", phone: "+56200010005", conversations: 1 },
-    { id: "9", name: "Irene Campos", email: "irene.campos@correo.demo", phone: "+525500010009", conversations: 0 },
-    { id: "15", name: "Camila Benítez", email: "vol0005@correo.demo", phone: "+549110000005", conversations: 0 }
+    { id: "1", name: "Ana Solís", email: "ana.solis@correo.demo", phone: "+525500010001", country: "México", countryCode: "MX", conversations: 128 },
+    { id: "2", name: "Bruno Keller", email: "bruno.keller@correo.demo", phone: "+525500010002", country: "México", countryCode: "MX", conversations: 0 },
+    { id: "3", name: "Camila Restrepo", email: "camila.restrepo@correo.demo", phone: "+57100010003", country: "Colombia", countryCode: "CO", conversations: 0 },
+    { id: "5", name: "Elena Vargas", email: "elena.vargas@correo.demo", phone: "+56200010005", country: "Chile", countryCode: "CL", conversations: 1 },
+    { id: "9", name: "Irene Campos", email: "irene.campos@correo.demo", phone: "+525500010009", country: "México", countryCode: "MX", conversations: 0 },
+    { id: "15", name: "Camila Benítez", email: "vol0005@correo.demo", phone: "+549110000005", country: "Argentina", countryCode: "AR", conversations: 0 }
   ],
   historyAgents: ["María López", "Teresa Aguilar", "Raúl Ceballos", "Inés Molinari"],
   orders: [
