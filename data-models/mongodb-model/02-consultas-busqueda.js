@@ -1,0 +1,170 @@
+// Los tres tipos de búsqueda de RF-23 sobre faq y policy: texto, semántica e híbrida.
+// Es una biblioteca: define funciones y no ejecuta nada.
+//
+//   load("02-consultas-busqueda.js")
+//   const base = db.getSiblingDB("wellmart")
+//   busquedaTexto(base, "faq", "plazo de devolución", { category: "returns" }, 5).toArray()
+//
+// La aplicación ejecuta estas mismas consultas. La semántica la resuelve el almacén
+// de Spring AI; la de texto y la híbrida son consultas propias.
+//
+// filtros (todos opcionales):
+//   category         faq y policy   categoría exacta
+//   productName      faq            nombre del producto
+//   productCategory  policy         categoría de producto
+//   channel          policy         "online" o "store"
+//   purchaseOrigin   policy         "online", "store" o "authorized_seller"
+
+const CONFIG = {
+  faq: {
+    vigente: "activo",
+    idCampo: "metadata.faq_id",
+    vector: { indice: "faq_vector_index", ruta: "faq_embedding" },
+    texto: { indice: "faq_text_index", rutas: ["content", "metadata.keywords", "metadata.conditions"] },
+  },
+  policy: {
+    vigente: "active",
+    idCampo: "metadata.policy_id",
+    vector: { indice: "policy_vector_index", ruta: "policy_embedding" },
+    texto: { indice: "policy_text_index", rutas: ["content"] },
+  },
+};
+
+// Candidatos que examina la búsqueda vectorial antes de quedarse con los mejores.
+const CANDIDATOS = 200;
+// Resultados que cada búsqueda aporta a la fusión de la híbrida.
+const POR_BUSQUEDA = 20;
+
+// Una política sin canal restringido vale "all": buscar "online" debe incluirla.
+// Una política sin origen de compra no tiene el campo: buscar un origen debe incluirla.
+
+function filtroVectorial(coleccion, filtros) {
+  const f = filtros || {};
+  const y = [{ "metadata.status": CONFIG[coleccion].vigente }];
+  if (f.category) y.push({ "metadata.category": f.category });
+  if (coleccion === "faq" && f.productName) y.push({ "metadata.product_name": f.productName });
+  if (coleccion === "policy") {
+    if (f.productCategory) {
+      y.push({ $or: [{ "metadata.product_category": f.productCategory }, { "metadata.product_category": { $exists: false } }] });
+    }
+    if (f.channel) y.push({ "metadata.channel": { $in: [f.channel, "all"] } });
+    if (f.purchaseOrigin) {
+      y.push({ $or: [{ "metadata.purchase_origin": f.purchaseOrigin }, { "metadata.purchase_origin": { $exists: false } }] });
+    }
+  }
+  return y.length === 1 ? y[0] : { $and: y };
+}
+
+function valorOAusente(ruta, valor) {
+  return {
+    compound: {
+      should: [{ equals: { path: ruta, value: valor } }, { compound: { mustNot: [{ exists: { path: ruta } }] } }],
+      minimumShouldMatch: 1,
+    },
+  };
+}
+
+function filtroDeTexto(coleccion, filtros) {
+  const f = filtros || {};
+  const y = [{ equals: { path: "metadata.status", value: CONFIG[coleccion].vigente } }];
+  if (f.category) y.push({ equals: { path: "metadata.category", value: f.category } });
+  if (coleccion === "faq" && f.productName) y.push({ equals: { path: "metadata.product_name", value: f.productName } });
+  if (coleccion === "policy") {
+    if (f.productCategory) y.push(valorOAusente("metadata.product_category", f.productCategory));
+    if (f.channel) y.push({ in: { path: "metadata.channel", value: [f.channel, "all"] } });
+    if (f.purchaseOrigin) y.push(valorOAusente("metadata.purchase_origin", f.purchaseOrigin));
+  }
+  return y;
+}
+
+// Etapa $search. Busca las palabras en el texto y, además, da prioridad al documento
+// cuyo identificador es exactamente lo que se escribió ("FAQ-DEVO-001", "POL-DEVO-002").
+function etapaTexto(coleccion, consulta, filtros) {
+  const c = CONFIG[coleccion];
+  return {
+    $search: {
+      index: c.texto.indice,
+      compound: {
+        should: [
+          { text: { query: consulta, path: c.texto.rutas } },
+          { equals: { path: c.idCampo, value: consulta.trim().toUpperCase(), score: { boost: { value: 10 } } } },
+        ],
+        minimumShouldMatch: 1,
+        filter: filtroDeTexto(coleccion, filtros),
+      },
+    },
+  };
+}
+
+// Etapa $vectorSearch. vectorConsulta es el vector de la pregunta, calculado con
+// Voyage AI (voyage-4-large, input_type "query").
+function etapaVectorial(coleccion, vectorConsulta, filtros, limite) {
+  const c = CONFIG[coleccion];
+  return {
+    $vectorSearch: {
+      index: c.vector.indice,
+      path: c.vector.ruta,
+      queryVector: vectorConsulta,
+      numCandidates: CANDIDATOS,
+      limit: limite,
+      filter: filtroVectorial(coleccion, filtros),
+    },
+  };
+}
+
+function sinVector(coleccion) {
+  const p = {};
+  p[CONFIG[coleccion].vector.ruta] = 0;
+  return p;
+}
+
+// 1. Texto: por palabras. No llama a Voyage AI.
+function busquedaTexto(base, coleccion, consulta, filtros, limite) {
+  return base.getCollection(coleccion).aggregate([
+    etapaTexto(coleccion, consulta, filtros),
+    { $limit: limite || 5 },
+    { $set: { score: { $meta: "searchScore" } } },
+    { $project: sinVector(coleccion) },
+  ]);
+}
+
+// 2. Semántica: por significado.
+function busquedaSemantica(base, coleccion, vectorConsulta, filtros, limite) {
+  return base.getCollection(coleccion).aggregate([
+    etapaVectorial(coleccion, vectorConsulta, filtros, limite || 5),
+    { $set: { score: { $meta: "vectorSearchScore" } } },
+    { $project: sinVector(coleccion) },
+  ]);
+}
+
+// 3. Híbrida: fusiona las dos anteriores por posición (reciprocal rank fusion).
+// "origen" dice en qué posición quedó el documento en cada búsqueda; 0 significa
+// que esa búsqueda no lo devolvió.
+function busquedaHibrida(base, coleccion, consulta, vectorConsulta, filtros, limite) {
+  return base.getCollection(coleccion).aggregate([
+    {
+      $rankFusion: {
+        input: {
+          pipelines: {
+            semantica: [etapaVectorial(coleccion, vectorConsulta, filtros, POR_BUSQUEDA)],
+            texto: [etapaTexto(coleccion, consulta, filtros), { $limit: POR_BUSQUEDA }],
+          },
+        },
+        combination: { weights: { semantica: 1, texto: 1 } },
+        scoreDetails: true,
+      },
+    },
+    { $limit: limite || 5 },
+    { $set: { score: { $meta: "score" }, detalle: { $meta: "scoreDetails" } } },
+    {
+      $set: {
+        origen: {
+          $arrayToObject: {
+            $map: { input: "$detalle.details", as: "d", in: { k: "$$d.inputPipelineName", v: { $cond: [{ $isNumber: "$$d.rank" }, "$$d.rank", 0] } } },
+          },
+        },
+      },
+    },
+    { $project: Object.assign({ detalle: 0 }, sinVector(coleccion)) },
+  ]);
+}
