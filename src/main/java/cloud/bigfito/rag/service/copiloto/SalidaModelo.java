@@ -19,6 +19,8 @@ import cloud.bigfito.rag.model.copiloto.TipoFrase;
  * @param explicacion           solo si {@code informacionSuficiente} es {@code false}: qué dato no consta
  * @param propuestaMemoria      opcional: una preferencia duradera del cliente que vale la pena
  *                              recordar; {@code null} si no hay. La aplicación la valida antes de mostrarla
+ * @param motivoEscalamiento    opcional: código de la lista cerrada de {@link cloud.bigfito.rag.model.copiloto.MotivoEscalamiento}
+ *                              cuando la consulta describe un caso que debe escalarse; {@code null} si no
  */
 public record SalidaModelo(
         Boolean informacionSuficiente,
@@ -26,10 +28,11 @@ public record SalidaModelo(
         List<FraseModelo> detalles,
         List<FraseModelo> condiciones,
         String explicacion,
-        PropuestaModelo propuestaMemoria
+        PropuestaModelo propuestaMemoria,
+        String motivoEscalamiento
 ) {
 
-    /** Salida sin propuesta de memoria. */
+    /** Salida sin propuesta de memoria ni motivo de escalamiento. */
     public SalidaModelo(
             Boolean informacionSuficiente,
             List<FraseModelo> respuestaDirecta,
@@ -37,7 +40,19 @@ public record SalidaModelo(
             List<FraseModelo> condiciones,
             String explicacion
     ) {
-        this(informacionSuficiente, respuestaDirecta, detalles, condiciones, explicacion, null);
+        this(informacionSuficiente, respuestaDirecta, detalles, condiciones, explicacion, null, null);
+    }
+
+    /** Salida sin motivo de escalamiento. */
+    public SalidaModelo(
+            Boolean informacionSuficiente,
+            List<FraseModelo> respuestaDirecta,
+            List<FraseModelo> detalles,
+            List<FraseModelo> condiciones,
+            String explicacion,
+            PropuestaModelo propuestaMemoria
+    ) {
+        this(informacionSuficiente, respuestaDirecta, detalles, condiciones, explicacion, propuestaMemoria, null);
     }
 
     /**

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import cloud.bigfito.rag.config.busqueda.BusquedaProperties;
 import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
@@ -94,6 +95,12 @@ public class BusquedaConocimientoService {
                 modalidad.codigo(), faqsVigentes.size(), politicasVigentes.size());
 
         return new ResultadosBusqueda(consulta, modalidad, faqsVigentes, politicasVigentes);
+    }
+
+    /** Lee una sección de política por su {@code _id} y la devuelve solo si está vigente hoy (RF-21). */
+    public Optional<ResultadoFuente> politicaVigente(String id) {
+        return repository.buscarPoliticaPorId(id)
+                .filter(fuente -> esFuenteVigente(fuente, LocalDate.now(clock)));
     }
 
     /**

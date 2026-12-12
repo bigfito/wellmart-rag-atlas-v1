@@ -25,6 +25,7 @@ import cloud.bigfito.rag.model.conversacion.FormateadorMarcaWellmart;
 import cloud.bigfito.rag.model.conversacion.VistaFrase;
 import cloud.bigfito.rag.model.conversacion.VistaFuente;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
+import cloud.bigfito.rag.model.copiloto.Escalamiento;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
@@ -913,6 +914,18 @@ public class ConversacionMemoriaService {
             mapaPropuesta.put("key", propuesta.clave().codigo());
             mapaPropuesta.put("content", propuesta.contenido());
             meta.put(METADATA_MEMORY_PROPOSAL, mapaPropuesta);
+        }
+
+        Escalamiento escalamiento = respuesta.escalamiento();
+        if (escalamiento != null) {
+            Map<String, Object> mapaEscalamiento = new LinkedHashMap<>();
+            mapaEscalamiento.put("required", true);
+            mapaEscalamiento.put("reason", escalamiento.motivo());
+            String canal = escalamiento.canal();
+            if (canal != null) {
+                mapaEscalamiento.put("channel", canal);
+            }
+            meta.put("escalation", mapaEscalamiento);
         }
 
         VistaTurno vista = VistaTurno.desde(respuesta, zonaHoraria);

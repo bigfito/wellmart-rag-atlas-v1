@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
  * @param resultadosBusqueda listas completas recuperadas de {@code faq} y {@code policy}
  * @param memoriasDelTurno   paso {@code long_term_memory}: memorias del cliente entregadas al modelo (RF-04)
  * @param propuestaMemoria   propuesta de memoria ya validada por la aplicación, o {@code null} (RF-04)
+ * @param escalamiento       decisión de remitir el turno a un equipo, o {@code null} si no escala (RF-21)
  */
 public record RespuestaCopiloto(
         EstadoRespuestaCopiloto estado,
@@ -46,7 +47,8 @@ public record RespuestaCopiloto(
         List<ResultadoFuente> fuentesEnviadas,
         ResultadosBusqueda resultadosBusqueda,
         RecuperacionMemorias memoriasDelTurno,
-        @Nullable PropuestaMemoria propuestaMemoria
+        @Nullable PropuestaMemoria propuestaMemoria,
+        @Nullable Escalamiento escalamiento
 ) {
 
     public RespuestaCopiloto {
@@ -76,6 +78,35 @@ public record RespuestaCopiloto(
         this(estado, consulta, tipoBusqueda, instante, respuestaDirecta, detalles, condiciones, mensaje,
                 avisoFalloModelo, citasVerificadas, fuentesEnviadas, resultadosBusqueda,
                 RecuperacionMemorias.consultaGeneral(), null);
+    }
+
+    /** Respuesta sin escalamiento (turnos anteriores a RF-21). */
+    public RespuestaCopiloto(
+            EstadoRespuestaCopiloto estado,
+            String consulta,
+            TipoBusqueda tipoBusqueda,
+            Instant instante,
+            List<FraseRespuesta> respuestaDirecta,
+            List<FraseRespuesta> detalles,
+            List<FraseRespuesta> condiciones,
+            String mensaje,
+            String avisoFalloModelo,
+            List<ResultadoFuente> citasVerificadas,
+            List<ResultadoFuente> fuentesEnviadas,
+            ResultadosBusqueda resultadosBusqueda,
+            RecuperacionMemorias memoriasDelTurno,
+            @Nullable PropuestaMemoria propuestaMemoria
+    ) {
+        this(estado, consulta, tipoBusqueda, instante, respuestaDirecta, detalles, condiciones, mensaje,
+                avisoFalloModelo, citasVerificadas, fuentesEnviadas, resultadosBusqueda,
+                memoriasDelTurno, propuestaMemoria, null);
+    }
+
+    /** Copia de la respuesta con la decisión de escalamiento aplicada (RF-21). */
+    public RespuestaCopiloto conEscalamiento(@Nullable Escalamiento escalamiento) {
+        return new RespuestaCopiloto(estado, consulta, tipoBusqueda, instante, respuestaDirecta, detalles,
+                condiciones, mensaje, avisoFalloModelo, citasVerificadas, fuentesEnviadas, resultadosBusqueda,
+                memoriasDelTurno, propuestaMemoria, escalamiento);
     }
 
     /**

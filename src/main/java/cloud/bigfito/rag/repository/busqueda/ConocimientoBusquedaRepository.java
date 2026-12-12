@@ -1,6 +1,7 @@
 package cloud.bigfito.rag.repository.busqueda;
 
 import java.util.List;
+import java.util.Optional;
 
 import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
 import cloud.bigfito.rag.model.busqueda.FiltrosBusqueda;
@@ -32,4 +33,7 @@ public interface ConocimientoBusquedaRepository {
             FiltrosBusqueda filtros,
             int limite
     );
+
+    /** Lee una sección de política por su {@code _id} exacto (por ejemplo, {@code POL-ATEN-002#2}). */
+    Optional<ResultadoFuente> buscarPoliticaPorId(String id);
 }

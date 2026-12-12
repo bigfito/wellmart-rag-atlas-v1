@@ -3,6 +3,7 @@ package cloud.bigfito.rag.repository.busqueda;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -70,6 +71,15 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
     ) {
         List<Document> etapas = construirPipelineHibrida(coleccion, consulta, vectorConsulta, filtros, limite);
         return ejecutarYMapea(coleccion, etapas, true);
+    }
+
+    @Override
+    public Optional<ResultadoFuente> buscarPoliticaPorId(String id) {
+        Document doc = mongoTemplate.findById(id, Document.class, ColeccionConocimiento.POLICY.nombreColeccion());
+        if (doc == null) {
+            return Optional.empty();
+        }
+        return Optional.of(mapearDocumento(ColeccionConocimiento.POLICY, doc, 1, false));
     }
 
     List<Document> construirPipelineTexto(
