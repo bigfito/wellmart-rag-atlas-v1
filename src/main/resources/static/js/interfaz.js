@@ -294,6 +294,7 @@
         return;
       }
       if (campo.value && campo.value.trim().length > 0) {
+        recordarEnfocarUltimoTurno();
         boton.setAttribute("aria-busy", "true");
         boton.disabled = true;
         var etiqueta = boton.querySelector("span:last-child");
@@ -307,10 +308,68 @@
     });
   }
 
+  /* Después de preguntar, la página vuelve a cargarse con toda la conversación: se marca el
+   * envío para llevar al operador al último turno en la carga siguiente. */
+  var CLAVE_ENFOCAR_ULTIMO = "wm-enfocar-ultimo";
+
+  function recordarEnfocarUltimoTurno() {
+    try {
+      window.sessionStorage.setItem(CLAVE_ENFOCAR_ULTIMO, "1");
+    } catch (_err) {
+      /* Sin almacenamiento de sesión: la página se muestra desde el inicio. */
+    }
+  }
+
+  function consumirEnfocarUltimoTurno() {
+    try {
+      var marcado = window.sessionStorage.getItem(CLAVE_ENFOCAR_ULTIMO) === "1";
+      window.sessionStorage.removeItem(CLAVE_ENFOCAR_ULTIMO);
+      return marcado;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  /* Lleva el foco a la respuesta del último turno, respetando prefers-reduced-motion.
+   * Si hay un diálogo abierto (por ejemplo, el de terminar conversación), el foco es suyo. */
+  function enfocarUltimoTurno() {
+    if (!consumirEnfocarUltimoTurno() || document.getElementById("end-dialog")) {
+      return;
+    }
+    var lista = document.getElementById("thread-list");
+    if (!lista) {
+      return;
+    }
+    var respuestas = lista.querySelectorAll(".thread-item-copilot, .thread-item-status");
+    if (respuestas.length === 0) {
+      return;
+    }
+    var ultimo = respuestas[respuestas.length - 1];
+    var destino = ultimo.querySelector(".copilot-card, .alert") || ultimo;
+    if (!destino.hasAttribute("tabindex")) {
+      destino.setAttribute("tabindex", "-1");
+    }
+    var sinMovimiento = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    destino.focus({ preventScroll: true });
+    destino.scrollIntoView({ behavior: sinMovimiento ? "auto" : "smooth", block: "start" });
+    // Las fuentes web y los iconos cambian la altura de lo que está arriba al terminar de cargar
+    // (sobre todo a 375 px): se vuelve a colocar el turno, sin animación, cuando todo cargó.
+    var recolocar = function () {
+      if (document.activeElement === destino) {
+        destino.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+    };
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(recolocar);
+    }
+    window.addEventListener("load", recolocar, { once: true });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     insertarIconos(document);
     configurarCopiaRespuesta();
     configurarDialogoFuente();
     configurarFormularioConsulta();
+    enfocarUltimoTurno();
   });
 })();

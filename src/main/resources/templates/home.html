@@ -18,6 +18,7 @@
 
   <main class="phase1-main" id="contenido">
     <th:block th:insert="~{fragments/customer-profile :: perfil-cliente}"></th:block>
+    <th:block th:insert="~{fragments/customer-memory :: memorias-cliente}"></th:block>
 
     <section class="thread-panel" aria-labelledby="thread-title">
       <header class="thread-header">
@@ -29,6 +30,13 @@
            th:text="${vista != null ? 'Modalidad ejecutada: ' + vista.modalidadEtiqueta : 'Listo para consultar'}">
           Listo para consultar
         </p>
+        <form class="end-conversation-form" method="post" th:action="@{/home/terminar}">
+          <button class="btn btn-secondary" type="submit" id="end-conversation" data-icon="logout"
+                  th:disabled="${#lists.isEmpty(turnos)}"
+                  th:attr="title=${#lists.isEmpty(turnos)} ? 'Disponible cuando la conversación tenga al menos un turno' : null">
+            <span>Terminar conversación</span>
+          </button>
+        </form>
       </header>
 
       <link rel="stylesheet" th:href="@{/css/memoria.css}">
@@ -282,5 +290,21 @@
 
   <div th:replace="~{fragments/source-detail :: detalle-fuente('Volver a la respuesta')}"></div>
   <div id="toast" class="toast" hidden role="status"></div>
+
+  <!-- Memoria del cliente (RF-04): avisos de la última decisión y diálogos CMP-04 y CMP-06. -->
+  <div class="memoria-cliente-aviso alert alert-success" id="memoria-cliente-aviso" role="status" tabindex="-1"
+       th:if="${avisoMemoria != null}">
+    <span data-icon="circle-check"></span>
+    <div><p th:text="${avisoMemoria}">Memoria guardada con tu aprobación.</p></div>
+  </div>
+  <div class="memoria-cliente-aviso alert alert-error" id="memoria-cliente-error" role="alert" tabindex="-1"
+       th:if="${errorMemoria != null}">
+    <span data-icon="alert-circle"></span>
+    <div><p th:text="${errorMemoria}">No pudimos guardar la memoria.</p></div>
+  </div>
+  <div th:replace="~{fragments/customer-memory :: propuesta-memoria}"></div>
+  <div th:replace="~{fragments/conversation-end :: finalizar-conversacion}"></div>
+  <link rel="stylesheet" th:href="@{/css/memoria-cliente.css}">
+  <script th:src="@{/js/memoria-cliente.js}" defer></script>
 </body>
 </html>

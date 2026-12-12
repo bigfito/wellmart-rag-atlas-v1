@@ -1,12 +1,18 @@
 package cloud.bigfito.rag.model.copiloto;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
+import cloud.bigfito.rag.model.memoriacliente.PropuestaMemoria;
+import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Respuesta completa de un turno del copiloto lista para presentarse al operador (RF-08 y RF-46).
@@ -23,6 +29,8 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
  * @param citasVerificadas   fuentes que respaldan alguna frase mostrada, sin repetir
  * @param fuentesEnviadas    subconjunto de fuentes enviadas al contexto del modelo
  * @param resultadosBusqueda listas completas recuperadas de {@code faq} y {@code policy}
+ * @param memoriasDelTurno   paso {@code long_term_memory}: memorias del cliente entregadas al modelo (RF-04)
+ * @param propuestaMemoria   propuesta de memoria ya validada por la aplicación, o {@code null} (RF-04)
  */
 public record RespuestaCopiloto(
         EstadoRespuestaCopiloto estado,
@@ -36,7 +44,9 @@ public record RespuestaCopiloto(
         String avisoFalloModelo,
         List<ResultadoFuente> citasVerificadas,
         List<ResultadoFuente> fuentesEnviadas,
-        ResultadosBusqueda resultadosBusqueda
+        ResultadosBusqueda resultadosBusqueda,
+        RecuperacionMemorias memoriasDelTurno,
+        @Nullable PropuestaMemoria propuestaMemoria
 ) {
 
     public RespuestaCopiloto {
@@ -45,6 +55,45 @@ public record RespuestaCopiloto(
         condiciones = condiciones == null ? List.of() : List.copyOf(condiciones);
         citasVerificadas = citasVerificadas == null ? List.of() : List.copyOf(citasVerificadas);
         fuentesEnviadas = fuentesEnviadas == null ? List.of() : List.copyOf(fuentesEnviadas);
+        memoriasDelTurno = memoriasDelTurno == null ? RecuperacionMemorias.consultaGeneral() : memoriasDelTurno;
+    }
+
+    /** Respuesta sin memoria del cliente (consulta general o turnos anteriores a RF-04). */
+    public RespuestaCopiloto(
+            EstadoRespuestaCopiloto estado,
+            String consulta,
+            TipoBusqueda tipoBusqueda,
+            Instant instante,
+            List<FraseRespuesta> respuestaDirecta,
+            List<FraseRespuesta> detalles,
+            List<FraseRespuesta> condiciones,
+            String mensaje,
+            String avisoFalloModelo,
+            List<ResultadoFuente> citasVerificadas,
+            List<ResultadoFuente> fuentesEnviadas,
+            ResultadosBusqueda resultadosBusqueda
+    ) {
+        this(estado, consulta, tipoBusqueda, instante, respuestaDirecta, detalles, condiciones, mensaje,
+                avisoFalloModelo, citasVerificadas, fuentesEnviadas, resultadosBusqueda,
+                RecuperacionMemorias.consultaGeneral(), null);
+    }
+
+    /**
+     * Identificadores reales de las memorias citadas por frases de tipo MEMORIA que pasaron el
+     * verificador, sin repetir. Son las que se guardan en {@code metadata.memory_ids} y las
+     * únicas que se renuevan.
+     */
+    public List<String> memoriasUsadas() {
+        Set<String> ids = new LinkedHashSet<>();
+        List<FraseRespuesta> todas = new ArrayList<>(respuestaDirecta);
+        todas.addAll(detalles);
+        todas.addAll(condiciones);
+        for (FraseRespuesta frase : todas) {
+            if (frase.esMemoria() && frase.idMemoria() != null) {
+                ids.add(frase.idMemoria());
+            }
+        }
+        return List.copyOf(ids);
     }
 
     /** Las frases de la conclusión directa, unidas en un párrafo. */

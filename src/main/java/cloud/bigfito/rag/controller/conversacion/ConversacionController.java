@@ -6,17 +6,24 @@ import java.util.Optional;
 import java.util.UUID;
 
 import cloud.bigfito.rag.controller.cliente.ClienteController;
+import cloud.bigfito.rag.controller.memoriacliente.PropuestaMemoriaController;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.FormularioConsulta;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.memoria.ExcepcionTurnoEnCurso;
+import cloud.bigfito.rag.model.memoriacliente.CierrePendiente;
+import cloud.bigfito.rag.model.memoriacliente.ExcepcionMemoriaCliente;
+import cloud.bigfito.rag.model.memoriacliente.VistaCierreConversacion;
+import cloud.bigfito.rag.model.memoriacliente.VistaPanelMemorias;
 import cloud.bigfito.rag.service.acceso.OperadorAutenticadoService;
 import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
 import cloud.bigfito.rag.service.memoria.ControlConcurrenciaConversacion;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
+import cloud.bigfito.rag.service.memoriacliente.CierreConversacionService;
+import cloud.bigfito.rag.service.memoriacliente.MemoriaClienteService;
 import cloud.bigfito.rag.service.pedido.PresentadorEstados;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -33,6 +40,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.WebUtils;
 
 /**
@@ -53,6 +61,8 @@ public class ConversacionController {
             + "Tu consulta se conservó; verifica los servicios o cambia el tipo de búsqueda e inténtalo de nuevo.";
 
     private static final Logger log = LoggerFactory.getLogger(ConversacionController.class);
+    static final String ERROR_CIERRE = "cierreError";
+    static final String REINTENTAR_CIERRE = "cierreReintentar";
 
     private final CopilotoService copilotoService;
     private final ClienteService clienteService;
@@ -61,6 +71,8 @@ public class ConversacionController {
     private final @Nullable ConversacionMemoriaService memoriaService;
     private final @Nullable ControlConcurrenciaConversacion controlConcurrencia;
     private final @Nullable OperadorAutenticadoService operadorAutenticadoService;
+    private final @Nullable MemoriaClienteService memoriaClienteService;
+    private final @Nullable CierreConversacionService cierreService;
 
     @Autowired
     public ConversacionController(
@@ -70,15 +82,51 @@ public class ConversacionController {
             ZoneId zonaHoraria,
             ObjectProvider<ConversacionMemoriaService> memoriaServiceProvider,
             ObjectProvider<ControlConcurrenciaConversacion> controlConcurrenciaProvider,
+            ObjectProvider<OperadorAutenticadoService> operadorAutenticadoProvider,
+            ObjectProvider<MemoriaClienteService> memoriaClienteProvider,
+            ObjectProvider<CierreConversacionService> cierreProvider
+    ) {
+        this(copilotoService, clienteService, presentadorEstados, zonaHoraria,
+                memoriaServiceProvider.getIfAvailable(), controlConcurrenciaProvider.getIfAvailable(),
+                operadorAutenticadoProvider.getIfAvailable(), memoriaClienteProvider.getIfAvailable(),
+                cierreProvider.getIfAvailable());
+    }
+
+    /** Controlador sin memoria del cliente (pruebas de las olas anteriores). */
+    public ConversacionController(
+            CopilotoService copilotoService,
+            ClienteService clienteService,
+            PresentadorEstados presentadorEstados,
+            ZoneId zonaHoraria,
+            ObjectProvider<ConversacionMemoriaService> memoriaServiceProvider,
+            ObjectProvider<ControlConcurrenciaConversacion> controlConcurrenciaProvider,
             ObjectProvider<OperadorAutenticadoService> operadorAutenticadoProvider
+    ) {
+        this(copilotoService, clienteService, presentadorEstados, zonaHoraria,
+                memoriaServiceProvider.getIfAvailable(), controlConcurrenciaProvider.getIfAvailable(),
+                operadorAutenticadoProvider.getIfAvailable(), null, null);
+    }
+
+    private ConversacionController(
+            CopilotoService copilotoService,
+            ClienteService clienteService,
+            PresentadorEstados presentadorEstados,
+            ZoneId zonaHoraria,
+            @Nullable ConversacionMemoriaService memoriaService,
+            @Nullable ControlConcurrenciaConversacion controlConcurrencia,
+            @Nullable OperadorAutenticadoService operadorAutenticadoService,
+            @Nullable MemoriaClienteService memoriaClienteService,
+            @Nullable CierreConversacionService cierreService
     ) {
         this.copilotoService = copilotoService;
         this.clienteService = clienteService;
         this.presentadorEstados = presentadorEstados;
         this.zonaHoraria = zonaHoraria;
-        this.memoriaService = memoriaServiceProvider.getIfAvailable();
-        this.controlConcurrencia = controlConcurrenciaProvider.getIfAvailable();
-        this.operadorAutenticadoService = operadorAutenticadoProvider.getIfAvailable();
+        this.memoriaService = memoriaService;
+        this.controlConcurrencia = controlConcurrencia;
+        this.operadorAutenticadoService = operadorAutenticadoService;
+        this.memoriaClienteService = memoriaClienteService;
+        this.cierreService = cierreService;
     }
 
     public ConversacionController(
@@ -94,6 +142,8 @@ public class ConversacionController {
         this.memoriaService = null;
         this.controlConcurrencia = null;
         this.operadorAutenticadoService = null;
+        this.memoriaClienteService = null;
+        this.cierreService = null;
     }
 
     @GetMapping("/")
@@ -104,6 +154,7 @@ public class ConversacionController {
     @GetMapping("/home")
     public String mostrarPantallaPrincipal(
             @RequestParam(name = "conversacionId", required = false) String conversacionIdParam,
+            @RequestParam(name = "cierre", required = false) String cierre,
             Model model,
             HttpSession session
     ) {
@@ -112,7 +163,114 @@ public class ConversacionController {
         Long clienteId = prepararCliente(model, session);
         cargarTurnosConversacionActiva(model, session, clienteId);
         model.addAttribute("formulario", FormularioConsulta.vacio());
+        prepararDialogoDeCierre(cierre != null, model, session);
         return "home";
+    }
+
+    /**
+     * «Terminar conversación» (RF-04). Con cliente, el copiloto redacta el resumen de los turnos
+     * verificados y queda pendiente en la sesión; en una consulta general solo se confirma, sin
+     * llamar al modelo. Mientras un turno está en curso responde 409, con el mismo control.
+     */
+    @PostMapping("/home/terminar")
+    public String terminarConversacion(
+            Model model,
+            HttpSession session,
+            HttpServletResponse response,
+            RedirectAttributes redireccion
+    ) {
+        if (memoriaService == null || controlConcurrencia == null || cierreService == null) {
+            return "redirect:/home";
+        }
+        session.removeAttribute(CierrePendiente.ATRIBUTO_SESION);
+        String conversacionId = conversacionDeSesion(session);
+        if (conversacionId == null) {
+            redireccion.addFlashAttribute(PropuestaMemoriaController.ERROR_MEMORIA,
+                    ExcepcionMemoriaCliente.Codigo.SIN_TURNOS.mensajeOperador());
+            return "redirect:/home";
+        }
+        if (!controlConcurrencia.intentarAdquirir(conversacionId)) {
+            return responderTurnoEnCurso(conversacionId, model, session, response);
+        }
+        try {
+            Long clienteId = clienteDeSesion(session);
+            CierrePendiente pendiente = cierreService.preparar(conversacionId, resolverOperadorActual(), clienteId);
+            session.setAttribute(CierrePendiente.ATRIBUTO_SESION, pendiente);
+        } catch (ExcepcionMemoriaCliente ex) {
+            log.warn("No se pudo preparar el cierre de la conversación ({}): {}", ex.codigo(), ex.getMessage());
+            if (ex.codigo() == ExcepcionMemoriaCliente.Codigo.SIN_TURNOS
+                    || ex.codigo() == ExcepcionMemoriaCliente.Codigo.CONVERSACION_NO_VIGENTE) {
+                redireccion.addFlashAttribute(PropuestaMemoriaController.ERROR_MEMORIA, ex.mensajeOperador());
+                return "redirect:/home";
+            }
+            redireccion.addFlashAttribute(ERROR_CIERRE, ex.mensajeOperador());
+            redireccion.addFlashAttribute(REINTENTAR_CIERRE, permiteReintentarResumen(ex.codigo()));
+        } finally {
+            controlConcurrencia.liberar(conversacionId);
+        }
+        return "redirect:/home?cierre=1";
+    }
+
+    /** Guarda el resumen pendiente con la aprobación del operador y termina la conversación. */
+    @PostMapping("/home/terminar/guardar")
+    public String guardarResumenYTerminar(
+            Model model,
+            HttpSession session,
+            HttpServletResponse response,
+            RedirectAttributes redireccion
+    ) {
+        if (memoriaService == null || controlConcurrencia == null || cierreService == null) {
+            return "redirect:/home";
+        }
+        String conversacionId = conversacionDeSesion(session);
+        if (conversacionId != null && !controlConcurrencia.intentarAdquirir(conversacionId)) {
+            return responderTurnoEnCurso(conversacionId, model, session, response);
+        }
+        try {
+            CierrePendiente pendiente = session.getAttribute(CierrePendiente.ATRIBUTO_SESION) instanceof CierrePendiente p ? p : null;
+            cierreService.guardarResumen(pendiente, conversacionId, resolverOperadorActual(), clienteDeSesion(session));
+            terminarEnSesion(session);
+            redireccion.addFlashAttribute(PropuestaMemoriaController.AVISO_MEMORIA,
+                    "Resumen guardado en la memoria del cliente. La conversación terminó: la siguiente consulta empieza una nueva.");
+            return "redirect:/home";
+        } catch (ExcepcionMemoriaCliente ex) {
+            log.warn("No se guardó el resumen de la conversación ({}): {}", ex.codigo(), ex.getMessage());
+            redireccion.addFlashAttribute(PropuestaMemoriaController.ERROR_MEMORIA, ex.mensajeOperador());
+            if (ex.codigo() == ExcepcionMemoriaCliente.Codigo.VECTOR_NO_DISPONIBLE) {
+                return "redirect:/home?cierre=1";
+            }
+            session.removeAttribute(CierrePendiente.ATRIBUTO_SESION);
+            return "redirect:/home";
+        } finally {
+            if (conversacionId != null) {
+                controlConcurrencia.liberar(conversacionId);
+            }
+        }
+    }
+
+    /** Termina la conversación sin guardar nada en la memoria del cliente. */
+    @PostMapping("/home/terminar/sin-guardar")
+    public String terminarSinGuardar(
+            Model model,
+            HttpSession session,
+            HttpServletResponse response,
+            RedirectAttributes redireccion
+    ) {
+        String conversacionId = conversacionDeSesion(session);
+        if (conversacionId != null && controlConcurrencia != null && !controlConcurrencia.intentarAdquirir(conversacionId)) {
+            return responderTurnoEnCurso(conversacionId, model, session, response);
+        }
+        try {
+            terminarEnSesion(session);
+            log.info("Conversación terminada por el operador sin guardar resumen.");
+            redireccion.addFlashAttribute(PropuestaMemoriaController.AVISO_MEMORIA,
+                    "Conversación terminada. No se guardó ningún resumen; la siguiente consulta empieza una nueva.");
+        } finally {
+            if (conversacionId != null && controlConcurrencia != null) {
+                controlConcurrencia.liberar(conversacionId);
+            }
+        }
+        return "redirect:/home";
     }
 
     @PostMapping("/home")
@@ -135,6 +293,8 @@ public class ConversacionController {
         }
 
         String consultaLimpia = consulta.trim();
+        // Un turno nuevo invalida cualquier resumen pendiente de «Terminar conversación» (RF-04).
+        session.removeAttribute(CierrePendiente.ATRIBUTO_SESION);
         if (memoriaService == null || controlConcurrencia == null) {
             ejecutarTurnoSinMemoria(consulta, consultaLimpia, modalidad, clienteId, model);
             return "home";
@@ -293,9 +453,10 @@ public class ConversacionController {
         Object atributo = session.getAttribute(ClienteController.CLIENTE_SESION);
         if (!(atributo instanceof Long clienteId)) {
             model.addAttribute("clienteSeleccionado", null);
+            model.addAttribute("memoriasCliente", VistaPanelMemorias.sinCliente());
             return null;
         }
-        return clienteService.revalidar(clienteId).map(cliente -> {
+        Long clienteValidado = clienteService.revalidar(clienteId).map(cliente -> {
             model.addAttribute("clienteSeleccionado", cliente);
             return cliente.clienteId();
         }).orElseGet(() -> {
@@ -304,6 +465,76 @@ public class ConversacionController {
             model.addAttribute("clienteSeleccionado", null);
             return null;
         });
+        model.addAttribute("memoriasCliente", panelDeMemorias(clienteValidado));
+        return clienteValidado;
+    }
+
+    /** Memorias vigentes del cliente para el fragmento «memorias-cliente», solo lectura (RF-04). */
+    private VistaPanelMemorias panelDeMemorias(@Nullable Long clienteId) {
+        if (clienteId == null || memoriaClienteService == null) {
+            return VistaPanelMemorias.sinCliente();
+        }
+        try {
+            return VistaPanelMemorias.de(memoriaClienteService.listarParaPantalla(clienteId, zonaHoraria));
+        } catch (RuntimeException ex) {
+            log.warn("No se pudieron listar las memorias del cliente: {}", ex.getMessage());
+            return VistaPanelMemorias.fallido();
+        }
+    }
+
+    /**
+     * Solo se ofrece reintentar cuando falló la redacción del modelo; si el filtro descartó el
+     * resumen por privacidad o no hay turnos verificados, el operador termina sin guardar o sigue
+     * conversando.
+     */
+    static boolean permiteReintentarResumen(ExcepcionMemoriaCliente.Codigo codigo) {
+        return codigo == ExcepcionMemoriaCliente.Codigo.RESUMEN_NO_DISPONIBLE;
+    }
+
+    private void prepararDialogoDeCierre(boolean solicitado, Model model, HttpSession session) {
+        Object error = model.getAttribute(ERROR_CIERRE);
+        if (error instanceof String mensaje) {
+            boolean reintentar = Boolean.TRUE.equals(model.getAttribute(REINTENTAR_CIERRE));
+            model.addAttribute("cierre", VistaCierreConversacion.conError(mensaje, reintentar));
+            return;
+        }
+        if (!solicitado || memoriaService == null) {
+            return;
+        }
+        String conversacionId = conversacionDeSesion(session);
+        if (session.getAttribute(CierrePendiente.ATRIBUTO_SESION) instanceof CierrePendiente pendiente
+                && pendiente.conversacionId().equals(conversacionId)
+                && pendiente.versionEventos() == memoriaService.versionDeEventos(conversacionId)) {
+            model.addAttribute("cierre", VistaCierreConversacion.desde(pendiente));
+        }
+    }
+
+    private String responderTurnoEnCurso(String conversacionId, Model model, HttpSession session, HttpServletResponse response) {
+        log.info("Terminar conversación rechazado con 409: hay un turno en curso en {}", conversacionId);
+        response.setStatus(HttpStatus.CONFLICT.value());
+        prepararCatalogos(model);
+        Long clienteId = prepararCliente(model, session);
+        cargarTurnosConversacionActiva(model, session, clienteId);
+        model.addAttribute("avisoConcurrencia", ExcepcionTurnoEnCurso.MENSAJE_OPERADOR);
+        model.addAttribute("formulario", FormularioConsulta.vacio());
+        return "home";
+    }
+
+    /** La conversación termina: la siguiente consulta crea otra. El cliente sigue identificado. */
+    private static void terminarEnSesion(HttpSession session) {
+        session.removeAttribute(CierrePendiente.ATRIBUTO_SESION);
+        session.removeAttribute(CONVERSACION_SESION);
+    }
+
+    private static @Nullable String conversacionDeSesion(HttpSession session) {
+        return session.getAttribute(CONVERSACION_SESION) instanceof String id && !id.isBlank() ? id : null;
+    }
+
+    private @Nullable Long clienteDeSesion(HttpSession session) {
+        if (!(session.getAttribute(ClienteController.CLIENTE_SESION) instanceof Long clienteId)) {
+            return null;
+        }
+        return clienteService.revalidar(clienteId).map(c -> c.clienteId()).orElse(null);
     }
 
     private void prepararCatalogos(Model model) {
