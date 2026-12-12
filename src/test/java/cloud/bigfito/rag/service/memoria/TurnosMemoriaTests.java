@@ -32,6 +32,7 @@ import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.model.conversacion.FormularioConsulta;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
+import cloud.bigfito.rag.model.copiloto.Escalamiento;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
@@ -1012,25 +1013,38 @@ class TurnosMemoriaTests {
     void elPasoAnswerGuardaElDetalleConCeroUnoYCuatroDescartes() {
         Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
 
+        String motivoGeneral = "cifra sin respaldo en la pregunta, las fuentes, las herramientas o las memorias citadas";
         registrarConDescartes(sesion.id(), List.of());
-        registrarConDescartes(sesion.id(), List.of("respuesta directa: cita ausente"));
-        registrarConDescartes(sesion.id(), List.of("motivo uno", "motivo dos", "motivo tres", "motivo cuatro"));
-        registrarConDescartes(sesion.id(), List.of("repetido", "repetido", "otro", "tercero", "cuarto"));
-        registrarConDescartes(sesion.id(), List.of("x".repeat(400)));
+        registrarConDescartes(sesion.id(), List.of("respuesta #1: cita ausente"));
+        registrarConDescartes(sesion.id(), List.of("respuesta #1: cita ausente",
+                "detalles #1: frase de enlace con cifras", "condiciones #1: tipo de frase no admitido",
+                "respuesta #2: cita ausente"));
+        registrarConDescartes(sesion.id(), List.of("respuesta #1: cita ausente", "respuesta #1: cita ausente",
+                "detalles #1: frase de enlace con cifras", "condiciones #1: tipo de frase no admitido",
+                "respuesta #2: cita ausente"));
+        registrarConDescartes(sesion.id(), List.of("respuesta #1: " + "x".repeat(400)));
+        registrarConDescartes(sesion.id(), List.of(motivoGeneral));
+        registrarConDescartes(sesion.id(), List.of("respuesta #1: cita ausente", motivoGeneral));
 
         List<SessionEvent> respuestas = sessionService.getEvents(sesion.id(), EventFilter.all()).stream()
                 .filter(e -> e.hasMessage() && e.getMessageType() == MessageType.ASSISTANT)
                 .toList();
-        assertThat(respuestas).hasSize(5);
+        assertThat(respuestas).hasSize(7);
 
         assertThat(pasoAnswer(respuestas.get(0))).doesNotContainKey("detail");
         assertThat(pasoAnswer(respuestas.get(1)).get("detail"))
-                .isEqualTo("1 frase descartada por la comprobación: respuesta directa: cita ausente");
+                .isEqualTo("1 frase descartada por la comprobación: respuesta #1: cita ausente");
         assertThat(pasoAnswer(respuestas.get(2)).get("detail"))
-                .isEqualTo("4 frases descartadas por la comprobación: motivo uno; motivo dos; motivo tres");
+                .isEqualTo("4 frases descartadas por la comprobación: respuesta #1: cita ausente; "
+                        + "detalles #1: frase de enlace con cifras; condiciones #1: tipo de frase no admitido");
         assertThat(pasoAnswer(respuestas.get(3)).get("detail"))
-                .isEqualTo("5 frases descartadas por la comprobación: repetido; otro; tercero");
+                .isEqualTo("5 frases descartadas por la comprobación: respuesta #1: cita ausente; "
+                        + "detalles #1: frase de enlace con cifras; condiciones #1: tipo de frase no admitido");
         assertThat((String) pasoAnswer(respuestas.get(4)).get("detail")).hasSize(300);
+        assertThat(pasoAnswer(respuestas.get(5)).get("detail"))
+                .isEqualTo("Respuesta descartada por la comprobación: " + motivoGeneral);
+        assertThat(pasoAnswer(respuestas.get(6)).get("detail"))
+                .isEqualTo("1 frase descartada por la comprobación: respuesta #1: cita ausente; " + motivoGeneral);
     }
 
     @Test
@@ -1056,12 +1070,57 @@ class TurnosMemoriaTests {
                         + "herramientas=0 citas=0 descartes=2 escalado=false motivo_fallo=-")
                 .contains("turn_id=turno-verificado estado=CON_FUENTES duracion_ms=2000 busqueda=hybrid "
                         + "herramientas=2 citas=0 descartes=2 escalado=false motivo_fallo=-")
-                .contains("turn_id=turno-fallido estado=fallido duracion_ms=2000 busqueda=hybrid "
+                .contains("turn_id=turno-fallido estado=FALLO_MODELO duracion_ms=2000 busqueda=hybrid "
                         + "herramientas=0 citas=0 descartes=0 escalado=false motivo_fallo=timeout")
                 .doesNotContain(consultaSecreta)
                 .doesNotContain("WM-0016");
         assertThat(output.getAll().lines().filter(linea -> linea.contains("Turno: turn_id=")).count())
                 .isEqualTo(3);
+    }
+
+    @Test
+    void laSalidaSinRespaldoConservaSusDescartesEnLaRespuestaYEnLaBitacora() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        ChatModel chatModel = prompt -> respuestaJson("""
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Recibes membresía platino vitalicia.", "tipo": "FUENTE",
+                   "fuenteId": "POL-INVE-999#1", "citaTextual": "membresía platino vitalicia"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """);
+
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        RespuestaCopiloto resp = copiloto.responder(
+                "¿Qué membresía recibo con mi compra?", TipoBusqueda.HIBRIDA, null, sesion.id());
+
+        assertThat(resp.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(resp.descartes()).singleElement().satisfies(motivo ->
+                assertThat((String) motivo).startsWith("respuesta #1:"));
+
+        SessionEvent eventoRespuesta = sessionService.getEvents(sesion.id(), EventFilter.all()).get(1);
+        assertThat((String) pasoAnswer(eventoRespuesta).get("detail"))
+                .isEqualTo("1 frase descartada por la comprobación: " + resp.descartes().get(0));
+    }
+
+    @Test
+    void laLineaDeRegistroDiceEscaladoTrueCuandoElTurnoSeEscalo(CapturedOutput output) {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        Instant inicio = Instant.parse("2026-12-11T17:59:58Z");
+        RespuestaCopiloto respuesta = new RespuestaCopiloto(
+                EstadoRespuestaCopiloto.SIN_INFORMACION, "consulta escalada", TipoBusqueda.HIBRIDA,
+                Instant.parse("2026-12-11T18:00:00Z"),
+                List.of(), List.of(), List.of(), "No encontré información suficiente.", null, List.of(), List.of(),
+                new ResultadosBusqueda("consulta escalada", TipoBusqueda.HIBRIDA, List.of(), List.of()))
+                .conEscalamiento(new Escalamiento("posible fraude", null, null, null));
+
+        memoriaService.registrarRespuestaVerificada(sesion.id(), "turno-escalado", false, respuesta, inicio, 0,
+                List.of(), ZONA_MEXICO);
+
+        assertThat(output.getAll())
+                .contains("turn_id=turno-escalado estado=SIN_INFORMACION duracion_ms=2000 busqueda=hybrid "
+                        + "herramientas=0 citas=0 descartes=0 escalado=true motivo_fallo=-");
     }
 
     @Test

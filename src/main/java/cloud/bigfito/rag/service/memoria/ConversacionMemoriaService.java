@@ -575,7 +575,7 @@ public class ConversacionMemoriaService {
                 .build());
 
         escribirEventosConReintento(conversacionId, lote);
-        lineaTurno(turnId, "fallido", inicioTurno, fin, searchType,
+        lineaTurno(turnId, "FALLO_MODELO", inicioTurno, fin, searchType,
                 llamadasHerramientas == null ? 0 : llamadasHerramientas.size(),
                 0, 0, false, motivo.codigo());
     }
@@ -1078,9 +1078,15 @@ public class ConversacionMemoriaService {
         if (descartes.isEmpty()) {
             return null;
         }
+        long frases = descartes.stream()
+                .filter(motivo -> motivo.startsWith("respuesta #") || motivo.startsWith("detalles #")
+                        || motivo.startsWith("condiciones #"))
+                .count();
         String motivos = String.join("; ", descartes.stream().distinct().limit(3).toList());
-        String detalle = (descartes.size() == 1 ? "1 frase descartada" : descartes.size() + " frases descartadas")
-                + " por la comprobación: " + motivos;
+        String detalle = frases == 0
+                ? "Respuesta descartada por la comprobación: " + motivos
+                : (frases == 1 ? "1 frase descartada" : frases + " frases descartadas")
+                        + " por la comprobación: " + motivos;
         return detalle.length() <= 300 ? detalle : detalle.substring(0, 300);
     }
 
