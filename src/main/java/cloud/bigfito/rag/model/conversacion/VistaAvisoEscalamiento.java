@@ -72,9 +72,13 @@ public record VistaAvisoEscalamiento(String motivo, @Nullable String canal, Stri
         return List.copyOf(folios);
     }
 
+    /** Solo las frases de la respuesta directa; si no hay, las dos primeras de detalles. */
     private static String datosComprobados(VistaTurno turno) {
+        List<VistaFrase> directas = turno.respuestaDirecta() == null ? List.of() : turno.respuestaDirecta();
+        List<VistaFrase> detalles = turno.detalles() == null ? List.of() : turno.detalles();
+        List<VistaFrase> frases = !directas.isEmpty() ? directas : detalles.stream().limit(2).toList();
         StringBuilder sb = new StringBuilder();
-        for (VistaFrase frase : todasLasFrases(turno)) {
+        for (VistaFrase frase : frases) {
             if (frase.texto() != null && !frase.texto().isBlank()) {
                 if (!sb.isEmpty()) {
                     sb.append(' ');

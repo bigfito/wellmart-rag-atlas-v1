@@ -33,6 +33,22 @@ class ConstructorRastroTests {
     }
 
     @Test
+    @DisplayName("el rastro muestra «detalle del pedido» en el detalle de order_tool")
+    void elRastroMuestraDetalleDelPedidoEnElDetalleDeOrderTool() {
+        VistaRastro rastro = ConstructorRastro.desde("t1", List.of(evento("t1", Map.of(
+                "steps", List.of(
+                        Map.of("step", "order_tool", "at", HORA.toString(), "status", "ok",
+                                "detail", "Herramientas consultadas: detalle_pedido")
+                )
+        ), null)));
+
+        assertThat(rastro.pasos()).singleElement().satisfies(paso -> {
+            assertThat(paso.nombreVisible()).isEqualTo("Consulta de pedido");
+            assertThat(paso.detalle()).isEqualTo("Herramientas consultadas: detalle del pedido");
+        });
+    }
+
+    @Test
     @DisplayName("la híbrida conserva la posición de cada búsqueda")
     void laHibridaConservaLaPosicionDeCadaBusqueda() {
         VistaRastro rastro = ConstructorRastro.desde("t1", List.of(evento("t1", Map.of(

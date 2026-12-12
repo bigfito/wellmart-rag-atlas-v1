@@ -103,6 +103,43 @@ class VistaAvisoEscalamientoTests {
                 .doesNotContain("cliente@gmail.com");
     }
 
+    @Test
+    void datosComprobadosUsaSoloLasFrasesDeLaRespuestaDirecta() {
+        VistaTurno turno = new VistaTurno(EstadoRespuestaCopiloto.CON_FUENTES, "consulta", "Híbrida",
+                "2026-12-11T20:00:00Z", "11 dic 2026, 14:00:00 CST",
+                List.of(frase("Tienes 30 días naturales desde la entrega.")),
+                List.of(frase("Detalle adicional uno."), frase("Detalle adicional dos.")),
+                List.of(frase("Condición uno.")),
+                null, null, "", List.of(), List.of(), List.of(), List.of());
+
+        String resumen = VistaAvisoEscalamiento.desde(turno, "posible fraude", null).resumen();
+
+        assertThat(resumen)
+                .contains("Datos comprobados: Tienes 30 días naturales desde la entrega.")
+                .doesNotContain("Detalle adicional")
+                .doesNotContain("Condición uno");
+    }
+
+    @Test
+    void sinRespuestaDirectaDatosComprobadosUsaLasDosPrimerasDeDetalles() {
+        VistaTurno turno = new VistaTurno(EstadoRespuestaCopiloto.CON_FUENTES, "consulta", "Híbrida",
+                "2026-12-11T20:00:00Z", "11 dic 2026, 14:00:00 CST",
+                List.of(),
+                List.of(frase("Detalle uno."), frase("Detalle dos."), frase("Detalle tres.")),
+                List.of(),
+                null, null, "", List.of(), List.of(), List.of(), List.of());
+
+        String resumen = VistaAvisoEscalamiento.desde(turno, "posible fraude", null).resumen();
+
+        assertThat(resumen)
+                .contains("Datos comprobados: Detalle uno. Detalle dos.")
+                .doesNotContain("Detalle tres.");
+    }
+
+    private static VistaFrase frase(String texto) {
+        return new VistaFrase(texto, true, "POL-DEVO-001-2", "POL-DEVO-001, sección 2", "cita", false, null);
+    }
+
     private static VistaTurno turno(
             EstadoRespuestaCopiloto estado,
             String consulta,

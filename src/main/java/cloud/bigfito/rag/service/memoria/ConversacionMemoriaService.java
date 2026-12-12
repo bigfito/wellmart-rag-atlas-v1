@@ -1,6 +1,7 @@
 package cloud.bigfito.rag.service.memoria;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -441,6 +442,9 @@ public class ConversacionMemoriaService {
                 .build();
 
         escribirEventosConReintento(conversacionId, List.of(eventoPregunta, eventoRespuesta));
+        lineaTurno(turnId, respuesta.estado().name(), inicioTurno, fin, searchType, 0,
+                respuesta.citasVerificadas().size(), respuesta.descartes().size(),
+                respuesta.escalamiento() != null, null);
         compactarSiSuperaUmbral(conversacionId);
     }
 
@@ -491,6 +495,10 @@ public class ConversacionMemoriaService {
                 .build());
 
         escribirEventosConReintento(conversacionId, lote);
+        lineaTurno(turnId, respuesta.estado().name(), inicioTurno, respuesta.instante(), searchType,
+                llamadasHerramientas == null ? 0 : llamadasHerramientas.size(),
+                respuesta.citasVerificadas().size(), respuesta.descartes().size(),
+                respuesta.escalamiento() != null, null);
         compactarSiSuperaUmbral(conversacionId);
     }
 
@@ -567,6 +575,28 @@ public class ConversacionMemoriaService {
                 .build());
 
         escribirEventosConReintento(conversacionId, lote);
+        lineaTurno(turnId, "fallido", inicioTurno, fin, searchType,
+                llamadasHerramientas == null ? 0 : llamadasHerramientas.size(),
+                0, 0, false, motivo.codigo());
+    }
+
+    /** Una sola línea INFO por turno (RF-10): nunca incluye la consulta, la respuesta, el cliente ni el folio. */
+    private void lineaTurno(
+            String turnId,
+            String estado,
+            Instant inicio,
+            Instant fin,
+            String tipoBusqueda,
+            int herramientas,
+            int citas,
+            int descartes,
+            boolean escalado,
+            @Nullable String motivoFallo
+    ) {
+        log.info("Turno: turn_id={} estado={} duracion_ms={} busqueda={} herramientas={} citas={} descartes={} "
+                + "escalado={} motivo_fallo={}",
+                turnId, estado, Duration.between(inicio, fin).toMillis(), tipoBusqueda,
+                herramientas, citas, descartes, escalado, motivoFallo == null ? "-" : motivoFallo);
     }
 
     /**
@@ -1038,8 +1068,20 @@ public class ConversacionMemoriaService {
             case SIN_INFORMACION -> "empty";
             case FALLO_MODELO -> "error";
         };
-        pasos.add(paso("answer", fin, estadoRespuesta, respuesta.citasVerificadas().size(), null));
+        pasos.add(paso("answer", fin, estadoRespuesta, respuesta.citasVerificadas().size(),
+                detalleDescartes(respuesta.descartes())));
         return pasos;
+    }
+
+    /** Detalle del paso {@code answer} con los motivos de las frases descartadas (RF-08), sin el texto de la frase. */
+    private static @Nullable String detalleDescartes(List<String> descartes) {
+        if (descartes.isEmpty()) {
+            return null;
+        }
+        String motivos = String.join("; ", descartes.stream().distinct().limit(3).toList());
+        String detalle = (descartes.size() == 1 ? "1 frase descartada" : descartes.size() + " frases descartadas")
+                + " por la comprobación: " + motivos;
+        return detalle.length() <= 300 ? detalle : detalle.substring(0, 300);
     }
 
     private static List<Map<String, Object>> construirPasosFallo(
