@@ -74,6 +74,26 @@ class ConversacionControllerTests {
     }
 
     @Test
+    @org.junit.jupiter.api.DisplayName("Buscar fuentes está en la fila del formulario y abre /fuentes")
+    void buscarFuentesEstaEnLaFilaDelFormulario() throws Exception {
+        String html = mockMvc.perform(get("/home"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        int fila = html.indexOf("class=\"composer-bar\"");
+        int cierre = html.indexOf("</form>", fila);
+        assertThat(html.substring(fila, cierre))
+                .contains("id=\"search-submit\"")
+                .contains("Buscar fuentes")
+                .contains("form=\"form-fuentes\"")
+                .contains("Enviar consulta")
+                .doesNotContain("formaction=")
+                .doesNotContain("_csrf");
+    }
+
+    @Test
     void raizRedirigeAHomeYPantallaPrincipalMuestraAvisoDePrivacidadYHibridaPorOmision() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().is3xxRedirection())

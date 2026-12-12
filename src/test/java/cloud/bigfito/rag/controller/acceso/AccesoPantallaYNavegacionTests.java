@@ -193,8 +193,10 @@ class AccesoPantallaYNavegacionTests {
                 .contains("aria-current=\"page\"")
                 .contains("href=\"/pedidos\"")
                 .contains("id=\"nav-sources\"")
+                .contains("href=\"/fuentes\"")
                 .contains("id=\"nav-history\"")
-                .contains("Fuentes e Historial aún no están disponibles en esta fase.")
+                .contains("Historial aún no está disponible en esta fase.")
+                .doesNotContain("Fuentes e Historial aún no están disponibles en esta fase.")
                 .doesNotContain("http://")
                 .doesNotContain("https://");
     }

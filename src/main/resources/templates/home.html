@@ -127,8 +127,17 @@
           <button class="btn btn-primary" id="send-submit" type="submit" data-icon="send">
             <span>Enviar consulta</span>
           </button>
+          <button class="btn btn-secondary" id="search-submit" type="submit" form="form-fuentes" data-icon="book-2">
+            <span>Buscar fuentes</span>
+          </button>
         </div>
       </form>
+      <!-- GET propio: no reutiliza el token del formulario de la consulta. -->
+      <form id="form-fuentes" class="form-fuentes" method="get" th:attr="action=@{/fuentes}" hidden>
+        <input type="hidden" name="consulta" id="fuentes-consulta" th:value="${formulario.consulta}">
+        <input type="hidden" name="tipo" id="fuentes-tipo" th:value="${formulario.modo}">
+      </form>
+      <script th:src="@{/js/fuentes.js}" defer></script>
     </section>
 
     <!-- Listas independientes de fuentes vigentes recuperadas (RF-23 y RF-46) -->

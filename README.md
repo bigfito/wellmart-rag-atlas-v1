@@ -560,6 +560,29 @@ Recorrido completo de un turno sobre la base de conocimiento:
   clientes, consulta de pedidos en PostgreSQL, memoria y guardado de conversaciones. Cada
   pregunta se responde de forma independiente.
 
+### Resultados
+
+Página propia en `GET /fuentes` (RF-31 y RF-23). Muestra las preguntas frecuentes y las
+políticas en dos listas, cada una con 10 resultados por página y como máximo 50. El tipo
+por omisión es híbrida; también se puede elegir texto o semántica. Cada lista se ordena
+por su relevancia o por identificador, y pasar de página no pierde la consulta ni la página
+de la otra lista. Abrir un resultado muestra el fragmento, el identificador, la sección,
+la versión, la fecha de verificación y la vigencia. «Buscar fuentes» está en la fila del
+formulario de `/home`, pero usa un formulario GET propio: la dirección lleva solo
+`consulta` y `tipo`, nunca el token de la consulta. El tipo se llama `tipo` en toda la
+página de fuentes. Si el JavaScript no carga, el botón abre `/fuentes` con la consulta y
+el tipo que ya venían pintados, no con un cambio posterior en la caja. «Volver a la
+consulta» regresa a `/home`. El contenido usa el mismo margen que `/home` y `/pedidos`.
+Si el servicio de vectores falla, la página lo dice y ofrece la búsqueda de texto sin
+cambiar el tipo por su cuenta. No llama a Claude y no escribe la consulta en el log.
+
+El rastro (RF-10) está en `templates/fragments/trail.html` y en los records de
+`model/conversacion/rastro`. Va plegado. Los pasos se ven con su nombre en español
+(`knowledge_search` → «Búsqueda de conocimiento»); un nombre desconocido se muestra tal
+cual, en estilo neutro. La hora usa `wellmart.zona-horaria`. Si hubo memorias, se listan.
+Ofusca los folios (`WM-••16`) y todavía se prueba con datos simulados: la ola 3 lo
+conectará a la respuesta del copiloto.
+
 ### 👥 Clientes y pedidos
 
 La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
