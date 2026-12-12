@@ -1,5 +1,9 @@
 package cloud.bigfito.rag.controller.cliente;
 
+import java.util.Optional;
+
+import cloud.bigfito.rag.model.cliente.ClientePerfil;
+import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.service.cliente.ClienteService;
@@ -30,8 +34,13 @@ public class ClienteController {
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
-        reiniciarContextoClienteYConversacion(session);
         ResultadoIdentificacionCliente resultado = clienteService.identificar(criterio);
+        if (resultado.estado() == EstadoIdentificacionCliente.ERROR) {
+            redirectAttributes.addFlashAttribute("resultadoIdentificacion", resultado);
+            redirectAttributes.addFlashAttribute("criterioCliente", criterio == null ? "" : criterio.trim());
+            return "redirect:/home";
+        }
+        reiniciarContextoClienteYConversacion(session);
         if (resultado.esUnico()) {
             session.setAttribute(CLIENTE_SESION, resultado.unico().clienteId());
         } else {
@@ -47,18 +56,21 @@ public class ClienteController {
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
-        reiniciarContextoClienteYConversacion(session);
         Long numero = numeroValido(clienteId);
-        if (numero != null) {
-            try {
-                clienteService.revalidar(numero).ifPresentOrElse(
-                        cliente -> session.setAttribute(CLIENTE_SESION, cliente.clienteId()),
-                        () -> redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION)
-                );
-            } catch (ExcepcionDatosCliente ex) {
+        if (numero == null) {
+            reiniciarContextoClienteYConversacion(session);
+            redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION);
+            return "redirect:/home";
+        }
+        try {
+            Optional<ClientePerfil> cliente = clienteService.revalidar(numero);
+            reiniciarContextoClienteYConversacion(session);
+            if (cliente.isPresent()) {
+                session.setAttribute(CLIENTE_SESION, cliente.get().clienteId());
+            } else {
                 redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION);
             }
-        } else {
+        } catch (ExcepcionDatosCliente ex) {
             redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION);
         }
         return "redirect:/home";

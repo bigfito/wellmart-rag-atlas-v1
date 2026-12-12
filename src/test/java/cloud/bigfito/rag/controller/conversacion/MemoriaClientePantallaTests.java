@@ -373,7 +373,7 @@ class MemoriaClientePantallaTests {
                 .contains(ExcepcionMemoriaCliente.Codigo.RESUMEN_NO_DISPONIBLE.mensajeOperador())
                 .contains("Reintentar resumen")
                 .contains("Terminar sin guardar").doesNotContain("Guardar resumen")
-                .doesNotContain("529");
+                .doesNotContain("HTTP 529").doesNotContain("Overloaded");
         assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isNull();
     }
 
