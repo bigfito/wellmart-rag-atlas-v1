@@ -1,6 +1,7 @@
 package cloud.bigfito.rag.controller.conversacion;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -14,6 +15,8 @@ import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
+import cloud.bigfito.rag.model.conversacion.rastro.VistaRastro;
+import cloud.bigfito.rag.model.memoriacliente.CierrePendiente;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.historial.PaginaConversaciones;
@@ -252,7 +255,8 @@ class FallosServicioTests {
         mockMvc.perform(post("/clientes/seleccionar").session(http).with(csrf()).param("clienteId", "99"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"))
-                .andExpect(flash().attribute("errorIdentificacion", ClienteController.ERROR_SELECCION));
+                .andExpect(flash().attribute("errorIdentificacion",
+                        "No pudimos confirmar ese cliente. Vuelve a identificarlo."));
 
         assertThat(http.getAttribute(ClienteController.CLIENTE_SESION)).isEqualTo(CLIENTE);
         assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo(CONVERSACION);
@@ -272,6 +276,21 @@ class FallosServicioTests {
     }
 
     @Test
+    void identificarConPostgresqlCaidoMuestraElAviso() throws Exception {
+        when(clienteService.identificar(any())).thenReturn(ResultadoIdentificacionCliente.de(
+                EstadoIdentificacionCliente.ERROR, List.of(),
+                "No pudimos consultar los clientes en este momento. Inténtalo de nuevo."));
+        MockHttpSession http = new MockHttpSession();
+
+        mockMvc.perform(post("/clientes/identificar").session(http).with(csrf()).param("criterio", "Ana"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/home"));
+
+        String html = pagina(get("/home").session(http));
+        assertThat(html).contains("No pudimos consultar los clientes en este momento. Inténtalo de nuevo.");
+    }
+
+    @Test
     void terminarSinMongoRedirigeConElAvisoNuevo() throws Exception {
         when(cierre.preparar(anyString(), anyString(), eq(CLIENTE)))
                 .thenThrow(new DataAccessResourceFailureException("mongo"));
@@ -280,10 +299,11 @@ class FallosServicioTests {
         mockMvc.perform(post("/home/terminar").session(http).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"))
-                .andExpect(flash().attribute("errorSistema", ConversacionController.ERROR_TERMINAR));
+                .andExpect(flash().attribute("errorSistema",
+                        "No pudimos terminar la conversación en este momento. Inténtalo de nuevo."));
 
         String html = pagina(get("/home").session(http));
-        assertThat(html).contains(ConversacionController.ERROR_TERMINAR)
+        assertThat(html).contains("No pudimos terminar la conversación en este momento. Inténtalo de nuevo.")
                 .doesNotContain("No hay resumen para guardar")
                 .doesNotContain("Tu consulta se conservó");
         assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo(CONVERSACION);
@@ -293,13 +313,36 @@ class FallosServicioTests {
     void losTurnosAnterioresSiguenVisiblesCuandoFallanLosVectores() throws Exception {
         when(memoria.asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE))).thenReturn(sesionMongo);
         when(memoria.listarTurnosDeConversacion(eq(CONVERSACION), any())).thenReturn(List.of(turnoPrevio()));
+        when(historial.rastros(eq(CONVERSACION), eq(1))).thenReturn(List.of(rastroPrevio()));
         when(copilotoService.responder(anyString(), eq(TipoBusqueda.HIBRIDA), eq(CLIENTE), anyString()))
                 .thenThrow(new ExcepcionEmbeddings(ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE, "vectores"));
 
         String html = pagina(post("/home").session(sesionHttp()).with(csrf())
                 .param("consulta", PREGUNTA).param("modo", "hibrida"));
 
-        assertThat(html).contains("turno-previo-visible").contains("Buscar en texto").contains(PREGUNTA);
+        assertThat(html).contains("turno-previo-visible").contains("rastro-previo-visible")
+                .contains("Cómo se obtuvo la respuesta")
+                .contains("Buscar en texto").contains(PREGUNTA);
+    }
+
+    @Test
+    void guardarResumenSinMongoRedirigeConElAvisoNuevo() throws Exception {
+        when(cierre.guardarResumen(any(), anyString(), anyString(), eq(CLIENTE)))
+                .thenThrow(new DataAccessResourceFailureException("mongo"));
+        MockHttpSession http = sesionHttp();
+        http.setAttribute(CierrePendiente.ATRIBUTO_SESION,
+                new CierrePendiente(CONVERSACION, 1L, "Resumen de la lámpara"));
+
+        mockMvc.perform(post("/home/terminar/guardar").session(http).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/home"))
+                .andExpect(flash().attribute("errorSistema",
+                        "No pudimos terminar la conversación en este momento. Inténtalo de nuevo."));
+
+        String html = pagina(get("/home").session(http));
+        assertThat(html).contains("No pudimos terminar la conversación en este momento. Inténtalo de nuevo.")
+                .doesNotContain("Resumen guardado en la memoria del cliente");
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo(CONVERSACION);
     }
 
     private String pagina(org.springframework.test.web.servlet.RequestBuilder peticion) throws Exception {
@@ -312,6 +355,15 @@ class FallosServicioTests {
         sesion.setAttribute(ClienteController.CLIENTE_SESION, CLIENTE);
         sesion.setAttribute(ConversacionMemoriaService.CONVERSACION_SESION, CONVERSACION);
         return sesion;
+    }
+
+    private static VistaRastro rastroPrevio() {
+        return new VistaRastro(
+                "turn-previo",
+                List.of(), List.of(), List.of(), List.of(),
+                null,
+                Duration.ofMillis(850),
+                "rastro-previo-visible");
     }
 
     private static VistaTurno turnoPrevio() {

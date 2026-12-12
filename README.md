@@ -696,6 +696,86 @@ mensaje. `ConstructorRastro` arma el rastro desde los eventos y no lo asigna si 
 de turnos no coincide con los `turn_id`. Es de solo lectura: una propuesta de memoria sin decisión
 se muestra sin los botones para aprobarla o descartarla.
 
+### Rastro de la respuesta
+
+En `/home`, debajo de cada turno, y en `GET /historial/{id}` (RF-10). Va plegado, bajo
+«Cómo se obtuvo la respuesta». Si no hay rastro, dice que no está disponible y que las
+fuentes citadas siguen visibles. Muestra la duración, las fuentes consultadas, las citadas
+y, si el turno escaló, el motivo y el destino.
+
+Siempre van Memoria de corto plazo, Búsqueda de conocimiento y Respuesta. Con cliente
+puede ir Memoria de largo plazo. Con herramientas, Consulta de pedido. Con fuentes,
+Comprobación de vigencia. Un nombre desconocido se deja tal cual, en estilo neutro. El
+estado se lee Correcto, Sin resultados o Error. La hora usa `wellmart.zona-horaria`.
+
+La memoria de largo plazo cuenta las que pasaron el puntaje mínimo y se entregaron al
+modelo. Si falla, dice que el turno siguió sin ella. Si ninguna pasa el mínimo, o no hay
+vigentes, lo dice. Si hubo memorias usadas, se ve «1 memoria aprobada del cliente» o el
+número. No se ve el texto de cada una.
+
+Si se descartaron frases, Respuesta dice cuántas y hasta tres motivos, sin el texto de la
+frase. Ese detalle se corta a 300 caracteres.
+
+Un folio `WM-` con dígitos queda como `WM-••` y sus dos últimos dígitos. Un teléfono no se
+muestra. Un correo se conserva solo si termina en `@wellmart.example`.
+
+Cada turno deja una línea INFO. No lleva la consulta, la respuesta, el cliente ni el folio.
+Los campos son `turn_id`, `estado`, `duracion_ms`, `busqueda`, `herramientas`, `citas`,
+`descartes`, `escalado` y `motivo_fallo`.
+
+### Escalamiento
+
+El modelo devuelve un código de esta lista (RF-21). El destino solo se muestra si su
+sección está vigente y el texto contiene el equipo y el correo. Si no, el aviso dice
+«Canal de escalamiento no disponible en las fuentes consultadas». El canal es el equipo y,
+entre paréntesis, el correo.
+
+| Motivo | Equipo |
+|---|---|
+| posible fraude | Seguridad y Prevención de Fraude (seguridad@wellmart.example) |
+| un cargo que el cliente no reconoce | Seguridad y Prevención de Fraude (seguridad@wellmart.example) |
+| un incidente de seguridad de la cuenta | Seguridad y Prevención de Fraude (seguridad@wellmart.example) |
+| una reacción de salud por el uso de un producto | Calidad y Seguridad de Producto (calidad@wellmart.example) |
+| una falla grave de seguridad del producto | Calidad y Seguridad de Producto (calidad@wellmart.example) |
+| una discrepancia de puntos o Bonos Aura | Soporte de Fidelidad Círculo Aura (aura@wellmart.example) |
+| un pedido que no se localiza | Supervisión de Operaciones y Reembolsos (supervision@wellmart.example) |
+| una discrepancia en el reembolso | Supervisión de Operaciones y Reembolsos (supervision@wellmart.example) |
+| una solicitud de excepción a una política | Supervisión de Operaciones y Reembolsos (supervision@wellmart.example) |
+| un conflicto entre políticas | Ninguno |
+
+Sin código, una cita con `requires_human_escalation` también escala. El motivo es «una
+política citada pide revisión humana». `POL-SEGU-` y `POL-PAGO-003` usan el equipo de
+fraude. `POL-USO-` y `POL-INGR-` usan el de calidad. Otra cita no trae destino.
+
+El aviso se titula «Este caso debe escalarse». Pide copiar el resumen y enviarlo al equipo,
+y no confirmar al cliente una excepción, plazo o importe que no conste en las fuentes. El
+resumen puede llevar Consulta, Pedido relacionado, Datos comprobados, Motivo, Destino,
+Fuentes y Datos que faltan. La consulta sale sin teléfono ni correo ajeno. El botón dice
+«Copiar resumen para escalar».
+
+### Fallos de servicios
+
+En `/home`, el aviso de `errorSistema` se titula «No pudimos completar la acción» (RF-49).
+Estos fallos dejan al operador en la misma pantalla. No muestran la excepción ni la
+dirección del servicio.
+
+| Servicio | Qué ve el operador | Qué se conserva |
+|---|---|---|
+| Claude | «No pudimos generar la respuesta» y el texto «No pudimos generar la respuesta del copiloto en este momento. Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas o intentarlo de nuevo.» | La consulta en la caja y las fuentes vigentes de ese turno. |
+| MongoDB | Al abrir la conversación: «No pudimos consultar la conversación en este momento. Inténtalo de nuevo.» Al buscar: «No pudimos consultar la base de conocimiento en este momento. Tu consulta se conservó; inténtalo de nuevo.» Al terminar o guardar el resumen: «No pudimos terminar la conversación en este momento. Inténtalo de nuevo.» | El cliente y la conversación en la sesión. La consulta, si la búsqueda falló. Al terminar, los turnos se leen una vez; si esa lectura falla, la lista queda vacía. |
+| PostgreSQL | Con cliente elegido: «No pudimos consultar los datos del cliente en este momento. La selección se conserva.» Al identificar, solo si no hay cliente en pantalla: «No pudimos consultar los clientes en este momento. Inténtalo de nuevo.» Al confirmar otro cliente: «No pudimos confirmar ese cliente. Vuelve a identificarlo.» | La selección no se quita ni se cambia por la que falló. |
+| Embeddings | «No pude usar la búsqueda de vectores. La búsqueda de texto sigue disponible. No cambié el tipo que elegiste.» y el botón «Buscar en texto». | La consulta, el tipo elegido y, si los turnos se leen, esos turnos con su rastro. |
+
+Tiempos máximos: Claude, 60 s (`wellmart.copiloto.tiempo-maximo`). MongoDB, 3 s para elegir
+servidor, 3 s para conectar y 15 s de lectura (`TiemposMongo`). PostgreSQL, 3 s para obtener
+una conexión del pool. Embeddings, 15 s de conexión y de lectura
+(`wellmart.embeddings.tiempo-maximo`).
+
+Un fallo no previsto usa `templates/error.html`. El título es «No pudimos completar la
+acción» y el texto es «Ocurrió un problema inesperado. Vuelve a la conversación e inténtalo
+de nuevo.» Hay un enlace a `/home`. La página no incluye la excepción, el mensaje técnico,
+la traza ni los errores de validación.
+
 ### 👥 Clientes y pedidos
 
 La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
