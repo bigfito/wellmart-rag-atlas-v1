@@ -34,10 +34,18 @@
   </section>
 
   <!-- CMP-04: propuesta de memoria dentro del turno. El navegador solo envía el turno y la decisión;
-       el contenido se lee de MongoDB y el cliente sale de la sesión del servidor. -->
+       el contenido se lee de MongoDB y el cliente sale de la sesión del servidor.
+       Con ${soloLectura} (historial, RF-30) se ve la propuesta sin los botones de decisión. -->
   <section class="memory-proposal" th:fragment="propuesta-turno(propuesta, numeroTurno)"
            th:attr="aria-labelledby='propuesta-memoria-' + ${numeroTurno},data-propuesta-turno=${propuesta.turnId}">
-    <th:block th:if="${propuesta.esPendiente()}">
+    <div class="alert alert-info" role="status" th:if="${propuesta.esPendiente() and soloLectura == true}">
+      <span data-icon="info-circle"></span>
+      <div>
+        <strong class="alert-title" th:id="'propuesta-memoria-' + ${numeroTurno}">Propuesta de memoria sin decisión</strong>
+        <p th:text="${propuesta.contenido}">Prefiere devolver en la tienda.</p>
+      </div>
+    </div>
+    <th:block th:if="${propuesta.esPendiente() and soloLectura != true}">
       <div class="cluster"><span class="badge badge-secondary"><span data-icon="brain"></span><span>Propuesta de memoria</span></span></div>
       <h3 th:id="'propuesta-memoria-' + ${numeroTurno}">¿Recordar esta preferencia para futuras conversaciones?</h3>
       <p><strong>Dato propuesto:</strong> <span class="memory-proposal-content" th:text="${propuesta.contenido}">Prefiere devolver en la tienda.</span></p>

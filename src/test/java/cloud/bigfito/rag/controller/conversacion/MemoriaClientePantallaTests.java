@@ -255,6 +255,9 @@ class MemoriaClientePantallaTests {
 
         String html = pagina(get("/home").session(sesionHttp(null, CLIENTE)));
 
+        assertThat(html.indexOf("id=\"memorias-cliente\""))
+                .as("la memoria va dentro de su pestaña del panel lateral")
+                .isGreaterThan(html.indexOf("id=\"panel-memoria\""));
         String panel = fragmento(html, "id=\"memorias-cliente\"", "</section>");
         assertThat(panel).contains("Memoria del cliente").contains("memoria-cliente.css")
                 .contains("Dato o preferencia").contains("Prefiere devolver sus compras en la tienda física de su país.")
@@ -271,7 +274,8 @@ class MemoriaClientePantallaTests {
 
         reset(repositorio);
         String general = pagina(get("/home").session(sesionHttp(null, null)));
-        assertThat(general).doesNotContain("id=\"memorias-cliente\"");
+        assertThat(general).doesNotContain("id=\"memorias-cliente\"")
+                .contains("Identifica al cliente para ver su memoria.");
         org.mockito.Mockito.verifyNoInteractions(repositorio);
     }
 

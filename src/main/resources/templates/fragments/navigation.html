@@ -29,20 +29,14 @@
           <span class="nav-label">Fuentes</span>
         </a>
 
-        <button class="app-nav-item app-nav-disabled"
-                id="nav-history"
-                type="button"
-                disabled
-                aria-describedby="nav-disabled-reason"
-                data-icon="clock">
+        <a class="app-nav-item"
+           th:href="@{/historial}"
+           id="nav-history"
+           th:attr="aria-current=${areaActiva == 'historial' ? 'page' : null}"
+           data-icon="clock">
           <span class="nav-label">Historial</span>
-          <span class="app-nav-soon">Próxima fase</span>
-        </button>
+        </a>
       </div>
-
-      <p class="app-nav-note" id="nav-disabled-reason">
-        Historial aún no está disponible en esta fase.
-      </p>
     </div>
   </nav>
 </body>

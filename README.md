@@ -618,6 +618,33 @@ cual, en estilo neutro. La hora usa `wellmart.zona-horaria`. Si hubo memorias, s
 Ofusca los folios (`WM-••16`) y todavía se prueba con datos simulados: la ola 3 lo
 conectará a la respuesta del copiloto.
 
+### Historial
+
+Página `GET /historial` (RF-30 y RF-44). El cliente sale de la sesión; un número de cliente
+en la dirección se ignora. Sin cliente identificado, la página lo dice y enlaza a `/home`,
+sin consultar MongoDB. La lista muestra título, fecha en la zona de la aplicación y
+operador. Sin título se lee «Conversación sin título». El orden por fecha es descendente
+por omisión y las páginas son de 50, 75 o 100. Un valor no válido usa el de omisión y una
+página fuera de rango vuelve a la última.
+
+La búsqueda por título usa Texto, Semántica o Híbrida. La pregunta se vectoriza como
+pregunta. La semántica y la parte semántica de la híbrida exigen el puntaje mínimo de
+`wellmart.historial.puntaje-minimo` (0.69, medido el 11 dic 2026). Con ese valor, 2 de
+las 20 frases del mismo sentido y 2 de las 15 cercanas al comercio quedan del lado equivocado.
+Si los vectores fallan, la página lo dice y ofrece texto, sin cambiar el tipo. «Este cliente no tiene
+conversaciones» y «La búsqueda no encontró ninguna conversación» son mensajes distintos.
+
+En `/home`, el panel lateral pide `GET /historial/panel` después de cargar. A 1280 px queda
+a la derecha del hilo y a 375 px debajo. Tiene las pestañas Historial y Memoria; Memoria
+muestra las memorias vigentes del cliente (ver «Memoria del cliente»). Sin JavaScript se ven el
+enlace a `/historial` y las memorias. Si la sesión venció, el panel lleva a `/login`.
+
+`GET /historial/{id}` lee los turnos y el rastro de cada respuesta, plegado. Si la
+conversación es de otro cliente, general, vencida o inexistente, responde 404 con el mismo
+mensaje. `ConstructorRastro` arma el rastro desde los eventos y no lo asigna si la cantidad
+de turnos no coincide con los `turn_id`. Es de solo lectura: una propuesta de memoria sin decisión
+se muestra sin los botones para aprobarla o descartarla.
+
 ### 👥 Clientes y pedidos
 
 La fase 2B/3 añade identificación y consulta transaccional de solo lectura:

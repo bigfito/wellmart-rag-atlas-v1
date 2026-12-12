@@ -53,6 +53,22 @@ wellmart:
     por-busqueda-hibrida: 20
     limite-por-omision: 10
     limite-maximo: 50
+  # Historial de conversaciones del cliente (RF-30).
+  # Puntaje mínimo medido el 11 dic 2026 con voyage-4-nano y el recurso
+  # test/resources/historial/casos-puntaje-semantico.json (20 títulos, 20 paráfrasis,
+  # 20 ajenas y 15 cercanas al comercio). El puntaje es el coseno de MongoDB,
+  # (1 + coseno) / 2, contra el título emparejado.
+  # Con 0.67: 2 paráfrasis quedaron debajo (0.648 y 0.613) y 5 cercanas al comercio pasaron
+  # (p. ej. pastel de chocolate 0.681, cambiar llanta 0.675, farmacia del hospital 0.715).
+  # Con 0.69: 18 de 20 paráfrasis pasan (2 quedan debajo: ~0.648 y ~0.613; se recuperan por texto
+  # si coincide el título). 0 ajenas pasan. 2 cercanas al comercio aún pasan (p. ej. vacantes en
+  # tienda del centro comercial y horario de farmacia del hospital central).
+  # La híbrida aplica este mínimo en la parte semántica antes del límite de cien resultados.
+  historial:
+    tamano-por-omision: 50
+    limite-busqueda: 100
+    por-busqueda-hibrida: 100
+    puntaje-minimo: 0.69
   # Orquestación del copiloto y cantidad máxima de fuentes por colección (RF-08, RF-20).
   copiloto:
     fuentes-por-lista: 5

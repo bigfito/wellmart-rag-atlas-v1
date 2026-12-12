@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import cloud.bigfito.rag.controller.cliente.ClienteController;
 import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
+import cloud.bigfito.rag.model.conversacion.FormateadorMarcaWellmart;
 import cloud.bigfito.rag.model.pedido.PedidoDetalle;
 import cloud.bigfito.rag.model.pedido.PedidoListado;
 import cloud.bigfito.rag.model.pedido.PedidoPantalla;
@@ -339,6 +340,15 @@ class ClientesPedidosIntegracionIT {
         );
 
         String json = new tools.jackson.databind.ObjectMapper().writeValueAsString(resultado);
+        // El servicio de fechas mueve los pedidos recientes un día cada día: lo esperado se lee de la base.
+        java.time.OffsetDateTime pedido = jdbcClient
+                .sql("SELECT fecha_orden FROM retail.v_orden_resumen WHERE numero_orden = 'WM-0010'")
+                .query(java.time.OffsetDateTime.class).single();
+        java.time.LocalDate entrega = jdbcClient
+                .sql("SELECT fecha_entrega FROM retail.v_orden_resumen WHERE numero_orden = 'WM-0010'")
+                .query(java.time.LocalDate.class).single();
+        java.time.LocalDate diaDelPedido = pedido
+                .atZoneSameInstant(java.time.ZoneId.of("America/Mexico_City")).toLocalDate();
 
         assertThat(resultado.estado()).isEqualTo("ENCONTRADO");
         assertThat(json)
@@ -346,10 +356,10 @@ class ClientesPedidosIntegracionIT {
                 .doesNotContain("ana.solis@correo.demo")
                 .doesNotContain("5500010001")
                 .doesNotContain("Avenida Reforma 100")
-                .contains("4 dic 2026")
-                .contains("6 dic 2026")
+                .contains(FormateadorMarcaWellmart.formatearFecha(diaDelPedido) + ", ")
+                .contains(FormateadorMarcaWellmart.formatearFecha(entrega))
                 .contains("CST (UTC−06:00)")
-                .doesNotContain("2026-12-06");
+                .doesNotContainPattern("\\b20\\d{2}-\\d{2}-\\d{2}\\b");
     }
 
     @Test

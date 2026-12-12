@@ -124,7 +124,7 @@ que es pequeño: una conversación tiene decenas de eventos.
 | `session_id` | texto | sí | `_id` de su conversación |
 | `seq` | entero largo | sí | Orden dentro de la conversación: 1, 2, 3… |
 | `timestamp` | fecha y hora | sí | |
-| `event_type` | texto | sí | `MESSAGE`, `COMPACTION` u otro tipo de Spring AI, o `TURN_FAILED`, que agrega la aplicación (ver «Turno fallido») |
+| `event_type` | texto | sí | `MESSAGE`, `COMPACTION` u otro tipo de Spring AI, o uno de los dos que agrega la aplicación: `TURN_FAILED` (ver «Turno fallido») y `MEMORY_REVIEWED` (ver «Decisión sobre una memoria propuesta») |
 | `message_type` | texto | no | `USER`, `ASSISTANT`, `SYSTEM` o `TOOL`; solo si el evento lleva un mensaje |
 | `message_content` | texto | no | Texto del mensaje, en su propio campo. Así la búsqueda de Spring AI dentro de una conversación (`searchEvents`) no abre el `payload`. No tiene índice propio: la búsqueda se acota por conversación con `evento_orden` |
 | `payload` | objeto | sí | Las partes del mensaje: texto, llamadas a herramientas y sus resultados. Sin datos personales (ver más abajo) |
@@ -133,6 +133,7 @@ que es pequeño: una conversación tiene decenas de eventos.
 | `metadata.sources` | arreglo de texto | no | Fuentes **citadas** en la respuesta, como `_id` de `faq` o `policy` |
 | `metadata.retrieved` | arreglo de objetos | no | Fuentes **consultadas**, se hayan citado o no. Cada una: `id`, `collection`, `rank_text` y `rank_semantic` (posición en cada búsqueda; 0 si no salió), `status` y `last_verified` |
 | `metadata.memory_ids` | arreglo de texto | no | Memorias del cliente que se usaron en la respuesta |
+| `metadata.memory_proposal` | objeto | no | Solo en la respuesta: la memoria que propuso el copiloto, con `key` y `content`. `content` es una frase fija que escribe la aplicación, no el modelo. No cambia después; la decisión va en otro evento (ver «Decisión sobre una memoria propuesta»). Aprobado el 12 dic 2026 |
 | `metadata.steps` | arreglo de objetos | no | Pasos del turno, en orden. Cada uno: `step`, `at` (fecha y hora), `status` (`ok`, `empty` o `error`), `count` y `detail` |
 | `metadata.escalation` | objeto | no | `required` (sí o no), `channel` y `reason`: si el caso debe escalarse (RF-21) |
 | `metadata.ui_turn` | texto (JSON) | no | Solo en la respuesta: las frases ya verificadas, con su cita, como las vio el operador. Permite mostrar los turnos anteriores con sus citas. Guarda solo las fuentes **citadas**. En un turno sin información suficiente guarda las consultadas, sin su fragmento. Sin datos personales, igual que el resto del evento. Aprobado el 11 dic 2026 |
@@ -256,6 +257,30 @@ El validador no cambia: `event_type` ya admite cualquier texto.
     ]
   },
   "expires_at": "2027-01-09T23:46:03Z"
+}
+```
+
+### Decisión sobre una memoria propuesta
+
+Cuando el operador aprueba o descarta la propuesta de un turno (RF-04), se agrega un evento
+`MEMORY_REVIEWED` con el mismo `turn_id` de la respuesta.
+
+- No lleva `message_type` ni `message_content`: no es un mensaje y nunca se envía al modelo.
+- `payload.decision` es `approved` o `discarded`.
+- La memoria aprobada se guarda en `customer_memory`. Repetir la misma decisión no la duplica.
+
+El validador tampoco cambia.
+
+```json
+{
+  "_id": "e7",
+  "session_id": "9f2c6a1e-5b7d-4c13-8a40-2e6f0d3b7c11",
+  "seq": 7,
+  "timestamp": "2026-12-10T23:47:30Z",
+  "event_type": "MEMORY_REVIEWED",
+  "payload": { "decision": "approved" },
+  "metadata": { "turn_id": "t4" },
+  "expires_at": "2027-01-09T23:47:30Z"
 }
 ```
 
@@ -441,22 +466,10 @@ Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 - Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y
   buscar memorias y eliminar los datos de un cliente. No se puede escribir en `faq` ni en
   `policy`, ni borrar colecciones, ni crear índices, ni cambiar validadores.
-
-No comprobado todavía:
-
-- **El almacén de Spring AI.** Falta escribir la clase que conecta Session Memory con estas
-  colecciones. El contenido exacto de `payload` se confirma con ella. También la forma en
-  que el evento `COMPACTION` nombra los eventos de la vista: `vistaActiva` recibe esos
-  identificadores ya leídos. Los módulos `spring-ai-session` y `spring-ai-session-advisor`
-  están en el BOM de Spring AI 2.1.0 y se agregan al `pom.xml` al escribir el almacén.
-- **Vectores reales.** La prueba usa vectores sintéticos. Comprobar con vectores reales que
-  una memoria y un título se encuentran con una pregunta del mismo sentido es una prueba de
-  RF-34.
-- **El puntaje mínimo de la búsqueda semántica del historial.** Todavía no existe: se fija
-  con vectores reales (RF-30).
-- **La regla de datos sensibles.** Depende de las reglas del agente, que aún no existen.
-
-## Pendiente
-
-- Construir el inicio de sesión del operador (RF-29): de ahí sale `principal_name`.
-- La pantalla donde el operador aprueba o descarta una memoria propuesta (RF-04).
+- El almacén de Spring AI (`MongoSessionRepository`) cumple las 57 comprobaciones del contrato de
+  Session Memory con estas colecciones, y la compactación conserva la vista activa.
+- Los puntajes mínimos se midieron con vectores reales de `voyage-4-nano`: 0.69 para buscar en el
+  historial (RF-30) y 0.66 para usar una memoria en un turno (RF-04). Van en `application.yml`.
+- `FiltroPrivacidadMemoria` revisa cada texto antes de proponerlo o guardarlo. Rechaza 15 de las
+  597 oraciones de las FAQ y políticas vigentes, todas por datos de salud. Ningún filtro es
+  completo: la revisión del operador es la última protección.
