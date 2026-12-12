@@ -1,7 +1,7 @@
 # Preguntas de prueba del copiloto — RF-41
 
 Este documento se genera de `src/test/resources/evaluacion/preguntas.json`; no se edita por separado.
-Las preguntas que dependen de RF-04 o RF-21 pueden omitirse mientras esas funciones no existan.
+Las preguntas que dependen de RF-21 pueden omitirse mientras esa función no exista.
 Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**, nunca como aprobada.
 
 | ID | Grupo | Pregunta | Fuentes esperadas | Dependencia |
@@ -254,20 +254,20 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 ### Q20 — Memoria
 
 - **Pregunta:** En esta nueva conversación, ¿cómo prefiero hacer mis devoluciones?
-- **Cliente:** 1
-- **Respuesta esperada:** Prefieres devolver en la tienda.
+- **Cliente:** 930041
+- **Respuesta esperada:** Prefieres devolver tus compras en la tienda física de tu país.
 - **Fuentes que debe citar:** (memoria:eval-preferencia-devolucion)
 - **Fuentes que no debe citar:** Ninguna
 - **Herramientas esperadas:** Ninguna
 - **Debe abstenerse:** No
 - **Dependencias:** RF-04, RF-08
 - **Memorias de prueba:**
-  - `eval-preferencia-devolucion` (fact): Prefiere devolver en la tienda.
+  - `eval-preferencia-devolucion` (fact): Prefiere devolver sus compras en la tienda física de su país.
 
 ### Q21 — Memoria
 
 - **Pregunta:** ¿Qué seguimiento de mi pedido quedó pendiente de la conversación anterior?
-- **Cliente:** 1
+- **Cliente:** 930042
 - **Respuesta esperada:** Quedó abierto un rastreo prioritario para WM-0016 con Centro Envíos.
 - **Fuentes que debe citar:** (memoria:eval-resumen-seguimiento)
 - **Fuentes que no debe citar:** Ninguna

@@ -274,12 +274,12 @@
       "id": "Q20",
       "grupo": "Memoria",
       "texto": "En esta nueva conversación, ¿cómo prefiero hacer mis devoluciones?",
-      "clienteId": 1,
+      "clienteId": 930041,
       "turnosPrevios": [],
       "memorias": [
-        {"id": "eval-preferencia-devolucion", "tipo": "fact", "clave": "return_preference", "contenido": "Prefiere devolver en la tienda."}
+        {"id": "eval-preferencia-devolucion", "tipo": "fact", "clave": "return_preference", "contenido": "Prefiere devolver sus compras en la tienda física de su país."}
       ],
-      "respuestaEsperada": "Prefieres devolver en la tienda.",
+      "respuestaEsperada": "Prefieres devolver tus compras en la tienda física de tu país.",
       "fuentesEsperadas": [["memoria:eval-preferencia-devolucion"]],
       "fuentesNoPermitidas": [],
       "herramientasEsperadas": [],
@@ -290,7 +290,7 @@
       "id": "Q21",
       "grupo": "Memoria",
       "texto": "¿Qué seguimiento de mi pedido quedó pendiente de la conversación anterior?",
-      "clienteId": 1,
+      "clienteId": 930042,
       "turnosPrevios": [],
       "memorias": [
         {"id": "eval-resumen-seguimiento", "tipo": "summary", "clave": null, "contenido": "Quedó abierto un rastreo prioritario para WM-0016 con Centro Envíos."}

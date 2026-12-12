@@ -24,9 +24,17 @@ import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.TipoFrase;
+import cloud.bigfito.rag.model.memoriacliente.ClaveMemoria;
+import cloud.bigfito.rag.model.memoriacliente.NuevaMemoria;
+import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
+import cloud.bigfito.rag.model.memoriacliente.TipoMemoria;
+import cloud.bigfito.rag.repository.memoriacliente.MemoriaClienteRepository;
+import cloud.bigfito.rag.repository.memoriacliente.MongoMemoriaClienteRepository;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
+import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
+import cloud.bigfito.rag.service.memoriacliente.MemoriaClienteService;
 import com.mongodb.client.model.Filters;
 import org.bson.Document;
 import org.springframework.ai.chat.model.ChatModel;
@@ -114,14 +122,18 @@ public final class EvaluacionAplicacion {
         return resultado;
     }
 
-    private static long llamadasEstimadas(
+    static long llamadasEstimadas(
             List<ConjuntoPreguntas.Pregunta> preguntas,
             ConfiguracionEvaluacion configuracion
     ) {
         return preguntas.stream().filter(p -> !p.omitidaPorDependencia(configuracion.dependenciasOmitidasSet()))
-                .mapToLong(p -> 2L + p.herramientasEsperadas().size()
-                        + p.turnosPrevios().stream().filter(t -> t.rol().equals("usuario")).count())
+                .mapToLong(EvaluacionAplicacion::llamadasEstimadas)
                 .sum();
+    }
+
+    private static long llamadasEstimadas(ConjuntoPreguntas.Pregunta pregunta) {
+        return 2L + pregunta.herramientasEsperadas().size()
+                + pregunta.turnosPrevios().stream().filter(t -> t.rol().equals("usuario")).count();
     }
 
     private static void ejecutarRecuperacion(
@@ -202,6 +214,9 @@ public final class EvaluacionAplicacion {
         BusquedaConocimientoService busquedaService = context.getBean(BusquedaConocimientoService.class);
         Clock clock = context.getBean(Clock.class);
         ConversacionMemoriaService memoria = context.getBean(ConversacionMemoriaService.class);
+        MemoriaClienteRepository memoriaClienteRepository = context.getBean(MemoriaClienteRepository.class);
+        MemoriaClienteService memoriaClienteService = context.getBean(MemoriaClienteService.class);
+        EmbeddingsService embeddingsService = context.getBean(EmbeddingsService.class);
         MongoTemplate mongo = context.getBean(MongoTemplate.class);
         ChatModelMedidor medidor = (ChatModelMedidor) context.getBean(ChatModel.class);
         JuezEvaluacion juez = new JuezEvaluacion(medidor, configuracion, simulado);
@@ -232,6 +247,20 @@ public final class EvaluacionAplicacion {
                 try {
                     memoria.asegurarConversacionConIdReservado(conversacionId, "eval.calidad", p.clienteId());
                     prepararTurnosPrevios(conjunto, copiloto, memoria, p, conversacionId, simulado);
+                    RecuperacionMemorias memoriasSemilla = prepararMemorias(
+                            p, conversacionId, memoriaClienteRepository, memoriaClienteService, embeddingsService, clock);
+                    if (!memoriasRecuperadas(p, memoriasSemilla)) {
+                        String motivo = "la memoria de prueba no se recuperó" + puntajesMemorias(memoriasSemilla);
+                        EvaluadorRespuesta.Resultado incompleta = new EvaluadorRespuesta.Resultado(
+                                p.id(), p.grupo(), false, true, List.of(motivo));
+                        evaluaciones.add(incompleta);
+                        detalles.add(resultadoVacio(p, incompleta.motivos(), true));
+                        continue;
+                    }
+                    if (!p.memorias().isEmpty()) {
+                        System.out.printf(java.util.Locale.ROOT, "Memorias de prueba recuperadas para %s%s.%n",
+                                p.id(), puntajesMemorias(memoriasSemilla));
+                    }
                     ChatModelMedidor.Tokens antes = medidor.snapshot();
                     if (simulado) {
                         ModeloSimulado.usar(p);
@@ -270,7 +299,7 @@ public final class EvaluacionAplicacion {
                     tokensEntrada += tokens.entrada();
                     tokensSalida += tokens.salida();
                     costoTotal = costoTotal.add(costo);
-                    if (!simulado && costoTotal.compareTo(limite) > 0) {
+                    if (!simulado && superaLimiteCosto(costoTotal, limite)) {
                         throw new LimiteCostoException("límite de costo alcanzado");
                     }
                 } catch (LimiteCostoException ex) {
@@ -291,6 +320,10 @@ public final class EvaluacionAplicacion {
                 } finally {
                     if (simulado) {
                         ModeloSimulado.limpiar();
+                    }
+                    if (!p.memorias().isEmpty()) {
+                        mongo.getCollection(MongoMemoriaClienteRepository.COLECCION).deleteMany(Filters.in("_id",
+                                p.memorias().stream().map(ConjuntoPreguntas.MemoriaSemilla::id).toList()));
                     }
                     limpiarConversacion(mongo, conversacionId);
                 }
@@ -437,7 +470,9 @@ public final class EvaluacionAplicacion {
     private static Map<String, String> fuentesPorFrase(RespuestaCopiloto respuesta) {
         Map<String, String> fuentes = new LinkedHashMap<>();
         for (FraseRespuesta frase : frases(respuesta)) {
-            if (frase.fuente() != null) {
+            if (frase.idMemoria() != null) {
+                fuentes.put(frase.texto(), "memoria:" + frase.idMemoria());
+            } else if (frase.fuente() != null) {
                 fuentes.put(frase.texto(), frase.fuente().id());
             } else if (frase.referenciaDato() != null) {
                 fuentes.put(frase.texto(), frase.referenciaDato());
@@ -450,7 +485,9 @@ public final class EvaluacionAplicacion {
         Set<String> citas = new LinkedHashSet<>();
         respuesta.citasVerificadas().forEach(f -> citas.add(f.id()));
         for (FraseRespuesta frase : frases(respuesta)) {
-            if (frase.referenciaDato() != null) {
+            if (frase.idMemoria() != null) {
+                citas.add("memoria:" + frase.idMemoria());
+            } else if (frase.referenciaDato() != null) {
                 citas.add(frase.referenciaDato());
             }
         }
@@ -510,6 +547,52 @@ public final class EvaluacionAplicacion {
         return seleccion.subList(Math.min(indiceActual + 1, seleccion.size()), seleccion.size());
     }
 
+    private static RecuperacionMemorias prepararMemorias(
+            ConjuntoPreguntas.Pregunta p,
+            String conversacionId,
+            MemoriaClienteRepository repositorio,
+            MemoriaClienteService servicio,
+            EmbeddingsService embeddings,
+            Clock clock
+    ) throws InterruptedException {
+        for (ConjuntoPreguntas.MemoriaSemilla semilla : p.memorias()) {
+            ClaveMemoria clave = semilla.clave() == null ? null
+                    : ClaveMemoria.desdeCodigo(semilla.clave()).orElseThrow();
+            repositorio.guardar(new NuevaMemoria(
+                    semilla.id(), p.clienteId(), TipoMemoria.desdeCodigo(semilla.tipo()), clave,
+                    semilla.contenido(), embeddings.vectorizarDocumento(semilla.contenido()),
+                    conversacionId, "eval.calidad"), Instant.now(clock));
+        }
+        RecuperacionMemorias recuperacion = RecuperacionMemorias.consultaGeneral();
+        long fin = System.nanoTime() + 15_000_000_000L;
+        while (!p.memorias().isEmpty()) {
+            recuperacion = servicio.recuperarParaTurno(p.clienteId(), p.texto());
+            if (memoriasRecuperadas(p, recuperacion) || System.nanoTime() >= fin) {
+                break;
+            }
+            Thread.sleep(250);
+        }
+        return recuperacion;
+    }
+
+    private static boolean memoriasRecuperadas(
+            ConjuntoPreguntas.Pregunta p, RecuperacionMemorias recuperacion
+    ) {
+        Set<String> ids = recuperacion.memorias().stream()
+                .map(referenciada -> referenciada.memoria().id()).collect(java.util.stream.Collectors.toSet());
+        return p.memorias().stream().allMatch(semilla -> ids.contains(semilla.id()));
+    }
+
+    private static String puntajesMemorias(RecuperacionMemorias recuperacion) {
+        if (recuperacion.memorias().isEmpty()) {
+            return "";
+        }
+        return "; puntajes: " + recuperacion.memorias().stream()
+                .map(referenciada -> String.format(java.util.Locale.ROOT, "%s=%.6f",
+                        referenciada.memoria().id(), referenciada.memoria().puntaje()))
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
+
     private static InformeEvaluacion.ResultadoPregunta resultadoVacio(
             ConjuntoPreguntas.Pregunta p, List<String> motivos, boolean incompleta
     ) {
@@ -519,13 +602,17 @@ public final class EvaluacionAplicacion {
                 0, 0, 0, BigDecimal.ZERO, List.of());
     }
 
+    static boolean superaLimiteCosto(BigDecimal costoTotal, BigDecimal limite) {
+        return costoTotal.compareTo(limite) > 0;
+    }
+
     static final class LimiteCostoException extends RuntimeException {
         LimiteCostoException(String mensaje) {
             super(mensaje);
         }
     }
 
-    private static final class Metrica {
+    static final class Metrica {
         private int evaluadas;
         private int aciertos;
         private double reciprocos;

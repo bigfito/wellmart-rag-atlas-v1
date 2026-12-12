@@ -9,5 +9,5 @@
   "tokensEntradaEstimadosPorLlamada": 12000,
   "tokensSalidaEstimadosPorLlamada": 2000,
   "maxTokensJuez": 2500,
-  "dependenciasOmitidas": ["RF-04", "RF-21"]
+  "dependenciasOmitidas": ["RF-21"]
 }

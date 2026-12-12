@@ -9,6 +9,9 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.memoriacliente.MemoriaCliente;
+import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
+import cloud.bigfito.rag.model.memoriacliente.TipoMemoria;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -40,6 +43,28 @@ class JuezEvaluacionTests {
                 .contains("Devolución parcial")
                 .contains("Texto parcial")
                 .contains("Condición de envío");
+    }
+
+    @Test
+    void elPromptIncluyeLaMemoriaCitada() {
+        String contenido = "Prefiere devolver sus compras en la tienda física de su país.";
+        MemoriaCliente memoria = new MemoriaCliente(
+                "eval-m1", 930041L, TipoMemoria.DATO, "return_preference", contenido,
+                "eval-conversacion", "eval.calidad", Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, 0.91);
+        RespuestaCopiloto respuesta = new RespuestaCopiloto(
+                EstadoRespuestaCopiloto.CON_FUENTES, "Pregunta", TipoBusqueda.HIBRIDA, Instant.EPOCH,
+                List.of(FraseRespuesta.memoria(contenido, "eval-m1")), List.of(), List.of(), null, null,
+                List.of(), List.of(), null, RecuperacionMemorias.de(1, List.of(memoria)), null);
+        StringBuilder promptRecibido = new StringBuilder();
+        ChatModelMedidor modelo = new ChatModelMedidor(prompt -> {
+            promptRecibido.append(prompt.getUserMessage().getText());
+            return new ChatResponse(List.of(new Generation(new AssistantMessage(
+                    "{\"veredictos\":[{\"frase\":\"" + contenido
+                            + "\",\"veredicto\":\"respaldada\",\"motivo\":\"x\"}]}"))));
+        });
+        new JuezEvaluacion(modelo, ConfiguracionEvaluacion.cargar(), false)
+                .juzgar(ConjuntoPreguntas.cargar().preguntas().getFirst(), respuesta, List.of());
+        assertThat(promptRecibido.toString()).contains("contenidoMemoria").contains(contenido);
     }
 
     @Test
