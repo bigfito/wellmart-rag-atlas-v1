@@ -195,7 +195,8 @@ class AccesoPantallaYNavegacionTests {
                 .contains("id=\"nav-sources\"")
                 .contains("href=\"/fuentes\"")
                 .contains("id=\"nav-history\"")
-                .contains("Historial aún no está disponible en esta fase.")
+                .contains("href=\"/historial\"")
+                .doesNotContain("Historial aún no está disponible en esta fase.")
                 .doesNotContain("Fuentes e Historial aún no están disponibles en esta fase.")
                 .doesNotContain("http://")
                 .doesNotContain("https://");

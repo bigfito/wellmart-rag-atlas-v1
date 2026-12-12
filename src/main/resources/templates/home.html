@@ -165,6 +165,23 @@
       <script th:src="@{/js/fuentes.js}" defer></script>
     </section>
 
+    <aside class="context-panel" id="context-panel" aria-label="Contexto del cliente">
+      <link rel="stylesheet" th:href="@{/css/historial.css}">
+      <div class="historial-pestanas" role="tablist" aria-label="Vistas del cliente">
+        <button type="button" role="tab" id="tab-historial" aria-selected="true" aria-controls="panel-historial" tabindex="0">Historial</button>
+        <button type="button" role="tab" id="tab-memoria" aria-selected="false" aria-controls="panel-memoria" tabindex="-1">Memoria</button>
+      </div>
+      <p id="historial-estado" aria-live="polite">Cargando el historial…</p>
+      <div id="panel-historial" role="tabpanel" aria-labelledby="tab-historial">
+        <noscript><a href="/historial">Abrir el historial</a></noscript>
+      </div>
+      <div id="panel-memoria" role="tabpanel" aria-labelledby="tab-memoria" hidden>
+        <!-- ola2:memorias-cliente -->
+        <p>La memoria del cliente se mostrará aquí.</p>
+      </div>
+      <script th:src="@{/js/historial.js}" defer></script>
+    </aside>
+
     <!-- Listas independientes de fuentes vigentes recuperadas (RF-23 y RF-46) -->
     <section class="sources-section" aria-labelledby="retrieved-sources-title" th:if="${vista != null and vista.tieneResultadosBusqueda()}">
       <div class="between">
