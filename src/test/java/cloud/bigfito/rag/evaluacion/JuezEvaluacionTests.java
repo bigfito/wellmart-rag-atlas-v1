@@ -78,7 +78,7 @@ class JuezEvaluacionTests {
         new JuezEvaluacion(modelo, ConfiguracionEvaluacion.cargar(), false)
                 .juzgar(ConjuntoPreguntas.cargar().preguntas().getFirst(), respuesta(), List.of());
         assertThat(sistema.toString()).contains("respaldada", "contradice", "agrega_algo", "enlace_con_datos")
-                .contains("paráfrasis", "pregunta", "alcance");
+                .contains("paráfrasis", "pregunta", "alcance", "grave", "leve", "no aparece en las fuentes");
     }
 
     @Test

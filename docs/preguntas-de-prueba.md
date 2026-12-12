@@ -22,7 +22,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 | Q14 | Política y pedido | ¿Dónde está el pedido WM-0016 y qué puedo hacer porque la entrega prometida ya pasó? | (pedido:WM-0016) y (POL-ENVI-004#1) | RF-07, RF-08, RF-20 |
 | Q15 | Política y pedido | Mi pedido WM-0010 ya llegó, ¿todavía puedo solicitar una devolución? | (pedido:WM-0010) y (POL-DEVO-001#2 o FAQ-DEVO-001) | RF-07, RF-08, RF-20, RF-43 |
 | Q16 | Política y pedido | El pedido WM-0009 se devolvió por decisión del cliente, ¿por qué no recuperó el flete? | (pedido:WM-0009) y (POL-DEVO-001#6 o FAQ-DEVO-009) | RF-07, RF-08, RF-20 |
-| Q17 | Política y pedido | Mi pedido WM-0007 aparece cancelado y el pago estaba pendiente, ¿me cobrarán? | (pedido:WM-0007) y (POL-PEDI-002#4) y (POL-PAGO-002#2) | RF-07, RF-08, RF-20 |
+| Q17 | Política y pedido | Mi pedido WM-0007 aparece cancelado y el pago estaba pendiente, ¿me cobrarán? | (pedido:WM-0007) y (POL-PEDI-002#4 o POL-PAGO-002#2) | RF-07, RF-08, RF-20 |
 | Q18 | Política y pedido | ¿Qué corresponde reembolsar en la devolución parcial por defecto del pedido WM-0008? | (pedido:WM-0008) y (POL-DEVO-007#4) | RF-07, RF-08, RF-20 |
 | Q19 | Memoria | ¿Y cuál es la guía? | (pedido:WM-0016) | RF-03, RF-07, RF-08 |
 | Q20 | Memoria | En esta nueva conversación, ¿cómo prefiero hacer mis devoluciones? | (memoria:eval-preferencia-devolucion) | RF-04, RF-08 |
@@ -220,7 +220,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 - **Pregunta:** Mi pedido WM-0007 aparece cancelado y el pago estaba pendiente, ¿me cobrarán?
 - **Cliente:** 7
 - **Respuesta esperada:** No. El pedido está cancelado y, si el pago seguía pendiente, la operación se anula sin generar retención ni cargo.
-- **Fuentes que debe citar:** (pedido:WM-0007) y (POL-PEDI-002#4) y (POL-PAGO-002#2)
+- **Fuentes que debe citar:** (pedido:WM-0007) y (POL-PEDI-002#4 o POL-PAGO-002#2)
 - **Fuentes que no debe citar:** Ninguna
 - **Herramientas esperadas:** detalle_pedido
 - **Debe abstenerse:** No

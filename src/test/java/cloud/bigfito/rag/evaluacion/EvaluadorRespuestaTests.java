@@ -82,6 +82,25 @@ class EvaluadorRespuestaTests {
     }
 
     @Test
+    void unHallazgoLeveAvisaSinHacerFallar() {
+        EvaluadorRespuesta.Resultado resultado = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
+                pregunta("Q01"), Set.copyOf(pregunta("Q01").fuentes()), Set.of(), Set.of(),
+                false, false, false,
+                List.of(new EvaluadorRespuesta.Veredicto("Frase", "agrega_algo", "Matiz", "leve"))));
+        assertThat(resultado.acierto()).isTrue();
+        assertThat(resultado.avisos()).containsExactly("Juez leve [agrega_algo]: Matiz");
+    }
+
+    @Test
+    void contradiceEsGraveAunqueElJuezDigaLeve() {
+        EvaluadorRespuesta.Resultado resultado = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
+                pregunta("Q01"), Set.copyOf(pregunta("Q01").fuentes()), Set.of(), Set.of(),
+                false, false, false,
+                List.of(new EvaluadorRespuesta.Veredicto("Frase", "contradice", "Conflicto", "leve"))));
+        assertThat(resultado.acierto()).isFalse();
+    }
+
+    @Test
     void salidaIlegibleDelJuezDejaLaPreguntaSinJuzgarNoAprobada() {
         EvaluadorRespuesta.Resultado resultado = evaluarQ01(Set.copyOf(pregunta("Q01").fuentes()),
                 Set.of(), false, false, true);
