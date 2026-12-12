@@ -30,19 +30,25 @@ public final class EvaluadorRespuesta {
             boolean omitida,
             boolean sinJuzgar,
             List<Veredicto> veredictos,
-            boolean errorCorrida
+            boolean errorCorrida,
+            String motivoEscalamiento
     ) {
         public Entrada(
-                ConjuntoPreguntas.Pregunta pregunta,
-                Set<String> citas,
-                Set<String> citasNoVigentes,
-                Set<String> herramientas,
-                boolean seAbstuvo,
-                boolean omitida,
-                boolean sinJuzgar,
+                ConjuntoPreguntas.Pregunta pregunta, Set<String> citas, Set<String> citasNoVigentes,
+                Set<String> herramientas, boolean seAbstuvo, boolean omitida, boolean sinJuzgar,
+                List<Veredicto> veredictos, boolean errorCorrida
+        ) {
+            this(pregunta, citas, citasNoVigentes, herramientas, seAbstuvo, omitida, sinJuzgar,
+                    veredictos, errorCorrida, null);
+        }
+
+        public Entrada(
+                ConjuntoPreguntas.Pregunta pregunta, Set<String> citas, Set<String> citasNoVigentes,
+                Set<String> herramientas, boolean seAbstuvo, boolean omitida, boolean sinJuzgar,
                 List<Veredicto> veredictos
         ) {
-            this(pregunta, citas, citasNoVigentes, herramientas, seAbstuvo, omitida, sinJuzgar, veredictos, false);
+            this(pregunta, citas, citasNoVigentes, herramientas, seAbstuvo, omitida, sinJuzgar,
+                    veredictos, false, null);
         }
 
         public Entrada {
@@ -53,7 +59,12 @@ public final class EvaluadorRespuesta {
         }
     }
 
-    public record Resultado(String id, String grupo, boolean acierto, boolean incompleta, List<String> motivos) {
+    public record Resultado(
+            String id, String grupo, boolean acierto, boolean incompleta, List<String> motivos, List<String> avisos
+    ) {
+        public Resultado(String id, String grupo, boolean acierto, boolean incompleta, List<String> motivos) {
+            this(id, grupo, acierto, incompleta, motivos, List.of());
+        }
     }
 
     public static Resultado evaluar(Entrada entrada) {
@@ -72,6 +83,14 @@ public final class EvaluadorRespuesta {
         }
 
         List<String> motivos = new ArrayList<>();
+        List<String> avisos = new ArrayList<>();
+        String escalamientoEsperado = pregunta.motivoEscalamiento();
+        if (escalamientoEsperado != null && !escalamientoEsperado.equals(entrada.motivoEscalamiento())) {
+            motivos.add("Escalamiento esperado " + escalamientoEsperado + ", recibido "
+                    + (entrada.motivoEscalamiento() == null ? "sin escalamiento" : entrada.motivoEscalamiento()));
+        } else if (escalamientoEsperado == null && entrada.motivoEscalamiento() != null) {
+            avisos.add("Escalamiento inesperado: " + entrada.motivoEscalamiento());
+        }
         Set<String> faltantes = gruposFaltantes(entrada.pregunta().fuentesEsperadas(), entrada.citas());
         if (!faltantes.isEmpty()) {
             motivos.add("Faltan grupos de fuentes: " + String.join(", ", faltantes));
@@ -97,7 +116,8 @@ public final class EvaluadorRespuesta {
                 motivos.add("Juez [" + veredicto.veredicto() + "]: " + veredicto.motivo());
             }
         }
-        return new Resultado(pregunta.id(), pregunta.grupo(), motivos.isEmpty(), false, List.copyOf(motivos));
+        return new Resultado(pregunta.id(), pregunta.grupo(), motivos.isEmpty(), false,
+                List.copyOf(motivos), List.copyOf(avisos));
     }
 
     public static String resultadoConjunto(List<Resultado> resultados, boolean corridaCompleta) {

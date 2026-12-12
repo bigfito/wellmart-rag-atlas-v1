@@ -48,18 +48,19 @@ class JuezEvaluacionTests {
     @Test
     void elPromptIncluyeLaMemoriaCitada() {
         String contenido = "Prefiere devolver sus compras en la tienda física de su país.";
+        String textoFrase = "Prefieres devolver tus compras en la tienda física de tu país.";
         MemoriaCliente memoria = new MemoriaCliente(
                 "eval-m1", 930041L, TipoMemoria.DATO, "return_preference", contenido,
                 "eval-conversacion", "eval.calidad", Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, 0.91);
         RespuestaCopiloto respuesta = new RespuestaCopiloto(
                 EstadoRespuestaCopiloto.CON_FUENTES, "Pregunta", TipoBusqueda.HIBRIDA, Instant.EPOCH,
-                List.of(FraseRespuesta.memoria(contenido, "eval-m1")), List.of(), List.of(), null, null,
+                List.of(FraseRespuesta.memoria(textoFrase, "eval-m1")), List.of(), List.of(), null, null,
                 List.of(), List.of(), null, RecuperacionMemorias.de(1, List.of(memoria)), null);
         StringBuilder promptRecibido = new StringBuilder();
         ChatModelMedidor modelo = new ChatModelMedidor(prompt -> {
             promptRecibido.append(prompt.getUserMessage().getText());
             return new ChatResponse(List.of(new Generation(new AssistantMessage(
-                    "{\"veredictos\":[{\"frase\":\"" + contenido
+                    "{\"veredictos\":[{\"frase\":\"" + textoFrase
                             + "\",\"veredicto\":\"respaldada\",\"motivo\":\"x\"}]}"))));
         });
         new JuezEvaluacion(modelo, ConfiguracionEvaluacion.cargar(), false)

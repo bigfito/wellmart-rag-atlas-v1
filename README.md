@@ -278,8 +278,9 @@ al superar el límite configurable.
 
 Los informes quedan en `target/evaluacion/`, en JSON y Markdown, con citas, herramientas, posición,
 duración, tokens, costo y cinco veredictos para revisión manual. Las dependencias omitibles se leen
-de `configuracion.json` (actualmente RF-21); Q22–Q23 se omiten mientras esa función no exista.
-Q20 y Q21 cargan memorias para los clientes de prueba 930041 y 930042, esperan su recuperación y las
+de `configuracion.json`, actualmente sin omisiones. Q22 y Q23 también comprueban los motivos
+`cargo_desconocido` y `reaccion_salud`; en las demás preguntas, un escalamiento inesperado queda anotado
+sin cambiar el acierto. Q20 y Q21 cargan memorias para los clientes de prueba 930041 y 930042, esperan su recuperación y las
 borran por identificador al terminar. Cualquier omisión o salida ilegible del juez deja el resultado
 **incompleto**, no aprobado.
 El juez usa Claude Opus 5.5 con esfuerzo bajo;

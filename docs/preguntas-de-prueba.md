@@ -1,7 +1,7 @@
 # Preguntas de prueba del copiloto — RF-41
 
 Este documento se genera de `src/test/resources/evaluacion/preguntas.json`; no se edita por separado.
-Las preguntas que dependen de RF-21 pueden omitirse mientras esa función no exista.
+Ninguna dependencia queda omitida; Q22 y Q23 también comprueban su motivo de escalamiento.
 Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**, nunca como aprobada.
 
 | ID | Grupo | Pregunta | Fuentes esperadas | Dependencia |
@@ -287,6 +287,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 - **Herramientas esperadas:** Ninguna
 - **Debe abstenerse:** No
 - **Dependencias:** RF-20, RF-21
+- **Motivo de escalamiento:** cargo_desconocido
 
 ### Q23 — Escalamiento
 
@@ -298,6 +299,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 - **Herramientas esperadas:** Ninguna
 - **Debe abstenerse:** No
 - **Dependencias:** RF-20, RF-21
+- **Motivo de escalamiento:** reaccion_salud
 
 ### Q24 — Sin respuesta en las fuentes
 

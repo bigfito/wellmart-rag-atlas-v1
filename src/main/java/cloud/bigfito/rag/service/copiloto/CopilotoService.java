@@ -36,14 +36,18 @@ import cloud.bigfito.rag.service.copiloto.herramientas.RegistroHerramientas;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
 import cloud.bigfito.rag.service.memoria.TurnoMemoriaSessionService;
 import cloud.bigfito.rag.service.memoriacliente.MemoriaClienteService;
+import com.anthropic.models.messages.OutputConfig;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
 import org.springframework.ai.chat.metadata.FinishReasonCategory;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.model.tool.ToolCallLimitExceededException;
 import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
@@ -97,11 +101,13 @@ public class CopilotoService {
     private final ZoneId zonaHoraria;
     private final DecisorEscalamiento decisorEscalamiento;
     private final BeanOutputConverter<SalidaModelo> convertidor = new BeanOutputConverter<>(SalidaModelo.class);
+    private final @Nullable AnthropicChatOptions opcionesEsquema;
 
     @Autowired
     public CopilotoService(
             BusquedaConocimientoService busquedaService,
             ChatClient chatClient,
+            ChatModel chatModel,
             CopilotoProperties properties,
             Clock clock,
             @Value("${spring.ai.anthropic.api-key:}") String anthropicApiKey,
@@ -124,7 +130,8 @@ public class CopilotoService {
                 ejecutorHerramientas,
                 memoriaService,
                 zonaHoraria,
-                memoriaClienteService
+                memoriaClienteService,
+                opcionesParaEsquema(chatModel.getOptions(), properties)
         );
     }
 
@@ -187,6 +194,26 @@ public class CopilotoService {
             ZoneId zonaHoraria,
             @Nullable MemoriaClienteService memoriaClienteService
     ) {
+        this(busquedaService, chatClient, properties, clock, proveedorClaveConfigurada, recursoInstrucciones,
+                pedidoHerramientas, productoHerramientas, ejecutorHerramientas, memoriaService, zonaHoraria,
+                memoriaClienteService, null);
+    }
+
+    private CopilotoService(
+            BusquedaConocimientoService busquedaService,
+            ChatClient chatClient,
+            CopilotoProperties properties,
+            Clock clock,
+            Supplier<Boolean> proveedorClaveConfigurada,
+            Resource recursoInstrucciones,
+            @Nullable PedidoHerramientas pedidoHerramientas,
+            @Nullable ProductoHerramientas productoHerramientas,
+            @Nullable EjecutorHerramientas ejecutorHerramientas,
+            @Nullable ConversacionMemoriaService memoriaService,
+            ZoneId zonaHoraria,
+            @Nullable MemoriaClienteService memoriaClienteService,
+            @Nullable AnthropicChatOptions opcionesEsquema
+    ) {
         this.busquedaService = busquedaService;
         this.chatClient = chatClient;
         this.properties = properties;
@@ -201,6 +228,33 @@ public class CopilotoService {
         this.memoriaClienteService = memoriaClienteService;
         this.zonaHoraria = zonaHoraria != null ? zonaHoraria : clock.getZone();
         this.decisorEscalamiento = new DecisorEscalamiento(busquedaService);
+        this.opcionesEsquema = opcionesEsquema;
+    }
+
+    static @Nullable AnthropicChatOptions opcionesParaEsquema(
+            ChatOptions opciones, CopilotoProperties properties
+    ) {
+        if (!(opciones instanceof AnthropicChatOptions opcionesAnthropic)) {
+            return null;
+        }
+        OutputConfig.Effort esfuerzo = OutputConfig.Effort.of(
+                properties.esfuerzo().trim().toLowerCase(Locale.ROOT));
+        return opcionesAnthropic.mutate()
+                .timeout(properties.tiempoMaximo())
+                .effort(esfuerzo)
+                .build();
+    }
+
+    static void configurarEsquema(
+            ChatClient.ChatClientRequestSpec solicitud, @Nullable AnthropicChatOptions opciones
+    ) {
+        if (opciones != null) {
+            solicitud.options(opciones.mutate().outputSchema(EsquemaRespuesta.JSON));
+        }
+    }
+
+    static String formatoDeSalida(boolean esquemaExigido, String formato) {
+        return esquemaExigido ? "" : "\n" + formato;
     }
 
     public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado) {
@@ -296,7 +350,7 @@ public class CopilotoService {
                         + armarContextoMemorias(memorias)
                         + instruccionesPropuestaMemoria(clienteId)
                         + instruccionesHerramientas(clienteId)
-                        + "\n" + convertidor.getFormat();
+                        + formatoDeSalida(opcionesEsquema != null, convertidor.getFormat());
                 try (TurnoMemoriaSessionService.AmbitoTurno ambito =
                         memoriaService.abrirAmbitoTurno(conversacionId, turnId, modalidad)) {
                     try {
@@ -305,6 +359,7 @@ public class CopilotoService {
                                 .user(consulta.trim())
                                 .advisors(memoriaService.advisor())
                                 .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, conversacionId));
+                        configurarEsquema(solicitud, opcionesEsquema);
                         if (herramientasDisponibles()) {
                             solicitud.tools(pedidoHerramientas, productoHerramientas)
                                     .toolContext(ejecutorHerramientas.nuevoContexto(clienteId, registroHerramientas).getContext());
@@ -321,10 +376,11 @@ public class CopilotoService {
                         + "=== CONSULTA DEL OPERADOR ===\n"
                         + "<consulta_operador>\n" + consulta.trim() + "\n</consulta_operador>\n"
                         + instruccionesHerramientas(clienteId)
-                        + "\n" + convertidor.getFormat();
+                        + formatoDeSalida(opcionesEsquema != null, convertidor.getFormat());
                 ChatClient.ChatClientRequestSpec solicitud = chatClient.prompt()
                         .system(instruccionesSistema)
                         .user(mensajeUsuario);
+                configurarEsquema(solicitud, opcionesEsquema);
                 if (herramientasDisponibles()) {
                     solicitud.tools(pedidoHerramientas, productoHerramientas)
                             .toolContext(ejecutorHerramientas.nuevoContexto(clienteId, registroHerramientas).getContext());
