@@ -76,7 +76,12 @@ public final class ModeloSimulado implements ChatModel {
 
         List<SalidaModelo.FraseModelo> frases = new ArrayList<>();
         for (String fuente : pregunta.fuentes()) {
-            if (fuente.startsWith("pedido:") || fuente.startsWith("producto:")) {
+            if (fuente.startsWith("memoria:")) {
+                String contenido = pregunta.memorias().stream()
+                        .filter(memoria -> fuente.equals("memoria:" + memoria.id()))
+                        .findFirst().orElseThrow().contenido();
+                frases.add(new SalidaModelo.FraseModelo(contenido, TipoFrase.MEMORIA, "memoria:M1", ""));
+            } else if (fuente.startsWith("pedido:") || fuente.startsWith("producto:")) {
                 frases.add(new SalidaModelo.FraseModelo(textoDato(pregunta), TipoFrase.DATO, fuente, ""));
             } else {
                 frases.add(new SalidaModelo.FraseModelo(

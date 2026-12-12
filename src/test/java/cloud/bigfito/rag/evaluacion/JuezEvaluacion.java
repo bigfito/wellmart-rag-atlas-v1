@@ -31,6 +31,7 @@ final class JuezEvaluacion {
             {"veredictos":[{"frase":"texto","veredicto":"respaldada|contradice|agrega_algo|enlace_con_datos","motivo":"explicación breve"}]}
             Usa respaldada solo si la frase dice lo mismo que su respaldo sin agregar datos. Marca enlace_con_datos
             cuando una frase ENLACE contiene información de una política. Compara DATO con el resultado guardado.
+            Una frase MEMORIA está respaldada solo si dice lo mismo que el contenido de la memoria citada, sin agregar nada.
             Incluye un veredicto para cada frase recibida. No inventes fuentes ni datos.
             """;
 
@@ -118,6 +119,12 @@ final class JuezEvaluacion {
             java.util.Map<String, Object> dato = new java.util.LinkedHashMap<>();
             dato.put("texto", frase.texto());
             dato.put("tipo", frase.tipo().name());
+            if (frase.idMemoria() != null) {
+                respuesta.memoriasDelTurno().memorias().stream()
+                        .filter(referenciada -> referenciada.memoria().id().equals(frase.idMemoria()))
+                        .findFirst()
+                        .ifPresent(referenciada -> dato.put("contenidoMemoria", referenciada.memoria().contenido()));
+            }
             if (frase.fuente() != null) {
                 dato.put("fuente", frase.fuente().id());
                 dato.put("citaTextual", frase.citaTextual());

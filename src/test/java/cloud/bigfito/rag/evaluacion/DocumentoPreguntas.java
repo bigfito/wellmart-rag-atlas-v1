@@ -26,7 +26,7 @@ public final class DocumentoPreguntas {
                 # Preguntas de prueba del copiloto — RF-41
 
                 Este documento se genera de `src/test/resources/evaluacion/preguntas.json`; no se edita por separado.
-                Las preguntas que dependen de RF-04 o RF-21 pueden omitirse mientras esas funciones no existan.
+                Las preguntas que dependen de RF-21 pueden omitirse mientras esa función no exista.
                 Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**, nunca como aprobada.
 
                 | ID | Grupo | Pregunta | Fuentes esperadas | Dependencia |
