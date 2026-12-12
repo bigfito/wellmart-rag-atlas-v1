@@ -1,9 +1,17 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
-  <!-- Respuesta estructurada del copiloto (1. Respuesta directa -> 2. Detalles -> 3. Condiciones -> 4. Fuentes -> 5. Acciones).
-       Cada frase respaldada lleva su cita; al abrirla, el panel muestra la frase copiada de la fuente (RF-08). -->
-  <li class="thread-item thread-item-copilot" th:fragment="respuesta-copiloto(vista)">
+  <!-- Fragmento de compatibilidad para un turno individual -->
+  <li th:fragment="respuesta-copiloto(vista)"
+      th:replace="~{fragments/copilot-response :: respuesta-copiloto-turno(${vista}, 1)}"></li>
+
+  <!-- Respuesta estructurada del copiloto dentro de la conversación activa (RF-01, RF-03 y RF-08).
+       Cada turno tiene su propio botón y área de copia con identificador único y metadatos completos
+       en sus citas para poder abrir el diálogo de fuente incluso al volver desde otra pantalla. -->
+  <li class="thread-item thread-item-copilot"
+      th:fragment="respuesta-copiloto-turno(vista, numeroTurno)"
+      th:with="idCopia=${numeroTurno == 1 ? 'texto-copiable-respuesta' : 'texto-copiable-respuesta-' + numeroTurno}"
+      th:attr="data-turno-respuesta=${numeroTurno}">
     <article class="copilot-card" data-turn="done">
       <header class="copilot-head">
         <h2>Respuesta del copiloto</h2>
@@ -30,7 +38,17 @@
           <a class="cite"
              th:each="f : ${vista.citas}"
              th:href="'#fuente-' + ${f.claveDom}"
-             th:attr="data-cite=${f.claveDom}">
+             th:attr="data-cite=${f.claveDom},
+                      data-titulo=${f.titulo},
+                      data-identificador=${f.etiquetaCita},
+                      data-fragmento=${f.fragmento},
+                      data-condiciones=${f.condiciones},
+                      data-tipo=${f.tipoLegible},
+                      data-version=${f.version},
+                      data-mercado=${f.mercado},
+                      data-idioma=${f.idioma},
+                      data-verificacion=${f.ultimaVerificacion},
+                      data-vigencia=${f.vigenciaTexto}">
             <span data-icon="book-2"></span>
             <span th:text="${f.etiquetaCita}">POL-DEVO-002, sección 5</span>
             <span data-icon="chevron-right"></span>
@@ -38,9 +56,13 @@
         </div>
       </section>
       <div class="copilot-actions">
-        <label class="sr-only" for="texto-copiable-respuesta">Texto completo de la respuesta para copiar</label>
-        <textarea id="texto-copiable-respuesta" class="plain-copy" readonly tabindex="-1" th:text="${vista.textoParaCopiar}"></textarea>
-        <button class="btn btn-secondary" type="button" data-copy="respuesta" data-icon="copy">
+        <label class="sr-only" th:for="${idCopia}">Texto completo de la respuesta para copiar</label>
+        <textarea th:id="${idCopia}" class="plain-copy" readonly tabindex="-1" th:text="${vista.textoParaCopiar}"></textarea>
+        <button class="btn btn-secondary"
+                type="button"
+                data-copy="respuesta"
+                th:attr="data-copy-target=${idCopia}"
+                data-icon="copy">
           <span>Copiar respuesta</span>
         </button>
       </div>

@@ -86,6 +86,12 @@ wellmart:
     alta:
       uri: ${MONGODB_ALTA_URI:}
       archivo: ${WELLMART_ALTA_ARCHIVO:}
+  # Memoria conversacional de corto plazo sobre MongoDB (RF-03).
+  memoria:
+    compactar-desde-turnos: 20
+    conservar-turnos: 10
+    dias-caducidad: 30
+    longitud-maxima-titulo: 120
 
 server:
   # 8080 lo ocupa Compass Web en el docker compose.
