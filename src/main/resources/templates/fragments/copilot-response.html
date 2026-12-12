@@ -55,6 +55,10 @@
           </a>
         </div>
       </section>
+      <!-- Propuesta de memoria del cliente de este turno, con su decisión (RF-04). -->
+      <th:block th:if="${vista.tienePropuestaMemoria()}">
+        <section th:replace="~{fragments/customer-memory :: propuesta-turno(${vista.propuestaMemoria}, ${numeroTurno})}"></section>
+      </th:block>
       <div class="copilot-actions">
         <label class="sr-only" th:for="${idCopia}">Texto completo de la respuesta para copiar</label>
         <textarea th:id="${idCopia}" class="plain-copy" readonly tabindex="-1" th:text="${vista.textoParaCopiar}"></textarea>
@@ -69,8 +73,12 @@
     </article>
   </li>
 
-  <!-- Una frase de la respuesta. La de fuente termina con su cita, que abre el detalle con la frase copiada. -->
-  <th:block th:fragment="frase(fr)"><span th:text="${fr.texto}">Frase de la respuesta.</span><a
+  <!-- Una frase de la respuesta. La de fuente termina con su cita, que abre el detalle con la frase copiada.
+       La de memoria del cliente se distingue con el texto «Memoria del cliente» (RF-04). -->
+  <th:block th:fragment="frase(fr)"><span th:text="${fr.texto}">Frase de la respuesta.</span><span
+      th:if="${fr.esMemoria}"
+      class="cite cite-inline cite-memoria"
+      data-memoria-cliente="true"><span data-icon="brain"></span><span th:text="${fr.etiquetaCita}">Memoria del cliente</span></span><a
       th:if="${fr.esFuente}"
       class="cite cite-inline"
       th:href="'#fuente-' + ${fr.claveDom}"

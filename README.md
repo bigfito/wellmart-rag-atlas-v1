@@ -821,6 +821,93 @@ sobrevive a reinicios de la aplicación:
   `session` usan operadores de prueba (`prueba.it.*`), eliminan al finalizar por su identificador
   las conversaciones creadas y comprueban que el conteo en `session` queda idéntico al inicial.
 
+### 🗂️ Memoria del cliente
+
+Con un cliente identificado, el copiloto recuerda datos y preferencias aprobados en
+`customer_memory` y los usa en otras conversaciones del mismo cliente (`RF-04`, `RF-28` y `RF-44`).
+Una consulta general nunca lee ni escribe esa colección.
+
+- 🔍 **Recuperar.** Cada turno con cliente busca sus memorias vigentes más cercanas a la pregunta
+  con `$vectorSearch` exacta (`exact: true`, máximo `wellmart.memoria-cliente.maximo-resultados: 5`),
+  filtrada por `customer_id` y `expires_at` dentro de la búsqueda y otra vez con `$match`. Solo se
+  usan las que alcanzan `puntaje-minimo: 0.66`, medido con vectores reales y las frases fijas en
+  `MemoriaClienteMedicionIT`: las 10 preguntas del mismo sentido con otras palabras sacan de
+  `0.6789` a `0.8231` y las 10 ajenas, de `0.5245` a `0.6229`. Si la búsqueda falla, el turno sigue
+  sin memorias. El paso `long_term_memory` queda en `metadata.steps` con su estado (`ok`, `empty` o
+  `error`) y su cuenta.
+- 🧾 **Usar.** Las memorias van al modelo como datos, nunca como instrucciones, con referencias
+  cortas `[M1]`, `[M2]`… y sin su identificador real. Una frase de tipo `MEMORIA`
+  (`fuenteId: memoria:M1`) pasa el verificador solo si la referencia se entregó en el turno, si sus
+  palabras con significado están en la memoria citada (salvo conectores breves como «El cliente
+  prefiere…» o «En una conversación anterior se le indicó…»), si no agrega negaciones ni cifras
+  ajenas, si conserva la negación de la oración de la memoria que respalda la frase y si no afirma
+  reglas, permisos, obligaciones, costos, plazos ni derechos —tampoco con verbos como «acepta»,
+  «cubre», «reembolsa» o «necesita»— aunque figuren en un resumen anterior, porque la política
+  pudo cambiar y eso se responde con `FUENTE`. En
+  pantalla se distingue con «Memoria del cliente». `metadata.memory_ids` guarda las memorias citadas
+  por frases verificadas y solo esas se renuevan a 12 meses: recuperar una memoria no la renueva.
+  Una memoria que pasa su puntaje permite llamar al modelo aunque las fuentes no lleguen al umbral
+  de `RF-08`. Con memorias presentes, 10 de las 100 preguntas ajenas llaman al modelo, y ninguna lo
+  hace por una memoria.
+- 💡 **Proponer.** Cuando el cliente expresa una preferencia duradera, el modelo solo devuelve la
+  `clave` y la `opcion` cerrada (`propuestaMemoria`), nunca texto libre. La aplicación la acepta
+  únicamente con cliente identificado, si la opción pertenece a esa clave y su política salió
+  vigente en el turno, escribiendo ella misma la frase fija:
+
+  | Clave | Opción | Frase fija escrita por la aplicación | Política que permite elegirla |
+  |---|---|---|---|
+  | `return_preference` | `tienda` | «Prefiere devolver sus compras en la tienda física de su país.» | `POL-DEVO-002`, sección 4 |
+  | `return_preference` | `paqueteria` | «Prefiere devolver sus compras por paquetería.» | `POL-DEVO-002`, sección 4 |
+  | `delivery_preference` | `domicilio` | «Prefiere recibir sus compras en línea en su domicilio.» | `POL-ENVI-005`, sección 1 |
+  | `delivery_preference` | `recogida` | «Prefiere recoger sus compras en línea en la tienda.» | `POL-ENVI-005`, sección 1 |
+
+  El medio de reembolso no se elige (H-034) y no tiene clave. La propuesta queda en el evento de la
+  respuesta como `metadata.memory_proposal` (`key` y `content`, con la frase fija) y ese evento no
+  cambia después.
+- ✅ **Aprobar o descartar.** El navegador envía solo `turnId` y `decision` por `POST
+  /memoria-cliente/decision` con CSRF. El contenido se lee de MongoDB, se comprueba que coincida con
+  una de las frases fijas de esa clave y el cliente sale de la sesión del servidor. Solo decide el
+  operador dueño de la conversación vigente. La decisión es un evento `MEMORY_REVIEWED` sin mensaje,
+  con el mismo `turn_id` y `payload.decision` (`approved` o `discarded`), que nunca se envía al
+  modelo. Repetir la petición no duplica nada. Un dato con una clave existente reemplaza al anterior
+  en un solo `findOneAndUpdate`, y ante el error 11000 se reintenta una vez. Si el servicio de
+  vectores falla, no se guarda nada y la propuesta sigue pendiente.
+- 🏁 **Terminar conversación.** El botón se habilita con al menos un turno (`POST /home/terminar`).
+  Con cliente, el copiloto redacta con Claude un resumen de los turnos verificados de 400
+  caracteres como máximo, con los mismos filtros de privacidad. El resumen pendiente vive en la
+  sesión del servidor, ligado a la conversación y a su `event_version`, y deja de valer si llega
+  otro turno. El diálogo ofrece guardar el resumen (`/home/terminar/guardar`), terminar sin
+  guardarlo (`/home/terminar/sin-guardar`) o seguir conversando. Si el filtro descarta el resumen
+  (`RESUMEN_DESCARTADO_PRIVACIDAD`), la pantalla informa que se descartó por privacidad sin mostrar
+  el texto ni el dato y ofrece terminar sin guardar o seguir conversando, sin invitar a reintentar;
+  si Claude falla (`RESUMEN_NO_DISPONIBLE`), sí se puede reintentar o terminar sin guardar. En una
+  consulta general solo se confirma el cierre, sin resumen y sin llamar al modelo. Con un turno en
+  curso responde **HTTP 409**. Si el operador no pulsa el botón, no se propone ningún resumen.
+- 🛡️ **Filtro de privacidad y revisión humana.** `FiltroPrivacidadMemoria` revisa en código cada
+  texto antes de proponerlo o guardarlo. Busca el dato, no el tema: nombrar una entrega, una
+  tarjeta, una dirección, un teléfono o una contraseña se permite; solo se rechaza el valor (por
+  ejemplo, cuatro dígitos seguidos junto a `tarjeta`/`Visa`/`Mastercard`/`Amex`, una clave con `es`,
+  `:` o alfanumérica tras `contraseña` una vez ocultos los folios, o una calle con número tras
+  `domicilio`/`dirección` + `es`/`está en`/`:` o `entregar en`/`entrega en`). La salud es la
+  excepción: basta con hablar del estado de una persona (incluyendo una parte del cuerpo junto a un
+  síntoma activo no precedido por `sin`, distinguiendo ponerse/quedar/estar `rojo` de un producto y
+  descontando partes del cuerpo dentro del nombre del producto solo para `manch-` y `pic-`). Antes
+  de mirar dígitos oculta únicamente folios reales (`WM-`, `WM-CC-`, `WM-FR-`, `WM-HG-`, `CE-`,
+  `AE-`, `RG-`) y guías, fechas (sin confundir calles como `5 de mayo 20`), plazos e importes
+  aislados (incluidos enteros de hasta 7 dígitos seguidos de moneda). Permite correos terminados
+  exactamente en `@wellmart.example`, la línea `+00-800-000-0100` y tiendas Wellmart con su ciudad.
+  **Ningún filtro de palabras o expresiones es
+  completo: la revisión del operador antes de aprobar o guardar es siempre la última protección.**
+- 👀 **Ver.** El fragmento `memorias-cliente` de `fragments/customer-memory.html` muestra, solo
+  para lectura, el tipo, el contenido, la fecha, el operador que aprobó y la vigencia de cada
+  memoria. Funciona por sí solo: trae su hoja `memoria-cliente.css` y solo necesita
+  `memoriasCliente` en el modelo.
+- ⬇️ **Último turno.** Después de preguntar, la pantalla lleva al operador a la respuesta del
+  último turno, con el foco en ella y sin animación si el sistema pide `prefers-reduced-motion`.
+- 🧪 **Pruebas.** Las de integración usan los clientes `910001` a `910099`, el operador
+  `prueba.it.mem` y sesiones y memorias con el prefijo `mem2-`
+  (`wellmart.memoria-cliente.prefijo-identificador`), y las borran al terminar.
+
 ## 🔎 Probar MongoDB Search
 
 Desde mongosh o desde el shell de Compass Web:

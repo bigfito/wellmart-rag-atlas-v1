@@ -6,9 +6,10 @@ import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
  * Una frase de la respuesta que ya pasó la comprobación de RF-08.
  *
  * @param texto       la frase que ve el operador
- * @param tipo        {@link TipoFrase#FUENTE} o {@link TipoFrase#ENLACE}
- * @param fuente      la fuente que la respalda; {@code null} en una frase de enlace
- * @param citaTextual la frase exacta de la fuente; {@code null} en una frase de enlace
+ * @param tipo        {@link TipoFrase#FUENTE}, {@link TipoFrase#DATO}, {@link TipoFrase#MEMORIA} o {@link TipoFrase#ENLACE}
+ * @param fuente      la fuente que la respalda; {@code null} en una frase de enlace, dato o memoria
+ * @param citaTextual la frase exacta de la fuente; en DATO la referencia y en MEMORIA el
+ *                    identificador real de la memoria, que nunca se muestra ni se envía al modelo
  */
 public record FraseRespuesta(String texto, TipoFrase tipo, ResultadoFuente fuente, String citaTextual) {
 
@@ -21,12 +22,26 @@ public record FraseRespuesta(String texto, TipoFrase tipo, ResultadoFuente fuent
         return new FraseRespuesta(texto, TipoFrase.DATO, null, referencia);
     }
 
+    /** En MEMORIA, citaTextual guarda el identificador real de la memoria citada (RF-04). */
+    public static FraseRespuesta memoria(String texto, String idMemoria) {
+        return new FraseRespuesta(texto, TipoFrase.MEMORIA, null, idMemoria);
+    }
+
     public boolean esFuente() {
         return tipo == TipoFrase.FUENTE;
     }
 
     public boolean esDato() {
         return tipo == TipoFrase.DATO;
+    }
+
+    public boolean esMemoria() {
+        return tipo == TipoFrase.MEMORIA;
+    }
+
+    /** Identificador real de la memoria citada, o {@code null} si la frase no es de memoria. */
+    public String idMemoria() {
+        return esMemoria() ? citaTextual : null;
     }
 
     public String referenciaDato() {

@@ -30,6 +30,11 @@ import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.memoria.ExcepcionConversacionAjena;
 import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
+import cloud.bigfito.rag.model.memoriacliente.DecisionMemoria;
+import cloud.bigfito.rag.model.memoriacliente.PropuestaMemoria;
+import cloud.bigfito.rag.model.memoriacliente.PropuestaRegistrada;
+import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
+import cloud.bigfito.rag.model.memoriacliente.VistaPropuestaMemoria;
 import cloud.bigfito.rag.repository.memoria.MongoSessionRepository;
 import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import org.jspecify.annotations.Nullable;
@@ -71,6 +76,10 @@ public class ConversacionMemoriaService {
     public static final String CONVERSACION_SESION = "wellmart.conversacionId";
     public static final EventType EVENTO_TURN_FAILED = EventType.of("TURN_FAILED");
     public static final String METADATA_UI_TURN = "ui_turn";
+    public static final String METADATA_MEMORY_IDS = "memory_ids";
+    public static final String METADATA_MEMORY_PROPOSAL = "memory_proposal";
+    /** Decisión del operador sobre una propuesta de memoria: sin mensaje y nunca va al modelo (RF-04). */
+    public static final EventType EVENTO_MEMORY_REVIEWED = EventType.of("MEMORY_REVIEWED");
 
     private static final String AVISO_FALLO_POR_OMISION =
             "No pudimos generar la respuesta del copiloto en este momento. "
@@ -119,6 +128,8 @@ public class ConversacionMemoriaService {
                     .withValueInclusion(JsonInclude.Include.NON_EMPTY)
                     .withContentInclusion(JsonInclude.Include.NON_EMPTY))
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            // Un ui_turn guardado antes de RF-04 no trae esMemoria: se lee como false.
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .build();
 
     @Autowired
@@ -497,6 +508,27 @@ public class ConversacionMemoriaService {
             int mensajesPreviosVista,
             List<String> llamadasHerramientas
     ) {
+        registrarTurnoFallido(conversacionId, turnId, preguntaYaGuardada, consulta, modalidad, motivo,
+                fuentesConsultadas, inicioTurno, mensajesPreviosVista, llamadasHerramientas,
+                RecuperacionMemorias.consultaGeneral());
+    }
+
+    /**
+     * Igual que el anterior, con el paso {@code long_term_memory} del turno (RF-04).
+     */
+    public void registrarTurnoFallido(
+            String conversacionId,
+            String turnId,
+            boolean preguntaYaGuardada,
+            String consulta,
+            TipoBusqueda modalidad,
+            MotivoFalloTurno motivo,
+            List<ResultadoFuente> fuentesConsultadas,
+            Instant inicioTurno,
+            int mensajesPreviosVista,
+            List<String> llamadasHerramientas,
+            RecuperacionMemorias memorias
+    ) {
         Instant fin = Instant.now(clock);
         String searchType = codigoSearchType(modalidad);
         List<SessionEvent> lote = new ArrayList<>(2);
@@ -520,7 +552,8 @@ public class ConversacionMemoriaService {
             metaFallo.put("retrieved", retrieved);
         }
         metaFallo.put("steps", construirPasosFallo(
-                inicioTurno, fin, mensajesPreviosVista, fuentesConsultadas.size(), llamadasHerramientas, motivo));
+                inicioTurno, fin, mensajesPreviosVista, fuentesConsultadas.size(), llamadasHerramientas, motivo,
+                memorias));
 
         lote.add(SessionEvent.builder()
                 .id(UUID.randomUUID().toString())
@@ -549,6 +582,7 @@ public class ConversacionMemoriaService {
         }
 
         Map<String, AcumuladorTurno> porTurnId = new LinkedHashMap<>();
+        Map<String, DecisionMemoria> decisionesPorTurno = decisionesDeMemoria(bitacora);
         int indiceSinTurnId = 0;
         String ultimoTurnIdAbierto = null;
 
@@ -583,10 +617,140 @@ public class ConversacionMemoriaService {
         for (AcumuladorTurno acum : porTurnId.values()) {
             VistaTurno vista = construirVistaTurnoDesdeEventos(acum, zonaHoraria);
             if (vista != null) {
-                vistas.add(vista);
+                vistas.add(agregarPropuestaGuardada(vista, acum, decisionesPorTurno));
             }
         }
         return List.copyOf(vistas);
+    }
+
+    /**
+     * Busca la propuesta de memoria de un turno de la conversación, con la decisión del operador
+     * si ya la hubo (RF-04). Solo mira los eventos de esa conversación.
+     */
+    public Optional<PropuestaRegistrada> buscarPropuesta(String conversacionId, String turnId) {
+        if (conversacionId == null || conversacionId.isBlank() || turnId == null || turnId.isBlank()) {
+            return Optional.empty();
+        }
+        List<SessionEvent> bitacora = sessionService.getEvents(conversacionId, EventFilter.all());
+        Map<String, DecisionMemoria> decisiones = decisionesDeMemoria(bitacora);
+        for (SessionEvent ev : bitacora) {
+            if (esRespuestaDelTurno(ev, turnId)) {
+                Optional<PropuestaRegistrada> propuesta = leerPropuesta(ev, turnId, decisiones.get(turnId));
+                if (propuesta.isPresent()) {
+                    return propuesta;
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Versión actual de la bitácora de la conversación ({@code event_version}). */
+    public long versionDeEventos(String conversacionId) {
+        return sessionService.getEventVersion(conversacionId);
+    }
+
+    /**
+     * Agrega el evento {@code MEMORY_REVIEWED} con la decisión del operador, sin mensaje y con el
+     * mismo {@code turn_id} de la propuesta. La escritura está condicionada a {@code event_version}:
+     * si otra escritura llegó antes, no escribe y devuelve {@code false} para que se vuelva a revisar.
+     */
+    public boolean registrarDecisionMemoria(
+            String conversacionId,
+            String turnId,
+            DecisionMemoria decision,
+            long versionEsperada
+    ) {
+        SessionEvent evento = SessionEvent.builder()
+                .id(UUID.randomUUID().toString())
+                .sessionId(conversacionId)
+                .timestamp(Instant.now(clock))
+                .type(EVENTO_MEMORY_REVIEWED)
+                .payload("decision", decision.codigo())
+                .metadata("turn_id", turnId)
+                .build();
+        return sessionService.appendEvents(conversacionId, List.of(evento), versionEsperada);
+    }
+
+    /**
+     * Preguntas y respuestas ya verificadas de la conversación, en orden, para redactar su
+     * resumen (RF-04). Omite los turnos fallidos y los que no tuvieron información suficiente.
+     */
+    public List<TurnoVerificado> turnosVerificados(String conversacionId) {
+        List<TurnoVerificado> turnos = new ArrayList<>();
+        for (VistaTurno vista : listarTurnosDeConversacion(conversacionId, clock.getZone())) {
+            if (vista.esConFuentes() && vista.consulta() != null && !vista.consulta().isBlank()) {
+                String respuesta = vista.textoParaCopiar() != null && !vista.textoParaCopiar().isBlank()
+                        ? vista.textoParaCopiar()
+                        : unirVistaFrases(vista);
+                turnos.add(new TurnoVerificado(vista.consulta().trim(), respuesta.trim()));
+            }
+        }
+        return List.copyOf(turnos);
+    }
+
+    /** Una pregunta del operador y la respuesta verificada que recibió. */
+    public record TurnoVerificado(String pregunta, String respuesta) {
+    }
+
+    private static String unirVistaFrases(VistaTurno vista) {
+        List<VistaFrase> todas = new ArrayList<>(listaSegura(vista.respuestaDirecta()));
+        todas.addAll(listaSegura(vista.detalles()));
+        todas.addAll(listaSegura(vista.condiciones()));
+        return todas.stream().map(VistaFrase::texto).filter(Objects::nonNull).collect(Collectors.joining(" "));
+    }
+
+    private static Map<String, DecisionMemoria> decisionesDeMemoria(List<SessionEvent> bitacora) {
+        Map<String, DecisionMemoria> decisiones = new LinkedHashMap<>();
+        for (SessionEvent ev : bitacora) {
+            if (!EVENTO_MEMORY_REVIEWED.equals(ev.getType())) {
+                continue;
+            }
+            Object turnId = ev.getMetadata().get("turn_id");
+            Object decision = ev.getPayload() != null ? ev.getPayload().get("decision") : null;
+            if (turnId != null && decision != null) {
+                // La primera decisión registrada es la que vale: repetir la petición no la cambia.
+                DecisionMemoria.desdeCodigo(String.valueOf(decision))
+                        .ifPresent(d -> decisiones.putIfAbsent(String.valueOf(turnId), d));
+            }
+        }
+        return decisiones;
+    }
+
+    private static boolean esRespuestaDelTurno(SessionEvent ev, String turnId) {
+        return ev.hasMessage()
+                && ev.getMessageType() == MessageType.ASSISTANT
+                && !ev.hasToolCalls()
+                && turnId.equals(String.valueOf(ev.getMetadata().get("turn_id")));
+    }
+
+    private static Optional<PropuestaRegistrada> leerPropuesta(
+            SessionEvent respuesta,
+            String turnId,
+            @Nullable DecisionMemoria decision
+    ) {
+        if (!(respuesta.getMetadata().get(METADATA_MEMORY_PROPOSAL) instanceof Map<?, ?> mapa)) {
+            return Optional.empty();
+        }
+        Object clave = mapa.get("key");
+        Object contenido = mapa.get("content");
+        if (clave == null || contenido == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new PropuestaRegistrada(turnId, String.valueOf(clave), String.valueOf(contenido), decision));
+    }
+
+    private static VistaTurno agregarPropuestaGuardada(
+            VistaTurno vista,
+            AcumuladorTurno acum,
+            Map<String, DecisionMemoria> decisiones
+    ) {
+        if (acum.respuesta == null || acum.turnId == null || acum.turnId.startsWith("sin-turno-")) {
+            return vista;
+        }
+        return leerPropuesta(acum.respuesta, acum.turnId, decisiones.get(acum.turnId))
+                .map(VistaPropuestaMemoria::desde)
+                .map(vista::conPropuestaMemoria)
+                .orElse(vista);
     }
 
     /**
@@ -739,6 +903,18 @@ public class ConversacionMemoriaService {
         meta.put("steps", construirPasosRespuesta(
                 inicioTurno, finTurno, mensajesPreviosVista, baseConsultadas.size(), llamadasHerramientas, respuesta));
 
+        List<String> memoriasUsadas = respuesta.memoriasUsadas();
+        if (!memoriasUsadas.isEmpty()) {
+            meta.put(METADATA_MEMORY_IDS, memoriasUsadas);
+        }
+        PropuestaMemoria propuesta = respuesta.propuestaMemoria();
+        if (propuesta != null && respuesta.estado() == EstadoRespuestaCopiloto.CON_FUENTES) {
+            Map<String, Object> mapaPropuesta = new LinkedHashMap<>();
+            mapaPropuesta.put("key", propuesta.clave().codigo());
+            mapaPropuesta.put("content", propuesta.contenido());
+            meta.put(METADATA_MEMORY_PROPOSAL, mapaPropuesta);
+        }
+
         VistaTurno vista = VistaTurno.desde(respuesta, zonaHoraria);
         String uiJson = serializarVistaTurno(vista);
         if (uiJson != null) {
@@ -817,9 +993,10 @@ public class ConversacionMemoriaService {
             List<String> llamadasHerramientas,
             RespuestaCopiloto respuesta
     ) {
-        List<Map<String, Object>> pasos = new ArrayList<>(5);
+        List<Map<String, Object>> pasos = new ArrayList<>(6);
         pasos.add(paso("short_term_memory", inicio, mensajesPreviosVista > 0 ? "ok" : "empty",
                 mensajesPreviosVista, null));
+        agregarPasoMemoriaCliente(pasos, inicio, respuesta.memoriasDelTurno());
         pasos.add(paso("knowledge_search", inicio, totalFuentes > 0 ? "ok" : "empty",
                 totalFuentes, null));
         if (llamadasHerramientas != null && !llamadasHerramientas.isEmpty()) {
@@ -844,11 +1021,13 @@ public class ConversacionMemoriaService {
             int mensajesPreviosVista,
             int totalFuentes,
             List<String> llamadasHerramientas,
-            MotivoFalloTurno motivo
+            MotivoFalloTurno motivo,
+            RecuperacionMemorias memorias
     ) {
-        List<Map<String, Object>> pasos = new ArrayList<>(4);
+        List<Map<String, Object>> pasos = new ArrayList<>(5);
         pasos.add(paso("short_term_memory", inicio, mensajesPreviosVista > 0 ? "ok" : "empty",
                 mensajesPreviosVista, null));
+        agregarPasoMemoriaCliente(pasos, inicio, memorias);
         pasos.add(paso("knowledge_search", inicio, totalFuentes > 0 ? "ok" : "empty",
                 totalFuentes, null));
         if (llamadasHerramientas != null && !llamadasHerramientas.isEmpty()) {
@@ -857,6 +1036,28 @@ public class ConversacionMemoriaService {
         }
         pasos.add(paso("answer", fin, "error", null, motivo.detalleOperador()));
         return pasos;
+    }
+
+    /**
+     * Paso {@code long_term_memory} (RF-04 y RF-10): solo con cliente identificado. Cuenta las
+     * memorias que pasaron el puntaje mínimo y se entregaron al modelo.
+     */
+    private static void agregarPasoMemoriaCliente(
+            List<Map<String, Object>> pasos,
+            Instant inicio,
+            @Nullable RecuperacionMemorias memorias
+    ) {
+        if (memorias == null || !memorias.aplica()) {
+            return;
+        }
+        String detalle = switch (memorias.estado()) {
+            case ERROR -> "No se pudo consultar la memoria del cliente; el turno siguió sin ella";
+            case VACIO -> memorias.encontradas() > 0
+                    ? "Ninguna memoria del cliente pasó el puntaje mínimo"
+                    : "El cliente no tiene memorias vigentes relacionadas";
+            default -> null;
+        };
+        pasos.add(paso("long_term_memory", inicio, memorias.estado().codigo(), memorias.memorias().size(), detalle));
     }
 
     private static Map<String, Object> paso(
@@ -1100,7 +1301,6 @@ public class ConversacionMemoriaService {
     }
 
     private static final class AcumuladorTurno {
-        @SuppressWarnings("unused")
         final String turnId;
         @Nullable SessionEvent pregunta;
         @Nullable SessionEvent respuesta;

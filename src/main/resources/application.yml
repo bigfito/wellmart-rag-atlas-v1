@@ -92,6 +92,21 @@ wellmart:
     conservar-turnos: 10
     dias-caducidad: 30
     longitud-maxima-titulo: 120
+  # Memoria de largo plazo del cliente en customer_memory (RF-04).
+  memoria-cliente:
+    # Memorias más cercanas a la pregunta que se recuperan en cada turno ($vectorSearch exacta).
+    maximo-resultados: 5
+    # Puntaje mínimo de $vectorSearch (coseno normalizado de 0 a 1) para usar una memoria.
+    # Medido el 11 dic 2026 con voyage-4-nano, 4 memorias típicas (2 preferencias y 2 resúmenes)
+    # y MemoriaClienteMedicionIT: 10 preguntas del mismo sentido con otras palabras sacaron de
+    # 0.679 a 0.828 y las 10 ajenas a Wellmart de 0.525 a 0.615. Con 0.66 pasan las 10 relacionadas
+    # y no pasa ninguna ajena; con memorias, 10 de 100 ajenas llaman al modelo, ninguna por memoria.
+    puntaje-minimo: 0.66
+    # Una memoria sin uso caduca a los 12 meses; usarla en una respuesta renueva el plazo.
+    meses-caducidad: 12
+    # Caracteres máximos del resumen al terminar la conversación y de una preferencia propuesta.
+    longitud-maxima-resumen: 400
+    longitud-maxima-propuesta: 200
 
 server:
   # 8080 lo ocupa Compass Web en el docker compose.

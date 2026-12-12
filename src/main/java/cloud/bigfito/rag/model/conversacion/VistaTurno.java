@@ -6,9 +6,14 @@ import java.util.List;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.memoriacliente.VistaPropuestaMemoria;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Modelo de vista completo de un turno para {@code templates/home.html}.
+ * {@code propuestaMemoria} es la propuesta de memoria del cliente del turno, con su decisión,
+ * o {@code null} si no la hubo (RF-04). No se guarda en {@code ui_turn}: se reconstruye desde
+ * {@code metadata.memory_proposal} y el evento {@code MEMORY_REVIEWED}.
  */
 public record VistaTurno(
         EstadoRespuestaCopiloto estado,
@@ -25,8 +30,43 @@ public record VistaTurno(
         List<VistaFuente> citas,
         List<VistaFuente> fuentesConsultadas,
         List<VistaFuente> politicasRecuperadas,
-        List<VistaFuente> faqsRecuperadas
+        List<VistaFuente> faqsRecuperadas,
+        @Nullable VistaPropuestaMemoria propuestaMemoria
 ) {
+
+    /** Turno sin propuesta de memoria. */
+    public VistaTurno(
+            EstadoRespuestaCopiloto estado,
+            String consulta,
+            String modalidadEtiqueta,
+            String instanteIso,
+            String instanteFormateado,
+            List<VistaFrase> respuestaDirecta,
+            List<VistaFrase> detalles,
+            List<VistaFrase> condiciones,
+            String mensaje,
+            String avisoFalloModelo,
+            String textoParaCopiar,
+            List<VistaFuente> citas,
+            List<VistaFuente> fuentesConsultadas,
+            List<VistaFuente> politicasRecuperadas,
+            List<VistaFuente> faqsRecuperadas
+    ) {
+        this(estado, consulta, modalidadEtiqueta, instanteIso, instanteFormateado, respuestaDirecta, detalles,
+                condiciones, mensaje, avisoFalloModelo, textoParaCopiar, citas, fuentesConsultadas,
+                politicasRecuperadas, faqsRecuperadas, null);
+    }
+
+    /** El mismo turno con su propuesta de memoria. */
+    public VistaTurno conPropuestaMemoria(@Nullable VistaPropuestaMemoria propuesta) {
+        return new VistaTurno(estado, consulta, modalidadEtiqueta, instanteIso, instanteFormateado, respuestaDirecta,
+                detalles, condiciones, mensaje, avisoFalloModelo, textoParaCopiar, citas, fuentesConsultadas,
+                politicasRecuperadas, faqsRecuperadas, propuesta);
+    }
+
+    public boolean tienePropuestaMemoria() {
+        return propuestaMemoria != null;
+    }
 
     public boolean esConFuentes() {
         return estado == EstadoRespuestaCopiloto.CON_FUENTES;
