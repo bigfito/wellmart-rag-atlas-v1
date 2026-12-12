@@ -70,6 +70,12 @@ public class ConversacionController {
     static final String AVISO_CLIENTE =
             "No pudimos consultar los datos del cliente en este momento. La selección se conserva.";
 
+    static final String ERROR_CONVERSACION_NO_DISPONIBLE =
+            "No pudimos consultar la conversación en este momento. Inténtalo de nuevo.";
+
+    static final String ERROR_TERMINAR =
+            "No pudimos terminar la conversación en este momento. Inténtalo de nuevo.";
+
     private static final Logger log = LoggerFactory.getLogger(ConversacionController.class);
     static final String ERROR_CIERRE = "cierreError";
     static final String REINTENTAR_CIERRE = "cierreReintentar";
@@ -174,6 +180,13 @@ public class ConversacionController {
             HttpSession session
     ) {
         prepararCatalogos(model);
+        if (ERROR_TERMINAR.equals(model.getAttribute("errorSistema"))) {
+            prepararCliente(model, session);
+            String id = session.getAttribute(CONVERSACION_SESION) instanceof String valor ? valor : null;
+            publicarTurnosEnModelo(model, List.of(), null, id);
+            model.addAttribute("formulario", FormularioConsulta.vacio());
+            return "home";
+        }
         sincronizarConversacionSolicitada(conversacionIdParam, session);
         Long clienteId = prepararCliente(model, session);
         cargarTurnosConversacionActiva(model, session, clienteId);
@@ -222,7 +235,7 @@ public class ConversacionController {
             redireccion.addFlashAttribute(REINTENTAR_CIERRE, permiteReintentarResumen(ex.codigo()));
         } catch (DataAccessException | MongoException ex) {
             log.error("No se pudo terminar la conversación: {}", ex.getClass().getSimpleName());
-            redireccion.addFlashAttribute(ERROR_CIERRE, ERROR_BUSQUEDA_NO_DISPONIBLE);
+            redireccion.addFlashAttribute("errorSistema", ERROR_TERMINAR);
             return "redirect:/home";
         } finally {
             controlConcurrencia.liberar(conversacionId);
@@ -262,7 +275,7 @@ public class ConversacionController {
             return "redirect:/home";
         } catch (DataAccessException | MongoException ex) {
             log.error("No se pudo guardar el resumen de la conversación: {}", ex.getClass().getSimpleName());
-            redireccion.addFlashAttribute(ERROR_CIERRE, ERROR_BUSQUEDA_NO_DISPONIBLE);
+            redireccion.addFlashAttribute("errorSistema", ERROR_TERMINAR);
             return "redirect:/home";
         } finally {
             if (conversacionId != null) {
@@ -448,7 +461,7 @@ public class ConversacionController {
         } catch (DataAccessException | MongoException ex) {
             log.error("No se pudieron leer los turnos de la conversación activa: {}", ex.getClass().getSimpleName());
             publicarTurnosEnModelo(model, List.of(), null, conversacionId);
-            model.addAttribute("errorSistema", ERROR_BUSQUEDA_NO_DISPONIBLE);
+            model.addAttribute("errorSistema", ERROR_CONVERSACION_NO_DISPONIBLE);
         }
     }
 
@@ -459,9 +472,18 @@ public class ConversacionController {
             @Nullable String conversacionId,
             RuntimeException ex
     ) {
-        publicarTurnosEnModelo(model, List.of(), null, conversacionId);
-        model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
+        List<VistaTurno> turnos = List.of();
         ExcepcionEmbeddings vectores = embeddingsDe(ex);
+        if (vectores != null && conversacionId != null && !conversacionId.isBlank() && memoriaService != null) {
+            try {
+                turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
+            } catch (RuntimeException lectura) {
+                log.warn("No se pudieron leer los turnos tras el fallo de vectores: {}",
+                        lectura.getClass().getSimpleName());
+            }
+        }
+        publicarTurnosEnModelo(model, turnos, null, conversacionId);
+        model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
         if (vectores != null) {
             log.warn("No se pudieron usar vectores (tipo={}, codigo={}).", modalidad.codigo(), vectores.codigo());
             model.addAttribute("avisoVectores", FuentesController.AVISO_VECTORES);
