@@ -1,10 +1,53 @@
 package cloud.bigfito.rag.model.conversacion.rastro;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class OfuscadorRastroTests {
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "2026-12-10 | 2026-12-10",
+            "2026-12-10 13:16:44 | 2026-12-10 13:16:44",
+            "2026-12-10T13:16:44Z | 2026-12-10T13:16:44Z",
+            "12-12-2026 | 12-12-2026",
+            "10/12/2026 | 10/12/2026",
+            "vigente del 2026-11-01 al 2026-12-31 | vigente del 2026-11-01 al 2026-12-31",
+            "WM-0016 | WM-0016",
+            "602.10 MXN | 602.10 MXN",
+            "1,250.00 MXN | 1,250.00 MXN",
+            "30 días | 30 días",
+            "12 dic 2026, 13:16:44 | 12 dic 2026, 13:16:44",
+            "CE-20261234 | CE-20261234",
+            "POL-DEVO-001, sección 2 | POL-DEVO-001, sección 2",
+            "5512345678 5587654321 | teléfono oculto teléfono oculto",
+            "(55) 1234 5678 | teléfono oculto",
+            "55.1234.5678 | teléfono oculto",
+            "55  1234 5678 | teléfono oculto",
+            "4111 1111 1111 1111 | número oculto",
+            "55 1234 5678 | teléfono oculto",
+            "5512345678 | teléfono oculto",
+            "55-1234-5678 | teléfono oculto",
+    })
+    void sinContactoOcultaTelefonosYConservaFechasCodigosYPrecios(String entrada, String esperada) {
+        assertThat(OfuscadorRastro.sinContacto(entrada)).isEqualTo(esperada);
+    }
+
+    @Test
+    void limpiarConservaLaFechaYSigueOcultandoElFolio() {
+        assertThat(OfuscadorRastro.limpiar("2026-12-10")).isEqualTo("2026-12-10");
+        assertThat(OfuscadorRastro.limpiar("vigente del 2026-11-01 al 2026-12-31"))
+                .isEqualTo("vigente del 2026-11-01 al 2026-12-31");
+        assertThat(OfuscadorRastro.limpiar("WM-0016")).isEqualTo("WM-••16");
+    }
+
+    @Test
+    void unNumeroDeVeinteDigitosNoSeTrataComoTelefono() {
+        assertThat(OfuscadorRastro.sinContacto("12345678901234567890")).isEqualTo("12345678901234567890");
+    }
 
     @Test
     void conservaElCorreoDelEquipoYOcultaElQueSoloLoImita() {

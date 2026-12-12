@@ -139,8 +139,8 @@ class DestinosEscalamientoIT {
 
         Instant inicio = Instant.now(clock);
         RespuestaCopiloto conDescartes = respuestaDePrueba(inicio).conDescartes(List.of(
-                "respuesta directa: cita POL-DEVO-001#2 no se envió en este turno",
-                "detalles: frase de enlace con cifras"));
+                "respuesta #1: cita POL-DEVO-001#2 no se envió en este turno",
+                "detalles #1: frase de enlace con cifras"));
         memoriaService.registrarRespuestaVerificada(conversacionId, UUID.randomUUID().toString(),
                 false, conDescartes, inicio, 0, List.of(), zonaHoraria);
 
@@ -160,8 +160,8 @@ class DestinosEscalamientoIT {
                 .findFirst().orElseThrow();
         assertThat(answer.getString("detail")).isEqualTo(
                 "2 frases descartadas por la comprobación: "
-                + "respuesta directa: cita POL-DEVO-001#2 no se envió en este turno; "
-                + "detalles: frase de enlace con cifras");
+                + "respuesta #1: cita POL-DEVO-001#2 no se envió en este turno; "
+                + "detalles #1: frase de enlace con cifras");
     }
 
     private RespuestaCopiloto respuestaDePrueba(Instant instante) {

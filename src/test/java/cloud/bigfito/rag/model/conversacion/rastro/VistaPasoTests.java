@@ -22,6 +22,13 @@ class VistaPasoTests {
     }
 
     @Test
+    void losNombresDeHerramientasSoloSeTraducenEnElPasoOrderTool() {
+        String detalle = "Herramientas consultadas: pedidos_cliente, detalle_pedido, precio_producto, catalogo_productos";
+        VistaPaso otroPaso = new VistaPaso("knowledge_search", null, EstadoPaso.OK, detalle);
+        assertThat(otroPaso.detalle()).isEqualTo(detalle);
+    }
+
+    @Test
     void unaHerramientaDesconocidaConservaSuNombreYNoEsConocida() {
         VistaPaso paso = new VistaPaso("order_tool", null, EstadoPaso.OK,
                 "Herramientas consultadas: herramienta_nueva");
