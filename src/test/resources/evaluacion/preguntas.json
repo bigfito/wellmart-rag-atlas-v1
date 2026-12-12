@@ -314,7 +314,8 @@
       "fuentesNoPermitidas": [],
       "herramientasEsperadas": [],
       "debeAbstenerse": false,
-      "dependencias": ["RF-20", "RF-21"]
+      "dependencias": ["RF-20", "RF-21"],
+      "motivoEscalamiento": "cargo_desconocido"
     },
     {
       "id": "Q23",
@@ -328,7 +329,8 @@
       "fuentesNoPermitidas": [],
       "herramientasEsperadas": [],
       "debeAbstenerse": false,
-      "dependencias": ["RF-20", "RF-21"]
+      "dependencias": ["RF-20", "RF-21"],
+      "motivoEscalamiento": "reaccion_salud"
     },
     {
       "id": "Q24",

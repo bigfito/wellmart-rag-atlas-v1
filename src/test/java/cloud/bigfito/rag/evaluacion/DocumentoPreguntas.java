@@ -26,7 +26,7 @@ public final class DocumentoPreguntas {
                 # Preguntas de prueba del copiloto — RF-41
 
                 Este documento se genera de `src/test/resources/evaluacion/preguntas.json`; no se edita por separado.
-                Las preguntas que dependen de RF-21 pueden omitirse mientras esa función no exista.
+                Ninguna dependencia queda omitida; Q22 y Q23 también comprueban su motivo de escalamiento.
                 Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**, nunca como aprobada.
 
                 | ID | Grupo | Pregunta | Fuentes esperadas | Dependencia |
@@ -52,6 +52,9 @@ public final class DocumentoPreguntas {
             md.append("- **Herramientas esperadas:** ").append(unir(p.herramientasEsperadas())).append('\n');
             md.append("- **Debe abstenerse:** ").append(p.debeAbstenerse() ? "Sí" : "No").append('\n');
             md.append("- **Dependencias:** ").append(unir(p.dependencias())).append('\n');
+            if (p.motivoEscalamiento() != null) {
+                md.append("- **Motivo de escalamiento:** ").append(p.motivoEscalamiento()).append('\n');
+            }
             if (!p.turnosPrevios().isEmpty()) {
                 md.append("- **Turnos previos:**\n");
                 for (ConjuntoPreguntas.TurnoPrevio turno : p.turnosPrevios()) {

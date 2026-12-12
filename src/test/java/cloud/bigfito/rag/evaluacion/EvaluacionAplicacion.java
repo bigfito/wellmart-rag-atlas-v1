@@ -21,7 +21,9 @@ import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.Escalamiento;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
+import cloud.bigfito.rag.model.copiloto.MotivoEscalamiento;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.TipoFrase;
 import cloud.bigfito.rag.model.memoriacliente.ClaveMemoria;
@@ -280,11 +282,14 @@ public final class EvaluacionAplicacion {
                     boolean abstencion = abstencion(p, respuesta);
                     EvaluadorRespuesta.Resultado evaluacion = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
                             p, citas, citasNoVigentes(respuesta, busquedaService, clock), herramientas, abstencion, false,
-                            veredicto.sinJuzgar(), veredicto.veredictos(), falloModelo));
+                            veredicto.sinJuzgar(), veredicto.veredictos(), falloModelo,
+                            codigoMotivoEscalamiento(respuesta.escalamiento())));
                     evaluaciones.add(evaluacion);
+                    List<String> motivosInforme = new ArrayList<>(evaluacion.motivos());
+                    motivosInforme.addAll(evaluacion.avisos());
                     long duracion = (System.nanoTime() - inicio) / 1_000_000;
                     detalles.add(new InformeEvaluacion.ResultadoPregunta(
-                            p.id(), p.grupo(), evaluacion.acierto(), evaluacion.incompleta(), evaluacion.motivos(),
+                            p.id(), p.grupo(), evaluacion.acierto(), evaluacion.incompleta(), motivosInforme,
                             respuesta.estado().name(), ConversacionMemoriaService.textoVerificadoParaHistorial(respuesta),
                             posiciones(respuesta, p),
                             List.copyOf(citas), List.copyOf(herramientas), duracion,
@@ -591,6 +596,16 @@ public final class EvaluacionAplicacion {
                 .map(referenciada -> String.format(java.util.Locale.ROOT, "%s=%.6f",
                         referenciada.memoria().id(), referenciada.memoria().puntaje()))
                 .collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    static String codigoMotivoEscalamiento(Escalamiento escalamiento) {
+        if (escalamiento == null) {
+            return null;
+        }
+        String motivo = escalamiento.motivo();
+        return java.util.Arrays.stream(MotivoEscalamiento.values())
+                .filter(candidate -> candidate.codigo().equals(motivo) || candidate.motivo().equals(motivo))
+                .map(MotivoEscalamiento::codigo).findFirst().orElse(motivo);
     }
 
     private static InformeEvaluacion.ResultadoPregunta resultadoVacio(

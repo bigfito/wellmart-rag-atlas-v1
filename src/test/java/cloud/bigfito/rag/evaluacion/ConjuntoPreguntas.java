@@ -37,8 +37,19 @@ public record ConjuntoPreguntas(int version, List<Pregunta> preguntas) {
             List<String> fuentesNoPermitidas,
             List<String> herramientasEsperadas,
             boolean debeAbstenerse,
-            List<String> dependencias
+            List<String> dependencias,
+            String motivoEscalamiento
     ) {
+        public Pregunta(
+                String id, String grupo, String texto, Long clienteId, List<TurnoPrevio> turnosPrevios,
+                List<MemoriaSemilla> memorias, String respuestaEsperada, List<List<String>> fuentesEsperadas,
+                List<String> fuentesNoPermitidas, List<String> herramientasEsperadas, boolean debeAbstenerse,
+                List<String> dependencias
+        ) {
+            this(id, grupo, texto, clienteId, turnosPrevios, memorias, respuestaEsperada, fuentesEsperadas,
+                    fuentesNoPermitidas, herramientasEsperadas, debeAbstenerse, dependencias, null);
+        }
+
         public boolean omitidaPorDependencia(Set<String> dependenciasOmitidas) {
             return dependencias.stream().anyMatch(dependenciasOmitidas::contains);
         }

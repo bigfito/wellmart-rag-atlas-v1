@@ -74,6 +74,6 @@ class ConjuntoPreguntasTests {
                 });
         assertThat(conjunto.preguntas().stream().filter(p -> p.omitidaPorDependencia(ConfiguracionEvaluacion.cargar().dependenciasOmitidasSet())))
                 .extracting(ConjuntoPreguntas.Pregunta::id)
-                .containsExactlyInAnyOrder("Q22", "Q23");
+                .isEmpty();
     }
 }

@@ -90,8 +90,9 @@ public final class ModeloSimulado implements ChatModel {
             }
         }
         SalidaModelo salida = frases.isEmpty()
-                ? new SalidaModelo(false, List.of(), List.of(), List.of(), pregunta.respuestaEsperada())
-                : new SalidaModelo(true, frases, List.of(), List.of(), null);
+                ? new SalidaModelo(false, List.of(), List.of(), List.of(), pregunta.respuestaEsperada(),
+                        null, pregunta.motivoEscalamiento())
+                : new SalidaModelo(true, frases, List.of(), List.of(), null, null, pregunta.motivoEscalamiento());
         return respuesta(json.writeValueAsString(salida));
     }
 

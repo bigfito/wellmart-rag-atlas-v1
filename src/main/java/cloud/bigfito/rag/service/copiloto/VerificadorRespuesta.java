@@ -108,10 +108,11 @@ public class VerificadorRespuesta {
     private static final Set<String> FUNCIONALES_MEMORIA = Set.of(
             "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "lo",
             "a", "con", "de", "en", "para", "por", "sobre",
-            "y", "e", "o", "u", "que", "se", "le", "les", "su", "sus", "es", "fue"
+            "y", "e", "o", "u", "que", "se", "le", "les", "su", "sus", "tu", "tus", "te", "es", "fue"
     );
     private static final Set<String> CONECTORES_MEMORIA = Set.of(
-            "cliente", "clienta", "prefiere",
+            "cliente", "clienta", "prefiere", "prefieres", "preferencia",
+            "según", "memoria", "registrada", "guardada", "hacer", "realizar",
             "conversación", "conversacion", "anterior", "anteriormente",
             "indicó", "indico", "informó", "informo",
             "mencionó", "menciono", "comentó", "comento", "consultó", "consulto"
@@ -426,7 +427,7 @@ public class VerificadorRespuesta {
             int puntaje = 0;
             Set<String> contenidoOracion = palabrasDeContenido(oracion);
             for (String palabra : contenidoFrase) {
-                if (contenidoOracion.contains(palabra)) {
+                if (estaEnMemoria(palabra, contenidoOracion)) {
                     puntaje++;
                 }
             }
@@ -480,14 +481,26 @@ public class VerificadorRespuesta {
         for (String palabra : palabras(textoFrase)) {
             boolean esConectorOFuncional = FUNCIONALES_MEMORIA.contains(palabra)
                     || CONECTORES_MEMORIA.contains(palabra);
-            if (!enMemoria.contains(palabra) && !esConectorOFuncional) {
+            boolean respaldada = estaEnMemoria(palabra, enMemoria);
+            if (!respaldada && !esConectorOFuncional) {
                 return false;
             }
-            if (enMemoria.contains(palabra) && !esConectorOFuncional) {
+            if (respaldada && !esConectorOFuncional) {
                 tieneContenidoDeMemoria = true;
             }
         }
         return tieneContenidoDeMemoria;
+    }
+
+    private static boolean estaEnMemoria(String palabra, Set<String> enMemoria) {
+        return enMemoria.stream().anyMatch(candidate -> compartenRaiz(palabra, candidate));
+    }
+
+    private static boolean compartenRaiz(String primera, String segunda) {
+        if (primera.length() < 5 || segunda.length() < 5) {
+            return primera.equals(segunda);
+        }
+        return primera.regionMatches(0, segunda, 0, 5);
     }
 
     private static Set<String> palabras(String texto) {
