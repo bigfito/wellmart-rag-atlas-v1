@@ -32,7 +32,8 @@ public record InformeEvaluacion(
     }
 
     public record ResumenFrases(
-            int juzgadas, int respaldada, int agrega_algo, int enlace_con_datos, int contradice
+            int juzgadas, int respaldada, int agrega_algo, int enlace_con_datos, int contradice,
+            int graves, int leves, int aciertosEstrictos
     ) {
         static ResumenFrases de(List<ResultadoPregunta> preguntas) {
             int juzgadas = 0;
@@ -40,7 +41,11 @@ public record InformeEvaluacion(
             int agrega = 0;
             int enlaces = 0;
             int contradice = 0;
+            int graves = 0;
+            int leves = 0;
+            int estrictos = 0;
             for (ResultadoPregunta pregunta : preguntas) {
+                boolean sinHallazgos = true;
                 for (EvaluadorRespuesta.Veredicto veredicto : pregunta.veredictos()) {
                     juzgadas++;
                     switch (veredicto.veredicto()) {
@@ -50,9 +55,18 @@ public record InformeEvaluacion(
                         case "contradice" -> contradice++;
                         default -> { }
                     }
+                    if (veredicto.grave()) {
+                        graves++;
+                    } else if (veredicto.leve()) {
+                        leves++;
+                    }
+                    sinHallazgos &= veredicto.respaldada();
+                }
+                if (pregunta.acierto() && sinHallazgos) {
+                    estrictos++;
                 }
             }
-            return new ResumenFrases(juzgadas, respaldada, agrega, enlaces, contradice);
+            return new ResumenFrases(juzgadas, respaldada, agrega, enlaces, contradice, graves, leves, estrictos);
         }
     }
 
@@ -101,6 +115,8 @@ public record InformeEvaluacion(
                 .append(" %); agrega_algo: ").append(frases.agrega_algo())
                 .append("; enlace_con_datos: ").append(frases.enlace_con_datos())
                 .append("; contradice: ").append(frases.contradice()).append('\n');
+        md.append("- Frases graves: ").append(frases.graves()).append("; leves: ").append(frases.leves())
+                .append("; aciertos con criterio estricto: ").append(frases.aciertosEstrictos()).append('\n');
         md.append("- Tokens de entrada: ").append(tokensEntrada).append("; salida: ").append(tokensSalida)
                 .append("; costo: $").append(costoUsd).append(" USD\n");
         md.append("- Costo estimado de una corrida completa con copiloto y juez: $")

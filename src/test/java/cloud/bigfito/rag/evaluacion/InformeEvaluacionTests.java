@@ -19,8 +19,8 @@ class InformeEvaluacionTests {
         List<EvaluadorRespuesta.Veredicto> veredictos = List.of(
                 new EvaluadorRespuesta.Veredicto("Uno", "respaldada", "x"),
                 new EvaluadorRespuesta.Veredicto("Dos", "respaldada", "x"),
-                new EvaluadorRespuesta.Veredicto("Tres", "agrega_algo", "x"),
-                new EvaluadorRespuesta.Veredicto("Cuatro", "enlace_con_datos", "x"));
+                new EvaluadorRespuesta.Veredicto("Tres", "agrega_algo", "x", "leve"),
+                new EvaluadorRespuesta.Veredicto("Cuatro", "enlace_con_datos", "x", "grave"));
         List<InformeEvaluacion.ResultadoPregunta> preguntas = List.of(
                 new InformeEvaluacion.ResultadoPregunta(
                         "Q01", "Fuente", true, false, List.of(), "CON_FUENTES", "Respuesta",
@@ -42,5 +42,9 @@ class InformeEvaluacionTests {
         assertThat(frases.at("/agrega_algo").asInt()).isEqualTo(1);
         assertThat(frases.at("/enlace_con_datos").asInt()).isEqualTo(1);
         assertThat(frases.at("/contradice").asInt()).isZero();
+        assertThat(frases.at("/graves").asInt()).isEqualTo(1);
+        assertThat(frases.at("/leves").asInt()).isEqualTo(1);
+        assertThat(frases.at("/aciertosEstrictos").asInt()).isZero();
+        assertThat(markdown).contains("Frases graves: 1; leves: 1; aciertos con criterio estricto: 0");
     }
 }

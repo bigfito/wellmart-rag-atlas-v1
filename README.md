@@ -274,7 +274,13 @@ al superar el límite configurable.
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=simulado" verify
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.ids=Q01" "-Devaluacion.limiteCosto=0.50" verify
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=6.00" verify
+.\mvnw.cmd -Pevaluacion "-Devaluacion.modo=rejuzgar" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=2.00" verify
 ```
+
+El modo `real` guarda las entradas del juez en `target/evaluacion/real-entradas-juez.json`. El modo
+`rejuzgar` las reutiliza sin llamar al copiloto ni operar MongoDB; también acepta `-Devaluacion.ids=…`
+y exige el límite de costo. Solo los hallazgos graves hacen fallar una pregunta: los leves quedan como
+avisos y el informe separa graves, leves y aciertos con criterio estricto.
 
 Los informes quedan en `target/evaluacion/`, en JSON y Markdown, con citas, herramientas, posición,
 duración, tokens, costo y cinco veredictos para revisión manual. Ambos formatos incluyen el total de

@@ -15,9 +15,21 @@ public final class EvaluadorRespuesta {
     private EvaluadorRespuesta() {
     }
 
-    public record Veredicto(String frase, String veredicto, String motivo) {
+    public record Veredicto(String frase, String veredicto, String motivo, String gravedad) {
+        public Veredicto(String frase, String veredicto, String motivo) {
+            this(frase, veredicto, motivo, null);
+        }
+
         public boolean respaldada() {
             return "respaldada".equals(veredicto);
+        }
+
+        public boolean leve() {
+            return !respaldada() && !"contradice".equals(veredicto) && "leve".equals(gravedad);
+        }
+
+        public boolean grave() {
+            return !respaldada() && !leve();
         }
     }
 
@@ -112,8 +124,10 @@ public final class EvaluadorRespuesta {
                     : "Se abstuvo sin estar previsto");
         }
         for (Veredicto veredicto : entrada.veredictos()) {
-            if (!veredicto.respaldada()) {
+            if (veredicto.grave()) {
                 motivos.add("Juez [" + veredicto.veredicto() + "]: " + veredicto.motivo());
+            } else if (veredicto.leve()) {
+                avisos.add("Juez leve [" + veredicto.veredicto() + "]: " + veredicto.motivo());
             }
         }
         return new Resultado(pregunta.id(), pregunta.grupo(), motivos.isEmpty(), false,

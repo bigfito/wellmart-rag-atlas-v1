@@ -49,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Punto de entrada de RF-41: recuperacion, simulado o real, siempre fuera de src/main. */
 public final class EvaluacionAplicacion {
 
-    private static final Set<String> MODOS = Set.of("recuperacion", "simulado", "real");
+    private static final Set<String> MODOS = Set.of("recuperacion", "simulado", "real", "rejuzgar");
 
     private EvaluacionAplicacion() {
     }
@@ -63,22 +63,40 @@ public final class EvaluacionAplicacion {
         }
         String modo = System.getProperty("evaluacion.modo", "recuperacion");
         if (!MODOS.contains(modo)) {
-            throw new IllegalArgumentException("Modo desconocido: use recuperacion, simulado o real.");
+            throw new IllegalArgumentException("Modo desconocido: use recuperacion, simulado, real o rejuzgar.");
         }
         ConjuntoPreguntas conjunto = ConjuntoPreguntas.cargar();
         ConfiguracionEvaluacion configuracion = ConfiguracionEvaluacion.cargar();
         boolean completa = Boolean.getBoolean("evaluacion.completa");
         List<ConjuntoPreguntas.Pregunta> seleccion = seleccion(conjunto, modo, completa);
         BigDecimal limite = new BigDecimal(System.getProperty("evaluacion.limiteCosto", configuracion.limiteCostoUsd().toString()));
-        if (modo.equals("real")) {
-            long llamadas = Boolean.getBoolean("evaluacion.rejuzgar") ? 1L : llamadasEstimadas(seleccion, configuracion);
+        if (modo.equals("real") || modo.equals("rejuzgar")) {
+            long llamadas = modo.equals("rejuzgar") ? seleccion.size()
+                    : Boolean.getBoolean("evaluacion.rejuzgar") ? 1L : llamadasEstimadas(seleccion, configuracion);
             BigDecimal estimado = configuracion.costoEstimadoPorLlamada().multiply(BigDecimal.valueOf(llamadas));
             System.out.printf(java.util.Locale.ROOT,
-                    "Modo real: %d llamadas estimadas; costo máximo estimado $%s USD; límite $%s USD.%n",
-                    llamadas, estimado, limite);
+                    "Modo %s: %d llamadas estimadas; costo máximo estimado $%s USD; límite $%s USD.%n",
+                    modo, llamadas, estimado, limite);
             if (estimado.compareTo(limite) > 0) {
                 throw new IllegalStateException("La estimación supera el límite configurable; no se inició ninguna llamada.");
             }
+        }
+
+        if (modo.equals("rejuzgar") && !Files.isRegularFile(RejuzgarEvaluacion.archivoReal())) {
+            throw new IllegalStateException("Falta " + RejuzgarEvaluacion.archivoReal() + "; ejecuta primero el modo real.");
+        }
+
+        if (modo.equals("rejuzgar")) {
+            try (ConfigurableApplicationContext context = new SpringApplicationBuilder(RejuzgarSpringConfig.class)
+                    .web(WebApplicationType.NONE).run(args)) {
+                if (context.getEnvironment().getProperty("spring.ai.anthropic.api-key", "").isBlank()) {
+                    throw new IllegalStateException("Falta la clave del proveedor; no se inició el modo rejuzgar.");
+                }
+                ChatModelMedidor medidor = context.getBean(ChatModelMedidor.class);
+                RejuzgarEvaluacion.ejecutar(RejuzgarEvaluacion.archivoReal(), conjunto, seleccion, configuracion,
+                        new JuezEvaluacion(medidor, configuracion, false), medidor, limite, completa, false);
+            }
+            return;
         }
 
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(WellmartRagApplication.class)
@@ -108,12 +126,12 @@ public final class EvaluacionAplicacion {
             return conjunto.preguntas();
         }
         String ids = System.getProperty("evaluacion.ids", "");
-        if (ids.isBlank() && !modo.equals("real")) {
+        if (ids.isBlank() && !modo.equals("real") && !modo.equals("rejuzgar")) {
             return conjunto.preguntas();
         }
         if (ids.isBlank()) {
             throw new IllegalArgumentException(
-                    "El modo real exige -Devaluacion.ids=Q01,Q02 o -Devaluacion.completa=true; no se llamó al modelo.");
+                    "El modo " + modo + " exige -Devaluacion.ids=Q01,Q02 o -Devaluacion.completa=true; no se llamó al modelo.");
         }
         Set<String> buscados = new LinkedHashSet<>(List.of(ids.split(",")));
         List<ConjuntoPreguntas.Pregunta> resultado = conjunto.preguntas().stream()
@@ -226,6 +244,7 @@ public final class EvaluacionAplicacion {
         List<EvaluadorRespuesta.Resultado> evaluaciones = new ArrayList<>();
         List<InformeEvaluacion.ResultadoPregunta> detalles = new ArrayList<>();
         List<InformeEvaluacion.MuestraJuez> candidatosMuestra = new ArrayList<>();
+        List<RejuzgarEvaluacion.Entrada> entradasJuez = new ArrayList<>();
         Set<String> conversaciones = new LinkedHashSet<>();
         long tokensEntrada = 0;
         long tokensSalida = 0;
@@ -275,19 +294,21 @@ public final class EvaluacionAplicacion {
                     boolean sinFrases = respuesta.respuestaDirecta().isEmpty()
                             && respuesta.detalles().isEmpty()
                             && respuesta.condiciones().isEmpty();
+                    Map<String, Object> datosJuez = juez.datos(p, respuesta, eventos);
                     JuezEvaluacion.Resultado veredicto = falloModelo || sinFrases
                             ? new JuezEvaluacion.Resultado(List.of(), false)
-                            : juez.juzgar(p, respuesta, eventos);
+                            : juez.juzgarDatos(datosJuez);
                     ChatModelMedidor.Tokens tokens = medidor.entre(antes);
                     BigDecimal costo = simulado ? BigDecimal.ZERO : configuracion.costo(tokens.entrada(), tokens.salida());
 
                     Set<String> citas = citas(respuesta);
+                    Set<String> noVigentes = citasNoVigentes(respuesta, busquedaService, clock);
                     Set<String> herramientas = herramientas(eventos);
                     boolean abstencion = abstencion(p, respuesta);
+                    String motivoEscalamiento = codigoMotivoEscalamiento(respuesta.escalamiento());
                     EvaluadorRespuesta.Resultado evaluacion = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
-                            p, citas, citasNoVigentes(respuesta, busquedaService, clock), herramientas, abstencion, false,
-                            veredicto.sinJuzgar(), veredicto.veredictos(), falloModelo,
-                            codigoMotivoEscalamiento(respuesta.escalamiento())));
+                            p, citas, noVigentes, herramientas, abstencion, false,
+                            veredicto.sinJuzgar(), veredicto.veredictos(), falloModelo, motivoEscalamiento));
                     evaluaciones.add(evaluacion);
                     List<String> motivosInforme = new ArrayList<>(evaluacion.motivos());
                     motivosInforme.addAll(evaluacion.avisos());
@@ -298,6 +319,12 @@ public final class EvaluacionAplicacion {
                             posiciones(respuesta, p),
                             List.copyOf(citas), List.copyOf(herramientas), duracion,
                             tokens.entrada(), tokens.salida(), costo, veredicto.veredictos()));
+                    if (!simulado) {
+                        entradasJuez.add(new RejuzgarEvaluacion.Entrada(
+                                p.id(), datosJuez, respuesta.estado().name(), citas, noVigentes, herramientas,
+                                abstencion, motivoEscalamiento,
+                                ConversacionMemoriaService.textoVerificadoParaHistorial(respuesta), posiciones(respuesta, p)));
+                    }
                     if (!veredicto.sinJuzgar()) {
                         Map<String, String> fuentes = fuentesPorFrase(respuesta);
                         for (EvaluadorRespuesta.Veredicto v : veredicto.veredictos()) {
@@ -343,6 +370,9 @@ public final class EvaluacionAplicacion {
             }
         }
 
+        if (!simulado) {
+            RejuzgarEvaluacion.guardar(entradasJuez);
+        }
         CollectionsUtil.barajar(candidatosMuestra);
         List<InformeEvaluacion.MuestraJuez> muestras = candidatosMuestra.stream().limit(5).toList();
         String resultado = EvaluadorRespuesta.resultadoConjunto(evaluaciones, corridaCompleta);

@@ -233,7 +233,7 @@
       "turnosPrevios": [],
       "memorias": [],
       "respuestaEsperada": "No. El pedido está cancelado y, si el pago seguía pendiente, la operación se anula sin generar retención ni cargo.",
-      "fuentesEsperadas": [["pedido:WM-0007"], ["POL-PEDI-002#4"], ["POL-PAGO-002#2"]],
+      "fuentesEsperadas": [["pedido:WM-0007"], ["POL-PEDI-002#4", "POL-PAGO-002#2"]],
       "fuentesNoPermitidas": [],
       "herramientasEsperadas": ["detalle_pedido"],
       "debeAbstenerse": false,
