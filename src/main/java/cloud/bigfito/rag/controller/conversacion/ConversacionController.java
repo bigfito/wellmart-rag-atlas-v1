@@ -22,6 +22,7 @@ import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
 import cloud.bigfito.rag.service.memoria.ControlConcurrenciaConversacion;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
+import cloud.bigfito.rag.service.historial.HistorialService;
 import cloud.bigfito.rag.service.memoriacliente.CierreConversacionService;
 import cloud.bigfito.rag.service.memoriacliente.MemoriaClienteService;
 import cloud.bigfito.rag.service.pedido.PresentadorEstados;
@@ -73,6 +74,7 @@ public class ConversacionController {
     private final @Nullable OperadorAutenticadoService operadorAutenticadoService;
     private final @Nullable MemoriaClienteService memoriaClienteService;
     private final @Nullable CierreConversacionService cierreService;
+    private final @Nullable HistorialService historialService;
 
     @Autowired
     public ConversacionController(
@@ -84,12 +86,13 @@ public class ConversacionController {
             ObjectProvider<ControlConcurrenciaConversacion> controlConcurrenciaProvider,
             ObjectProvider<OperadorAutenticadoService> operadorAutenticadoProvider,
             ObjectProvider<MemoriaClienteService> memoriaClienteProvider,
-            ObjectProvider<CierreConversacionService> cierreProvider
+            ObjectProvider<CierreConversacionService> cierreProvider,
+            ObjectProvider<HistorialService> historialProvider
     ) {
         this(copilotoService, clienteService, presentadorEstados, zonaHoraria,
                 memoriaServiceProvider.getIfAvailable(), controlConcurrenciaProvider.getIfAvailable(),
                 operadorAutenticadoProvider.getIfAvailable(), memoriaClienteProvider.getIfAvailable(),
-                cierreProvider.getIfAvailable());
+                cierreProvider.getIfAvailable(), historialProvider.getIfAvailable());
     }
 
     /** Controlador sin memoria del cliente (pruebas de las olas anteriores). */
@@ -104,7 +107,7 @@ public class ConversacionController {
     ) {
         this(copilotoService, clienteService, presentadorEstados, zonaHoraria,
                 memoriaServiceProvider.getIfAvailable(), controlConcurrenciaProvider.getIfAvailable(),
-                operadorAutenticadoProvider.getIfAvailable(), null, null);
+                operadorAutenticadoProvider.getIfAvailable(), null, null, null);
     }
 
     private ConversacionController(
@@ -116,7 +119,8 @@ public class ConversacionController {
             @Nullable ControlConcurrenciaConversacion controlConcurrencia,
             @Nullable OperadorAutenticadoService operadorAutenticadoService,
             @Nullable MemoriaClienteService memoriaClienteService,
-            @Nullable CierreConversacionService cierreService
+            @Nullable CierreConversacionService cierreService,
+            @Nullable HistorialService historialService
     ) {
         this.copilotoService = copilotoService;
         this.clienteService = clienteService;
@@ -127,6 +131,7 @@ public class ConversacionController {
         this.operadorAutenticadoService = operadorAutenticadoService;
         this.memoriaClienteService = memoriaClienteService;
         this.cierreService = cierreService;
+        this.historialService = historialService;
     }
 
     public ConversacionController(
@@ -144,6 +149,7 @@ public class ConversacionController {
         this.operadorAutenticadoService = null;
         this.memoriaClienteService = null;
         this.cierreService = null;
+        this.historialService = null;
     }
 
     @GetMapping("/")
@@ -308,6 +314,7 @@ public class ConversacionController {
             response.setStatus(HttpStatus.CONFLICT.value());
             List<VistaTurno> turnosPrevios = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
             publicarTurnosEnModelo(model, turnosPrevios, null, conversacionId);
+            publicarRastroGuardado(model, conversacionId, turnosPrevios.size());
             model.addAttribute("avisoConcurrencia", ExcepcionTurnoEnCurso.MENSAJE_OPERADOR);
             model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
             return "home";
@@ -323,6 +330,9 @@ public class ConversacionController {
             VistaTurno vistaActual = VistaTurno.desde(respuesta, zonaHoraria);
             List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(sesionActiva.id(), zonaHoraria);
             publicarTurnosEnModelo(model, turnos.isEmpty() ? List.of(vistaActual) : turnos, vistaActual, sesionActiva.id());
+            if (!turnos.isEmpty()) {
+                publicarRastroGuardado(model, sesionActiva.id(), turnos.size());
+            }
 
             String textoEnCaja = respuesta.estado() == EstadoRespuestaCopiloto.FALLO_MODELO
                     ? consulta
@@ -333,6 +343,7 @@ public class ConversacionController {
                     modalidad.codigo(), ex.getMessage());
             List<VistaTurno> turnosPrevios = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
             publicarTurnosEnModelo(model, turnosPrevios, null, conversacionId);
+            publicarRastroGuardado(model, conversacionId, turnosPrevios.size());
             model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
             model.addAttribute("errorSistema", ERROR_BUSQUEDA_NO_DISPONIBLE);
         } finally {
@@ -405,6 +416,19 @@ public class ConversacionController {
         }
         List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
         publicarTurnosEnModelo(model, turnos, null, conversacionId);
+        publicarRastroGuardado(model, conversacionId, turnos.size());
+    }
+
+    private void publicarRastroGuardado(Model model, @Nullable String conversacionId, int cantidadTurnos) {
+        if (historialService == null || conversacionId == null || conversacionId.isBlank() || cantidadTurnos <= 0) {
+            return;
+        }
+        try {
+            model.addAttribute("rastros", historialService.rastros(conversacionId, cantidadTurnos));
+            model.addAttribute("zonaHoraria", zonaHoraria);
+        } catch (RuntimeException ex) {
+            log.warn("No se pudo leer el rastro de la conversación activa ({}).", ex.getClass().getSimpleName());
+        }
     }
 
     private String resolverOReservarConversacion(HttpSession session, String operador, @Nullable Long clienteId) {

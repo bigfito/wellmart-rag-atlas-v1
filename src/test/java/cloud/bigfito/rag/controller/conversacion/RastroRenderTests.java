@@ -89,7 +89,7 @@ class RastroRenderTests {
                 .andReturn()
                 .getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
-        String css = Files.readString(Path.of("src/main/resources/static/css/fuentes.css"), StandardCharsets.UTF_8);
+        String css = Files.readString(Path.of("src/main/resources/static/css/rastro.css"), StandardCharsets.UTF_8);
 
         assertThat(html)
                 .contains("Memoria de corto plazo")
@@ -121,12 +121,12 @@ class RastroRenderTests {
     void lasMemoriasUsadasSeMuestranCuandoLasHay() throws Exception {
         mockMvc.perform(get("/prueba-rastro"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("Memorias usadas"))));
+                .andExpect(content().string(not(containsString("memoria aprobada"))));
 
         mockMvc.perform(get("/prueba-rastro").param("memorias", "true"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Memorias usadas")))
-                .andExpect(content().string(containsString("mem-corta-7")));
+                .andExpect(content().string(containsString("1 memoria aprobada del cliente")))
+                .andExpect(content().string(not(containsString("mem-corta-7"))));
     }
 
     @Test
