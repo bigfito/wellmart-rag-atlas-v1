@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import cloud.bigfito.rag.controller.cliente.ClienteController;
 import cloud.bigfito.rag.model.cliente.ClientePerfil;
+import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.pedido.PedidoService;
 import cloud.bigfito.rag.service.pedido.PresentadorEstados;
@@ -51,9 +52,11 @@ public class PedidoController {
     @GetMapping("/pedidos")
     public String listar(Model model, HttpSession session) {
         prepararZona(model);
-        Optional<ClientePerfil> cliente = clienteDeSesion(session);
+        Optional<ClientePerfil> cliente = clienteDeSesion(session, model);
         if (cliente.isEmpty()) {
-            model.addAttribute("avisoSinCliente", SIN_CLIENTE);
+            if (!model.containsAttribute("errorPedidos")) {
+                model.addAttribute("avisoSinCliente", SIN_CLIENTE);
+            }
             return "pedidos";
         }
 
@@ -70,9 +73,11 @@ public class PedidoController {
     @GetMapping("/pedidos/{folio}")
     public String detalle(@PathVariable String folio, Model model, HttpSession session) {
         prepararZona(model);
-        Optional<ClientePerfil> cliente = clienteDeSesion(session);
+        Optional<ClientePerfil> cliente = clienteDeSesion(session, model);
         if (cliente.isEmpty()) {
-            model.addAttribute("avisoSinCliente", SIN_CLIENTE);
+            if (!model.containsAttribute("errorPedidos")) {
+                model.addAttribute("avisoSinCliente", SIN_CLIENTE);
+            }
             return "pedidos";
         }
 
@@ -92,15 +97,20 @@ public class PedidoController {
         return "pedidos";
     }
 
-    private Optional<ClientePerfil> clienteDeSesion(HttpSession session) {
+    private Optional<ClientePerfil> clienteDeSesion(HttpSession session, Model model) {
         if (!(session.getAttribute(ClienteController.CLIENTE_SESION) instanceof Long clienteId)) {
             return Optional.empty();
         }
-        Optional<ClientePerfil> cliente = clienteService.revalidar(clienteId);
-        if (cliente.isEmpty()) {
-            session.removeAttribute(ClienteController.CLIENTE_SESION);
+        try {
+            Optional<ClientePerfil> cliente = clienteService.revalidar(clienteId);
+            if (cliente.isEmpty()) {
+                session.removeAttribute(ClienteController.CLIENTE_SESION);
+            }
+            return cliente;
+        } catch (ExcepcionDatosCliente ex) {
+            model.addAttribute("errorPedidos", ERROR_PEDIDOS);
+            return Optional.empty();
         }
-        return cliente;
     }
 
     private void prepararZona(Model model) {

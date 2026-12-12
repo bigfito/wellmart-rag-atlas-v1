@@ -75,6 +75,10 @@ public class PropuestaMemoriaController {
         } catch (ExcepcionMemoriaCliente ex) {
             log.warn("Decisión de memoria rechazada ({}): {}", ex.codigo(), ex.getMessage());
             redireccion.addFlashAttribute(ERROR_MEMORIA, ex.mensajeOperador());
+        } catch (org.springframework.dao.DataAccessException | com.mongodb.MongoException ex) {
+            log.error("No se pudo decidir la memoria: {}", ex.getClass().getSimpleName());
+            redireccion.addFlashAttribute(ERROR_MEMORIA,
+                    "No pudimos consultar la base de conocimiento en este momento. Tu consulta se conservó; inténtalo de nuevo.");
         } finally {
             if (conversacionId != null) {
                 controlConcurrencia.liberar(conversacionId);

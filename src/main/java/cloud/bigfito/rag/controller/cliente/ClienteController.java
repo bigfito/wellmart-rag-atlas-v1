@@ -1,5 +1,6 @@
 package cloud.bigfito.rag.controller.cliente;
 
+import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
@@ -49,10 +50,14 @@ public class ClienteController {
         reiniciarContextoClienteYConversacion(session);
         Long numero = numeroValido(clienteId);
         if (numero != null) {
-            clienteService.revalidar(numero).ifPresentOrElse(
-                    cliente -> session.setAttribute(CLIENTE_SESION, cliente.clienteId()),
-                    () -> redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION)
-            );
+            try {
+                clienteService.revalidar(numero).ifPresentOrElse(
+                        cliente -> session.setAttribute(CLIENTE_SESION, cliente.clienteId()),
+                        () -> redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION)
+                );
+            } catch (ExcepcionDatosCliente ex) {
+                redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION);
+            }
         } else {
             redirectAttributes.addFlashAttribute("errorIdentificacion", ERROR_SELECCION);
         }

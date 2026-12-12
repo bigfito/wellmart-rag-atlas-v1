@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import cloud.bigfito.rag.model.cliente.ClientePerfil;
+import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.model.cliente.ClientePorFolio;
 import cloud.bigfito.rag.model.cliente.CriterioBusquedaCliente;
 import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
@@ -63,8 +64,8 @@ public class ClienteService {
             List<ClientePerfil> coincidencias = clienteRepository.buscarPorNumero(clienteId);
             return coincidencias.size() == 1 ? Optional.of(coincidencias.getFirst()) : Optional.empty();
         } catch (DataAccessException ex) {
-            log.error("Fallo controlado al revalidar el cliente de sesión: {}", ex.getMessage());
-            return Optional.empty();
+            log.error("Fallo controlado al revalidar el cliente de sesión: {}", ex.getClass().getSimpleName());
+            throw new ExcepcionDatosCliente();
         }
     }
 

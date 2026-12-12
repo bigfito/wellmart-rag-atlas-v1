@@ -216,7 +216,8 @@ class ConversacionControllerTests {
                         .param("consulta", "pregunta con embeddings caído")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No pudimos completar la búsqueda")))
+                .andExpect(content().string(containsString("No pude usar la búsqueda de vectores")))
+                .andExpect(content().string(containsString("Buscar en texto")))
                 .andExpect(content().string(not(containsString("8082"))))
                 .andExpect(content().string(containsString(">pregunta con embeddings caído</textarea>")));
     }
