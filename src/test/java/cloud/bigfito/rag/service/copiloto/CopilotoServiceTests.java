@@ -22,6 +22,7 @@ import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
@@ -30,6 +31,8 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ClassPathResource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +45,7 @@ import static org.mockito.Mockito.when;
 /**
  * Pruebas unitarias de {@link CopilotoService} con un {@link ChatModel} simulado (RF-08, RF-20 y RF-46).
  */
+@ExtendWith(OutputCaptureExtension.class)
 class CopilotoServiceTests {
 
     private static final ZoneId ZONA_MEXICO = ZoneId.of("America/Mexico_City");
@@ -190,6 +194,40 @@ class CopilotoServiceTests {
         RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true).responder("devolución", TipoBusqueda.SEMANTICA);
         assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
         assertThat(respuesta.citasVerificadas()).isEmpty();
+    }
+
+    @Test
+    void elAvisoDeUnDescarteConFolioSaleOfuscadoEnElRegistro(CapturedOutput output) {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Tienes 30 días naturales desde la entrega.", "tipo": "FUENTE",
+                   "fuenteId": "POL-DEVO-001#2", "citaTextual": "Tienes 30 días naturales desde la entrega"}],
+                 "detalles": [{"texto": "El pedido ya fue entregado.", "tipo": "DATO", "fuenteId": "pedido:WM-0016"}],
+                 "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true).responder("plazo", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.descartes()).containsExactly(
+                "detalles #1: referencia DATO pedido:WM-0016 no salió de una herramienta en este turno");
+        assertThat(output.getOut())
+                .contains("Comprobación de la respuesta (RF-08)")
+                .contains("WM-••16")
+                .doesNotContain("WM-0016");
+    }
+
+    @Test
+    void elAvisoDeUnDescarteSinFolioConservaElIdentificadorCompleto(CapturedOutput output) {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-002#5")));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Escribe al área de privacidad.", "tipo": "FUENTE",
+                   "fuenteId": "POL-PRIV-003#2", "citaTextual": "escribe al área de privacidad"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        crearServicio(modeloOk(json), true).responder("devolución", TipoBusqueda.SEMANTICA);
+        assertThat(output.getOut()).contains(
+                "Comprobación de la respuesta (RF-08): respuesta #1: cita POL-PRIV-003#2 no se envió en este turno.");
     }
 
     @Test

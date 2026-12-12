@@ -21,6 +21,7 @@ import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
+import cloud.bigfito.rag.model.conversacion.rastro.OfuscadorRastro;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
@@ -463,7 +464,8 @@ public class CopilotoService {
                 salida, consulta, fuentesEnviadas, registroHerramientas.resultados(), memorias.porFuenteId(),
                 fuente -> busquedaService.esFuenteVigente(fuente, hoyCiudadDeMexico)
         );
-        verificacion.descartes().forEach(motivo -> log.warn("Comprobación de la respuesta (RF-08): {}.", motivo));
+        verificacion.descartes().forEach(motivo ->
+                log.warn("Comprobación de la respuesta (RF-08): {}.", OfuscadorRastro.limpiar(motivo)));
 
         if (!verificacion.tieneRespaldo()) {
             log.warn("Respuesta descartada: {} (modalidad={}).",
