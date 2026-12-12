@@ -28,6 +28,18 @@ class OfuscadorRastroTests {
             "55.1234.5678 | teléfono oculto",
             "55  1234 5678 | teléfono oculto",
             "4111 1111 1111 1111 | número oculto",
+            "el 2026-12-10 5512345678 | el 2026-12-10 teléfono oculto",
+            "12-12-2026 5512345678 | 12-12-2026 teléfono oculto",
+            "52 55 1234 5678 | teléfono oculto",
+            "01 55 1234 5678 | teléfono oculto",
+            "56 9 1234 5678 | teléfono oculto",
+            "54 11 1234 5678 | teléfono oculto",
+            "57 1 3456789 | teléfono oculto",
+            "55 12 2026 1234 | teléfono oculto",
+            "10 12 2026 | teléfono oculto",
+            "guía 1234567890 | guía teléfono oculto",
+            "seguía 5512345678 | seguía teléfono oculto",
+            "código postal 06600 | código postal 06600",
             "55 1234 5678 | teléfono oculto",
             "5512345678 | teléfono oculto",
             "55-1234-5678 | teléfono oculto",
@@ -42,6 +54,7 @@ class OfuscadorRastroTests {
         assertThat(OfuscadorRastro.limpiar("vigente del 2026-11-01 al 2026-12-31"))
                 .isEqualTo("vigente del 2026-11-01 al 2026-12-31");
         assertThat(OfuscadorRastro.limpiar("WM-0016")).isEqualTo("WM-••16");
+        assertThat(OfuscadorRastro.limpiar("llama al 5512345678")).isEqualTo("llama al 5512345678");
     }
 
     @Test

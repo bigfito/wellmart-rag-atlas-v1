@@ -1,5 +1,6 @@
 package cloud.bigfito.rag.model.conversacion.rastro;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -47,8 +48,16 @@ public final class OfuscadorRastro {
     }
 
     private static String ocultarGrupo(String grupo) {
-        if (FECHA.matcher(grupo).lookingAt()) {
-            return grupo;
+        Matcher fecha = FECHA.matcher(grupo);
+        if (fecha.lookingAt()) {
+            String resto = grupo.substring(fecha.end());
+            int inicioDigitos = 0;
+            while (inicioDigitos < resto.length() && !Character.isDigit(resto.charAt(inicioDigitos))) {
+                inicioDigitos++;
+            }
+            return inicioDigitos == resto.length()
+                    ? grupo
+                    : fecha.group() + resto.substring(0, inicioDigitos) + ocultarGrupo(resto.substring(inicioDigitos));
         }
         long digitos = grupo.chars().filter(Character::isDigit).count();
         if (digitos >= 8 && digitos <= 13) {
