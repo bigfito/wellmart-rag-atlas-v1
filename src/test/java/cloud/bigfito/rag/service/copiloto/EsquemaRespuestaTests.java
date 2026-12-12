@@ -66,7 +66,8 @@ class EsquemaRespuestaTests {
         AnthropicChatOptions opcionesTurno =
                 CopilotoService.opcionesParaEsquema(iniciales, propiedades());
 
-        ChatClient.ChatClientRequestSpec solicitud = cliente.prompt().user("Consulta")
+        ChatClient.ChatClientRequestSpec solicitud = cliente.prompt()
+                .user("Consulta" + CopilotoService.formatoDeSalida(opcionesTurno != null, "FORMATO"))
                 .tools(new HerramientaPrueba());
         CopilotoService.configurarEsquema(solicitud, opcionesTurno);
         solicitud.call().chatResponse();
@@ -81,6 +82,9 @@ class EsquemaRespuestaTests {
         assertThat(opciones.getModel()).isEqualTo("claude-opus-5-5");
         assertThat(opciones.getMaxTokens()).isEqualTo(321);
         assertThat(opciones.getToolCallbacks()).hasSize(1);
+        assertThat(captor.getAllValues().getFirst().getUserMessage().getText())
+                .isEqualTo("Consulta")
+                .doesNotContain("FORMATO");
         AnthropicChatOptions opcionesResumen =
                 (AnthropicChatOptions) captor.getAllValues().get(1).getOptions();
         assertThat(opcionesResumen.getOutputSchema()).isNull();

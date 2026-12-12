@@ -208,9 +208,11 @@ class MemoriaClienteTurnoTests {
 
         RespuestaCopiloto respuesta = copiloto.responder("¿Cómo quiere devolver su pedido?", TipoBusqueda.HIBRIDA, CLIENTE, sesion.id());
 
-        assertThat(respuesta.memoriasUsadas()).containsExactly("mem2-real-1");
-        assertThat(respuestaGuardada(sesion.id()).getMetadata().get("memory_ids")).isEqualTo(List.of("mem2-real-1"));
-        verify(repositorioMemorias, times(1)).renovarUso(eq(CLIENTE), eq(List.of("mem2-real-1")), any());
+        assertThat(respuesta.memoriasUsadas()).containsExactly("mem2-real-1", "mem2-real-2");
+        assertThat(respuestaGuardada(sesion.id()).getMetadata().get("memory_ids"))
+                .isEqualTo(List.of("mem2-real-1", "mem2-real-2"));
+        verify(repositorioMemorias, times(1))
+                .renovarUso(eq(CLIENTE), eq(List.of("mem2-real-1", "mem2-real-2")), any());
     }
 
     @Test
