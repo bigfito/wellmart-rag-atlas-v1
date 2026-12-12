@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
  * @param memoriasDelTurno   paso {@code long_term_memory}: memorias del cliente entregadas al modelo (RF-04)
  * @param propuestaMemoria   propuesta de memoria ya validada por la aplicación, o {@code null} (RF-04)
  * @param escalamiento       decisión de remitir el turno a un equipo, o {@code null} si no escala (RF-21)
+ * @param descartes          motivo de cada frase quitada por el verificador, sin el texto de la frase (RF-08)
  */
 public record RespuestaCopiloto(
         EstadoRespuestaCopiloto estado,
@@ -48,7 +49,8 @@ public record RespuestaCopiloto(
         ResultadosBusqueda resultadosBusqueda,
         RecuperacionMemorias memoriasDelTurno,
         @Nullable PropuestaMemoria propuestaMemoria,
-        @Nullable Escalamiento escalamiento
+        @Nullable Escalamiento escalamiento,
+        List<String> descartes
 ) {
 
     public RespuestaCopiloto {
@@ -58,6 +60,7 @@ public record RespuestaCopiloto(
         citasVerificadas = citasVerificadas == null ? List.of() : List.copyOf(citasVerificadas);
         fuentesEnviadas = fuentesEnviadas == null ? List.of() : List.copyOf(fuentesEnviadas);
         memoriasDelTurno = memoriasDelTurno == null ? RecuperacionMemorias.consultaGeneral() : memoriasDelTurno;
+        descartes = descartes == null ? List.of() : List.copyOf(descartes);
     }
 
     /** Respuesta sin memoria del cliente (consulta general o turnos anteriores a RF-04). */
@@ -99,14 +102,21 @@ public record RespuestaCopiloto(
     ) {
         this(estado, consulta, tipoBusqueda, instante, respuestaDirecta, detalles, condiciones, mensaje,
                 avisoFalloModelo, citasVerificadas, fuentesEnviadas, resultadosBusqueda,
-                memoriasDelTurno, propuestaMemoria, null);
+                memoriasDelTurno, propuestaMemoria, null, List.of());
     }
 
     /** Copia de la respuesta con la decisión de escalamiento aplicada (RF-21). */
     public RespuestaCopiloto conEscalamiento(@Nullable Escalamiento escalamiento) {
         return new RespuestaCopiloto(estado, consulta, tipoBusqueda, instante, respuestaDirecta, detalles,
                 condiciones, mensaje, avisoFalloModelo, citasVerificadas, fuentesEnviadas, resultadosBusqueda,
-                memoriasDelTurno, propuestaMemoria, escalamiento);
+                memoriasDelTurno, propuestaMemoria, escalamiento, descartes);
+    }
+
+    /** Copia de la respuesta con los motivos de las frases descartadas por el verificador (RF-08). */
+    public RespuestaCopiloto conDescartes(List<String> descartes) {
+        return new RespuestaCopiloto(estado, consulta, tipoBusqueda, instante, respuestaDirecta, detalles,
+                condiciones, mensaje, avisoFalloModelo, citasVerificadas, fuentesEnviadas, resultadosBusqueda,
+                memoriasDelTurno, propuestaMemoria, escalamiento, descartes);
     }
 
     /**

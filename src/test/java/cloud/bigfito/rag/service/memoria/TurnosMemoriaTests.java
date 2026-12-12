@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,12 +31,14 @@ import cloud.bigfito.rag.model.cliente.ClientePerfil;
 import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.model.conversacion.FormularioConsulta;
+import cloud.bigfito.rag.model.conversacion.VistaTurno;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings.Codigo;
 import cloud.bigfito.rag.model.memoria.ExcepcionConversacionAjena;
 import cloud.bigfito.rag.model.memoria.ExcepcionTurnoEnCurso;
+import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
 import cloud.bigfito.rag.service.acceso.OperadorAutenticadoService;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import cloud.bigfito.rag.service.cliente.ClienteService;
@@ -44,6 +47,7 @@ import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import cloud.bigfito.rag.service.pedido.PresentadorEstados;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -61,6 +65,8 @@ import org.springframework.ai.session.InMemorySessionRepository;
 import org.springframework.ai.session.Session;
 import org.springframework.ai.session.SessionEvent;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -81,6 +87,7 @@ import static org.mockito.Mockito.when;
 /**
  * Pruebas unitarias de los turnos conversacionales con {@link ChatModel} simulado (T4: RF-03 y RF-44).
  */
+@ExtendWith(OutputCaptureExtension.class)
 class TurnosMemoriaTests {
 
     private static final ZoneId ZONA_MEXICO = ZoneId.of("America/Mexico_City");
@@ -232,6 +239,12 @@ class TurnosMemoriaTests {
                 .isEqualTo(eventos.get(0).getMetadata().get("turn_id"));
         assertThat(respuestaTurno1.getMetadata().get("sources")).isEqualTo(List.of("POL-DEVO-001#2"));
         assertThat(respuestaTurno1.getMetadata()).containsKey("retrieved");
+
+        // Los motivos del paso answer no llevan el texto de las frases descartadas (RF-08)
+        assertThat((String) pasoAnswer(respuestaTurno1).get("detail"))
+                .contains("frases descartadas por la comprobación:")
+                .doesNotContain("membresía platino")
+                .doesNotContain("800 999");
 
         String contenidoSegundoTurno = promptSegundoTurno.get().getContents();
         assertThat(contenidoSegundoTurno)
@@ -993,6 +1006,111 @@ class TurnosMemoriaTests {
         assertThat(reconstruidos.get(2).textoParaCopiar()).isEqualTo("Respuesta histórica.");
         assertThat(reconstruidos.get(2).citas()).singleElement().satisfies(c ->
                 assertThat(c.fragmento()).isEqualTo("Texto histórico completo."));
+    }
+
+    @Test
+    void elPasoAnswerGuardaElDetalleConCeroUnoYCuatroDescartes() {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+
+        registrarConDescartes(sesion.id(), List.of());
+        registrarConDescartes(sesion.id(), List.of("respuesta directa: cita ausente"));
+        registrarConDescartes(sesion.id(), List.of("motivo uno", "motivo dos", "motivo tres", "motivo cuatro"));
+        registrarConDescartes(sesion.id(), List.of("repetido", "repetido", "otro", "tercero", "cuarto"));
+        registrarConDescartes(sesion.id(), List.of("x".repeat(400)));
+
+        List<SessionEvent> respuestas = sessionService.getEvents(sesion.id(), EventFilter.all()).stream()
+                .filter(e -> e.hasMessage() && e.getMessageType() == MessageType.ASSISTANT)
+                .toList();
+        assertThat(respuestas).hasSize(5);
+
+        assertThat(pasoAnswer(respuestas.get(0))).doesNotContainKey("detail");
+        assertThat(pasoAnswer(respuestas.get(1)).get("detail"))
+                .isEqualTo("1 frase descartada por la comprobación: respuesta directa: cita ausente");
+        assertThat(pasoAnswer(respuestas.get(2)).get("detail"))
+                .isEqualTo("4 frases descartadas por la comprobación: motivo uno; motivo dos; motivo tres");
+        assertThat(pasoAnswer(respuestas.get(3)).get("detail"))
+                .isEqualTo("5 frases descartadas por la comprobación: repetido; otro; tercero");
+        assertThat((String) pasoAnswer(respuestas.get(4)).get("detail")).hasSize(300);
+    }
+
+    @Test
+    void cadaTurnoDejaUnaSolaLineaInfoSinConsultaRespuestaClienteNiFolio(CapturedOutput output) {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        Instant inicio = Instant.parse("2026-12-11T17:59:58Z");
+        String consultaSecreta = "consulta secreta del operador sobre el pedido WM-0016";
+        RespuestaCopiloto respuesta = new RespuestaCopiloto(
+                EstadoRespuestaCopiloto.CON_FUENTES, consultaSecreta, TipoBusqueda.HIBRIDA,
+                Instant.parse("2026-12-11T18:00:00Z"),
+                List.of(), List.of(), List.of(), null, null, List.of(), List.of(),
+                new ResultadosBusqueda(consultaSecreta, TipoBusqueda.HIBRIDA, List.of(), List.of()))
+                .conDescartes(List.of("motivo uno", "motivo dos"));
+
+        memoriaService.registrarTurnoSinModelo(sesion.id(), "turno-sin-modelo", respuesta, inicio, 0, ZONA_MEXICO);
+        memoriaService.registrarRespuestaVerificada(sesion.id(), "turno-verificado", false, respuesta, inicio, 0,
+                List.of("detalle_pedido", "pedidos_cliente"), ZONA_MEXICO);
+        memoriaService.registrarTurnoFallido(sesion.id(), "turno-fallido", false, consultaSecreta,
+                TipoBusqueda.HIBRIDA, MotivoFalloTurno.TIMEOUT, List.of(), inicio, 0, List.of());
+
+        assertThat(output.getAll())
+                .contains("turn_id=turno-sin-modelo estado=CON_FUENTES duracion_ms=2000 busqueda=hybrid "
+                        + "herramientas=0 citas=0 descartes=2 escalado=false motivo_fallo=-")
+                .contains("turn_id=turno-verificado estado=CON_FUENTES duracion_ms=2000 busqueda=hybrid "
+                        + "herramientas=2 citas=0 descartes=2 escalado=false motivo_fallo=-")
+                .contains("turn_id=turno-fallido estado=fallido duracion_ms=2000 busqueda=hybrid "
+                        + "herramientas=0 citas=0 descartes=0 escalado=false motivo_fallo=timeout")
+                .doesNotContain(consultaSecreta)
+                .doesNotContain("WM-0016");
+        assertThat(output.getAll().lines().filter(linea -> linea.contains("Turno: turn_id=")).count())
+                .isEqualTo(3);
+    }
+
+    @Test
+    void unEventoGuardadoConEscalationRequiredFalsoNoMuestraElAviso() {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        long version = sessionService.getEventVersion(sesion.id());
+        sessionService.appendEvents(sesion.id(), List.of(
+                SessionEvent.builder()
+                        .id(UUID.randomUUID().toString())
+                        .sessionId(sesion.id())
+                        .timestamp(Instant.now(RELOJ))
+                        .message(new UserMessage("consulta guardada"))
+                        .metadata("turn_id", "turno-sin-aviso")
+                        .metadata("search_type", "hybrid")
+                        .build(),
+                SessionEvent.builder()
+                        .id(UUID.randomUUID().toString())
+                        .sessionId(sesion.id())
+                        .timestamp(Instant.now(RELOJ))
+                        .message(new AssistantMessage("respuesta guardada"))
+                        .metadata("turn_id", "turno-sin-aviso")
+                        .metadata("search_type", "hybrid")
+                        .metadata("escalation", Map.of("required", false, "reason", "posible fraude"))
+                        .build()
+        ), version);
+
+        List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(sesion.id(), ZONA_MEXICO);
+
+        assertThat(turnos).singleElement().satisfies(turno ->
+                assertThat(turno.tieneAvisoEscalamiento()).isFalse());
+    }
+
+    private void registrarConDescartes(String conversacionId, List<String> descartes) {
+        RespuestaCopiloto respuesta = new RespuestaCopiloto(
+                EstadoRespuestaCopiloto.CON_FUENTES, "consulta de prueba", TipoBusqueda.TEXTO, Instant.now(RELOJ),
+                List.of(), List.of(), List.of(), null, null, List.of(), List.of(),
+                new ResultadosBusqueda("consulta de prueba", TipoBusqueda.TEXTO, List.of(), List.of()))
+                .conDescartes(descartes);
+        memoriaService.registrarRespuestaVerificada(conversacionId, UUID.randomUUID().toString(),
+                false, respuesta, Instant.now(RELOJ), 0, List.of(), ZONA_MEXICO);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> pasoAnswer(SessionEvent evento) {
+        List<Map<String, Object>> steps = (List<Map<String, Object>>) evento.getMetadata().get("steps");
+        return steps.stream()
+                .filter(paso -> "answer".equals(paso.get("step")))
+                .findFirst()
+                .orElseThrow();
     }
 
     private CopilotoService crearCopiloto(ChatModel chatModel, boolean conClave, CopilotoProperties props) {

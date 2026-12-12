@@ -10,17 +10,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VistaPasoTests {
 
     @Test
-    void lasCuatroHerramientasSeMuestranConNombresClarosSinCambiarLoGuardado() {
-        String[][] herramientas = {
-                {"pedidos_cliente", "pedidos del cliente"},
-                {"detalle_pedido", "detalle del pedido"},
-                {"precio_producto", "precio del producto"},
-                {"catalogo_productos", "catálogo de productos"}
-        };
-        for (String[] herramienta : herramientas) {
-            VistaPaso paso = new VistaPaso(herramienta[0], null, EstadoPaso.OK, null);
-            assertThat(paso.nombreVisible()).as("paso %s", herramienta[0]).isEqualTo(herramienta[1]);
-            assertThat(paso.paso()).isEqualTo(herramienta[0]);
-        }
+    void lasCuatroHerramientasSeTraducenEnElDetalleDeOrderToolSinCambiarLoGuardado() {
+        VistaPaso paso = new VistaPaso("order_tool", null, EstadoPaso.OK,
+                "Herramientas consultadas: pedidos_cliente, detalle_pedido, precio_producto, catalogo_productos");
+        assertThat(paso.detalle()).isEqualTo(
+                "Herramientas consultadas: pedidos del cliente, detalle del pedido, "
+                + "precio del producto, catálogo de productos");
+        assertThat(paso.paso()).isEqualTo("order_tool");
+        assertThat(paso.nombreVisible()).isEqualTo("Consulta de pedido");
+        assertThat(paso.nombreConocido()).isTrue();
+    }
+
+    @Test
+    void unaHerramientaDesconocidaConservaSuNombreYNoEsConocida() {
+        VistaPaso paso = new VistaPaso("order_tool", null, EstadoPaso.OK,
+                "Herramientas consultadas: herramienta_nueva");
+        assertThat(paso.detalle()).isEqualTo("Herramientas consultadas: herramienta_nueva");
+        assertThat(new VistaPaso("detalle_pedido", null, EstadoPaso.OK, null).nombreConocido()).isFalse();
     }
 }

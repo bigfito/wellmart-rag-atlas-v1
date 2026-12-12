@@ -217,7 +217,7 @@ class EscalamientoPantallaTests {
     }
 
     @Test
-    void turnoSinInformacionMuestraElAvisoAntesDeLaAccionSugerida() throws Exception {
+    void turnoSinInformacionConAvisoNoMuestraLaAccionSugerida() throws Exception {
         prepararBusqueda();
         when(busquedaService.politicaVigente("POL-ATEN-002#2"))
                 .thenReturn(Optional.of(crearPolitica("POL-ATEN-002#2", TEXTO_DESTINO)));
@@ -238,10 +238,29 @@ class EscalamientoPantallaTests {
                 .contains("Este caso debe escalarse")
                 .contains("Motivo: posible fraude")
                 .contains("Datos que faltan:")
+                .doesNotContain("Acción sugerida")
                 .doesNotContain(">Resolver<")
                 .doesNotContain(">Descartar<");
         assertThat(html.indexOf("Este caso debe escalarse")).isPositive();
-        assertThat(html.indexOf("Acción sugerida")).isGreaterThan(html.indexOf("Este caso debe escalarse"));
+    }
+
+    @Test
+    void turnoSinInformacionSinAvisoConservaLaAccionSugerida() throws Exception {
+        prepararBusqueda();
+        modeloConmutable.fijar(prompt -> respuestaJson("""
+                {"informacionSuficiente": false, "respuestaDirecta": [], "detalles": [], "condiciones": [],
+                 "explicacion": "No consta el dato solicitado."}
+                """));
+
+        mockMvc.perform(post("/home")
+                        .with(csrf())
+                        .session(new MockHttpSession())
+                        .param("consulta", "¿hay excepción para productos abiertos?")
+                        .param("modo", "hibrida"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("No tengo información suficiente")))
+                .andExpect(content().string(containsString("Acción sugerida")))
+                .andExpect(content().string(not(containsString("Este caso debe escalarse"))));
     }
 
     @Test

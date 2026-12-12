@@ -132,6 +132,38 @@ class DestinosEscalamientoIT {
         assertThat(escalationSinChannel).hasSize(2);
     }
 
+    @Test
+    void eventoConDescartesPasaElValidadorYGuardaElDetalleDelPasoAnswer() {
+        String conversacionId = PREFIJO_IT + UUID.randomUUID();
+        memoriaService.asegurarConversacionConIdReservado(conversacionId, "prueba.it.esc", 940001L);
+
+        Instant inicio = Instant.now(clock);
+        RespuestaCopiloto conDescartes = respuestaDePrueba(inicio).conDescartes(List.of(
+                "respuesta directa: cita POL-DEVO-001#2 no se envió en este turno",
+                "detalles: frase de enlace con cifras"));
+        memoriaService.registrarRespuestaVerificada(conversacionId, UUID.randomUUID().toString(),
+                false, conDescartes, inicio, 0, List.of(), zonaHoraria);
+
+        List<Document> eventos = mongoTemplate
+                .getCollection(MongoSessionRepository.COLECCION_SESSION_EVENT)
+                .find(Filters.eq("session_id", conversacionId))
+                .into(new java.util.ArrayList<>());
+        assertThat(eventos).hasSize(2);
+
+        Document respuesta = eventos.stream()
+                .filter(e -> e.get("metadata", Document.class).containsKey("steps"))
+                .findFirst().orElseThrow();
+        @SuppressWarnings("unchecked")
+        List<Document> steps = (List<Document>) respuesta.get("metadata", Document.class).get("steps");
+        Document answer = steps.stream()
+                .filter(paso -> "answer".equals(paso.getString("step")))
+                .findFirst().orElseThrow();
+        assertThat(answer.getString("detail")).isEqualTo(
+                "2 frases descartadas por la comprobación: "
+                + "respuesta directa: cita POL-DEVO-001#2 no se envió en este turno; "
+                + "detalles: frase de enlace con cifras");
+    }
+
     private RespuestaCopiloto respuestaDePrueba(Instant instante) {
         return new RespuestaCopiloto(
                 EstadoRespuestaCopiloto.SIN_INFORMACION,

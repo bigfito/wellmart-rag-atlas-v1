@@ -417,6 +417,7 @@ public class CopilotoService {
                     modalidad.codigo());
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados, memorias);
+            resp = resp.conDescartes(verificacion.descartes());
             resp = resp.conEscalamiento(
                     decisorEscalamiento.decidir(salida.motivoEscalamiento(), verificacion.citas()).orElse(null));
             if (usarMemoria) {
@@ -447,6 +448,7 @@ public class CopilotoService {
                 memorias,
                 propuesta
         );
+        respuestaVerificada = respuestaVerificada.conDescartes(verificacion.descartes());
         respuestaVerificada = respuestaVerificada.conEscalamiento(
                 decisorEscalamiento.decidir(salida.motivoEscalamiento(), verificacion.citas()).orElse(null));
         if (usarMemoria) {
