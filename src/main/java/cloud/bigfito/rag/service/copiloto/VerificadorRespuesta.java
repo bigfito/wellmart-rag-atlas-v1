@@ -32,6 +32,24 @@ public class VerificadorRespuesta {
     /** Números escritos con dígitos, con separadores de miles o decimales: 30, 1,250.00, 2.5. */
     private static final Pattern NUMERO = Pattern.compile("\\d+(?:[.,]\\d+)*");
     private static final Pattern DIGITO = Pattern.compile("\\d");
+    /**
+     * Detecta frases ENLACE que intentan corregir, rectificar o desmentir una respuesta anterior o
+     * juzgar que un dato previo no consta en las fuentes del turno actual (una corrección es un
+     * dato y requiere cita).
+     */
+    private static final Pattern CORRECCION_RESPUESTA_ANTERIOR = Pattern.compile(
+            "(?:^(?:correcci[oó]n|rectificaci[oó]n|fe\\s+de\\s+erratas)\\s*[:\\-])"
+            + "|\\b(?:correcci[oó]n|rectificaci[oó]n|fe\\s+de\\s+erratas)\\b.*?"
+            + "\\b(?:respuesta|turno|anterior|previa|dicho|indicado|consta|fuentes)\\b"
+            + "|\\b(?:corrijo|rectifico|desmiento|cabe\\s+corregir|debo\\s+corregir)\\b"
+            + "|\\b(?:contrario|opuesto)\\s+a\\s+lo\\s+(?:dicho|indicado|mencionado|afirmado)\\b"
+            + "|\\b(?:mi|la)\\s+(?:respuesta|afirmaci[oó]n)\\s+anterior\\b"
+            + "|\\blo\\s+(?:dicho|indicado|afirmado|mencionado)\\s+"
+            + "(?:antes|anteriormente|en\\s+la\\s+respuesta\\s+anterior|en\\s+el\\s+turno\\s+anterior)\\b"
+            + "|\\b(?:no\\s+consta|no\\s+aparece|no\\s+figura|no\\s+se\\s+menciona|no\\s+est[aá]\\s+respaldad[oa])"
+            + "\\s+en\\s+(?:las\\s+fuentes|los\\s+pasajes|los\\s+documentos)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
     private static final Locale ESPANOL = Locale.forLanguageTag("es");
 
     private final int palabrasMinimasCita;
@@ -139,6 +157,10 @@ public class VerificadorRespuesta {
                     descartes.add(donde + ": frase de enlace con cifras");
                     continue;
                 }
+                if (esCorreccionDeRespuestaAnterior(texto)) {
+                    descartes.add(donde + ": frase de enlace que corrige o desmiente sin cita");
+                    continue;
+                }
                 aprobadas.add(FraseRespuesta.enlace(texto));
                 continue;
             }
@@ -244,6 +266,11 @@ public class VerificadorRespuesta {
                 .replaceAll("\\s+", " ")
                 .trim();
         return t.replaceAll("^[\\s.,;:\"'¡!¿?()]+|[\\s.,;:\"'¡!¿?()]+$", "");
+    }
+
+    static boolean esCorreccionDeRespuestaAnterior(String texto) {
+        String limpio = normalizar(texto);
+        return !limpio.isEmpty() && CORRECCION_RESPUESTA_ANTERIOR.matcher(limpio).find();
     }
 
     private static int contarPalabras(String textoNormalizado) {

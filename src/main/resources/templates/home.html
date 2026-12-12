@@ -31,11 +31,22 @@
         </p>
       </header>
 
+      <link rel="stylesheet" th:href="@{/css/memoria.css}">
+
       <!-- Estado inicial sin consulta -->
-      <div class="empty-state" id="thread-empty" th:if="${vista == null and errorSistema == null}">
+      <div class="empty-state" id="thread-empty" th:if="${#lists.isEmpty(turnos) and errorSistema == null and avisoConcurrencia == null}">
         <span class="empty-icon" data-icon="message-circle"></span>
         <h2>Escribe la consulta del cliente para comenzar</h2>
         <p>El copiloto busca en las políticas oficiales y preguntas frecuentes vigentes de Wellmart y cita las fuentes que respaldan cada respuesta.</p>
+      </div>
+
+      <!-- Aviso de turno en curso sobre la misma conversación (HTTP 409, RF-03) -->
+      <div class="alert alert-warning memoria-aviso-concurrencia" id="thread-concurrency-alert" role="alert" th:if="${avisoConcurrencia != null}">
+        <span data-icon="info-circle"></span>
+        <div>
+          <strong class="alert-title">Consulta en curso</strong>
+          <p th:text="${avisoConcurrencia}">Ya hay una consulta en curso en esta conversación. Espera a que termine antes de enviar otra.</p>
+        </div>
       </div>
 
       <!-- Fallo al consultar servicios de búsqueda (MongoDB o embeddings) -->
@@ -47,52 +58,66 @@
         </div>
       </div>
 
-      <!-- Hilo del turno ejecutado -->
-      <ol class="thread-list" id="thread-list" role="log" aria-label="Resultado de la consulta" th:if="${vista != null}">
-        <li th:replace="~{fragments/chat-message :: mensaje-operador(${vista.consulta}, ${vista.instanteIso}, ${vista.instanteFormateado})}"></li>
+      <!-- Lista completa de turnos de la conversación activa en orden cronológico (RF-01 y RF-03) -->
+      <ol class="thread-list" id="thread-list" role="log" aria-label="Conversación activa"
+          th:attr="data-conversacion-id=${conversacionActivaId}"
+          th:if="${!#lists.isEmpty(turnos)}">
+        <th:block th:each="turno, turnoStat : ${turnos}">
+          <li th:replace="~{fragments/chat-message :: mensaje-operador-turno(${turno.consulta}, ${turno.instanteIso}, ${turno.instanteFormateado}, ${turnoStat.count})}"></li>
 
-        <!-- Respuesta fundamentada con citas vigentes -->
-        <th:block th:if="${vista.esConFuentes()}">
-          <li th:replace="~{fragments/copilot-response :: respuesta-copiloto(${vista})}"></li>
-        </th:block>
+          <!-- Respuesta fundamentada con citas vigentes -->
+          <th:block th:if="${turno.esConFuentes()}">
+            <li th:replace="~{fragments/copilot-response :: respuesta-copiloto-turno(${turno}, ${turnoStat.count})}"></li>
+          </th:block>
 
-        <!-- Información insuficiente (BRANDING.md, sección 13.5) -->
-        <li class="thread-item" th:if="${vista.esSinInformacion()}">
-          <div class="alert alert-warning" role="status">
-            <span data-icon="info-circle"></span>
-            <div class="stack">
-              <div>
-                <strong class="alert-title">No tengo información suficiente</strong>
-                <p th:text="${vista.mensaje}">No tengo información suficiente para confirmar esta condición.</p>
-              </div>
-              <div th:if="${!#lists.isEmpty(vista.fuentesConsultadas)}">
-                <p><strong>Fuentes vigentes consultadas:</strong></p>
-                <div class="source-list">
-                  <a class="cite"
-                     th:each="f : ${vista.fuentesConsultadas}"
-                     th:href="'#fuente-' + ${f.claveDom}"
-                     th:attr="data-cite=${f.claveDom}">
-                    <span data-icon="book-2"></span>
-                    <span th:text="${f.etiquetaCita}">POL-DEVO-001, sección 2</span>
-                    <span data-icon="chevron-right"></span>
-                  </a>
+          <!-- Información insuficiente (BRANDING.md, sección 13.5) -->
+          <li class="thread-item thread-item-status" th:if="${turno.esSinInformacion()}">
+            <div class="alert alert-warning" role="status">
+              <span data-icon="info-circle"></span>
+              <div class="stack">
+                <div>
+                  <strong class="alert-title">No tengo información suficiente</strong>
+                  <p th:text="${turno.mensaje}">No tengo información suficiente para confirmar esta condición.</p>
                 </div>
+                <div th:if="${!#lists.isEmpty(turno.fuentesConsultadas)}">
+                  <p><strong>Fuentes vigentes consultadas:</strong></p>
+                  <div class="source-list">
+                    <a class="cite"
+                       th:each="f : ${turno.fuentesConsultadas}"
+                       th:href="'#fuente-' + ${f.claveDom}"
+                       th:attr="data-cite=${f.claveDom},
+                                data-titulo=${f.titulo},
+                                data-identificador=${f.etiquetaCita},
+                                data-fragmento=${f.fragmento},
+                                data-condiciones=${f.condiciones},
+                                data-tipo=${f.tipoLegible},
+                                data-version=${f.version},
+                                data-mercado=${f.mercado},
+                                data-idioma=${f.idioma},
+                                data-verificacion=${f.ultimaVerificacion},
+                                data-vigencia=${f.vigenciaTexto}">
+                      <span data-icon="book-2"></span>
+                      <span th:text="${f.etiquetaCita}">POL-DEVO-001, sección 2</span>
+                      <span data-icon="chevron-right"></span>
+                    </a>
+                  </div>
+                </div>
+                <p>Acción sugerida: reformula la consulta con los términos exactos del producto, promoción o política comercial.</p>
               </div>
-              <p>Acción sugerida: reformula la consulta con los términos exactos del producto, promoción o política comercial.</p>
             </div>
-          </div>
-        </li>
+          </li>
 
-        <!-- Fallo o ausencia de clave del modelo; la búsqueda sí funcionó (RF-46) -->
-        <li class="thread-item" th:if="${vista.esFalloModelo()}">
-          <div class="alert alert-error" role="alert">
-            <span data-icon="alert-circle"></span>
-            <div>
-              <strong class="alert-title">No pudimos generar la respuesta</strong>
-              <p th:text="${vista.avisoFalloModelo}">No pudimos generar la respuesta del copiloto. Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas.</p>
+          <!-- Turno fallido o ausencia de clave del modelo (RF-03 y RF-46) -->
+          <li class="thread-item thread-item-status" th:if="${turno.esFalloModelo()}">
+            <div class="alert alert-error" role="alert">
+              <span data-icon="alert-circle"></span>
+              <div>
+                <strong class="alert-title">No pudimos generar la respuesta</strong>
+                <p th:text="${turno.avisoFalloModelo}">No pudimos generar la respuesta del copiloto. Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas.</p>
+              </div>
             </div>
-          </div>
-        </li>
+          </li>
+        </th:block>
       </ol>
 
       <!-- Formulario de consulta -->

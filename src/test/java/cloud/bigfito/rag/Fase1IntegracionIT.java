@@ -3,8 +3,15 @@ package cloud.bigfito.rag;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Projections;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 
 import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
@@ -57,11 +64,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@WithMockUser(username = "maria.lopez")
+@WithMockUser(username = "prueba.it.memoria")
 @TestPropertySource(properties = {
         "spring.ai.anthropic.api-key=clave-simulada-integracion"
 })
 class Fase1IntegracionIT {
+
+    private static final String OPERADOR_PRUEBA = "prueba.it.memoria";
+    private static Long conversacionesAlIniciarClase;
+    private static MongoTemplate mongoTemplateParaCierre;
+    private static final Set<String> conversacionesCreadasEnClase = new LinkedHashSet<>();
+    private Set<String> idsDeOperadorAntesDelCaso = Set.of();
 
     private static final Logger log = LoggerFactory.getLogger(Fase1IntegracionIT.class);
 
@@ -106,6 +119,11 @@ class Fase1IntegracionIT {
 
     @BeforeEach
     void esperarIndicesConsultables() {
+        mongoTemplateParaCierre = mongoTemplate;
+        if (conversacionesAlIniciarClase == null) {
+            conversacionesAlIniciarClase = mongoTemplate.getCollection("session").countDocuments();
+        }
+        idsDeOperadorAntesDelCaso = listarIdsConversacionesDeOperador(mongoTemplate, OPERADOR_PRUEBA);
         when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
         Awaitility.await()
                 .atMost(Duration.ofSeconds(45))
@@ -119,6 +137,50 @@ class Fase1IntegracionIT {
                             && !sem.faqs().isEmpty()
                             && !sem.politicas().isEmpty();
                 });
+    }
+
+    @AfterEach
+    void borrarConversacionesDelCaso() {
+        Set<String> actuales = listarIdsConversacionesDeOperador(mongoTemplate, OPERADOR_PRUEBA);
+        for (String id : actuales) {
+            if (!idsDeOperadorAntesDelCaso.contains(id)) {
+                conversacionesCreadasEnClase.add(id);
+            }
+        }
+        for (String id : conversacionesCreadasEnClase) {
+            mongoTemplate.getCollection("session_event").deleteMany(Filters.eq("session_id", id));
+            mongoTemplate.getCollection("session").deleteOne(Filters.eq("_id", id));
+        }
+        conversacionesCreadasEnClase.clear();
+    }
+
+    @AfterAll
+    static void comprobarQueElNumeroDeConversacionesNoCambio() {
+        try {
+            if (mongoTemplateParaCierre != null && conversacionesAlIniciarClase != null) {
+                long despues = mongoTemplateParaCierre.getCollection("session").countDocuments();
+                assertThat(despues)
+                        .as("El número de conversaciones en session debe ser el mismo antes y después de Fase1IntegracionIT")
+                        .isEqualTo(conversacionesAlIniciarClase);
+            }
+        } finally {
+            conversacionesCreadasEnClase.clear();
+            conversacionesAlIniciarClase = null;
+            mongoTemplateParaCierre = null;
+        }
+    }
+
+    private static Set<String> listarIdsConversacionesDeOperador(MongoTemplate template, String operador) {
+        Set<String> ids = new HashSet<>();
+        for (Document doc : template.getCollection("session")
+                .find(Filters.eq("metadata.principal_name", operador))
+                .projection(Projections.include("_id"))) {
+            String id = doc.getString("_id");
+            if (id != null) {
+                ids.add(id);
+            }
+        }
+        return ids;
     }
 
     @Test

@@ -2,13 +2,18 @@ package cloud.bigfito.rag.service.copiloto;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -18,12 +23,15 @@ import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
-import org.springframework.ai.model.tool.ToolCallLimitExceededException;
 import cloud.bigfito.rag.service.copiloto.herramientas.EjecutorHerramientas;
 import cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas;
 import cloud.bigfito.rag.service.copiloto.herramientas.ProductoHerramientas;
 import cloud.bigfito.rag.service.copiloto.herramientas.RegistroHerramientas;
+import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
+import cloud.bigfito.rag.service.memoria.TurnoMemoriaSessionService;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -32,6 +40,8 @@ import org.springframework.ai.chat.metadata.FinishReasonCategory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.converter.BeanOutputConverter;
+import org.springframework.ai.model.tool.ToolCallLimitExceededException;
+import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
@@ -39,23 +49,24 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 
 /**
- * Orquesta un turno de consulta en la fase 1: recupera fuentes vigentes, decide si son lo
- * bastante relevantes para llamar al modelo, construye el contexto para Claude, comprueba cada
- * frase devuelta y degrada con limpieza si el modelo falla (RF-08, RF-20 parcial y RF-46).
- * <p>
- * Cumple RF-46: no accede a {@code MongoTemplate} ni a bases de datos directamente; recibe las
- * fuentes ya recuperadas de {@link BusquedaConocimientoService}.
+ * Orquesta cada turno de consulta: recupera fuentes vigentes, aplica el umbral de relevancia,
+ * integra la vista activa de la conversación mediante {@link ConversacionMemoriaService} y
+ * {@link SessionMemoryAdvisor} (RF-03), ejecuta herramientas con tope por turno, comprueba cada
+ * frase con {@link VerificadorRespuesta} (RF-08) y registra la respuesta verificada o un evento
+ * {@code TURN_FAILED} en caso de fallo (RF-03, RF-20 y RF-46).
+ *
+ * <p>Cumple RF-46: no accede a {@code MongoTemplate} ni a bases de datos directamente.</p>
  */
 @Service
 public class CopilotoService {
 
     static final String RUTA_INSTRUCCIONES = "prompts/instrucciones-sistema.txt";
 
-    static final String MENSAJE_SIN_INFORMACION_POR_OMISION =
+    public static final String MENSAJE_SIN_INFORMACION_POR_OMISION =
             "No tengo información suficiente para confirmar esta condición. "
             + "Las fuentes vigentes consultadas no documentan el dato solicitado.";
 
-    static final String AVISO_FALLO_MODELO =
+    public static final String AVISO_FALLO_MODELO =
             "No pudimos generar la respuesta del copiloto en este momento. "
             + "Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas o intentarlo de nuevo.";
 
@@ -73,9 +84,11 @@ public class CopilotoService {
     private final Supplier<Boolean> proveedorClaveConfigurada;
     private final String instruccionesSistema;
     private final VerificadorRespuesta verificador;
-    private final PedidoHerramientas pedidoHerramientas;
-    private final ProductoHerramientas productoHerramientas;
-    private final EjecutorHerramientas ejecutorHerramientas;
+    private final @Nullable PedidoHerramientas pedidoHerramientas;
+    private final @Nullable ProductoHerramientas productoHerramientas;
+    private final @Nullable EjecutorHerramientas ejecutorHerramientas;
+    private final @Nullable ConversacionMemoriaService memoriaService;
+    private final ZoneId zonaHoraria;
     private final BeanOutputConverter<SalidaModelo> convertidor = new BeanOutputConverter<>(SalidaModelo.class);
 
     @Autowired
@@ -87,7 +100,9 @@ public class CopilotoService {
             @Value("${spring.ai.anthropic.api-key:}") String anthropicApiKey,
             PedidoHerramientas pedidoHerramientas,
             ProductoHerramientas productoHerramientas,
-            EjecutorHerramientas ejecutorHerramientas
+            EjecutorHerramientas ejecutorHerramientas,
+            ConversacionMemoriaService memoriaService,
+            ZoneId zonaHoraria
     ) {
         this(
                 busquedaService,
@@ -98,7 +113,9 @@ public class CopilotoService {
                 new ClassPathResource(RUTA_INSTRUCCIONES),
                 pedidoHerramientas,
                 productoHerramientas,
-                ejecutorHerramientas
+                ejecutorHerramientas,
+                memoriaService,
+                zonaHoraria
         );
     }
 
@@ -111,7 +128,7 @@ public class CopilotoService {
             Resource recursoInstrucciones
     ) {
         this(busquedaService, chatClient, properties, clock, proveedorClaveConfigurada,
-                recursoInstrucciones, null, null, null);
+                recursoInstrucciones, null, null, null, null, clock.getZone());
     }
 
     public CopilotoService(
@@ -121,9 +138,27 @@ public class CopilotoService {
             Clock clock,
             Supplier<Boolean> proveedorClaveConfigurada,
             Resource recursoInstrucciones,
-            PedidoHerramientas pedidoHerramientas,
-            ProductoHerramientas productoHerramientas,
-            EjecutorHerramientas ejecutorHerramientas
+            @Nullable PedidoHerramientas pedidoHerramientas,
+            @Nullable ProductoHerramientas productoHerramientas,
+            @Nullable EjecutorHerramientas ejecutorHerramientas
+    ) {
+        this(busquedaService, chatClient, properties, clock, proveedorClaveConfigurada,
+                recursoInstrucciones, pedidoHerramientas, productoHerramientas, ejecutorHerramientas,
+                null, clock.getZone());
+    }
+
+    public CopilotoService(
+            BusquedaConocimientoService busquedaService,
+            ChatClient chatClient,
+            CopilotoProperties properties,
+            Clock clock,
+            Supplier<Boolean> proveedorClaveConfigurada,
+            Resource recursoInstrucciones,
+            @Nullable PedidoHerramientas pedidoHerramientas,
+            @Nullable ProductoHerramientas productoHerramientas,
+            @Nullable EjecutorHerramientas ejecutorHerramientas,
+            @Nullable ConversacionMemoriaService memoriaService,
+            ZoneId zonaHoraria
     ) {
         this.busquedaService = busquedaService;
         this.chatClient = chatClient;
@@ -135,80 +170,172 @@ public class CopilotoService {
         this.pedidoHerramientas = pedidoHerramientas;
         this.productoHerramientas = productoHerramientas;
         this.ejecutorHerramientas = ejecutorHerramientas;
+        this.memoriaService = memoriaService;
+        this.zonaHoraria = zonaHoraria != null ? zonaHoraria : clock.getZone();
     }
 
     public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado) {
-        return responder(consulta, tipoSolicitado, null);
+        return responder(consulta, tipoSolicitado, null, null);
     }
 
-    public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado, Long clienteId) {
+    public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado, @Nullable Long clienteId) {
+        return responder(consulta, tipoSolicitado, clienteId, null);
+    }
+
+    public RespuestaCopiloto responder(
+            String consulta,
+            TipoBusqueda tipoSolicitado,
+            @Nullable Long clienteId,
+            @Nullable String conversacionId
+    ) {
         if (consulta == null || consulta.isBlank()) {
             throw new IllegalArgumentException("La consulta del operador no puede estar vacía.");
         }
 
+        boolean usarMemoria = conversacionId != null && !conversacionId.isBlank() && memoriaService != null;
+        String turnId = UUID.randomUUID().toString();
+        Instant inicioTurno = Instant.now(clock);
+        int mensajesPrevios = usarMemoria ? memoriaService.contarMensajesVistaActiva(conversacionId) : 0;
+
         TipoBusqueda modalidad = tipoSolicitado != null ? tipoSolicitado : TipoBusqueda.porOmision();
-        int limiteBusqueda = Math.max(properties.fuentesPorLista(), 10);
-        ResultadosBusqueda resultados = busquedaService.buscar(consulta, modalidad, limiteBusqueda);
+        String consultaContextualizada = usarMemoria
+                ? memoriaService.obtenerConsultaContextualizada(conversacionId, consulta).orElse(null)
+                : null;
+        EvaluacionBusquedaTurno evaluacion = evaluarBusquedaEnConversacion(
+                consulta, modalidad, consultaContextualizada);
 
-        List<ResultadoFuente> politicasSeleccionadas = recortarLista(resultados.politicas(), properties.fuentesPorLista());
-        List<ResultadoFuente> faqsSeleccionadas = recortarLista(resultados.faqs(), properties.fuentesPorLista());
-
-        List<ResultadoFuente> fuentesEnviadas = new ArrayList<>(
-                politicasSeleccionadas.size() + faqsSeleccionadas.size()
-        );
-        fuentesEnviadas.addAll(politicasSeleccionadas);
-        fuentesEnviadas.addAll(faqsSeleccionadas);
+        ResultadosBusqueda resultados = evaluacion.resultados();
+        List<ResultadoFuente> politicasSeleccionadas = evaluacion.politicasSeleccionadas();
+        List<ResultadoFuente> faqsSeleccionadas = evaluacion.faqsSeleccionadas();
+        List<ResultadoFuente> fuentesEnviadas = evaluacion.fuentesEnviadas();
 
         if (fuentesEnviadas.isEmpty() && !herramientasDisponibles()) {
             log.info("Turno sin fuentes vigentes recuperadas (modalidad={}). Se devuelve aviso de información insuficiente.",
                     modalidad.codigo());
-            return sinInformacion(consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
+            RespuestaCopiloto resp = sinInformacion(
+                    consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
+            if (usarMemoria) {
+                memoriaService.registrarTurnoSinModelo(
+                        conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
+            }
+            return resp;
         }
 
-        // RF-08: si ningún resultado alcanza el puntaje mínimo, no se llama al modelo.
+        // RF-08: si la pregunta sola pasa el umbral se llama al modelo; si solo lo pasa la
+        // contextualizada, se llama únicamente cuando la pregunta parece de seguimiento.
         double umbral = properties.umbralRelevancia().para(modalidad);
-        double mejorPuntaje = mejorPuntaje(modalidad, fuentesEnviadas);
-        if (!fuentesEnviadas.isEmpty() && umbral > 0 && mejorPuntaje < umbral) {
-            log.info("Turno sin fuentes relevantes: el mejor puntaje {} no alcanza el umbral {} (modalidad={}). No se llama al modelo.",
-                    String.format(Locale.ROOT, "%.4f", mejorPuntaje), umbral, modalidad.codigo());
-            return sinInformacion(consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
+        if (!fuentesEnviadas.isEmpty() && !evaluacion.superaUmbral()) {
+            log.info("Turno sin fuentes relevantes: puntajeSola={}, puntajeContexto={}, seguimiento={}, umbral={} (modalidad={}). No se llama al modelo.",
+                    String.format(Locale.ROOT, "%.4f", evaluacion.puntajeSola()),
+                    String.format(Locale.ROOT, "%.4f", evaluacion.puntajeContextualizada()),
+                    evaluacion.pareceSeguimiento(),
+                    umbral,
+                    modalidad.codigo());
+            RespuestaCopiloto resp = sinInformacion(
+                    consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
+            if (usarMemoria) {
+                memoriaService.registrarTurnoSinModelo(
+                        conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
+            }
+            return resp;
         }
 
         if (!Boolean.TRUE.equals(proveedorClaveConfigurada.get())) {
             log.warn("Clave del modelo no configurada: se entregan las {} fuentes vigentes sin llamar a Claude.",
                     fuentesEnviadas.size());
-            return falloModelo(consulta, modalidad, fuentesEnviadas, resultados);
+            RespuestaCopiloto resp = falloModelo(consulta, modalidad, fuentesEnviadas, resultados);
+            if (usarMemoria) {
+                memoriaService.registrarTurnoSinModelo(
+                        conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
+            }
+            return resp;
         }
 
-        String mensajeUsuario = armarMensajeConFuentes(consulta, politicasSeleccionadas, faqsSeleccionadas)
-                + instruccionesHerramientas(clienteId)
-                + "\n" + convertidor.getFormat();
         RegistroHerramientas registroHerramientas = new RegistroHerramientas();
+        boolean preguntaYaGuardada = false;
         SalidaModelo salida;
+
         try {
-            ChatClient.ChatClientRequestSpec solicitud = chatClient.prompt()
-                    .system(instruccionesSistema)
-                    .user(mensajeUsuario);
-            if (herramientasDisponibles()) {
-                solicitud.tools(pedidoHerramientas, productoHerramientas)
-                        .toolContext(ejecutorHerramientas.nuevoContexto(clienteId, registroHerramientas).getContext());
+            ChatResponse chatResponse;
+            if (usarMemoria) {
+                String sistemaConContexto = instruccionesSistema
+                        + "\n\n"
+                        + armarContextoFuentesParaTurno(politicasSeleccionadas, faqsSeleccionadas)
+                        + instruccionesHerramientas(clienteId)
+                        + "\n" + convertidor.getFormat();
+                try (TurnoMemoriaSessionService.AmbitoTurno ambito =
+                        memoriaService.abrirAmbitoTurno(conversacionId, turnId, modalidad)) {
+                    try {
+                        ChatClient.ChatClientRequestSpec solicitud = chatClient.prompt()
+                                .system(sistemaConContexto)
+                                .user(consulta.trim())
+                                .advisors(memoriaService.advisor())
+                                .advisors(a -> a.param(SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, conversacionId));
+                        if (herramientasDisponibles()) {
+                            solicitud.tools(pedidoHerramientas, productoHerramientas)
+                                    .toolContext(ejecutorHerramientas.nuevoContexto(clienteId, registroHerramientas).getContext());
+                        }
+                        chatResponse = solicitud.call().chatResponse();
+                    } finally {
+                        preguntaYaGuardada = ambito.seGuardoPregunta();
+                    }
+                }
+            } else {
+                String mensajeUsuario = armarMensajeConFuentes(consulta, politicasSeleccionadas, faqsSeleccionadas)
+                        + instruccionesHerramientas(clienteId)
+                        + "\n" + convertidor.getFormat();
+                ChatClient.ChatClientRequestSpec solicitud = chatClient.prompt()
+                        .system(instruccionesSistema)
+                        .user(mensajeUsuario);
+                if (herramientasDisponibles()) {
+                    solicitud.tools(pedidoHerramientas, productoHerramientas)
+                            .toolContext(ejecutorHerramientas.nuevoContexto(clienteId, registroHerramientas).getContext());
+                }
+                chatResponse = solicitud.call().chatResponse();
             }
-            ChatResponse chatResponse = solicitud.call().chatResponse();
 
             if (esTopeHerramientas(chatResponse)) {
-                return sinInformacion(consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados);
+                RespuestaCopiloto resp = sinInformacion(
+                        consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados);
+                if (usarMemoria) {
+                    memoriaService.registrarRespuestaVerificada(
+                            conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
+                            mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
+                }
+                return resp;
             }
-            String motivo = motivoDeFallo(chatResponse);
-            if (motivo != null) {
-                log.warn("Respuesta del modelo no utilizable: {}. Se trata como fallo del modelo.", motivo);
+
+            MotivoFalloTurno motivoFallo = clasificarFalloRespuesta(chatResponse);
+            if (motivoFallo != null) {
+                log.warn("Respuesta del modelo no utilizable ({}). Se trata como fallo del modelo.", motivoFallo.codigo());
+                if (usarMemoria) {
+                    memoriaService.registrarTurnoFallido(
+                            conversacionId, turnId, preguntaYaGuardada, consulta.trim(), modalidad,
+                            motivoFallo, fuentesEnviadas, inicioTurno, mensajesPrevios, registroHerramientas.llamadas());
+                }
                 return falloModelo(consulta, modalidad, fuentesEnviadas, resultados);
             }
             salida = convertidor.convert(chatResponse.getResult().getOutput().getText());
         } catch (ToolCallLimitExceededException ex) {
             log.info("Tope del ciclo de herramientas alcanzado; se cierra el turno sin inventar una respuesta.");
-            return sinInformacion(consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados);
+            RespuestaCopiloto resp = sinInformacion(
+                    consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados);
+            if (usarMemoria) {
+                memoriaService.registrarRespuestaVerificada(
+                        conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
+                        mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
+            }
+            return resp;
         } catch (RuntimeException ex) {
-            log.error("Fallo al invocar al modelo de lenguaje o al leer su respuesta: {}", ex.getMessage());
+            MotivoFalloTurno motivoExcepcion = esExcepcionDeTimeout(ex)
+                    ? MotivoFalloTurno.TIMEOUT
+                    : MotivoFalloTurno.MODEL_ERROR;
+            log.error("Fallo al invocar al modelo de lenguaje ({}): {}", motivoExcepcion.codigo(), ex.getMessage());
+            if (usarMemoria) {
+                memoriaService.registrarTurnoFallido(
+                        conversacionId, turnId, preguntaYaGuardada, consulta.trim(), modalidad,
+                        motivoExcepcion, fuentesEnviadas, inicioTurno, mensajesPrevios, registroHerramientas.llamadas());
+            }
             return falloModelo(consulta, modalidad, fuentesEnviadas, resultados);
         } finally {
             registrarUsoHerramientas(registroHerramientas);
@@ -216,11 +343,24 @@ public class CopilotoService {
 
         if (salida == null || salida.informacionSuficiente() == null) {
             log.warn("El modelo devolvió una estructura vacía o incompleta.");
+            if (usarMemoria) {
+                memoriaService.registrarTurnoFallido(
+                        conversacionId, turnId, preguntaYaGuardada, consulta.trim(), modalidad,
+                        MotivoFalloTurno.MODEL_ERROR, fuentesEnviadas, inicioTurno,
+                        mensajesPrevios, registroHerramientas.llamadas());
+            }
             return falloModelo(consulta, modalidad, fuentesEnviadas, resultados);
         }
 
         if (!salida.informacionSuficiente()) {
-            return sinInformacion(consulta, modalidad, explicacionSegura(salida.explicacion()), fuentesEnviadas, resultados);
+            RespuestaCopiloto resp = sinInformacion(
+                    consulta, modalidad, explicacionSegura(salida.explicacion()), fuentesEnviadas, resultados);
+            if (usarMemoria) {
+                memoriaService.registrarRespuestaVerificada(
+                        conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
+                        mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
+            }
+            return resp;
         }
 
         LocalDate hoyCiudadDeMexico = LocalDate.now(clock);
@@ -236,13 +376,20 @@ public class CopilotoService {
                             ? "tiene una cifra que no está en la pregunta ni en las fuentes citadas"
                             : "no quedó ninguna frase respaldada por una fuente en la respuesta directa",
                     modalidad.codigo());
-            return sinInformacion(consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
+            RespuestaCopiloto resp = sinInformacion(
+                    consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados);
+            if (usarMemoria) {
+                memoriaService.registrarRespuestaVerificada(
+                        conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
+                        mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
+            }
+            return resp;
         }
 
         log.info("Turno respondido con {} citas verificadas de {} fuentes enviadas y {} descartes (modalidad={}).",
                 verificacion.citas().size(), fuentesEnviadas.size(), verificacion.descartes().size(), modalidad.codigo());
 
-        return new RespuestaCopiloto(
+        RespuestaCopiloto respuestaVerificada = new RespuestaCopiloto(
                 EstadoRespuestaCopiloto.CON_FUENTES,
                 consulta,
                 modalidad,
@@ -256,6 +403,12 @@ public class CopilotoService {
                 fuentesEnviadas,
                 resultados
         );
+        if (usarMemoria) {
+            memoriaService.registrarRespuestaVerificada(
+                    conversacionId, turnId, preguntaYaGuardada, respuestaVerificada, inicioTurno,
+                    mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
+        }
+        return respuestaVerificada;
     }
 
     private void registrarUsoHerramientas(RegistroHerramientas registro) {
@@ -272,7 +425,7 @@ public class CopilotoService {
         return pedidoHerramientas != null && productoHerramientas != null && ejecutorHerramientas != null;
     }
 
-    private String instruccionesHerramientas(Long clienteId) {
+    private String instruccionesHerramientas(@Nullable Long clienteId) {
         if (!herramientasDisponibles()) {
             return "";
         }
@@ -299,8 +452,7 @@ public class CopilotoService {
         return mejor;
     }
 
-    String armarMensajeConFuentes(
-            String consulta,
+    String armarContextoFuentesParaTurno(
             List<ResultadoFuente> politicas,
             List<ResultadoFuente> faqs
     ) {
@@ -348,10 +500,17 @@ public class CopilotoService {
                 sb.append('\n');
             }
         }
-
-        sb.append("=== CONSULTA DEL OPERADOR ===\n");
-        sb.append("<consulta_operador>\n").append(consulta.trim()).append("\n</consulta_operador>\n");
         return sb.toString();
+    }
+
+    String armarMensajeConFuentes(
+            String consulta,
+            List<ResultadoFuente> politicas,
+            List<ResultadoFuente> faqs
+    ) {
+        return armarContextoFuentesParaTurno(politicas, faqs)
+                + "=== CONSULTA DEL OPERADOR ===\n"
+                + "<consulta_operador>\n" + consulta.trim() + "\n</consulta_operador>\n";
     }
 
     /** La explicación del modelo solo se muestra si no trae cifras; si no, el mensaje fijo. */
@@ -420,13 +579,13 @@ public class CopilotoService {
     }
 
     /**
-     * Motivo por el que la respuesta no se puede usar, o {@code null} si se puede: sin
-     * resultado, rechazo del modelo ({@code refusal}) o respuesta cortada por el límite de tokens.
+     * Clasifica el motivo normalizado por el que una respuesta del modelo no se puede usar
+     * ({@code refusal}, {@code truncated} o {@code model_error}), o devuelve {@code null} si es utilizable.
      */
-    private static String motivoDeFallo(ChatResponse chatResponse) {
+    static @Nullable MotivoFalloTurno clasificarFalloRespuesta(@Nullable ChatResponse chatResponse) {
         if (chatResponse == null || chatResponse.getResults() == null || chatResponse.getResults().isEmpty()
                 || chatResponse.getResult() == null || chatResponse.getResult().getOutput() == null) {
-            return "sin resultado";
+            return MotivoFalloTurno.MODEL_ERROR;
         }
         for (Generation gen : chatResponse.getResults()) {
             ChatGenerationMetadata meta = gen.getMetadata();
@@ -434,14 +593,188 @@ public class CopilotoService {
                 continue;
             }
             String finishReason = meta.getFinishReason() == null ? "" : meta.getFinishReason().trim();
-            if ("refusal".equalsIgnoreCase(finishReason) || meta.getFinishReasonCategory() == FinishReasonCategory.FILTERED) {
-                return "el modelo rechazó responder (refusal)";
+            if ("refusal".equalsIgnoreCase(finishReason)
+                    || meta.getFinishReasonCategory() == FinishReasonCategory.FILTERED) {
+                return MotivoFalloTurno.REFUSAL;
             }
-            if ("max_tokens".equalsIgnoreCase(finishReason) || meta.getFinishReasonCategory() == FinishReasonCategory.TRUNCATED) {
-                return "respuesta cortada por el límite de tokens (spring.ai.anthropic.chat.max-tokens)";
+            if ("max_tokens".equalsIgnoreCase(finishReason)
+                    || meta.getFinishReasonCategory() == FinishReasonCategory.TRUNCATED) {
+                return MotivoFalloTurno.TRUNCATED;
             }
         }
         return null;
+    }
+
+    static boolean esExcepcionDeTimeout(Throwable ex) {
+        Throwable actual = ex;
+        int profundidad = 0;
+        while (actual != null && profundidad++ < 10) {
+            if (actual instanceof TimeoutException
+                    || actual instanceof HttpTimeoutException
+                    || actual instanceof SocketTimeoutException) {
+                return true;
+            }
+            String nombreClase = actual.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+            String mensaje = actual.getMessage() != null ? actual.getMessage().toLowerCase(Locale.ROOT) : "";
+            if (nombreClase.contains("timeout") || mensaje.contains("timed out") || mensaje.contains("timeout")) {
+                return true;
+            }
+            actual = actual.getCause();
+        }
+        return false;
+    }
+
+    /**
+     * Ejecuta la búsqueda de conocimiento para un turno de conversación (RF-02, RF-03 y RF-08):
+     * <ul>
+     *   <li>Si no hay contexto previo o la consulta es un código documental exacto, realiza una
+     *       sola búsqueda.</li>
+     *   <li>Cuando hay contexto previo, busca con la pregunta sola y con la pregunta
+     *       contextualizada, combinando sin repetir por lista: primero hasta 3 resultados de la
+     *       pregunta sola y después de la contextualizada hasta {@code fuentesPorLista} (5).</li>
+     *   <li>Supera el umbral si la pregunta sola lo alcanza, o si solo lo alcanza la
+     *       contextualizada y la consulta parece de seguimiento.</li>
+     * </ul>
+     */
+    public EvaluacionBusquedaTurno evaluarBusquedaEnConversacion(
+            String consulta,
+            TipoBusqueda modalidad,
+            @Nullable String consultaContextualizada
+    ) {
+        int fuentesPorLista = properties.fuentesPorLista();
+        int limiteBusqueda = Math.max(fuentesPorLista, 10);
+        double umbral = properties.umbralRelevancia().para(modalidad);
+
+        ResultadosBusqueda resultadosSola = busquedaService.buscar(consulta, modalidad, limiteBusqueda);
+        if (resultadosSola == null) {
+            resultadosSola = new ResultadosBusqueda(consulta, modalidad, List.of(), List.of());
+        }
+
+        boolean usarContexto = consultaContextualizada != null
+                && !consultaContextualizada.isBlank()
+                && !consultaContextualizada.trim().equalsIgnoreCase(consulta.trim());
+
+        if (!usarContexto) {
+            List<ResultadoFuente> politicas = recortarLista(resultadosSola.politicas(), fuentesPorLista);
+            List<ResultadoFuente> faqs = recortarLista(resultadosSola.faqs(), fuentesPorLista);
+            List<ResultadoFuente> enviadas = unirListas(politicas, faqs);
+            double puntajeSola = mejorPuntaje(modalidad, enviadas);
+            boolean supera = enviadas.isEmpty() || umbral <= 0 || puntajeSola >= umbral;
+            return new EvaluacionBusquedaTurno(
+                    resultadosSola, politicas, faqs, enviadas,
+                    puntajeSola, puntajeSola, false, false, supera
+            );
+        }
+
+        ResultadosBusqueda resultadosContexto = busquedaService.buscar(consultaContextualizada, modalidad, limiteBusqueda);
+        if (resultadosContexto == null) {
+            resultadosContexto = resultadosSola;
+        }
+
+        int cupoPreguntaSola = Math.min(3, fuentesPorLista);
+        List<ResultadoFuente> politicasCombinadas = combinarFuentesPorLista(
+                resultadosSola.politicas(), resultadosContexto.politicas(),
+                cupoPreguntaSola, fuentesPorLista, limiteBusqueda
+        );
+        List<ResultadoFuente> faqsCombinadas = combinarFuentesPorLista(
+                resultadosSola.faqs(), resultadosContexto.faqs(),
+                cupoPreguntaSola, fuentesPorLista, limiteBusqueda
+        );
+
+        ResultadosBusqueda resultadosCombinados = new ResultadosBusqueda(
+                consulta, modalidad, faqsCombinadas, politicasCombinadas
+        );
+        List<ResultadoFuente> politicasSeleccionadas = recortarLista(politicasCombinadas, fuentesPorLista);
+        List<ResultadoFuente> faqsSeleccionadas = recortarLista(faqsCombinadas, fuentesPorLista);
+        List<ResultadoFuente> fuentesEnviadas = unirListas(politicasSeleccionadas, faqsSeleccionadas);
+
+        List<ResultadoFuente> topSola = unirListas(
+                recortarLista(resultadosSola.politicas(), fuentesPorLista),
+                recortarLista(resultadosSola.faqs(), fuentesPorLista)
+        );
+        List<ResultadoFuente> topContexto = unirListas(
+                recortarLista(resultadosContexto.politicas(), fuentesPorLista),
+                recortarLista(resultadosContexto.faqs(), fuentesPorLista)
+        );
+        double puntajeSola = mejorPuntaje(modalidad, topSola);
+        double puntajeContexto = mejorPuntaje(modalidad, topContexto);
+        boolean pareceSeguimiento = ConversacionMemoriaService.esPreguntaDeSeguimiento(consulta);
+
+        boolean supera;
+        if (fuentesEnviadas.isEmpty() || umbral <= 0) {
+            supera = true;
+        } else if (puntajeSola >= umbral) {
+            supera = true;
+        } else {
+            supera = pareceSeguimiento && puntajeContexto >= umbral;
+        }
+
+        return new EvaluacionBusquedaTurno(
+                resultadosCombinados, politicasSeleccionadas, faqsSeleccionadas, fuentesEnviadas,
+                puntajeSola, puntajeContexto, true, pareceSeguimiento, supera
+        );
+    }
+
+    static List<ResultadoFuente> combinarFuentesPorLista(
+            List<ResultadoFuente> listaSola,
+            List<ResultadoFuente> listaContextualizada,
+            int cupoSola,
+            int fuentesPorLista,
+            int limitePantalla
+    ) {
+        List<ResultadoFuente> combinada = new ArrayList<>(limitePantalla);
+        java.util.Set<String> idsVistos = new java.util.HashSet<>();
+
+        agregarSinRepetir(combinada, idsVistos, listaSola, cupoSola);
+        agregarSinRepetir(combinada, idsVistos, listaContextualizada, fuentesPorLista);
+        agregarSinRepetir(combinada, idsVistos, listaSola, fuentesPorLista);
+        agregarSinRepetir(combinada, idsVistos, listaSola, limitePantalla);
+        agregarSinRepetir(combinada, idsVistos, listaContextualizada, limitePantalla);
+
+        List<ResultadoFuente> renumerada = new ArrayList<>(combinada.size());
+        for (int i = 0; i < combinada.size(); i++) {
+            renumerada.add(combinada.get(i).conPosicion(i + 1));
+        }
+        return List.copyOf(renumerada);
+    }
+
+    private static void agregarSinRepetir(
+            List<ResultadoFuente> destino,
+            java.util.Set<String> idsVistos,
+            List<ResultadoFuente> origen,
+            int topeDestino
+    ) {
+        if (origen == null || destino.size() >= topeDestino) {
+            return;
+        }
+        for (ResultadoFuente f : origen) {
+            if (destino.size() >= topeDestino) {
+                break;
+            }
+            if (f != null && f.id() != null && idsVistos.add(f.id())) {
+                destino.add(f);
+            }
+        }
+    }
+
+    private static List<ResultadoFuente> unirListas(List<ResultadoFuente> primera, List<ResultadoFuente> segunda) {
+        List<ResultadoFuente> union = new ArrayList<>(primera.size() + segunda.size());
+        union.addAll(primera);
+        union.addAll(segunda);
+        return union;
+    }
+
+    public record EvaluacionBusquedaTurno(
+            ResultadosBusqueda resultados,
+            List<ResultadoFuente> politicasSeleccionadas,
+            List<ResultadoFuente> faqsSeleccionadas,
+            List<ResultadoFuente> fuentesEnviadas,
+            double puntajeSola,
+            double puntajeContextualizada,
+            boolean buscoConContexto,
+            boolean pareceSeguimiento,
+            boolean superaUmbral
+    ) {
     }
 
     private static List<ResultadoFuente> recortarLista(List<ResultadoFuente> lista, int maximo) {

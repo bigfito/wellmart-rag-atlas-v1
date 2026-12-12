@@ -1,7 +1,7 @@
-/* Interacciones de interfaz de Wellmart ROC (fase 1).
+/* Interacciones de interfaz de Wellmart ROC (RF-01 y RF-03).
  * Solo mejora progresiva del navegador: iconos SVG locales, diálogo accesible de detalle
- * de fuente, copia al portapapeles y atajo de teclado en la caja de consulta.
- * No contiene respuestas, puntajes ni datos simulados.
+ * de fuente en todos los turnos de la conversación, copia al portapapeles por turno y
+ * atajo de teclado en la caja de consulta. No contiene respuestas ni datos simulados.
  */
 (function () {
   "use strict";
@@ -46,13 +46,34 @@
     }, 5000);
   }
 
-  function configurarCopiaRespuesta() {
-    var botonCopiar = document.querySelector("[data-copy='respuesta']");
-    var fuenteTexto = document.getElementById("texto-copiable-respuesta");
-    if (!botonCopiar || !fuenteTexto) {
-      return;
+  function obtenerCampoCopiaDeBoton(boton) {
+    var destinoId = boton.getAttribute("data-copy-target");
+    if (destinoId) {
+      var porId = document.getElementById(destinoId);
+      if (porId) {
+        return porId;
+      }
     }
-    botonCopiar.addEventListener("click", function () {
+    var contenedor = boton.closest(".copilot-actions");
+    if (contenedor) {
+      var local = contenedor.querySelector("textarea.plain-copy");
+      if (local) {
+        return local;
+      }
+    }
+    return document.getElementById("texto-copiable-respuesta");
+  }
+
+  function configurarCopiaRespuesta() {
+    document.addEventListener("click", function (ev) {
+      var botonCopiar = ev.target.closest("[data-copy='respuesta']");
+      if (!botonCopiar) {
+        return;
+      }
+      var fuenteTexto = obtenerCampoCopiaDeBoton(botonCopiar);
+      if (!fuenteTexto) {
+        return;
+      }
       var texto = fuenteTexto.value || fuenteTexto.textContent || "";
       if (!texto) {
         return;
@@ -77,6 +98,24 @@
     } catch (_err) {
       mostrarAvisoEmergente("No se pudo copiar automáticamente. Selecciona el texto manualmente.");
     }
+  }
+
+  function buscarOrigenDatosFuente(enlace, clave) {
+    if (enlace.hasAttribute("data-titulo") || enlace.hasAttribute("data-fragmento")) {
+      return enlace;
+    }
+    var contenedorTurno = enlace.closest(".copilot-card, .thread-item");
+    if (contenedorTurno) {
+      var enTurno = contenedorTurno.querySelector("[data-cite='" + clave + "'][data-titulo], [data-cite='" + clave + "'][data-fragmento]");
+      if (enTurno) {
+        return enTurno;
+      }
+    }
+    var tarjeta = document.getElementById("fuente-" + clave);
+    if (tarjeta) {
+      return tarjeta;
+    }
+    return document.querySelector("[data-cite='" + clave + "'][data-titulo], [data-cite='" + clave + "'][data-fragmento]");
   }
 
   function configurarDialogoFuente() {
@@ -113,8 +152,18 @@
       idEl.className = "mono";
 
       fragEl.innerHTML = "";
-      // RF-08: si se abrió desde una frase de la respuesta, primero la frase copiada de la fuente.
+      // RF-08: si se abrió desde una cita de la respuesta (inline o lista de fuentes del turno), muestra la frase copiada.
       var citaTextual = disparador && disparador.getAttribute("data-cita-textual");
+      if (!citaTextual && disparador) {
+        var claveCita = disparador.getAttribute("data-cite");
+        var turnoContenedor = disparador.closest(".copilot-card");
+        if (claveCita && turnoContenedor) {
+          var enlaceInline = turnoContenedor.querySelector("[data-cite='" + claveCita + "'][data-cita-textual]");
+          if (enlaceInline) {
+            citaTextual = enlaceInline.getAttribute("data-cita-textual");
+          }
+        }
+      }
       if (citaTextual) {
         var etiquetaCita = document.createElement("p");
         etiquetaCita.className = "source-quote-label";
@@ -125,10 +174,13 @@
         bloqueCita.textContent = citaTextual;
         fragEl.appendChild(bloqueCita);
       }
-      var bloque = document.createElement("blockquote");
-      bloque.className = "source-fragment";
-      bloque.textContent = tarjeta.getAttribute("data-fragmento") || "";
-      fragEl.appendChild(bloque);
+      var textoFragmento = tarjeta.getAttribute("data-fragmento") || "";
+      if (textoFragmento) {
+        var bloque = document.createElement("blockquote");
+        bloque.className = "source-fragment";
+        bloque.textContent = textoFragmento;
+        fragEl.appendChild(bloque);
+      }
 
       var condiciones = tarjeta.getAttribute("data-condiciones");
       if (condiciones) {
@@ -169,10 +221,13 @@
         return;
       }
       var clave = enlace.getAttribute("data-cite");
-      var tarjeta = document.getElementById("fuente-" + clave);
-      if (tarjeta) {
+      if (!clave) {
+        return;
+      }
+      var origen = buscarOrigenDatosFuente(enlace, clave);
+      if (origen) {
         ev.preventDefault();
-        abrirFuenteDesdeTarjeta(tarjeta, enlace);
+        abrirFuenteDesdeTarjeta(origen, enlace);
       }
     });
 

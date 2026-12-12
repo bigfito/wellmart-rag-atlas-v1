@@ -87,4 +87,25 @@ class VerificadorRespuestaTests {
                 new SalidaModelo.FraseModelo("Hola, con gusto te ayudo.", TipoFrase.ENLACE, null, null));
         assertThat(r.tieneRespaldo()).isFalse();
     }
+
+    @Test
+    void descartaFraseDeEnlaceQueCorrigeODesmienteRespuestaAnteriorYConservaEnlaceNormal() {
+        VerificadorRespuesta.Resultado r = verificar("reembolso",
+                deFuente("Tarda hasta 10 días hábiles.", "se emiten en un máximo de 10 días hábiles"),
+                new SalidaModelo.FraseModelo(
+                        "Corrección de la respuesta anterior: la descripción del estado entregada como etapa final no consta en las fuentes consultadas.",
+                        TipoFrase.ENLACE, null, null),
+                new SalidaModelo.FraseModelo(
+                        "Rectifico lo dicho anteriormente sobre el envío.",
+                        TipoFrase.ENLACE, null, null),
+                new SalidaModelo.FraseModelo(
+                        "¿Deseas que revisemos otro pedido o cómo corregir la dirección de entrega?",
+                        TipoFrase.ENLACE, null, null));
+        assertThat(r.respuestaDirecta())
+                .extracting(f -> f.texto())
+                .containsExactly(
+                        "Tarda hasta 10 días hábiles.",
+                        "¿Deseas que revisemos otro pedido o cómo corregir la dirección de entrega?"
+                );
+    }
 }

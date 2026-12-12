@@ -2,6 +2,7 @@ package cloud.bigfito.rag.controller.cliente;
 
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.service.cliente.ClienteService;
+import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,7 +29,7 @@ public class ClienteController {
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
-        session.removeAttribute(CLIENTE_SESION);
+        reiniciarContextoClienteYConversacion(session);
         ResultadoIdentificacionCliente resultado = clienteService.identificar(criterio);
         if (resultado.esUnico()) {
             session.setAttribute(CLIENTE_SESION, resultado.unico().clienteId());
@@ -45,7 +46,7 @@ public class ClienteController {
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
-        session.removeAttribute(CLIENTE_SESION);
+        reiniciarContextoClienteYConversacion(session);
         Long numero = numeroValido(clienteId);
         if (numero != null) {
             clienteService.revalidar(numero).ifPresentOrElse(
@@ -60,14 +61,19 @@ public class ClienteController {
 
     @PostMapping("/clientes/cambiar")
     public String cambiar(HttpSession session) {
-        session.removeAttribute(CLIENTE_SESION);
+        reiniciarContextoClienteYConversacion(session);
         return "redirect:/home";
     }
 
     @PostMapping("/clientes/quitar")
     public String quitar(HttpSession session) {
-        session.removeAttribute(CLIENTE_SESION);
+        reiniciarContextoClienteYConversacion(session);
         return "redirect:/home";
+    }
+
+    private static void reiniciarContextoClienteYConversacion(HttpSession session) {
+        session.removeAttribute(CLIENTE_SESION);
+        session.removeAttribute(ConversacionMemoriaService.CONVERSACION_SESION);
     }
 
     private static Long numeroValido(String valor) {

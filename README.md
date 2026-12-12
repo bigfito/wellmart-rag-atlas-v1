@@ -709,6 +709,60 @@ Para dar de alta o actualizar los operadores de ejemplo:
 > cambian. Como `wellmart_alta` solo tiene permisos para leer, insertar y actualizar (no para
 > borrar), esos cuatro documentos de prueba permanecen en `USUARIO` con ese propósito.
 
+### 🧠 Memoria
+
+Cada conversación de `/home` se guarda en MongoDB sobre las colecciones `session` y
+`session_event`, de modo que el copiloto comprende preguntas de seguimiento y la conversación
+sobrevive a reinicios de la aplicación:
+
+- 🗄️ **Almacén nativo sobre MongoDB (`MongoSessionRepository`).** Implementa `SessionRepository`
+  de Spring AI 2.1.0 cumpliendo los validadores cerrados del modelo: documentos BSON sin `_class`,
+  `metadata.customer_id` siempre en 64 bits (`Long`), numeración `seq` consecutiva por
+  conversación dentro de una transacción condicionada a `event_version`, búsqueda sobre
+  `message_content` (`searchEvents`) y caducidad deslizante a **30 días** (`expires_at`) que se
+  renueva en la sesión y en todos sus eventos. Los registros vencidos nunca se leen ni admiten
+  nuevos eventos aunque el hilo TTL de MongoDB todavía no los haya borrado físicamente.
+- 🔗 **Conversación activa y titularidad (`RF-03` y `RF-44`).** La sesión HTTP guarda únicamente
+  el identificador `wellmart.conversacionId`; el contenido vive en MongoDB ligado a
+  `metadata.principal_name` (username del operador) y, cuando hay cliente identificado, a
+  `metadata.customer_id`. Identificar, seleccionar, cambiar o quitar al cliente inicia una
+  conversación nueva. Un operador solo puede leer o continuar sus propias conversaciones
+  (también al reanudarlas tras un reinicio con `GET /home?conversacionId=<id>`).
+- 🔎 **Búsqueda combinada y umbral en conversación (`RF-02`, `RF-03` y `RF-08`).** En el primer
+  turno o ante un código documental exacto se ejecuta una sola búsqueda. En los turnos siguientes
+  se busca con la pregunta sola y con la pregunta contextualizada, combinando sin repetir por
+  lista primero hasta **3** fuentes de la pregunta sola y después de la contextualizada hasta
+  **5** (`wellmart.copiloto.fuentes-por-lista`). Se llama al modelo si la pregunta sola supera el
+  umbral de relevancia, o si solo lo supera la contextualizada cuando la consulta cumple la regla
+  de seguimiento (conector inicial, referencia demostrativa/adverbial o pronombre anafórico).
+- 🏷️ **Título vectorizado una sola vez.** En la primera pregunta se asigna `metadata.title`
+  (recortado a `wellmart.memoria.longitud-maxima-titulo: 120`) y su vector de documento de 1024
+  dimensiones `title_embedding` calculado con `EmbeddingsService` (`RF-34`). Si el servicio de
+  vectores falla, la conversación continúa y guarda el título sin vector.
+- 💬 **Registro verificado por turno, contexto limpio y privacidad (`RF-08`, `RF-20` y `RF-28`).**
+  `SessionMemoryAdvisor` inyecta la vista activa —quitando al leer el razonamiento firmado de
+  turnos anteriores sin alterar la bitácora y conservándolo dentro de las rondas de herramientas
+  del mismo turno—, guarda la pregunta antes de invocar al modelo y registra las llamadas y
+  respuestas de herramientas (`detalle_pedido`, `pedidos_cliente`, `precio_producto`,
+  `catalogo_productos`) sin incluir nombre, correo, teléfono ni dirección postal del cliente. Al
+  terminar, `VerificadorRespuesta` descarta citas inválidas y frases `ENLACE` con cifras o con
+  correcciones sin cita a respuestas previas, y persiste únicamente la respuesta verificada junto
+  con `turn_id`, `search_type`, `sources`, `retrieved`, `steps` (con folios ofuscados) y una
+  proyección `ui_turn` compacta (sin repetir la consulta, guardando solo las fuentes citadas o,
+  en turnos sin información suficiente, las consultadas sin su fragmento, manteniendo lectura
+  compatible con el formato anterior). Los turnos que no invocan al modelo también se guardan; si
+  el modelo falla, queda la pregunta seguida de `TURN_FAILED` (`model_error`, `refusal`,
+  `truncated` o `timeout`), que nunca se envía al modelo en turnos posteriores.
+- 🚦 **Un turno a la vez y compactación de ventana.** Si llega otra consulta a la misma
+  conversación mientras un turno está en curso, se rechaza con **HTTP 409** sin escribir en
+  MongoDB ni borrar el texto del formulario. Cuando la vista activa supera **20 turnos**
+  (`wellmart.memoria.compactar-desde-turnos`), `TurnCountTrigger` y `WindowCompactionStrategy`
+  conservan los **10 turnos** más recientes (`wellmart.memoria.conservar-turnos`) sin resumen,
+  preservando todos los eventos históricos en `session_event`.
+- 🧹 **Pruebas sin conversaciones residuales.** Las suites de integración que ejercitan `/home` o
+  `session` usan operadores de prueba (`prueba.it.*`), eliminan al finalizar por su identificador
+  las conversaciones creadas y comprueban que el conteo en `session` queda idéntico al inicial.
+
 ## 🔎 Probar MongoDB Search
 
 Desde mongosh o desde el shell de Compass Web:

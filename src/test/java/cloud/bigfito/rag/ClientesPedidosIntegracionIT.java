@@ -3,10 +3,19 @@ package cloud.bigfito.rag;
 import org.springframework.security.test.context.support.WithMockUser;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Projections;
+import org.bson.Document;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 
 import cloud.bigfito.rag.controller.cliente.ClienteController;
 import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
@@ -60,11 +69,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Integración real de clientes, pedidos y herramientas; Claude permanece simulado. */
-@WithMockUser(username = "maria.lopez")
+@WithMockUser(username = "prueba.it.memoria")
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "spring.ai.anthropic.api-key=clave-simulada-integracion")
 class ClientesPedidosIntegracionIT {
+
+    private static final String OPERADOR_PRUEBA = "prueba.it.memoria";
+    private static Long conversacionesAlIniciarClase;
+    private static MongoTemplate mongoTemplateParaCierre;
+    private static final Set<String> conversacionesCreadasEnClase = new LinkedHashSet<>();
+    private Set<String> idsDeOperadorAntesDelCaso = Set.of();
 
     private record ResumenSql(String estado, BigDecimal total, String moneda) {
     }
@@ -104,7 +119,56 @@ class ClientesPedidosIntegracionIT {
 
     @BeforeEach
     void configurarModeloSimulado() {
+        mongoTemplateParaCierre = mongoTemplate;
+        if (conversacionesAlIniciarClase == null) {
+            conversacionesAlIniciarClase = mongoTemplate.getCollection("session").countDocuments();
+        }
+        idsDeOperadorAntesDelCaso = listarIdsConversacionesDeOperador(mongoTemplate, OPERADOR_PRUEBA);
         when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+    }
+
+    @AfterEach
+    void borrarConversacionesCreadasPorElCaso() {
+        Set<String> actuales = listarIdsConversacionesDeOperador(mongoTemplate, OPERADOR_PRUEBA);
+        for (String id : actuales) {
+            if (!idsDeOperadorAntesDelCaso.contains(id)) {
+                conversacionesCreadasEnClase.add(id);
+            }
+        }
+        for (String id : conversacionesCreadasEnClase) {
+            mongoTemplate.getCollection("session_event").deleteMany(Filters.eq("session_id", id));
+            mongoTemplate.getCollection("session").deleteOne(Filters.eq("_id", id));
+        }
+        conversacionesCreadasEnClase.clear();
+    }
+
+    @AfterAll
+    static void comprobarQueElNumeroDeConversacionesNoCambio() {
+        try {
+            if (mongoTemplateParaCierre != null && conversacionesAlIniciarClase != null) {
+                long despues = mongoTemplateParaCierre.getCollection("session").countDocuments();
+                assertThat(despues)
+                        .as("El número de conversaciones en session debe ser el mismo antes y después de ClientesPedidosIntegracionIT")
+                        .isEqualTo(conversacionesAlIniciarClase);
+            }
+        } finally {
+            conversacionesCreadasEnClase.clear();
+            conversacionesAlIniciarClase = null;
+            mongoTemplateParaCierre = null;
+        }
+    }
+
+    private static Set<String> listarIdsConversacionesDeOperador(MongoTemplate template, String operador) {
+        Set<String> ids = new HashSet<>();
+        for (Document doc : template.getCollection("session")
+                .find(Filters.eq("metadata.principal_name", operador))
+                .projection(Projections.include("_id"))) {
+            String id = doc.getString("_id");
+            if (id != null) {
+                ids.add(id);
+            }
+        }
+        return ids;
     }
 
     @Test
