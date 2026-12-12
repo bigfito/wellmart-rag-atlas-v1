@@ -6,6 +6,7 @@ import cloud.bigfito.rag.model.cliente.ClientePerfil;
 import cloud.bigfito.rag.model.cliente.ClientePorFolio;
 import cloud.bigfito.rag.model.cliente.CriterioBusquedaCliente;
 import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
+import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.repository.cliente.PantallaClienteRepository;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -137,6 +139,15 @@ class ClienteServiceTests {
         assertThat(resultado.estado()).isEqualTo(EstadoIdentificacionCliente.ERROR);
         assertThat(resultado.mensaje()).doesNotContain("simulada");
         assertThat(service.revalidar(1)).isEmpty();
+    }
+
+    @Test
+    void revalidarDistingueClienteInexistenteDeBaseCaida() {
+        when(repository.buscarPorNumero(8L)).thenReturn(List.of());
+        assertThat(service.revalidar(8L)).isEmpty();
+
+        when(repository.buscarPorNumero(8L)).thenThrow(new DataAccessResourceFailureException("caída"));
+        assertThatThrownBy(() -> service.revalidar(8L)).isInstanceOf(ExcepcionDatosCliente.class);
     }
 
     private static ClientePerfil cliente(long id, String nombre, String apellido) {

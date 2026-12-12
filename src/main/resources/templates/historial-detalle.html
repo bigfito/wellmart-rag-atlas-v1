@@ -30,6 +30,13 @@
         <a class="btn btn-secondary" th:href="@{/home}">Identificar cliente</a>
       </div>
     </div>
+    <div class="alert alert-error" role="alert" th:if="${errorHistorial != null}">
+      <span data-icon="alert-circle"></span>
+      <div>
+        <p th:text="${errorHistorial}">No pudimos consultar el historial en este momento.</p>
+        <a class="btn btn-secondary" th:href="@{/historial/{id}(id=${conversacionId})}">Reintentar</a>
+      </div>
+    </div>
     <div class="alert alert-error" role="alert" th:if="${noEncontrada != null}">
       <span data-icon="alert-circle"></span>
       <p th:text="${noEncontrada}">No encontramos esa conversación.</p>

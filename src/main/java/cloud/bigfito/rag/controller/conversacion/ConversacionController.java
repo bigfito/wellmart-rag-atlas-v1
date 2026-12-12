@@ -7,9 +7,13 @@ import java.util.UUID;
 
 import cloud.bigfito.rag.controller.cliente.ClienteController;
 import cloud.bigfito.rag.controller.memoriacliente.PropuestaMemoriaController;
+import cloud.bigfito.rag.controller.fuentes.FuentesController;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
+import cloud.bigfito.rag.model.cliente.ClientePerfil;
+import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.model.conversacion.FormularioConsulta;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
+import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.memoria.ExcepcionTurnoEnCurso;
@@ -31,8 +35,10 @@ import jakarta.servlet.http.HttpSession;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.mongodb.MongoException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -59,7 +65,10 @@ public class ConversacionController {
 
     static final String ERROR_BUSQUEDA_NO_DISPONIBLE =
             "No pudimos consultar la base de conocimiento en este momento. "
-            + "Tu consulta se conservó; verifica los servicios o cambia el tipo de búsqueda e inténtalo de nuevo.";
+            + "Tu consulta se conservó; inténtalo de nuevo.";
+
+    static final String AVISO_CLIENTE =
+            "No pudimos consultar los datos del cliente en este momento. La selección se conserva.";
 
     private static final Logger log = LoggerFactory.getLogger(ConversacionController.class);
     static final String ERROR_CIERRE = "cierreError";
@@ -211,6 +220,10 @@ public class ConversacionController {
             }
             redireccion.addFlashAttribute(ERROR_CIERRE, ex.mensajeOperador());
             redireccion.addFlashAttribute(REINTENTAR_CIERRE, permiteReintentarResumen(ex.codigo()));
+        } catch (DataAccessException | MongoException ex) {
+            log.error("No se pudo terminar la conversación: {}", ex.getClass().getSimpleName());
+            redireccion.addFlashAttribute(ERROR_CIERRE, ERROR_BUSQUEDA_NO_DISPONIBLE);
+            return "redirect:/home";
         } finally {
             controlConcurrencia.liberar(conversacionId);
         }
@@ -246,6 +259,10 @@ public class ConversacionController {
                 return "redirect:/home?cierre=1";
             }
             session.removeAttribute(CierrePendiente.ATRIBUTO_SESION);
+            return "redirect:/home";
+        } catch (DataAccessException | MongoException ex) {
+            log.error("No se pudo guardar el resumen de la conversación: {}", ex.getClass().getSimpleName());
+            redireccion.addFlashAttribute(ERROR_CIERRE, ERROR_BUSQUEDA_NO_DISPONIBLE);
             return "redirect:/home";
         } finally {
             if (conversacionId != null) {
@@ -307,7 +324,13 @@ public class ConversacionController {
         }
 
         String operador = resolverOperadorActual();
-        String conversacionId = resolverOReservarConversacion(session, operador, clienteId);
+        String conversacionId;
+        try {
+            conversacionId = resolverOReservarConversacion(session, operador, clienteId);
+        } catch (DataAccessException | MongoException ex) {
+            publicarFalloDeConocimiento(model, consulta, modalidad, null, ex);
+            return "home";
+        }
 
         if (!controlConcurrencia.intentarAdquirir(conversacionId)) {
             log.info("Turno concurrente rechazado con 409 sobre la conversación activa {}", conversacionId);
@@ -339,13 +362,7 @@ public class ConversacionController {
                     : "";
             model.addAttribute("formulario", new FormularioConsulta(textoEnCaja, modalidad.codigo()));
         } catch (RuntimeException ex) {
-            log.error("Fallo al ejecutar la búsqueda de conocimiento (modalidad={}): {}",
-                    modalidad.codigo(), ex.getMessage());
-            List<VistaTurno> turnosPrevios = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
-            publicarTurnosEnModelo(model, turnosPrevios, null, conversacionId);
-            publicarRastroGuardado(model, conversacionId, turnosPrevios.size());
-            model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
-            model.addAttribute("errorSistema", ERROR_BUSQUEDA_NO_DISPONIBLE);
+            publicarFalloDeConocimiento(model, consulta, modalidad, conversacionId, ex);
         } finally {
             controlConcurrencia.liberar(conversacionId);
         }
@@ -372,11 +389,7 @@ public class ConversacionController {
                     : "";
             model.addAttribute("formulario", new FormularioConsulta(textoEnCaja, modalidad.codigo()));
         } catch (RuntimeException ex) {
-            log.error("Fallo al ejecutar la búsqueda de conocimiento (modalidad={}): {}",
-                    modalidad.codigo(), ex.getMessage());
-            publicarTurnosEnModelo(model, List.of(), null, null);
-            model.addAttribute("formulario", new FormularioConsulta(consultaOriginal, modalidad.codigo()));
-            model.addAttribute("errorSistema", ERROR_BUSQUEDA_NO_DISPONIBLE);
+            publicarFalloDeConocimiento(model, consultaOriginal, modalidad, null, ex);
         }
     }
 
@@ -385,16 +398,29 @@ public class ConversacionController {
             return;
         }
         String operador = resolverOperadorActual();
-        memoriaService.obtenerConversacionPropiaPorId(conversacionIdParam, operador).ifPresent(sesion -> {
-            Long clienteConversacion = ConversacionMemoriaService.extraerClienteId(sesion);
-            if (clienteConversacion == null) {
-                session.removeAttribute(ClienteController.CLIENTE_SESION);
-                session.setAttribute(CONVERSACION_SESION, sesion.id());
-            } else if (clienteService.revalidar(clienteConversacion).isPresent()) {
-                session.setAttribute(ClienteController.CLIENTE_SESION, clienteConversacion);
-                session.setAttribute(CONVERSACION_SESION, sesion.id());
-            }
-        });
+        try {
+            memoriaService.obtenerConversacionPropiaPorId(conversacionIdParam, operador).ifPresent(sesion -> {
+                Long clienteConversacion = ConversacionMemoriaService.extraerClienteId(sesion);
+                if (clienteConversacion == null) {
+                    session.removeAttribute(ClienteController.CLIENTE_SESION);
+                    session.setAttribute(CONVERSACION_SESION, sesion.id());
+                } else if (clienteConfirmado(clienteConversacion)) {
+                    session.setAttribute(ClienteController.CLIENTE_SESION, clienteConversacion);
+                    session.setAttribute(CONVERSACION_SESION, sesion.id());
+                }
+            });
+        } catch (DataAccessException | MongoException ex) {
+            log.error("No se pudo sincronizar la conversación solicitada: {}", ex.getClass().getSimpleName());
+        }
+    }
+
+    /** Verdadero si el cliente existe. Si la base no responde, no cambia la sesión. */
+    private boolean clienteConfirmado(long clienteId) {
+        try {
+            return clienteService.revalidar(clienteId).isPresent();
+        } catch (ExcepcionDatosCliente ex) {
+            return false;
+        }
     }
 
     private void cargarTurnosConversacionActiva(Model model, HttpSession session, @Nullable Long clienteId) {
@@ -408,15 +434,51 @@ public class ConversacionController {
             return;
         }
         String operador = resolverOperadorActual();
-        Optional<?> sesionVigente = memoriaService.obtenerConversacionVigentePropia(conversacionId, operador, clienteId);
-        if (sesionVigente.isEmpty()) {
-            session.removeAttribute(CONVERSACION_SESION);
-            publicarTurnosEnModelo(model, List.of(), null, null);
+        try {
+            Optional<?> sesionVigente = memoriaService.obtenerConversacionVigentePropia(
+                    conversacionId, operador, clienteId);
+            if (sesionVigente.isEmpty()) {
+                session.removeAttribute(CONVERSACION_SESION);
+                publicarTurnosEnModelo(model, List.of(), null, null);
+                return;
+            }
+            List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
+            publicarTurnosEnModelo(model, turnos, null, conversacionId);
+            publicarRastroGuardado(model, conversacionId, turnos.size());
+        } catch (DataAccessException | MongoException ex) {
+            log.error("No se pudieron leer los turnos de la conversación activa: {}", ex.getClass().getSimpleName());
+            publicarTurnosEnModelo(model, List.of(), null, conversacionId);
+            model.addAttribute("errorSistema", ERROR_BUSQUEDA_NO_DISPONIBLE);
+        }
+    }
+
+    private void publicarFalloDeConocimiento(
+            Model model,
+            String consulta,
+            TipoBusqueda modalidad,
+            @Nullable String conversacionId,
+            RuntimeException ex
+    ) {
+        publicarTurnosEnModelo(model, List.of(), null, conversacionId);
+        model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
+        ExcepcionEmbeddings vectores = embeddingsDe(ex);
+        if (vectores != null) {
+            log.warn("No se pudieron usar vectores (tipo={}, codigo={}).", modalidad.codigo(), vectores.codigo());
+            model.addAttribute("avisoVectores", FuentesController.AVISO_VECTORES);
             return;
         }
-        List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
-        publicarTurnosEnModelo(model, turnos, null, conversacionId);
-        publicarRastroGuardado(model, conversacionId, turnos.size());
+        log.error("Fallo al ejecutar la búsqueda de conocimiento (modalidad={}): {}",
+                modalidad.codigo(), ex.getClass().getSimpleName());
+        model.addAttribute("errorSistema", ERROR_BUSQUEDA_NO_DISPONIBLE);
+    }
+
+    private static @Nullable ExcepcionEmbeddings embeddingsDe(Throwable ex) {
+        for (Throwable actual = ex; actual != null; actual = actual.getCause()) {
+            if (actual instanceof ExcepcionEmbeddings vectores) {
+                return vectores;
+            }
+        }
+        return null;
     }
 
     private void publicarRastroGuardado(Model model, @Nullable String conversacionId, int cantidadTurnos) {
@@ -480,17 +542,23 @@ public class ConversacionController {
             model.addAttribute("memoriasCliente", VistaPanelMemorias.sinCliente());
             return null;
         }
-        Long clienteValidado = clienteService.revalidar(clienteId).map(cliente -> {
-            model.addAttribute("clienteSeleccionado", cliente);
-            return cliente.clienteId();
-        }).orElseGet(() -> {
-            session.removeAttribute(ClienteController.CLIENTE_SESION);
-            session.removeAttribute(CONVERSACION_SESION);
-            model.addAttribute("clienteSeleccionado", null);
-            return null;
-        });
-        model.addAttribute("memoriasCliente", panelDeMemorias(clienteValidado));
-        return clienteValidado;
+        try {
+            Optional<ClientePerfil> revalidado = clienteService.revalidar(clienteId);
+            if (revalidado.isEmpty()) {
+                session.removeAttribute(ClienteController.CLIENTE_SESION);
+                session.removeAttribute(CONVERSACION_SESION);
+                model.addAttribute("clienteSeleccionado", null);
+                model.addAttribute("memoriasCliente", VistaPanelMemorias.sinCliente());
+                return null;
+            }
+            model.addAttribute("clienteSeleccionado", revalidado.get());
+            model.addAttribute("memoriasCliente", panelDeMemorias(revalidado.get().clienteId()));
+            return revalidado.get().clienteId();
+        } catch (ExcepcionDatosCliente ex) {
+            model.addAttribute("avisoCliente", AVISO_CLIENTE);
+            model.addAttribute("memoriasCliente", panelDeMemorias(clienteId));
+            return clienteId;
+        }
     }
 
     /** Memorias vigentes del cliente para el fragmento «memorias-cliente», solo lectura (RF-04). */
@@ -526,10 +594,17 @@ public class ConversacionController {
             return;
         }
         String conversacionId = conversacionDeSesion(session);
-        if (session.getAttribute(CierrePendiente.ATRIBUTO_SESION) instanceof CierrePendiente pendiente
-                && pendiente.conversacionId().equals(conversacionId)
-                && pendiente.versionEventos() == memoriaService.versionDeEventos(conversacionId)) {
-            model.addAttribute("cierre", VistaCierreConversacion.desde(pendiente));
+        if (!(session.getAttribute(CierrePendiente.ATRIBUTO_SESION) instanceof CierrePendiente pendiente)
+                || !pendiente.conversacionId().equals(conversacionId)) {
+            return;
+        }
+        try {
+            if (pendiente.versionEventos() == memoriaService.versionDeEventos(conversacionId)) {
+                model.addAttribute("cierre", VistaCierreConversacion.desde(pendiente));
+            }
+        } catch (DataAccessException | MongoException ex) {
+            log.error("No se pudo abrir el cierre de la conversación: {}", ex.getClass().getSimpleName());
+            model.addAttribute("errorSistema", ERROR_BUSQUEDA_NO_DISPONIBLE);
         }
     }
 
@@ -558,7 +633,11 @@ public class ConversacionController {
         if (!(session.getAttribute(ClienteController.CLIENTE_SESION) instanceof Long clienteId)) {
             return null;
         }
-        return clienteService.revalidar(clienteId).map(c -> c.clienteId()).orElse(null);
+        try {
+            return clienteService.revalidar(clienteId).map(c -> c.clienteId()).orElse(null);
+        } catch (ExcepcionDatosCliente ex) {
+            return clienteId;
+        }
     }
 
     private void prepararCatalogos(Model model) {

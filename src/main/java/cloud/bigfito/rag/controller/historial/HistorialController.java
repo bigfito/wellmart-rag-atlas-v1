@@ -7,10 +7,15 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.historial.OrdenHistorial;
 import cloud.bigfito.rag.model.historial.PaginaConversaciones;
 import cloud.bigfito.rag.model.historial.PaginasHistorial;
+import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.historial.HistorialService;
+import com.mongodb.MongoException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +34,10 @@ public class HistorialController {
     public static final String SIN_RESULTADOS = "La búsqueda no encontró ninguna conversación.";
     public static final String NO_ENCONTRADA = "No encontramos esa conversación.";
     public static final String ERROR_TIPO = "Ese tipo de búsqueda no existe.";
+    public static final String ERROR_HISTORIAL =
+            "No pudimos consultar el historial en este momento.";
+
+    private static final Logger log = LoggerFactory.getLogger(HistorialController.class);
 
     private final HistorialService historial;
     private final ClienteService clientes;
@@ -63,13 +72,19 @@ public class HistorialController {
         }
         String texto = consulta == null ? "" : consulta.trim();
         int tamanoNumero = (Integer) model.getAttribute("tamano");
-        if (texto.isEmpty()) {
-            model.addAttribute("pagina", historial.listar(clienteId, OrdenHistorial.desdeCodigo(orden), paginaNumero, tamanoNumero));
-        } else {
-            HistorialService.ResultadoBusqueda resultado = historial.buscar(
-                    clienteId, texto, (TipoBusqueda) model.getAttribute("tipo"), paginaNumero, tamanoNumero);
-            model.addAttribute("pagina", resultado.pagina());
-            model.addAttribute("avisoVectores", resultado.avisoVectores());
+        try {
+            if (texto.isEmpty()) {
+                model.addAttribute("pagina", historial.listar(
+                        clienteId, OrdenHistorial.desdeCodigo(orden), paginaNumero, tamanoNumero));
+            } else {
+                HistorialService.ResultadoBusqueda resultado = historial.buscar(
+                        clienteId, texto, (TipoBusqueda) model.getAttribute("tipo"), paginaNumero, tamanoNumero);
+                model.addAttribute("pagina", resultado.pagina());
+                model.addAttribute("avisoVectores", resultado.avisoVectores());
+            }
+        } catch (DataAccessException | MongoException ex) {
+            log.error("No se pudo consultar el historial: {}", ex.getClass().getSimpleName());
+            model.addAttribute("errorHistorial", ERROR_HISTORIAL);
         }
         return "historial";
     }
@@ -104,15 +119,21 @@ public class HistorialController {
             model.addAttribute("sinCliente", SIN_CLIENTE);
             return "historial-detalle";
         }
-        var lectura = historial.abrir(conversacionId, clienteId);
-        if (lectura.isEmpty()) {
-            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            model.addAttribute("noEncontrada", NO_ENCONTRADA);
-            return "historial-detalle";
+        model.addAttribute("conversacionId", conversacionId);
+        try {
+            var lectura = historial.abrir(conversacionId, clienteId);
+            if (lectura.isEmpty()) {
+                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                model.addAttribute("noEncontrada", NO_ENCONTRADA);
+                return "historial-detalle";
+            }
+            model.addAttribute("resumen", lectura.get().resumen());
+            model.addAttribute("turnos", lectura.get().turnos());
+            model.addAttribute("rastros", lectura.get().rastros());
+        } catch (DataAccessException | MongoException ex) {
+            log.error("No se pudo abrir la conversación del historial: {}", ex.getClass().getSimpleName());
+            model.addAttribute("errorHistorial", ERROR_HISTORIAL);
         }
-        model.addAttribute("resumen", lectura.get().resumen());
-        model.addAttribute("turnos", lectura.get().turnos());
-        model.addAttribute("rastros", lectura.get().rastros());
         return "historial-detalle";
     }
 
@@ -138,7 +159,11 @@ public class HistorialController {
         if (!(session.getAttribute(ClienteController.CLIENTE_SESION) instanceof Long clienteId)) {
             return null;
         }
-        return clientes.revalidar(clienteId).map(cliente -> cliente.clienteId()).orElse(null);
+        try {
+            return clientes.revalidar(clienteId).map(cliente -> cliente.clienteId()).orElse(null);
+        } catch (ExcepcionDatosCliente ex) {
+            return clienteId;
+        }
     }
 
     private static int numero(String texto, int porOmision) {
