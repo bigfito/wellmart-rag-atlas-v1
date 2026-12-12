@@ -1,5 +1,9 @@
 # Secretos: copia .env.example a .env
 .env
+atlas-credentials.env
+
+# Material de terceros: se usa en local, no se publica
+docs/demo_candidate_prep_mex_Dec26.pdf
 
 # Maven
 target/

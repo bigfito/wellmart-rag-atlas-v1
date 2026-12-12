@@ -59,6 +59,7 @@ bitácora.
 | `metadata.customer_id` | entero largo | no | `cliente_id` de PostgreSQL, mayor que cero. Se omite en una consulta general. En Java es siempre `Long`: el validador rechaza un entero de 32 bits |
 | `metadata.title` | texto | no | El inicio de la primera pregunta. Se pone una sola vez, con `ponerTitulo` |
 | `title_embedding` | arreglo de 1024 números | no | Vector del título, calculado como documento (RF-34). Se guarda junto con el título |
+| `metadata._created_nanos` y `metadata._expires_nanos` | entero | no | Marcas técnicas. MongoDB guarda milisegundos y Spring AI compara nanosegundos. No se usan para nada más. Aprobado el 11 dic 2026 |
 
 La raíz del documento es cerrada: no admite otros campos. `metadata` queda abierto, porque
 Spring AI puede agregar ahí sus propias marcas.
@@ -134,6 +135,8 @@ que es pequeño: una conversación tiene decenas de eventos.
 | `metadata.memory_ids` | arreglo de texto | no | Memorias del cliente que se usaron en la respuesta |
 | `metadata.steps` | arreglo de objetos | no | Pasos del turno, en orden. Cada uno: `step`, `at` (fecha y hora), `status` (`ok`, `empty` o `error`), `count` y `detail` |
 | `metadata.escalation` | objeto | no | `required` (sí o no), `channel` y `reason`: si el caso debe escalarse (RF-21) |
+| `metadata.ui_turn` | texto (JSON) | no | Solo en la respuesta: las frases ya verificadas, con su cita, como las vio el operador. Permite mostrar los turnos anteriores con sus citas. Guarda solo las fuentes **citadas**. En un turno sin información suficiente guarda las consultadas, sin su fragmento. Sin datos personales, igual que el resto del evento. Aprobado el 11 dic 2026 |
+| `metadata._ts_nanos` | entero | no | Marca técnica de `timestamp`, igual que en `session` |
 | `expires_at` | fecha y hora | sí | El mismo que el de su conversación. Es el único campo que se mueve |
 
 Valores de `steps.step`: `short_term_memory`, `long_term_memory`, `knowledge_search`,
