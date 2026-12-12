@@ -38,12 +38,12 @@
         </li>
       </ul>
 
-      <section th:if="${!rastro.memoriasUsadas().isEmpty()}">
-        <h3>Memorias usadas</h3>
-        <ul class="trail-fuentes">
-          <li th:each="memoria : ${rastro.memoriasUsadas()}" th:text="${memoria}">mem-corta-7</li>
-        </ul>
-      </section>
+      <p th:if="${!rastro.memoriasUsadas().isEmpty()}"
+         th:text="${rastro.memoriasUsadas().size() == 1
+             ? '1 memoria aprobada del cliente'
+             : rastro.memoriasUsadas().size() + ' memorias aprobadas del cliente'}">
+        1 memoria aprobada del cliente
+      </p>
 
       <h3>Fuentes citadas</h3>
       <ul class="trail-fuentes">

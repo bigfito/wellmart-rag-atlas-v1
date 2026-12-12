@@ -7,6 +7,7 @@
   <title>Consulta al copiloto | Wellmart ROC</title>
   <link rel="stylesheet" th:href="@{/css/wellmart.css}">
   <link rel="stylesheet" th:href="@{/css/mockups.css}">
+  <link rel="stylesheet" th:href="@{/css/rastro.css}">
   <script th:src="@{/js/iconos.js}" defer></script>
   <script th:src="@{/js/interfaz.js}" defer></script>
 </head>
@@ -123,6 +124,9 @@
                 <p th:text="${turno.avisoFalloModelo}">No pudimos generar la respuesta del copiloto. Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas.</p>
               </div>
             </div>
+          </li>
+          <li class="thread-item" th:if="${rastros != null}">
+            <div th:replace="~{fragments/trail :: rastro(${rastros[turnoStat.index]})}"></div>
           </li>
         </th:block>
       </ol>

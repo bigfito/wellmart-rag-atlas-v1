@@ -121,6 +121,21 @@ public class HistorialService {
             return java.util.Optional.empty();
         }
         List<VistaTurno> turnos = memoria.listarTurnosDeConversacion(conversacionId, zonaHoraria);
+        return java.util.Optional.of(new LecturaConversacion(
+                resumir(fila.get()),
+                turnos,
+                rastros(conversacionId, turnos.size())
+        ));
+    }
+
+    /**
+     * Rastro de cada turno, en el mismo orden que los turnos guardados.
+     * No exige cliente: una consulta general también deja rastro.
+     */
+    public List<VistaRastro> rastros(String conversacionId, int cantidadTurnos) {
+        if (conversacionId == null || conversacionId.isBlank() || cantidadTurnos <= 0) {
+            return List.of();
+        }
         List<EventoRastro> eventos = repositorio.eventos(conversacionId, Instant.now(reloj));
         List<String> turnosDistintos = ConstructorRastro.turnosEnOrden(eventos);
         java.util.Map<String, List<EventoRastro>> porTurno = new java.util.LinkedHashMap<>();
@@ -130,15 +145,11 @@ public class HistorialService {
             }
             porTurno.computeIfAbsent(evento.turnId(), clave -> new ArrayList<>()).add(evento);
         }
-        java.util.Map<String, VistaRastro> rastros = new java.util.LinkedHashMap<>();
+        java.util.Map<String, VistaRastro> porId = new java.util.LinkedHashMap<>();
         for (String turnId : turnosDistintos) {
-            rastros.put(turnId, ConstructorRastro.desde(turnId, porTurno.getOrDefault(turnId, List.of())));
+            porId.put(turnId, ConstructorRastro.desde(turnId, porTurno.getOrDefault(turnId, List.of())));
         }
-        return java.util.Optional.of(new LecturaConversacion(
-                resumir(fila.get()),
-                turnos,
-                ConstructorRastro.emparejar(turnos.size(), turnosDistintos, rastros)
-        ));
+        return ConstructorRastro.emparejar(cantidadTurnos, turnosDistintos, porId);
     }
 
     public int tamanoValido(int tamano) {
