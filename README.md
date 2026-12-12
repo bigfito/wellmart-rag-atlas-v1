@@ -200,6 +200,41 @@ healthcheck solo comprueba que el nodo siga siendo primario.
 > `docker compose restart mongot`. Sin el reinicio, `mongot` sigue usando la anterior y la
 > búsqueda deja de actualizarse.
 
+### ✅ Comprobar el entorno
+
+RF-47 queda automatizado en `scripts/verificar-entorno.ps1`. Desde la raíz ejecuta:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verificar-entorno.ps1
+```
+
+El script lee `.env` sin imprimir secretos y revisa, en este orden: variables obligatorias,
+los cinco servicios sanos, colecciones y conteos (87 FAQs y 227 secciones), validadores,
+índices normales y de búsqueda `READY`, usuarios y roles, pruebas de humo 03/06/09 en
+`wellmart_prueba`, esquema y vistas de PostgreSQL, privilegios de `wellmart_copilot`, las 50
+reglas, fechas al día y embeddings con 2048 dimensiones. Las pruebas de humo y las reglas usan
+copias temporales de los archivos actuales del repositorio, eliminadas al terminar incluso si
+una etapa falla. El script termina con código 0 solo si todo pasa; si algo falla, indica etapa
+y corrección y termina con código distinto de cero.
+
+Las comprobaciones se pueden repetir sin cambiar datos, índices ni servicios. Para simular
+fallos sin apagar nada:
+
+```powershell
+.\scripts\verificar-entorno.ps1 -VariableVacia MONGOT_PASSWORD
+.\scripts\verificar-entorno.ps1 -VariableVacia ANTHROPIC_API_KEY
+.\scripts\verificar-entorno.ps1 -ServicioInexistente servicio_que_no_existe
+.\scripts\verificar-entorno.ps1 -IndiceExtra indice_que_no_existe
+.\scripts\verificar-entorno.ps1 -PuertoVectores 1
+```
+
+Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
+`CatalogoRf35IT` y `ReglasPedidosRf45IT`. La suite completa, incluida la integración, se ejecuta
+con `.\mvnw.cmd -Pintegracion verify`.
+
+Quedan para la evaluación con modelo real de RF-41: pedir al copiloto que modifique o borre
+un pedido en el chat y preguntar por los ingredientes de un producto que no tiene ficha ni FAQ.
+
 ## 🔌 Servicios y conexiones
 
 | | Servicio | Imagen | Acceso desde el host |
