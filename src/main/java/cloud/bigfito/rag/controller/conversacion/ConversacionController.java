@@ -183,7 +183,7 @@ public class ConversacionController {
         if (ERROR_TERMINAR.equals(model.getAttribute("errorSistema"))) {
             prepararCliente(model, session);
             String id = session.getAttribute(CONVERSACION_SESION) instanceof String valor ? valor : null;
-            publicarTurnosEnModelo(model, List.of(), null, id);
+            publicarTurnosEnModelo(model, leerTurnosSiSePuede(id), null, id);
             model.addAttribute("formulario", FormularioConsulta.vacio());
             return "home";
         }
@@ -436,6 +436,19 @@ public class ConversacionController {
         }
     }
 
+    /** Una sola lectura. Si MongoDB no responde, la lista queda vacía y la pantalla sigue. */
+    private List<VistaTurno> leerTurnosSiSePuede(@Nullable String conversacionId) {
+        if (memoriaService == null || conversacionId == null || conversacionId.isBlank()) {
+            return List.of();
+        }
+        try {
+            return memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
+        } catch (DataAccessException | MongoException ex) {
+            log.warn("No se pudieron leer los turnos tras fallar el cierre: {}", ex.getClass().getSimpleName());
+            return List.of();
+        }
+    }
+
     private void cargarTurnosConversacionActiva(Model model, HttpSession session, @Nullable Long clienteId) {
         if (memoriaService == null) {
             publicarTurnosEnModelo(model, List.of(), null, null);
@@ -485,6 +498,7 @@ public class ConversacionController {
         publicarTurnosEnModelo(model, turnos, null, conversacionId);
         model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
         if (vectores != null) {
+            publicarRastroGuardado(model, conversacionId, turnos.size());
             log.warn("No se pudieron usar vectores (tipo={}, codigo={}).", modalidad.codigo(), vectores.codigo());
             model.addAttribute("avisoVectores", FuentesController.AVISO_VECTORES);
             return;
