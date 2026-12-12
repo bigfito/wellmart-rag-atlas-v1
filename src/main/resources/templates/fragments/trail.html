@@ -29,14 +29,16 @@
         </li>
       </ol>
 
-      <h3>Fuentes consultadas</h3>
-      <ul class="trail-fuentes">
-        <li th:each="fuente : ${rastro.fuentesConsultadas()}">
-          <span data-icon="book-2"></span>
-          <span th:text="${fuente.etiqueta()}">POL-ENVI-004, sección 1</span>
-          <span class="muted" th:if="${!#strings.isEmpty(fuente.origen())}" th:text="${fuente.origen()}">Texto y semántica</span>
-        </li>
-      </ul>
+      <th:block th:if="${!rastro.fuentesConsultadas().isEmpty()}">
+        <h3>Fuentes consultadas</h3>
+        <ul class="trail-fuentes">
+          <li th:each="fuente : ${rastro.fuentesConsultadas()}">
+            <span data-icon="book-2"></span>
+            <span th:text="${fuente.etiqueta()}">POL-ENVI-004, sección 1</span>
+            <span class="muted" th:if="${!#strings.isEmpty(fuente.origen())}" th:text="${fuente.origen()}">Texto y semántica</span>
+          </li>
+        </ul>
+      </th:block>
 
       <p th:if="${!rastro.memoriasUsadas().isEmpty()}"
          th:text="${rastro.memoriasUsadas().size() == 1
@@ -45,19 +47,22 @@
         1 memoria aprobada del cliente
       </p>
 
-      <h3>Fuentes citadas</h3>
-      <ul class="trail-fuentes">
-        <li th:each="fuente : ${rastro.fuentesCitadas()}">
-          <span data-icon="book-2"></span>
-          <span th:text="${fuente.etiqueta()}">POL-ENVI-004, sección 1</span>
-          <span class="muted" th:if="${!#strings.isEmpty(fuente.origen())}" th:text="${fuente.origen()}">Texto y semántica</span>
-        </li>
-      </ul>
+      <th:block th:if="${!rastro.fuentesCitadas().isEmpty()}">
+        <h3>Fuentes citadas</h3>
+        <ul class="trail-fuentes">
+          <li th:each="fuente : ${rastro.fuentesCitadas()}">
+            <span data-icon="book-2"></span>
+            <span th:text="${fuente.etiqueta()}">POL-ENVI-004, sección 1</span>
+            <span class="muted" th:if="${!#strings.isEmpty(fuente.origen())}" th:text="${fuente.origen()}">Texto y semántica</span>
+          </li>
+        </ul>
+      </th:block>
 
-      <p th:if="${rastro.escalamiento() != null and rastro.escalamiento().requerido()}">
-        Escalamiento:
-        <span th:text="${rastro.escalamiento().canal()}">Supervisión</span>
-        <span th:text="${rastro.escalamiento().motivo()}">Motivo</span>
+      <p th:if="${rastro.escalamiento() != null and rastro.escalamiento().requerido()}"
+         th:text="${!#strings.isEmpty(rastro.escalamiento().canal())
+             ? 'Escalamiento: ' + rastro.escalamiento().motivo() + '. Destino: ' + rastro.escalamiento().canal()
+             : 'Escalamiento: ' + rastro.escalamiento().motivo()}">
+        Escalamiento: posible fraude. Destino: Supervisión
       </p>
 
       <p class="trail-error" role="alert" th:if="${rastro.error() != null and !#strings.isEmpty(rastro.error())}"

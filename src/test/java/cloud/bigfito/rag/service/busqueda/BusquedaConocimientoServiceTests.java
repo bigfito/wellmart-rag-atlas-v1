@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import cloud.bigfito.rag.config.busqueda.BusquedaProperties;
 import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
@@ -109,6 +110,22 @@ class BusquedaConocimientoServiceTests {
                         org.assertj.core.groups.Tuple.tuple("POL-PROM-002#1", 1),
                         org.assertj.core.groups.Tuple.tuple("POL-DEVO-001#2", 2)
                 );
+    }
+
+    @Test
+    void politicaVigenteDescartaUnaSeccionCaducada() {
+        Clock reloj = Clock.fixed(Instant.parse("2026-12-11T18:00:00Z"), ZONA_MEXICO);
+        BusquedaConocimientoService servicio = new BusquedaConocimientoService(
+                repository, embeddingsService, properties, reloj
+        );
+
+        when(repository.buscarPoliticaPorId("POL-ATEN-002#2"))
+                .thenReturn(Optional.of(crearPolitica("POL-ATEN-002#2", "active", "2026-01-01", "2026-12-10")));
+        assertThat(servicio.politicaVigente("POL-ATEN-002#2")).isEmpty();
+
+        when(repository.buscarPoliticaPorId("POL-ATEN-002#3"))
+                .thenReturn(Optional.of(crearPolitica("POL-ATEN-002#3", "active", "2026-01-01", null)));
+        assertThat(servicio.politicaVigente("POL-ATEN-002#3")).isPresent();
     }
 
     private static ResultadoFuente crearFaq(String id, String estado) {

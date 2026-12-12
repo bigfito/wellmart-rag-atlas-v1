@@ -383,6 +383,27 @@ class CopilotoServiceTests {
     }
 
     @Test
+    void unaRespuestaSinRespaldoConservaSuEscalamiento() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        when(busquedaService.politicaVigente("POL-ATEN-002#2"))
+                .thenReturn(Optional.of(crearPolitica("POL-ATEN-002#2",
+                        "Escala a Seguridad y Prevención de Fraude (seguridad@wellmart.example).")));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Tienes garantía vitalicia ilimitada.", "tipo": "FUENTE",
+                   "fuenteId": "POL-INVE-999#1", "citaTextual": "garantía vitalicia ilimitada en todo"}],
+                 "detalles": [], "condiciones": [], "explicacion": "", "motivoEscalamiento": "fraude"}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true)
+                .responder("me cobraron dos veces el mismo pedido", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.escalamiento()).isNotNull();
+        assertThat(respuesta.escalamiento().motivo()).isEqualTo("posible fraude");
+        assertThat(respuesta.escalamiento().canal())
+                .isEqualTo("Seguridad y Prevención de Fraude (seguridad@wellmart.example)");
+    }
+
+    @Test
     void unaPreguntaNormalNoEscala() {
         buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of());
         String json = """

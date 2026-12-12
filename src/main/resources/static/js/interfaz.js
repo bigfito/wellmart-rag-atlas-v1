@@ -78,25 +78,28 @@
       if (!texto) {
         return;
       }
+      var mensajeExito = botonCopiar.getAttribute("data-copy-success") || "Respuesta copiada.";
+      var mensajeFallo = botonCopiar.getAttribute("data-copy-error")
+        || "No se pudo copiar automáticamente. Selecciona el texto manualmente.";
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(texto).then(function () {
-          mostrarAvisoEmergente("Respuesta copiada.");
+          mostrarAvisoEmergente(mensajeExito);
         }).catch(function () {
-          copiarConSeleccion(fuenteTexto);
+          copiarConSeleccion(fuenteTexto, mensajeExito, mensajeFallo);
         });
       } else {
-        copiarConSeleccion(fuenteTexto);
+        copiarConSeleccion(fuenteTexto, mensajeExito, mensajeFallo);
       }
     });
   }
 
-  function copiarConSeleccion(textarea) {
+  function copiarConSeleccion(textarea, mensajeExito, mensajeFallo) {
     try {
       textarea.select();
       document.execCommand("copy");
-      mostrarAvisoEmergente("Respuesta copiada.");
+      mostrarAvisoEmergente(mensajeExito);
     } catch (_err) {
-      mostrarAvisoEmergente("No se pudo copiar automáticamente. Selecciona el texto manualmente.");
+      mostrarAvisoEmergente(mensajeFallo);
     }
   }
 

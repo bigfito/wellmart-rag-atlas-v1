@@ -21,11 +21,18 @@ public final class OfuscadorRastro {
         if (texto == null || texto.isBlank()) {
             return texto;
         }
+        return FOLIO.matcher(sinContacto(texto)).replaceAll("WM-••$2");
+    }
+
+    /** Oculta teléfonos y correos, salvo los del dominio {@code @wellmart.example}; no toca folios. */
+    public static String sinContacto(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return texto;
+        }
         String sinCorreo = CORREO.matcher(texto).replaceAll(coincidencia -> {
             String correo = coincidencia.group();
             return correo.endsWith(DOMINIO_EQUIPO) ? correo : "correo oculto";
         });
-        String sinTelefono = TELEFONO.matcher(sinCorreo).replaceAll("teléfono oculto");
-        return FOLIO.matcher(sinTelefono).replaceAll("WM-••$2");
+        return TELEFONO.matcher(sinCorreo).replaceAll("teléfono oculto");
     }
 }

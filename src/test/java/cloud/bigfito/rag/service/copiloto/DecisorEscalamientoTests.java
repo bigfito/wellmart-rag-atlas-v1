@@ -131,6 +131,18 @@ class DecisorEscalamientoTests {
     }
 
     @Test
+    void seccionSinElEquipoEscalaSinDestino() {
+        when(busquedaService.politicaVigente("POL-ATEN-002#2"))
+                .thenReturn(Optional.of(politica("POL-ATEN-002#2",
+                        "Escribe a seguridad@wellmart.example para reportar el caso.", false)));
+        Optional<Escalamiento> resultado = decisor.decidir("fraude", List.of());
+        assertThat(resultado).isPresent();
+        assertThat(resultado.get().motivo()).isEqualTo("posible fraude");
+        assertThat(resultado.get().canal()).isNull();
+        assertThat(resultado.get().equipo()).isNull();
+    }
+
+    @Test
     void excepcionAlLeerLaSeccionEscalaSinDestinoYNuncaFalla() {
         when(busquedaService.politicaVigente("POL-ATEN-002#2"))
                 .thenThrow(new RuntimeException("MongoDB no disponible"));

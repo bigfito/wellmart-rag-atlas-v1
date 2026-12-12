@@ -110,6 +110,9 @@
                     </a>
                   </div>
                 </div>
+                <th:block th:if="${turno.tieneAvisoEscalamiento()}">
+                  <div th:replace="~{fragments/escalation-notice :: aviso(${turno.avisoEscalamiento}, ${turnoStat.count})}"></div>
+                </th:block>
                 <p>Acción sugerida: reformula la consulta con los términos exactos del producto, promoción o política comercial.</p>
               </div>
             </div>

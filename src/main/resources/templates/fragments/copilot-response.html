@@ -55,6 +55,10 @@
           </a>
         </div>
       </section>
+      <!-- Aviso de escalamiento de este turno (RF-21). -->
+      <th:block th:if="${vista.tieneAvisoEscalamiento()}">
+        <section th:replace="~{fragments/escalation-notice :: aviso(${vista.avisoEscalamiento}, ${numeroTurno})}"></section>
+      </th:block>
       <!-- Propuesta de memoria del cliente de este turno, con su decisión (RF-04). -->
       <th:block th:if="${vista.tienePropuestaMemoria()}">
         <section th:replace="~{fragments/customer-memory :: propuesta-turno(${vista.propuestaMemoria}, ${numeroTurno})}"></section>
