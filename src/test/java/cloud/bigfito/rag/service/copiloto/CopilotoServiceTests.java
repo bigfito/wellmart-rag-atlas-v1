@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -339,6 +340,81 @@ class CopilotoServiceTests {
         assertThat(rSinClave.estado()).isEqualTo(EstadoRespuestaCopiloto.FALLO_MODELO);
         assertThat(rSinClave.resultadosBusqueda().politicas()).hasSize(1);
         assertThat(rSinClave.resultadosBusqueda().faqs()).hasSize(1);
+    }
+
+    @Test
+    void escalaConFuentesCuandoElModeloIndicaUnMotivo() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        when(busquedaService.politicaVigente("POL-ATEN-002#2"))
+                .thenReturn(Optional.of(crearPolitica("POL-ATEN-002#2",
+                        "Escala a Seguridad y Prevención de Fraude (seguridad@wellmart.example).")));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Tienes 30 días naturales desde la entrega para devolver.", "tipo": "FUENTE",
+                   "fuenteId": "POL-DEVO-001#2", "citaTextual": "Tienes 30 días naturales desde la entrega"}],
+                 "detalles": [], "condiciones": [], "explicacion": "", "motivoEscalamiento": "fraude"}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true)
+                .responder("me cobraron dos veces el mismo pedido", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.escalamiento()).isNotNull();
+        assertThat(respuesta.escalamiento().motivo()).isEqualTo("posible fraude");
+        assertThat(respuesta.escalamiento().canal())
+                .isEqualTo("Seguridad y Prevención de Fraude (seguridad@wellmart.example)");
+    }
+
+    @Test
+    void escalaAunqueInformacionSuficienteSeaFalse() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        when(busquedaService.politicaVigente("POL-ATEN-002#2"))
+                .thenReturn(Optional.of(crearPolitica("POL-ATEN-002#2",
+                        "Escala a Calidad y Seguridad de Producto (calidad@wellmart.example).")));
+        String json = """
+                {"informacionSuficiente": false, "respuestaDirecta": [], "detalles": [], "condiciones": [],
+                 "explicacion": "No consta el dato solicitado.", "motivoEscalamiento": "reaccion_salud"}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true)
+                .responder("tuve una reacción al usar el producto", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.escalamiento()).isNotNull();
+        assertThat(respuesta.escalamiento().motivo()).isEqualTo("una reacción de salud por el uso de un producto");
+        assertThat(respuesta.escalamiento().canal())
+                .isEqualTo("Calidad y Seguridad de Producto (calidad@wellmart.example)");
+    }
+
+    @Test
+    void unaPreguntaNormalNoEscala() {
+        buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of());
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Puedes devolver compras hechas en tienda o en línea.", "tipo": "FUENTE",
+                   "fuenteId": "FAQ-DEVO-001", "citaTextual": "compras hechas en tienda o en línea"}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true)
+                .responder("¿cómo funciona una devolución?", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.escalamiento()).isNull();
+    }
+
+    @Test
+    void unJsonSinElCampoMotivoEscalamientoSeLeeBien() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        String json = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Tienes 30 días naturales desde la entrega para devolver.", "tipo": "FUENTE",
+                   "fuenteId": "POL-DEVO-001#2", "citaTextual": "Tienes 30 días naturales desde la entrega"}],
+                 "detalles": [], "condiciones": [
+                   {"texto": "El artículo debe conservar su empaque.", "tipo": "FUENTE",
+                    "fuenteId": "POL-DEVO-001#2", "citaTextual": "El artículo debe conservar su empaque original."}],
+                 "explicacion": ""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true)
+                .responder("plazo de devolución", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.respuestaDirecta()).hasSize(1);
+        assertThat(respuesta.condiciones()).hasSize(1);
+        assertThat(respuesta.escalamiento()).isNull();
     }
 
     private static ChatModel modeloQueFallaSiSeLlama() {

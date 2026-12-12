@@ -95,6 +95,7 @@ public class CopilotoService {
     private final @Nullable ConversacionMemoriaService memoriaService;
     private final @Nullable MemoriaClienteService memoriaClienteService;
     private final ZoneId zonaHoraria;
+    private final DecisorEscalamiento decisorEscalamiento;
     private final BeanOutputConverter<SalidaModelo> convertidor = new BeanOutputConverter<>(SalidaModelo.class);
 
     @Autowired
@@ -199,6 +200,7 @@ public class CopilotoService {
         this.memoriaService = memoriaService;
         this.memoriaClienteService = memoriaClienteService;
         this.zonaHoraria = zonaHoraria != null ? zonaHoraria : clock.getZone();
+        this.decisorEscalamiento = new DecisorEscalamiento(busquedaService);
     }
 
     public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado) {
@@ -391,6 +393,7 @@ public class CopilotoService {
         if (!salida.informacionSuficiente()) {
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, explicacionSegura(salida.explicacion()), fuentesEnviadas, resultados, memorias);
+            resp = resp.conEscalamiento(decisorEscalamiento.decidir(salida.motivoEscalamiento(), List.of()).orElse(null));
             if (usarMemoria) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
@@ -414,6 +417,8 @@ public class CopilotoService {
                     modalidad.codigo());
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados, memorias);
+            resp = resp.conEscalamiento(
+                    decisorEscalamiento.decidir(salida.motivoEscalamiento(), verificacion.citas()).orElse(null));
             if (usarMemoria) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
@@ -442,6 +447,8 @@ public class CopilotoService {
                 memorias,
                 propuesta
         );
+        respuestaVerificada = respuestaVerificada.conEscalamiento(
+                decisorEscalamiento.decidir(salida.motivoEscalamiento(), verificacion.citas()).orElse(null));
         if (usarMemoria) {
             memoriaService.registrarRespuestaVerificada(
                     conversacionId, turnId, preguntaYaGuardada, respuestaVerificada, inicioTurno,
