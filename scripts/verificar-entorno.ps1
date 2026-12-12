@@ -8,7 +8,7 @@ param(
 
 # RF-47: verificación repetible y de solo lectura. Nunca imprime valores de .env.
 $ErrorActionPreference = "Continue"
-$docker = Join-Path $env:LOCALAPPDATA "Programs\DockerDesktop\resources\bin\docker.exe"
+$docker = (Get-Command docker -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 $raiz = Split-Path -Parent $PSScriptRoot
 $archivoEnv = Join-Path $raiz ".env"
 $fallas = 0
@@ -28,6 +28,7 @@ function Valor([string]$nombre) {
 }
 
 function Nativo([string]$nombre, [string[]]$argumentos) {
+    if (-not $docker) { throw "No se encontró docker en el PATH." }
     $salida = @(& $docker @argumentos 2>&1)
     $codigo = $LASTEXITCODE
     $texto = ($salida | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine
@@ -48,7 +49,7 @@ function Mongo([string]$codigo) {
 
 function Psql([string]$consulta) {
     $base64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($consulta))
-    $comando = 'echo ' + $base64 + ' | base64 -d | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -q -A -t'
+    $comando = 'echo ' + $base64 + ' | base64 -d | psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -q -A -t'
     return Nativo "PostgreSQL" @("compose", "exec", "-T", "postgres", "sh", "-c", $comando)
 }
 
@@ -184,10 +185,13 @@ $tempId = [guid]::NewGuid().ToString("N")
 $tempMongo = "/tmp/wellmart-verif-$tempId/modelo-mongo"
 $tempPostgres = "/tmp/wellmart-verif-$tempId/modelo"
 try {
-    Nativo "Preparar copia MongoDB" @("compose", "exec", "-u", "root", "mongod", "sh", "-c", "mkdir -p $tempMongo")
-    Nativo "Preparar copia PostgreSQL" @("compose", "exec", "-u", "root", "postgres", "sh", "-c", "mkdir -p $tempPostgres")
-    Nativo "Copiar scripts actuales MongoDB" @("compose", "cp", "data-models/mongodb-model/.", "mongod:$tempMongo")
-    Nativo "Copiar scripts actuales PostgreSQL" @("compose", "cp", "data-models/postgresql-model/.", "postgres:$tempPostgres")
+Etapa -nombre "Preparación. Copia temporal de los scripts del repositorio" {
+    Nativo "Preparar copia MongoDB" @("compose", "exec", "-u", "root", "mongod", "sh", "-c", "mkdir -p $tempMongo") | Out-Null
+    Nativo "Preparar copia PostgreSQL" @("compose", "exec", "-u", "root", "postgres", "sh", "-c", "mkdir -p $tempPostgres") | Out-Null
+    Nativo "Copiar scripts actuales MongoDB" @("compose", "cp", "data-models/mongodb-model/.", "mongod:$tempMongo") | Out-Null
+    Nativo "Copiar scripts actuales PostgreSQL" @("compose", "cp", "data-models/postgresql-model/.", "postgres:$tempPostgres") | Out-Null
+    "Las pruebas de humo y las reglas usan los archivos actuales."
+} -correccion "Revisa que mongod y postgres estén encendidos (etapa 2)."
 
 Etapa -nombre "3E. MongoDB: prueba de humo 03" {
     $comando = 'cd ' + $tempMongo + ' && mongosh --quiet -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin 03-prueba-indices.js'
@@ -219,6 +223,9 @@ Etapa -nombre "4A. PostgreSQL: esquema retail y vistas" {
 Etapa -nombre "4B. PostgreSQL: wellmart_copilot solo lee vistas" {
     $resultado = Psql @'
 DO $revision$
+DECLARE
+  objeto text;
+  tipo "char";
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'wellmart_copilot') THEN
     RAISE EXCEPTION 'No existe wellmart_copilot.';
@@ -249,16 +256,16 @@ BEGIN
       RAISE EXCEPTION 'Falta SELECT sobre la vista %.', objeto;
     END IF;
   END LOOP;
-  PERFORM 1 FROM generate_series(1,1) AS resultado;
 END
 $revision$;
+SELECT 'PERMISOS_REVISADOS';
 '@
-    if ($LASTEXITCODE -ne 0) { throw $resultado }
+    if ($resultado -notmatch "PERMISOS_REVISADOS") { throw "La revisión de permisos no terminó. $resultado" }
     "Solo SELECT sobre vistas y transacciones de solo lectura."
 } -correccion "Revisa 03-rol-solo-lectura.sql; no concedas privilegios sobre tablas."
 
 Etapa -nombre "4C. PostgreSQL: 50 reglas de pedidos" {
-    $comando = 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -q -A -t -f ' + $tempPostgres + '/05-verificar-datos.sql'
+    $comando = 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -q -A -t -f ' + $tempPostgres + '/05-verificar-datos.sql'
     $resultado = Nativo "50 reglas" @("compose", "exec", "-T", "postgres", "sh", "-c", $comando)
     $reglas = @($resultado -split "\r?\n" | Where-Object { $_ -match '\|\s*\d+\s*$' })
     if ($reglas.Count -ne 50) { throw "Se leyeron $($reglas.Count) reglas; se esperaban 50." }
@@ -268,10 +275,10 @@ Etapa -nombre "4C. PostgreSQL: 50 reglas de pedidos" {
 } -correccion "Revisa el detalle de cada regla en 05-verificar-datos.sql con el dueño de la base."
 } finally {
     try {
-        Nativo "Eliminar copia temporal MongoDB" @("compose", "exec", "-u", "root", "mongod", "sh", "-c", "rm -rf /tmp/wellmart-verif-$tempId")
-        Nativo "Eliminar copia temporal PostgreSQL" @("compose", "exec", "-u", "root", "postgres", "sh", "-c", "rm -rf /tmp/wellmart-verif-$tempId")
-        Nativo "Comprobar limpieza MongoDB" @("compose", "exec", "-u", "root", "mongod", "sh", "-c", "test ! -e /tmp/wellmart-verif-$tempId")
-        Nativo "Comprobar limpieza PostgreSQL" @("compose", "exec", "-u", "root", "postgres", "sh", "-c", "test ! -e /tmp/wellmart-verif-$tempId")
+        Nativo "Eliminar copia temporal MongoDB" @("compose", "exec", "-u", "root", "mongod", "sh", "-c", "rm -rf /tmp/wellmart-verif-$tempId") | Out-Null
+        Nativo "Eliminar copia temporal PostgreSQL" @("compose", "exec", "-u", "root", "postgres", "sh", "-c", "rm -rf /tmp/wellmart-verif-$tempId") | Out-Null
+        Nativo "Comprobar limpieza MongoDB" @("compose", "exec", "-u", "root", "mongod", "sh", "-c", "test ! -e /tmp/wellmart-verif-$tempId") | Out-Null
+        Nativo "Comprobar limpieza PostgreSQL" @("compose", "exec", "-u", "root", "postgres", "sh", "-c", "test ! -e /tmp/wellmart-verif-$tempId") | Out-Null
     } catch {
         $script:fallas++
         Write-Host "[FALLA] Limpieza de copias temporales — no se pudo eliminar o confirmar la carpeta temporal."

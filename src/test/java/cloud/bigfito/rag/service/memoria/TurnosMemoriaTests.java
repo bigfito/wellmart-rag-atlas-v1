@@ -576,6 +576,15 @@ class TurnosMemoriaTests {
     }
 
     @Test
+    void unaPreguntaDeHastaCuatroPalabrasEsDeSeguimientoYUnaAjenaLargaNo() {
+        assertThat(List.of("¿Cuál es la guía?", "explícamelo más corto", "¿Cuánto tarda?",
+                "¿Qué horario de atención tienen ahí los domingos?"))
+                .allMatch(ConversacionMemoriaService::esPreguntaDeSeguimiento);
+        assertThat(List.of("¿Cuál es la capital de Australia?", "Recomiéndame una película de terror", "POL-DEVO-002#3"))
+                .noneMatch(ConversacionMemoriaService::esPreguntaDeSeguimiento);
+    }
+
+    @Test
     void busquedaEnConversacionCombinaTresDeSolaYDosDeContextualizadaYDetieneAjenasTrasUnaBuena() {
         CopilotoProperties propsConUmbral = new CopilotoProperties(
                 5, Duration.ofSeconds(30), "medium",

@@ -591,7 +591,7 @@ class MemoriaIntegracionIT {
                 "¿A qué hora sale el vuelo a Cancún?"
         );
 
-        List<CasoSeguimiento> doceSeguimientos = List.of(
+        List<CasoSeguimiento> seguimientos = List.of(
                 new CasoSeguimiento(
                         "¿cuántos días tengo para regresar algo que ya no quiero?",
                         "¿y si ya lo abrí?",
@@ -651,6 +651,11 @@ class MemoriaIntegracionIT {
                         "¿puedo cancelar mi compra si todavía la están preparando?",
                         "¿y cuánto tardan en liberar el cargo de eso en mi tarjeta?",
                         List.of("FAQ-COMP-009", "POL-PAGO-002", "POL-PEDI-002#4")
+                ),
+                new CasoSeguimiento(
+                        "¿En qué estado está mi pedido WM-0010?",
+                        "¿Cuál es la guía?",
+                        List.of("POL-ENVI-002", "FAQ-COMP-014")
                 )
         );
 
@@ -676,9 +681,9 @@ class MemoriaIntegracionIT {
             }
         }
 
-        // 2. Seguimientos: 12 pares con su fuente esperada y pasando el umbral
+        // 2. Seguimientos: pares con su fuente esperada y pasando el umbral
         int aciertosSeguimientos = 0;
-        for (CasoSeguimiento caso : doceSeguimientos) {
+        for (CasoSeguimiento caso : seguimientos) {
             CopilotoService.EvaluacionBusquedaTurno eval = copilotoService.evaluarBusquedaEnConversacion(
                     caso.seguimiento(), TipoBusqueda.HIBRIDA, caso.previa() + " " + caso.seguimiento()
             );
@@ -713,16 +718,16 @@ class MemoriaIntegracionIT {
         }
 
         log.info("Medidas T1 (híbrida, top-5 por lista): cambioTema={}/90, seguimientos={}/{}, ajenasQueLlaman={}/100 (antes={}/100).",
-                aciertosCambioTema, aciertosSeguimientos, doceSeguimientos.size(),
+                aciertosCambioTema, aciertosSeguimientos, seguimientos.size(),
                 ajenasQueLlamanAlModelo, ajenasQueHabrianLlamadoAntes);
 
         assertThat(aciertosCambioTema)
                 .as("En cambio de tema, al menos 80 de 90 pares deben incluir la fuente esperada entre las enviadas")
                 .isGreaterThanOrEqualTo(80);
-        int minimoSeguimientos = (int) Math.ceil(doceSeguimientos.size() * 0.9d);
+        int minimoSeguimientos = (int) Math.ceil(seguimientos.size() * 0.9d);
         assertThat(aciertosSeguimientos)
                 .as("Al menos 9 de cada 10 seguimientos (%d de %d) deben hallar su fuente y superar el umbral",
-                        minimoSeguimientos, doceSeguimientos.size())
+                        minimoSeguimientos, seguimientos.size())
                 .isGreaterThanOrEqualTo(minimoSeguimientos);
         assertThat(ajenasQueLlamanAlModelo)
                 .as("Como máximo 15 de 100 preguntas ajenas tras una buena pueden llamar al modelo")

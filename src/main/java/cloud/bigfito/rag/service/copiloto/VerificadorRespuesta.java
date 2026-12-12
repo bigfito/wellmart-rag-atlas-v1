@@ -33,22 +33,35 @@ public class VerificadorRespuesta {
     private static final Pattern NUMERO = Pattern.compile("\\d+(?:[.,]\\d+)*");
     private static final Pattern DIGITO = Pattern.compile("\\d");
     /**
-     * Detecta frases ENLACE que intentan corregir, rectificar o desmentir una respuesta anterior o
-     * juzgar que un dato previo no consta en las fuentes del turno actual (una corrección es un
-     * dato y requiere cita).
+     * Fórmulas con las que una frase ENLACE corrige o rectifica una respuesta anterior. Una
+     * corrección es un dato y requiere cita.
      */
-    private static final Pattern CORRECCION_RESPUESTA_ANTERIOR = Pattern.compile(
-            "(?:^(?:correcci[oó]n|rectificaci[oó]n|fe\\s+de\\s+erratas)\\s*[:\\-])"
+    private static final Pattern CORRECCION_EXPLICITA = Pattern.compile(
+            "^(?:correcci[oó]n|rectificaci[oó]n|fe\\s+de\\s+erratas)\\s*[:\\-]"
             + "|\\b(?:correcci[oó]n|rectificaci[oó]n|fe\\s+de\\s+erratas)\\b.*?"
-            + "\\b(?:respuesta|turno|anterior|previa|dicho|indicado|consta|fuentes)\\b"
+            + "\\b(?:respuesta|turno|anterior|previa|dicho|indicado)\\b"
             + "|\\b(?:corrijo|rectifico|desmiento|cabe\\s+corregir|debo\\s+corregir)\\b"
-            + "|\\b(?:contrario|opuesto)\\s+a\\s+lo\\s+(?:dicho|indicado|mencionado|afirmado)\\b"
-            + "|\\b(?:mi|la)\\s+(?:respuesta|afirmaci[oó]n)\\s+anterior\\b"
-            + "|\\blo\\s+(?:dicho|indicado|afirmado|mencionado)\\s+"
-            + "(?:antes|anteriormente|en\\s+la\\s+respuesta\\s+anterior|en\\s+el\\s+turno\\s+anterior)\\b"
-            + "|\\b(?:no\\s+consta|no\\s+aparece|no\\s+figura|no\\s+se\\s+menciona|no\\s+est[aá]\\s+respaldad[oa])"
-            + "\\s+en\\s+(?:las\\s+fuentes|los\\s+pasajes|los\\s+documentos)\\b",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+            + "|\\b(?:contrario|opuesto)\\s+a\\s+lo\\s+(?:dicho|indicado|mencionado|afirmado)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+    );
+
+    /** La frase habla de algo que el copiloto dijo en un turno anterior. */
+    private static final Pattern REFERENCIA_A_RESPUESTA_ANTERIOR = Pattern.compile(
+            "\\b(?:respuesta|afirmaci[oó]n|turno|mensaje)\\s+(?:anterior|previ[oa])\\b"
+            + "|\\blo\\s+(?:dicho|indicado|afirmado|mencionado)\\s+(?:antes|anteriormente)\\b"
+            + "|\\b(?:dije|indiqu[eé]|mencion[eé]|afirm[eé])\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+    );
+
+    /**
+     * La frase niega un dato. Sola es legítima: «El plazo para otros países no aparece en las
+     * fuentes» le avisa al operador que falta información. Solo se descarta junto con
+     * {@link #REFERENCIA_A_RESPUESTA_ANTERIOR}.
+     */
+    private static final Pattern DESMENTIDO = Pattern.compile(
+            "\\bno\\s+(?:consta|aparece|figura|se\\s+menciona|est[aá]\\s+respaldad[oa]|es\\s+correct[oa]|era\\s+correct[oa])\\b"
+            + "|\\b(?:incorrect[oa]|equivocad[oa]|err[oó]ne[oa]|error)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
     private static final Locale ESPANOL = Locale.forLanguageTag("es");
 
@@ -270,7 +283,8 @@ public class VerificadorRespuesta {
 
     static boolean esCorreccionDeRespuestaAnterior(String texto) {
         String limpio = normalizar(texto);
-        return !limpio.isEmpty() && CORRECCION_RESPUESTA_ANTERIOR.matcher(limpio).find();
+        return CORRECCION_EXPLICITA.matcher(limpio).find()
+                || (REFERENCIA_A_RESPUESTA_ANTERIOR.matcher(limpio).find() && DESMENTIDO.matcher(limpio).find());
     }
 
     private static int contarPalabras(String textoNormalizado) {

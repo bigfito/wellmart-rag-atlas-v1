@@ -108,4 +108,18 @@ class VerificadorRespuestaTests {
                         "¿Deseas que revisemos otro pedido o cómo corregir la dirección de entrega?"
                 );
     }
+
+    @Test
+    void conservaElAvisoDeInformacionFaltanteQueNoHablaDeUnaRespuestaAnterior() {
+        assertThat(java.util.List.of(
+                "El plazo para otros países no aparece en las fuentes consultadas.",
+                "No se menciona en los documentos si aplica a compras en línea.",
+                "¿La respuesta anterior te ayudó con el caso?"
+        )).noneMatch(VerificadorRespuesta::esCorreccionDeRespuestaAnterior);
+        assertThat(java.util.List.of(
+                "Lo indicado anteriormente no aparece en las fuentes consultadas.",
+                "La respuesta anterior es incorrecta.",
+                "El estado que mencioné no consta en las fuentes."
+        )).allMatch(VerificadorRespuesta::esCorreccionDeRespuestaAnterior);
+    }
 }

@@ -86,19 +86,21 @@ public class ConversacionMemoriaService {
             "^(?:y|e|pero|entonces|además|ademas|también|tambien|tampoco|o|ni|si|aunque|sino|"
             + "qué\\s+pasa\\s+si|que\\s+pasa\\s+si|qué\\s+tal\\s+si|que\\s+tal\\s+si|"
             + "en\\s+caso\\s+de|en\\s+ese\\s+caso)\\b",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
     private static final Pattern REFERENCIA_DEMOSTRATIVA_SEGUIMIENTO = Pattern.compile(
             "\\b(?:eso|ese|esa|esos|esas|esto|este|esta|estos|estas|"
             + "lo\\s+mismo|el\\s+mismo|la\\s+misma|los\\s+mismos|las\\s+mismas|"
             + "igual|también|tambien|tampoco|ahí|ahi|allí|alli)\\b",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
     private static final Pattern PRONOMBRE_ANAFORICO_SEGUIMIENTO = Pattern.compile(
             "\\b(?:\\p{L}{2,}(?:arlo|arla|arlos|arlas|erlo|erla|erlos|erlas|irlo|irla|irlos|irlas|"
             + "ándolo|ándola|iéndolo|iéndola)|(?:ya|si|no|me|te|se|nos)\\s+(?:lo|la|los|las))\\b",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
+    /** Una pregunta de hasta cuatro palabras («¿Cuál es la guía?») casi siempre depende del turno anterior. */
+    private static final int PALABRAS_MAXIMAS_SEGUIMIENTO_CORTO = 4;
     private static final Pattern FOLIO_PEDIDO = Pattern.compile("\\bWM-([0-9]{2,})([0-9]{2})\\b");
     private static final int MAX_INTENTOS_ESCRITURA = 3;
 
@@ -356,6 +358,7 @@ public class ConversacionMemoriaService {
      *   <li>Usa un pronombre anafórico de objeto directo sin nombrarlo: enclítico verbal
      *       ({@code -arlo/-erlo/-irlo}, p. ej. «resolverlo», «aplicarla») o clítico ante verbo
      *       ({@code ya/si/no/me/te/se/nos + lo/la/los/las}, p. ej. «ya lo abrí»).</li>
+     *   <li>Tiene como máximo cuatro palabras, p. ej. «¿Cuál es la guía?».</li>
      * </ol>
      */
     public static boolean esPreguntaDeSeguimiento(@Nullable String consulta) {
@@ -370,7 +373,8 @@ public class ConversacionMemoriaService {
         if (sinApertura.isEmpty()) {
             return false;
         }
-        return CONECTOR_INICIAL_SEGUIMIENTO.matcher(sinApertura).find()
+        return sinApertura.trim().split("\\s+").length <= PALABRAS_MAXIMAS_SEGUIMIENTO_CORTO
+                || CONECTOR_INICIAL_SEGUIMIENTO.matcher(sinApertura).find()
                 || REFERENCIA_DEMOSTRATIVA_SEGUIMIENTO.matcher(sinApertura).find()
                 || PRONOMBRE_ANAFORICO_SEGUIMIENTO.matcher(sinApertura).find();
     }
