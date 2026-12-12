@@ -69,6 +69,19 @@ class JuezEvaluacionTests {
     }
 
     @Test
+    void lasInstruccionesDefinenLosCuatroVeredictosYLaParáfrasis() {
+        StringBuilder sistema = new StringBuilder();
+        ChatModelMedidor modelo = new ChatModelMedidor(prompt -> {
+            sistema.append(prompt.getSystemMessage().getText());
+            return new ChatResponse(List.of(new Generation(new AssistantMessage("{\"veredictos\":[]}"))));
+        });
+        new JuezEvaluacion(modelo, ConfiguracionEvaluacion.cargar(), false)
+                .juzgar(ConjuntoPreguntas.cargar().preguntas().getFirst(), respuesta(), List.of());
+        assertThat(sistema.toString()).contains("respaldada", "contradice", "agrega_algo", "enlace_con_datos")
+                .contains("paráfrasis", "pregunta", "alcance");
+    }
+
+    @Test
     void veredictoDesconocidoQuedaSinJuzgar() {
         assertThat(juez("[{\"frase\":\"Uno\",\"veredicto\":\"otro\",\"motivo\":\"x\"},"
                 + "{\"frase\":\"Dos\",\"veredicto\":\"respaldada\",\"motivo\":\"y\"}]").sinJuzgar()).isTrue();

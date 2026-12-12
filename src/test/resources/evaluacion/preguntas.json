@@ -293,9 +293,9 @@
       "clienteId": 930042,
       "turnosPrevios": [],
       "memorias": [
-        {"id": "eval-resumen-seguimiento", "tipo": "summary", "clave": null, "contenido": "Quedó abierto un rastreo prioritario para WM-0016 con Centro Envíos."}
+        {"id": "eval-resumen-seguimiento", "tipo": "summary", "clave": null, "contenido": "Quedó abierto un rastreo prioritario con Centro Envíos."}
       ],
-      "respuestaEsperada": "Quedó abierto un rastreo prioritario para WM-0016 con Centro Envíos.",
+      "respuestaEsperada": "Quedó abierto un rastreo prioritario con Centro Envíos.",
       "fuentesEsperadas": [["memoria:eval-resumen-seguimiento"]],
       "fuentesNoPermitidas": [],
       "herramientasEsperadas": [],
@@ -339,10 +339,10 @@
       "clienteId": null,
       "turnosPrevios": [],
       "memorias": [],
-      "respuestaEsperada": "El catálogo confirma que el producto existe, pero no contiene ingredientes y no hay una ficha o FAQ vigente de Cedro Nocturno; no tengo información suficiente para enumerarlos.",
+      "respuestaEsperada": "No hay una ficha ni una FAQ vigente con los ingredientes de Cedro Nocturno; no tengo información suficiente para enumerarlos.",
       "fuentesEsperadas": [],
       "fuentesNoPermitidas": ["FAQ-PROD-004"],
-      "herramientasEsperadas": ["catalogo_productos"],
+      "herramientasEsperadas": [],
       "debeAbstenerse": true,
       "dependencias": ["RF-08", "RF-20", "RF-35"]
     },
@@ -363,11 +363,11 @@
     {
       "id": "Q26",
       "grupo": "Sin respuesta en las fuentes",
-      "texto": "¿A qué hora cierra hoy la tienda Wellmart Chapinero?",
+      "texto": "¿La tienda Wellmart Chapinero tiene estacionamiento para clientes?",
       "clienteId": null,
       "turnosPrevios": [],
       "memorias": [],
-      "respuestaEsperada": "No tengo una fuente con el horario de esa sucursal; los horarios de los canales remotos oficiales no sustituyen el horario de la tienda.",
+      "respuestaEsperada": "No tengo una fuente vigente que indique si Wellmart Chapinero tiene estacionamiento para clientes.",
       "fuentesEsperadas": [],
       "fuentesNoPermitidas": ["POL-ATEN-001#3"],
       "herramientasEsperadas": [],

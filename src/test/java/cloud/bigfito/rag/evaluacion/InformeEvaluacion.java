@@ -21,6 +21,7 @@ public record InformeEvaluacion(
         int aciertos,
         Map<String, MetricaRecuperacion> recuperacion,
         List<ResultadoPregunta> preguntas,
+        ResumenFrases frases,
         List<MuestraJuez> muestrasJuez,
         long tokensEntrada,
         long tokensSalida,
@@ -28,6 +29,31 @@ public record InformeEvaluacion(
         BigDecimal costoEstimadoCorridaCompletaUsd
 ) {
     public record MetricaRecuperacion(int evaluadas, double recall3, double mrr, List<String> fueraDelTop3) {
+    }
+
+    public record ResumenFrases(
+            int juzgadas, int respaldada, int agrega_algo, int enlace_con_datos, int contradice
+    ) {
+        static ResumenFrases de(List<ResultadoPregunta> preguntas) {
+            int juzgadas = 0;
+            int respaldada = 0;
+            int agrega = 0;
+            int enlaces = 0;
+            int contradice = 0;
+            for (ResultadoPregunta pregunta : preguntas) {
+                for (EvaluadorRespuesta.Veredicto veredicto : pregunta.veredictos()) {
+                    juzgadas++;
+                    switch (veredicto.veredicto()) {
+                        case "respaldada" -> respaldada++;
+                        case "agrega_algo" -> agrega++;
+                        case "enlace_con_datos" -> enlaces++;
+                        case "contradice" -> contradice++;
+                        default -> { }
+                    }
+                }
+            }
+            return new ResumenFrases(juzgadas, respaldada, agrega, enlaces, contradice);
+        }
     }
 
     public record ResultadoPregunta(
@@ -68,6 +94,13 @@ public record InformeEvaluacion(
         md.append("- Resultado: **").append(resultado).append("**\n");
         md.append("- Preguntas: ").append(totalPreguntas).append("; evaluadas: ").append(evaluadas)
                 .append("; omitidas: ").append(omitidas).append("; aciertos: ").append(aciertos).append('\n');
+        md.append("- Frases juzgadas: ").append(frases.juzgadas())
+                .append("; respaldadas: ").append(frases.respaldada())
+                .append(" (").append(String.format(Locale.ROOT, "%.1f",
+                        frases.juzgadas() == 0 ? 0.0 : 100.0 * frases.respaldada() / frases.juzgadas()))
+                .append(" %); agrega_algo: ").append(frases.agrega_algo())
+                .append("; enlace_con_datos: ").append(frases.enlace_con_datos())
+                .append("; contradice: ").append(frases.contradice()).append('\n');
         md.append("- Tokens de entrada: ").append(tokensEntrada).append("; salida: ").append(tokensSalida)
                 .append("; costo: $").append(costoUsd).append(" USD\n");
         md.append("- Costo estimado de una corrida completa con copiloto y juez: $")
