@@ -139,5 +139,50 @@
                 </plugins>
             </build>
         </profile>
+        <!-- Herramienta RF-41, solo en src/test: recuperacion, simulado o real -->
+        <profile>
+            <id>evaluacion</id>
+            <properties>
+                <evaluacion.modo>recuperacion</evaluacion.modo>
+                <evaluacion.ids></evaluacion.ids>
+                <evaluacion.completa>false</evaluacion.completa>
+                <evaluacion.limiteCosto>0.50</evaluacion.limiteCosto>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <argLine>-Devaluacion.modo=recuperacion</argLine>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.8.0</version>
+                        <executions>
+                            <execution>
+                                <id>evaluacion-rf41</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>java</goal>
+                                </goals>
+                                <configuration>
+                                    <mainClass>cloud.bigfito.rag.evaluacion.EvaluacionAplicacion</mainClass>
+                                    <classpathScope>test</classpathScope>
+                                    <arguments>
+                                        <argument>--evaluacion.modo=${evaluacion.modo}</argument>
+                                        <argument>--evaluacion.ids=${evaluacion.ids}</argument>
+                                        <argument>--evaluacion.completa=${evaluacion.completa}</argument>
+                                        <argument>--evaluacion.limiteCosto=${evaluacion.limiteCosto}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

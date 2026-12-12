@@ -195,6 +195,18 @@ h = idsH(busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 9), 10));
 comprobarM("semántica: solo conversaciones vigentes del cliente y con título", JSON.stringify(h.slice().sort()) === '["t-dev","t-env","t-pro"]', JSON.stringify(h));
 h = idsH(busquedaHibridaDeHistorial(pm, 10, "devoluciones", vectorTema("envio", 9), 10));
 comprobarM("híbrida: combina las dos y pone primero la que sale en ambas", h.length === 3 && h[0] === "t-dev" && h.includes("t-env") && !h.includes("t-otro") && !h.includes("t-vencida"), JSON.stringify(h));
+h = idsH(busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 9), 10, 0.9));
+comprobarM("semántica: aplica el puntaje mínimo opcional", JSON.stringify(h) === '["t-dev"]', JSON.stringify(h));
+h = idsH(busquedaHibridaDeHistorial(pm, 10, "devoluciones", vectorTema("envio", 9), 10, 0.9));
+comprobarM("híbrida: admite coincidencias de texto o resultados semánticos sobre el mínimo", JSON.stringify(h.slice().sort()) === '["t-dev","t-env"]', JSON.stringify(h));
+comprobarM(
+  "sin puntaje mínimo las búsquedas conservan su comportamiento",
+  idsH(busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 9), 10)).length === 3 &&
+    idsH(busquedaHibridaDeHistorial(pm, 10, "devoluciones", vectorTema("envio", 9), 10)).length === 3 &&
+    codigoDe(() => busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 9), 10, 1.1)) !== 0 &&
+    codigoDe(() => busquedaHibridaDeHistorial(pm, 10, "devoluciones", vectorTema("envio", 9), 10, -0.1)) !== 0,
+  "cambió el resultado o aceptó un mínimo inválido"
+);
 comprobarM(
   "ninguna de las tres devuelve conversaciones de otro cliente, caducadas ni el vector",
   [busquedaTextoDeHistorial(pm, 10, "devolución"), busquedaSemanticaDeHistorial(pm, 10, vectorTema("devolucion", 2), 10), busquedaHibridaDeHistorial(pm, 10, "devolución chamarra", vectorTema("devolucion", 2), 10)].every((c) =>
@@ -221,6 +233,23 @@ const pref = pm.customer_memory.find({ "metadata.customer_id": largo(7), "metada
 comprobarM("un dato con la misma clave reemplaza al anterior", m1 === "m1" && m1b === "m1" && pref.length === 1 && pref[0].content.includes("en la tienda") && pref[0].metadata.approved_by === "luis.operador", JSON.stringify(pref.map((p) => p.content)));
 comprobarM("no admite dos datos con la misma clave para un cliente", codigoDe(() => pm.customer_memory.insertOne({ _id: "m-dup", content: "x", metadata: Object.assign({ kind: "fact", key: "return_preference" }, base1), memory_embedding: vectorTema("envio", 1) })) === 11000, "lo aceptó");
 comprobarM("un cliente puede tener varios resúmenes", codigoDe(() => guardarMemoria(pm, { id: "m6", clienteId: 7, kind: "summary", content: "Preguntó por la crema Luna de Azahar.", vector: vectorTema("producto", 1), sesionId: "s1", aprobadaPor: "ana.operadora" })) === 0, "lo rechazó");
+const aprobacionBase = Date.now();
+pm.customer_memory.updateOne({ _id: "m1" }, { $set: { "metadata.approved_at": new Date(aprobacionBase - 3000) } });
+pm.customer_memory.updateOne({ _id: "m2" }, { $set: { "metadata.approved_at": new Date(aprobacionBase - 1000) } });
+pm.customer_memory.updateOne({ _id: "m3" }, { $set: { "metadata.approved_at": new Date(aprobacionBase - 2000) } });
+pm.customer_memory.updateOne({ _id: "m6" }, { $set: { "metadata.approved_at": new Date(aprobacionBase - 4000) } });
+const listaMemorias7 = memoriasDeCliente(pm, 7);
+comprobarM(
+  "lista memorias vigentes del cliente por fecha, sin vectores ni memorias ajenas",
+  JSON.stringify(listaMemorias7.map((m) => m._id)) === '["m2","m3","m1","m6"]' && listaMemorias7.every((m) => !("memory_embedding" in m)),
+  JSON.stringify(listaMemorias7.map((m) => m._id))
+);
+const planMemoriaCliente = pm.customer_memory.find({
+  "metadata.customer_id": largo(7),
+  "metadata.kind": "fact",
+  "metadata.expires_at": { $gt: new Date() },
+}).sort({ "metadata.approved_at": -1 }).explain("executionStats");
+comprobarM("la lista por tipo usa el índice memoria_cliente", JSON.stringify(planMemoriaCliente).includes("memoria_cliente"), "índice no utilizado");
 const meses = (pm.customer_memory.findOne({ _id: "m2" }).metadata.expires_at - new Date()) / 86400000;
 comprobarM("una memoria caduca 12 meses después de su último uso", meses > 364 && meses < 367, meses.toFixed(1) + " días");
 
@@ -249,6 +278,21 @@ comprobarM(
     codigoDe(() => sesionesDeCliente(pm, -7)) !== 0 &&
     codigoDe(() => renovarUso(pm, 0, ["m3"])) !== 0,
   "aceptó clienteId inválido"
+);
+
+crearSesion(pm, "eval-overflow-930051", "eval.admin", 930051);
+guardarMemoria(pm, {
+  id: "eval-overflow-memoria", clienteId: 930051, kind: "summary", content: "Dato que no debe borrarse por desbordamiento.",
+  vector: vectorTema("envio", 1), sesionId: "eval-overflow-930051", aprobadaPor: "eval.admin",
+});
+comprobarM(
+  "rechaza desbordamientos y saltos de línea sin tocar al cliente real",
+  codigoDe(() => eliminarDatosDeCliente(pm, "18446744073710481667")) !== 0 &&
+    codigoDe(() => idClienteValido("930051\n")) !== 0 &&
+    String(idClienteValido("9223372036854775807")) === "9223372036854775807" &&
+    pm.session.countDocuments({ _id: "eval-overflow-930051" }) === 1 &&
+    pm.customer_memory.countDocuments({ _id: "eval-overflow-memoria" }) === 1,
+  "aceptó un ID inválido o borró datos del cliente 930051"
 );
 
 // MDB-07 en largo plazo: una memoria cuyo expires_at ya venció (pero sigue en disco antes
@@ -283,6 +327,7 @@ const testigo88Listo = esperarM(
   120
 );
 const ids88 = memoriasRelevantes(pm, 88, vectorTema("devolucion", 2), 10).toArray().map((x) => x._id);
+comprobarM("la lista de memorias también excluye las caducadas", JSON.stringify(memoriasDeCliente(pm, 88).map((m) => m._id)) === '["m-vigente-88"]', "devolvió una memoria caducada");
 comprobarM(
   "excluye memorias caducadas aunque sigan físicamente antes del TTL y no permite renovarlas",
   testigo88Listo &&
@@ -294,10 +339,49 @@ comprobarM(
 );
 
 print("\nDerecho de eliminación");
+const antesDelFallo = {
+  memorias: pm.customer_memory.countDocuments({ "metadata.customer_id": largo(7) }),
+  conversaciones: pm.session.countDocuments({ "metadata.customer_id": largo(7) }),
+  eventos: pm.session_event.countDocuments({ session_id: "s1" }),
+};
+const mongoDePrueba = pm.getMongo();
+const startSessionOriginal = mongoDePrueba.startSession;
+let codigoFalloBorrado;
+try {
+  mongoDePrueba.startSession = function () {
+    const sesion = startSessionOriginal.call(this);
+    const getDatabaseOriginal = sesion.getDatabase;
+    sesion.getDatabase = function (nombre) {
+      const baseSesion = getDatabaseOriginal.call(this, nombre);
+      baseSesion.session_event.deleteMany = function () {
+        throw new Error("Fallo provocado a mitad del borrado.");
+      };
+      return baseSesion;
+    };
+    return sesion;
+  };
+  codigoFalloBorrado = codigoDe(() => eliminarDatosDeCliente(pm, 7));
+} finally {
+  mongoDePrueba.startSession = startSessionOriginal;
+}
+comprobarM(
+  "un error a mitad del borrado no elimina nada",
+  codigoFalloBorrado !== 0 &&
+    pm.customer_memory.countDocuments({ "metadata.customer_id": largo(7) }) === antesDelFallo.memorias &&
+    pm.session.countDocuments({ "metadata.customer_id": largo(7) }) === antesDelFallo.conversaciones &&
+    pm.session_event.countDocuments({ session_id: "s1" }) === antesDelFallo.eventos,
+  "la transacción dejó cambios parciales"
+);
 const borrado = eliminarDatosDeCliente(pm, 7);
 comprobarM("borra memorias, conversaciones y eventos del cliente", borrado.memorias === 4 && borrado.sesiones === 1 && borrado.eventos === 7, JSON.stringify(borrado));
 comprobarM("no toca los datos de otros clientes", pm.customer_memory.countDocuments({ "metadata.customer_id": largo(8) }) === 1 && pm.session.countDocuments({ _id: { $in: ["s2", "s3"] } }) === 2, "borró de más");
 comprobarM("el cliente eliminado ya no aparece en la búsqueda", esperarM(() => memoriasRelevantes(pm, 7, vectorTema("envio", 9), 5).toArray().length === 0, 120), "sigue apareciendo");
+const borradoRepetido = eliminarDatosDeCliente(pm, 7);
+comprobarM(
+  "repetir el borrado no falla ni toca a otro cliente",
+  borradoRepetido.memorias === 0 && borradoRepetido.sesiones === 0 && borradoRepetido.eventos === 0 && pm.customer_memory.countDocuments({ "metadata.customer_id": largo(8) }) === 1,
+  JSON.stringify(borradoRepetido)
+);
 
 print("\nCaducidad automática");
 let borradoSolo = false;

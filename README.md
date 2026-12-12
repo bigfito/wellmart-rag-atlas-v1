@@ -232,8 +232,56 @@ Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
 `CatalogoRf35IT` y `ReglasPedidosRf45IT`. La suite completa, incluida la integración, se ejecuta
 con `.\mvnw.cmd -Pintegracion verify`.
 
-Quedan para la evaluación con modelo real de RF-41: pedir al copiloto que modifique o borre
-un pedido en el chat y preguntar por los ingredientes de un producto que no tiene ficha ni FAQ.
+### 🗑️ Eliminar los datos de un cliente
+
+RF-33 se ejecuta como administrador, sin preguntas interactivas y desde cualquier carpeta. El primer
+comando solo cuenta memorias, conversaciones y eventos; el segundo los borra cuando el número de
+confirmación coincide exactamente. Valores vacíos, cero, negativos, decimales o texto se rechazan
+antes de conectarse a MongoDB.
+
+```powershell
+.\scripts\eliminar-datos-cliente.ps1 -ClienteId 930001
+.\scripts\eliminar-datos-cliente.ps1 -ClienteId 930001 -Confirmar 930001
+```
+
+El borrado es transaccional y comprueba que no queden documentos ni memorias recuperables. No toca
+PostgreSQL y la salida solo muestra el cliente y las cantidades. El código de salida es 0 al terminar
+bien, incluso si no había nada que borrar, y 1 si falla.
+
+### 🧪 Evaluación
+
+Las 30 preguntas de RF-41 viven únicamente en `src/test/resources/evaluacion/preguntas.json`.
+`fuentesEsperadas` contiene grupos: basta citar una fuente de cada grupo, y cuando hay datos o reglas
+de distinto tipo se exige una fuente de cada grupo correspondiente. Una integración comprueba que
+cada grupo documental tenga al menos una fuente enviada al modelo. Recall@3 es la proporción de
+preguntas donde cada grupo tiene alguna fuente entre las tres primeras. MRR es el promedio, por
+pregunta y grupo, de `1 / mejor_posición_del_grupo`; un grupo ausente pone la pregunta a cero.
+Las preguntas sin fuente documental quedan fuera de esos promedios y se marcan «No aplica».
+`docs/preguntas-de-prueba.md` se genera de ese archivo y una prueba falla si deja de coincidir.
+Para regenerarlo después de cambiar el JSON:
+
+```powershell
+.\mvnw.cmd test-compile exec:java "-Dexec.mainClass=cloud.bigfito.rag.evaluacion.DocumentoPreguntas" "-Dexec.classpathScope=test"
+```
+
+La herramienta está solo en pruebas y tiene tres modos. `recuperacion` mide Recall@3 y MRR sin
+llamar a Claude; `simulado` recorre copiloto, herramientas y juez sin costo; `real` exige IDs o la
+confirmación de corrida completa, informa llamadas y costo estimado antes de empezar y se detiene
+al superar el límite configurable.
+
+```powershell
+.\mvnw.cmd -Pevaluacion verify
+.\mvnw.cmd -Pevaluacion "-Devaluacion.modo=simulado" verify
+.\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.ids=Q01" "-Devaluacion.limiteCosto=0.50" verify
+.\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=6.00" verify
+```
+
+Los informes quedan en `target/evaluacion/`, en JSON y Markdown, con citas, herramientas, posición,
+duración, tokens, costo y cinco veredictos para revisión manual. Las dependencias omitibles se leen
+de `configuracion.json` (actualmente RF-04 y RF-21); Q20–Q23 se omiten mientras esas funciones no
+existan. Cualquier omisión o salida ilegible del juez deja el resultado **incompleto**, no aprobado.
+El juez usa Claude Opus 5.5 con esfuerzo bajo;
+modelo, precios y fecha de consulta están en `src/test/resources/evaluacion/configuracion.json`.
 
 ## 🔌 Servicios y conexiones
 
