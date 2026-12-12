@@ -32,11 +32,18 @@ function idClienteValido(clienteId) {
       throw new Error("clienteId inválido: debe ser un entero positivo.");
     }
   }
-  const texto = String(clienteId).trim();
-  if (!/^[1-9][0-9]*$/.test(texto)) {
-    throw new Error("clienteId inválido: debe ser un entero positivo.");
+  const texto = String(clienteId);
+  if (texto !== texto.trim() || !/^[1-9][0-9]*$/.test(texto)) {
+    throw new Error("clienteId inválido: debe ser un entero positivo sin espacios.");
   }
-  return NumberLong(texto);
+  if (BigInt(texto) > 9223372036854775807n) {
+    throw new Error("clienteId inválido: excede el máximo de un entero de 64 bits.");
+  }
+  const resultado = NumberLong(texto);
+  if (String(resultado) !== texto) {
+    throw new Error("clienteId inválido: cambió su representación numérica.");
+  }
+  return resultado;
 }
 
 const DIAS_DE_SESION = 30;
@@ -249,6 +256,15 @@ function consultaDeHistorial(consulta) {
   return consulta.trim();
 }
 
+// El puntaje mínimo es opcional. Si se indica, debe ser un número entre 0 y 1.
+function puntajeMinimoDeHistorial(puntajeMinimo) {
+  if (puntajeMinimo === undefined || puntajeMinimo === null) return null;
+  if (typeof puntajeMinimo !== "number" || !Number.isFinite(puntajeMinimo) || puntajeMinimo < 0 || puntajeMinimo > 1) {
+    throw new Error("El puntaje mínimo debe ser un número entre 0 y 1.");
+  }
+  return puntajeMinimo;
+}
+
 // Etapa $search sobre el título, solo de ese cliente y de conversaciones vigentes.
 function etapaTextoDeHistorial(idCliente, consulta, ahora) {
   return {
@@ -279,12 +295,15 @@ function etapaVectorialDeHistorial(idCliente, vectorConsulta, ahora, limite) {
 
 // Después de buscar se vuelve a filtrar por cliente y vigencia (MDB-06, MDB-07), y no
 // se devuelve el vector.
-function cierreDeHistorial(idCliente, ahora, puntaje) {
-  return [
+function cierreDeHistorial(idCliente, ahora, puntaje, puntajeMinimo) {
+  const minimo = puntajeMinimoDeHistorial(puntajeMinimo);
+  const cierre = [
     { $match: { "metadata.customer_id": idCliente, expires_at: { $gt: ahora } } },
     { $set: { score: { $meta: puntaje } } },
-    { $project: { title_embedding: 0 } },
   ];
+  if (minimo !== null) cierre.push({ $match: { score: { $gte: minimo } } });
+  cierre.push({ $project: { title_embedding: 0, detallesFusion: 0 } });
+  return cierre;
 }
 
 // 1. Texto: palabras del título. No necesita vector.
@@ -299,38 +318,51 @@ function busquedaTextoDeHistorial(base, clienteId, consulta, limite) {
 }
 
 // 2. Semántica: el sentido del título. vectorConsulta se calcula como consulta, no como
-// documento. Devuelve las más cercanas aunque ninguna se parezca mucho.
-function busquedaSemanticaDeHistorial(base, clienteId, vectorConsulta, limite) {
+// documento. Devuelve las más cercanas aunque ninguna se parezca mucho. El parámetro
+// opcional puntajeMinimo filtra por vectorSearchScore; sin él conserva ese comportamiento.
+function busquedaSemanticaDeHistorial(base, clienteId, vectorConsulta, limite, puntajeMinimo) {
   const idCliente = idClienteValido(clienteId);
   const ahora = new Date();
   return base.session.aggregate(
     [etapaVectorialDeHistorial(idCliente, vectorConsulta, ahora, limiteDeHistorial(limite))].concat(
-      cierreDeHistorial(idCliente, ahora, "vectorSearchScore")
+      cierreDeHistorial(idCliente, ahora, "vectorSearchScore", puntajeMinimo)
     )
   );
 }
 
 // 3. Híbrida: fusiona las dos anteriores por posición (reciprocal rank fusion), como
-// busquedaHibrida de 02-consultas-busqueda.js.
-function busquedaHibridaDeHistorial(base, clienteId, consulta, vectorConsulta, limite) {
+// busquedaHibrida de 02-consultas-busqueda.js. Con puntajeMinimo, un resultado entra
+// si coincide por texto o si su parte semántica alcanza el mínimo; sin él no cambia.
+function busquedaHibridaDeHistorial(base, clienteId, consulta, vectorConsulta, limite, puntajeMinimo) {
   const idCliente = idClienteValido(clienteId);
+  const minimo = puntajeMinimoDeHistorial(puntajeMinimo);
   const ahora = new Date();
-  return base.session.aggregate(
-    [
-      {
-        $rankFusion: {
-          input: {
-            pipelines: {
-              semantica: [etapaVectorialDeHistorial(idCliente, vectorConsulta, ahora, POR_BUSQUEDA_DE_HISTORIAL)],
-              texto: [etapaTextoDeHistorial(idCliente, consultaDeHistorial(consulta), ahora), { $limit: POR_BUSQUEDA_DE_HISTORIAL }],
-            },
-          },
-          combination: { weights: { semantica: 1, texto: 1 } },
-        },
+  const fusion = {
+    input: {
+      pipelines: {
+        semantica: [etapaVectorialDeHistorial(idCliente, vectorConsulta, ahora, POR_BUSQUEDA_DE_HISTORIAL)],
+        texto: [etapaTextoDeHistorial(idCliente, consultaDeHistorial(consulta), ahora), { $limit: POR_BUSQUEDA_DE_HISTORIAL }],
       },
-      { $limit: limiteDeHistorial(limite) },
-    ].concat(cierreDeHistorial(idCliente, ahora, "score"))
-  );
+    },
+    combination: { weights: { semantica: 1, texto: 1 } },
+  };
+  if (minimo !== null) fusion.scoreDetails = true;
+  const pipeline = [{ $rankFusion: fusion }];
+  if (minimo !== null) {
+    pipeline.push(
+      { $set: { detallesFusion: { $meta: "scoreDetails" } } },
+      {
+        $match: {
+          $or: [
+            { "detallesFusion.details": { $elemMatch: { inputPipelineName: "texto", value: { $exists: true } } } },
+            { "detallesFusion.details": { $elemMatch: { inputPipelineName: "semantica", value: { $gte: minimo } } } },
+          ],
+        },
+      }
+    );
+  }
+  pipeline.push({ $limit: limiteDeHistorial(limite) });
+  return base.session.aggregate(pipeline.concat(cierreDeHistorial(idCliente, ahora, "score")));
 }
 
 // ---------------------------------------------------------------- largo plazo
@@ -369,6 +401,27 @@ function guardarMemoria(base, memoria) {
       if (e.code !== 11000 || intento > 0) throw e;
     }
   }
+}
+
+// Lista las memorias vigentes del cliente, de la más reciente a la más antigua.
+// Cada consulta por tipo aprovecha memoria_cliente: customer_id + kind + approved_at.
+function memoriasDeCliente(base, clienteId) {
+  const idCliente = idClienteValido(clienteId);
+  const ahora = new Date();
+  const memorias = [];
+  for (const tipo of ["fact", "summary"]) {
+    base.customer_memory
+      .find(
+        { "metadata.customer_id": idCliente, "metadata.kind": tipo, "metadata.expires_at": { $gt: ahora } },
+        { memory_embedding: 0 }
+      )
+      .sort({ "metadata.approved_at": -1 })
+      .forEach((memoria) => memorias.push(memoria));
+  }
+  return memorias.sort((a, b) => {
+    const porFecha = b.metadata.approved_at.getTime() - a.metadata.approved_at.getTime();
+    return porFecha !== 0 ? porFecha : a._id.localeCompare(b._id);
+  });
 }
 
 // Las memorias vigentes de un cliente más cercanas a la pregunta. Búsqueda exacta: un
