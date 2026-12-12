@@ -194,7 +194,8 @@ public final class EvaluacionAplicacion {
         metricas.forEach((tipo, metrica) -> resumen.put(tipo, metrica.informe()));
         InformeEvaluacion informe = new InformeEvaluacion(
                 "recuperacion", omitidas > 0 ? "incompleto" : "medido", conjunto.preguntas().size(),
-                conjunto.preguntas().size() - omitidas, omitidas, 0, resumen, resultados, List.of(),
+                conjunto.preguntas().size() - omitidas, omitidas, 0, resumen, resultados,
+                InformeEvaluacion.ResumenFrases.de(resultados), List.of(),
                 0, 0, BigDecimal.ZERO, configuracion.costoEstimadoPorLlamada().multiply(BigDecimal.valueOf(llamadasEstimadas(conjunto.preguntas(), configuracion)))
         );
         informe.escribir();
@@ -348,7 +349,8 @@ public final class EvaluacionAplicacion {
         int aciertos = (int) evaluaciones.stream().filter(EvaluadorRespuesta.Resultado::acierto).count();
         new InformeEvaluacion(
                 modo, resultado, conjunto.preguntas().size(), seleccion.size() - omitidas, omitidas, aciertos,
-                Map.of(), detalles, muestras, tokensEntrada, tokensSalida, costoTotal,
+                Map.of(), detalles, InformeEvaluacion.ResumenFrases.de(detalles), muestras,
+                tokensEntrada, tokensSalida, costoTotal,
                 configuracion.costoEstimadoPorLlamada().multiply(BigDecimal.valueOf(llamadasEstimadas(conjunto.preguntas(), configuracion)))
         ).escribir();
         System.out.printf(java.util.Locale.ROOT,

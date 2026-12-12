@@ -277,7 +277,8 @@ al superar el límite configurable.
 ```
 
 Los informes quedan en `target/evaluacion/`, en JSON y Markdown, con citas, herramientas, posición,
-duración, tokens, costo y cinco veredictos para revisión manual. Las dependencias omitibles se leen
+duración, tokens, costo y cinco veredictos para revisión manual. Ambos formatos incluyen el total de
+frases juzgadas, el porcentaje respaldado y el desglose por cada veredicto. Las dependencias omitibles se leen
 de `configuracion.json`, actualmente sin omisiones. Q22 y Q23 también comprueban los motivos
 `cargo_desconocido` y `reaccion_salud`; en las demás preguntas, un escalamiento inesperado queda anotado
 sin cambiar el acierto. Q20 y Q21 cargan memorias para los clientes de prueba 930041 y 930042, esperan su recuperación y las
