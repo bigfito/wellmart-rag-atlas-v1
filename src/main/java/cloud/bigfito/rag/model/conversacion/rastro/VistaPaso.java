@@ -30,6 +30,10 @@ public record VistaPaso(String paso, Instant hora, EstadoPaso estado, String det
             case "order_tool" -> "Consulta de pedido";
             case "validity_check" -> "Comprobación de vigencia";
             case "answer" -> "Respuesta";
+            case "pedidos_cliente" -> "pedidos del cliente";
+            case "detalle_pedido" -> "detalle del pedido";
+            case "precio_producto" -> "precio del producto";
+            case "catalogo_productos" -> "catálogo de productos";
             default -> paso;
         };
     }
@@ -38,7 +42,8 @@ public record VistaPaso(String paso, Instant hora, EstadoPaso estado, String det
     public boolean nombreConocido() {
         return switch (paso) {
             case "short_term_memory", "long_term_memory", "knowledge_search",
-                    "order_tool", "validity_check", "answer" -> true;
+                    "order_tool", "validity_check", "answer",
+                    "pedidos_cliente", "detalle_pedido", "precio_producto", "catalogo_productos" -> true;
             case null, default -> false;
         };
     }

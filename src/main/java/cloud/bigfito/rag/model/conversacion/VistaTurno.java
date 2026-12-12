@@ -31,7 +31,8 @@ public record VistaTurno(
         List<VistaFuente> fuentesConsultadas,
         List<VistaFuente> politicasRecuperadas,
         List<VistaFuente> faqsRecuperadas,
-        @Nullable VistaPropuestaMemoria propuestaMemoria
+        @Nullable VistaPropuestaMemoria propuestaMemoria,
+        @Nullable VistaAvisoEscalamiento avisoEscalamiento
 ) {
 
     /** Turno sin propuesta de memoria. */
@@ -57,15 +58,50 @@ public record VistaTurno(
                 politicasRecuperadas, faqsRecuperadas, null);
     }
 
+    /** Turno sin aviso de escalamiento (turnos anteriores a RF-21). */
+    public VistaTurno(
+            EstadoRespuestaCopiloto estado,
+            String consulta,
+            String modalidadEtiqueta,
+            String instanteIso,
+            String instanteFormateado,
+            List<VistaFrase> respuestaDirecta,
+            List<VistaFrase> detalles,
+            List<VistaFrase> condiciones,
+            String mensaje,
+            String avisoFalloModelo,
+            String textoParaCopiar,
+            List<VistaFuente> citas,
+            List<VistaFuente> fuentesConsultadas,
+            List<VistaFuente> politicasRecuperadas,
+            List<VistaFuente> faqsRecuperadas,
+            @Nullable VistaPropuestaMemoria propuestaMemoria
+    ) {
+        this(estado, consulta, modalidadEtiqueta, instanteIso, instanteFormateado, respuestaDirecta, detalles,
+                condiciones, mensaje, avisoFalloModelo, textoParaCopiar, citas, fuentesConsultadas,
+                politicasRecuperadas, faqsRecuperadas, propuestaMemoria, null);
+    }
+
     /** El mismo turno con su propuesta de memoria. */
     public VistaTurno conPropuestaMemoria(@Nullable VistaPropuestaMemoria propuesta) {
         return new VistaTurno(estado, consulta, modalidadEtiqueta, instanteIso, instanteFormateado, respuestaDirecta,
                 detalles, condiciones, mensaje, avisoFalloModelo, textoParaCopiar, citas, fuentesConsultadas,
-                politicasRecuperadas, faqsRecuperadas, propuesta);
+                politicasRecuperadas, faqsRecuperadas, propuesta, avisoEscalamiento);
+    }
+
+    /** El mismo turno con su aviso de escalamiento (RF-21). */
+    public VistaTurno conAvisoEscalamiento(@Nullable VistaAvisoEscalamiento aviso) {
+        return new VistaTurno(estado, consulta, modalidadEtiqueta, instanteIso, instanteFormateado, respuestaDirecta,
+                detalles, condiciones, mensaje, avisoFalloModelo, textoParaCopiar, citas, fuentesConsultadas,
+                politicasRecuperadas, faqsRecuperadas, propuestaMemoria, aviso);
     }
 
     public boolean tienePropuestaMemoria() {
         return propuestaMemoria != null;
+    }
+
+    public boolean tieneAvisoEscalamiento() {
+        return avisoEscalamiento != null;
     }
 
     public boolean esConFuentes() {
@@ -98,7 +134,7 @@ public record VistaTurno(
                 .map(f -> VistaFuente.desde(f, r.tipoBusqueda()))
                 .toList();
 
-        return new VistaTurno(
+        VistaTurno vista = new VistaTurno(
                 r.estado(),
                 r.consulta(),
                 r.tipoBusqueda().etiqueta(),
@@ -115,6 +151,11 @@ public record VistaTurno(
                 politicas,
                 faqs
         );
+        if (r.escalamiento() == null) {
+            return vista;
+        }
+        return vista.conAvisoEscalamiento(
+                VistaAvisoEscalamiento.desde(vista, r.escalamiento().motivo(), r.escalamiento().canal()));
     }
 
     private static List<VistaFrase> frases(List<FraseRespuesta> frases) {

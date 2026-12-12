@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 import cloud.bigfito.rag.controller.cliente.ClienteController;
+import cloud.bigfito.rag.model.conversacion.VistaAvisoEscalamiento;
 import cloud.bigfito.rag.model.conversacion.VistaFrase;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
@@ -90,6 +91,29 @@ class HistorialDetallePantallaTests {
             .andExpect(content().string(containsString("Prefiere devolver sus compras por paquetería.")))
             .andExpect(content().string(not(containsString("/memoria-cliente/decision"))))
             .andExpect(content().string(not(containsString("Revisar y aprobar"))));
+  }
+
+  @Test
+  @DisplayName("el historial muestra el aviso de escalamiento del turno, sin resolver ni descartar")
+  void elHistorialMuestraElAvisoDeEscalamiento() throws Exception {
+    VistaTurno escalado = turnoCorrecto().conAvisoEscalamiento(new VistaAvisoEscalamiento(
+            "posible fraude", "Seguridad y Prevención de Fraude (seguridad@wellmart.example)",
+            "Consulta: ¿Plazo de devolución?\nMotivo: posible fraude"));
+    when(historial.abrir("hist-detalle", CLIENTE)).thenReturn(Optional.of(
+            new HistorialService.LecturaConversacion(
+                    new ResumenConversacion("hist-detalle", "Prueba", Instant.parse("2026-12-10T18:00:00Z"), "ana.operadora"),
+                    List.of(escalado),
+                    rastrosVacios(1)
+            )));
+
+    mockMvc.perform(get("/historial/hist-detalle").session(sesion()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Este caso debe escalarse")))
+            .andExpect(content().string(containsString("Motivo: posible fraude")))
+            .andExpect(content().string(containsString("Destino: Seguridad y Prevención de Fraude (seguridad@wellmart.example)")))
+            .andExpect(content().string(containsString("Copiar resumen para escalar")))
+            .andExpect(content().string(not(containsString(">Resolver<"))))
+            .andExpect(content().string(not(containsString(">Descartar<"))));
   }
 
   private static List<cloud.bigfito.rag.model.conversacion.rastro.VistaRastro> rastrosVacios(int cantidad) {

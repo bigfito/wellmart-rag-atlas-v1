@@ -22,6 +22,7 @@ import cloud.bigfito.rag.model.busqueda.OrigenHibrido;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.FormateadorMarcaWellmart;
+import cloud.bigfito.rag.model.conversacion.VistaAvisoEscalamiento;
 import cloud.bigfito.rag.model.conversacion.VistaFrase;
 import cloud.bigfito.rag.model.conversacion.VistaFuente;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
@@ -618,7 +619,7 @@ public class ConversacionMemoriaService {
         for (AcumuladorTurno acum : porTurnId.values()) {
             VistaTurno vista = construirVistaTurnoDesdeEventos(acum, zonaHoraria);
             if (vista != null) {
-                vistas.add(agregarPropuestaGuardada(vista, acum, decisionesPorTurno));
+                vistas.add(agregarAvisoGuardado(agregarPropuestaGuardada(vista, acum, decisionesPorTurno), acum));
             }
         }
         return List.copyOf(vistas);
@@ -752,6 +753,19 @@ public class ConversacionMemoriaService {
                 .map(VistaPropuestaMemoria::desde)
                 .map(vista::conPropuestaMemoria)
                 .orElse(vista);
+    }
+
+    /** Aviso de escalamiento del turno guardado (RF-21); un turno sin {@code escalation} no lleva aviso. */
+    private static VistaTurno agregarAvisoGuardado(VistaTurno vista, AcumuladorTurno acum) {
+        if (acum.respuesta == null
+                || !(acum.respuesta.getMetadata().get("escalation") instanceof Map<?, ?> mapa)
+                || !Boolean.TRUE.equals(mapa.get("required"))
+                || mapa.get("reason") == null) {
+            return vista;
+        }
+        Object canal = mapa.get("channel");
+        return vista.conAvisoEscalamiento(VistaAvisoEscalamiento.desde(
+                vista, String.valueOf(mapa.get("reason")), canal != null ? String.valueOf(canal) : null));
     }
 
     /**
