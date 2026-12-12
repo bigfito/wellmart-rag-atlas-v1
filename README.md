@@ -1107,7 +1107,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Evaluación con 30 preguntas: 30 de 30 con Claude real, sin hallazgos graves | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| ⚪ | Ensayo completo de la demostración | $\color{#7B6F60}{\textsf{Pendiente}}$ |
+| 🟢 | Ensayo completo de la demostración | $\color{#4B7D5C}{\textsf{Listo}}$ |
 
 ## ⚠️ Notas y limitaciones
 
