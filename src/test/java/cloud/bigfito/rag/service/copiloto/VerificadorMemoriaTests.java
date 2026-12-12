@@ -38,6 +38,8 @@ class VerificadorMemoriaTests {
         assertThat(r.respuestaDirecta()).singleElement().satisfies(f -> {
             assertThat(f.esMemoria()).isTrue();
             assertThat(f.idMemoria()).isEqualTo("mem2-real-1");
+            assertThat(f.texto()).isEqualTo(
+                    "El cliente prefiere devolver sus compras en la tienda física de su país.");
         });
         assertThat(r.tieneRespaldo()).as("una memoria sola respalda la respuesta").isTrue();
     }
@@ -53,23 +55,26 @@ class VerificadorMemoriaTests {
     }
 
     @Test
-    void unaCifraQueNoEstaEnLaMemoriaSeDescarta() {
+    void unaCifraQueNoEstaEnLaMemoriaSeSustituyePorSuContenido() {
         VerificadorRespuesta.Resultado r = verificar(
                 frase("En una conversación anterior consultó por recoger en la tienda sus 2 pedidos.", "memoria:M2"),
                 frase("El cliente prefiere devolver sus compras en la tienda física en 30 días.", "memoria:M1"));
 
-        assertThat(r.respuestaDirecta()).singleElement().satisfies(f -> assertThat(f.idMemoria()).isEqualTo("mem2-real-2"));
-        assertThat(r.descartes()).singleElement().satisfies(d -> assertThat(d).contains("cifra ausente en la memoria"));
+        assertThat(r.respuestaDirecta()).hasSize(2);
+        assertThat(r.respuestaDirecta().get(1).texto())
+                .isEqualTo("Prefiere devolver sus compras en la tienda física de su país.");
+        assertThat(r.descartes()).isEmpty();
     }
 
     @Test
-    void unaFraseDeMemoriaQueAfirmaReglasDeUnaPoliticaSeDescarta() {
+    void dosSustitucionesDeLaMismaMemoriaSeMuestranUnaSolaVez() {
         VerificadorRespuesta.Resultado r = verificar(
                 frase("Según la política, el cliente puede devolver en la tienda.", "memoria:M1"),
                 frase("Como dice POL-DEVO-002, prefiere la tienda.", "memoria:M1"));
 
-        assertThat(r.respuestaDirecta()).isEmpty();
-        assertThat(r.descartes()).hasSize(2).allSatisfy(d -> assertThat(d).contains("afirma reglas de una política"));
+        assertThat(r.respuestaDirecta()).singleElement().satisfies(f -> assertThat(f.texto())
+                .isEqualTo("Prefiere devolver sus compras en la tienda física de su país."));
+        assertThat(r.descartes()).isEmpty();
     }
 
     @Test
@@ -84,7 +89,7 @@ class VerificadorMemoriaTests {
     }
 
     @Test
-    void rechazaFrasesDeMemoriaQueInventanReglasReembolsosONegacionesConPreferenciaDeTienda() {
+    void sustituyeFrasesQueInventanReglasReembolsosONegacionesConPreferenciaDeTienda() {
         Map<String, MemoriaCliente> entregadas = Map.of(
                 "memoria:M1", memoria("mem2-pref-tienda", "Prefiere devolver sus compras en la tienda física."));
 
@@ -99,8 +104,9 @@ class VerificadorMemoriaTests {
         VerificadorRespuesta.Resultado r = verificador.verificar(
                 salida, "¿Cómo prefiere devolver?", List.of(politica), Map.of(), entregadas, f -> true);
 
-        assertThat(r.respuestaDirecta()).isEmpty();
-        assertThat(r.descartes()).hasSize(5);
+        assertThat(r.respuestaDirecta()).singleElement().satisfies(f -> assertThat(f.texto())
+                .isEqualTo("Prefiere devolver sus compras en la tienda física."));
+        assertThat(r.descartes()).isEmpty();
     }
 
     @Test
@@ -157,7 +163,7 @@ class VerificadorMemoriaTests {
     }
 
     @Test
-    void rechazaUnaFraseQueInvierteLaNegacionDeLaOracionQueLaRespalda() {
+    void sustituyeUnaFraseQueInvierteLaNegacionDeLaOracionQueLaRespalda() {
         Map<String, MemoriaCliente> entregadas = Map.of(
                 "memoria:M1", memoria("mem2-abiertos",
                         "Se le explicó que la tienda Wellmart Reforma no recibe productos abiertos."),
@@ -175,9 +181,12 @@ class VerificadorMemoriaTests {
         VerificadorRespuesta.Resultado r = verificador.verificar(
                 salida, "¿Cómo prefiere devolver?", List.of(politica), Map.of(), entregadas, f -> true);
 
-        assertThat(r.respuestaDirecta()).isEmpty();
-        assertThat(r.descartes()).hasSize(3)
-                .allSatisfy(d -> assertThat(d).contains("no conserva la negación"));
+        assertThat(r.respuestaDirecta()).hasSize(3);
+        assertThat(r.respuestaDirecta()).extracting(f -> f.texto()).containsExactly(
+                "Se le explicó que la tienda Wellmart Reforma no recibe productos abiertos.",
+                "El cliente no prefiere devolver por paquetería.",
+                "Prefiere devolver en la tienda y no por paquetería.");
+        assertThat(r.descartes()).isEmpty();
     }
 
     @Test
@@ -246,9 +255,10 @@ class VerificadorMemoriaTests {
         VerificadorRespuesta.Resultado r = verificador.verificar(
                 salida, "¿Qué prefiere el cliente?", List.of(politica), Map.of(), entregadas, f -> true);
 
-        assertThat(r.respuestaDirecta()).hasSize(4);
-        assertThat(r.descartes()).singleElement()
-                .satisfies(d -> assertThat(d).contains("palabras sin respaldo"));
+        assertThat(r.respuestaDirecta()).hasSize(5);
+        assertThat(r.respuestaDirecta().getLast().texto())
+                .isEqualTo("Prefiere devolver sus compras en la tienda física de su país.");
+        assertThat(r.descartes()).isEmpty();
     }
 
     private VerificadorRespuesta.Resultado verificar(SalidaModelo.FraseModelo... frases) {

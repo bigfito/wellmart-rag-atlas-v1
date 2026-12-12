@@ -16,6 +16,8 @@ import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.TipoFrase;
 import cloud.bigfito.rag.model.memoriacliente.MemoriaCliente;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Comprueba en código, sin otra llamada al modelo, cada frase de una respuesta (RF-04 y RF-08).
@@ -118,6 +120,8 @@ public class VerificadorRespuesta {
             "mencionó", "menciono", "comentó", "comento", "consultó", "consulto"
     );
 
+    private static final Logger log = LoggerFactory.getLogger(VerificadorRespuesta.class);
+
     private final int palabrasMinimasCita;
 
     public VerificadorRespuesta(int palabrasMinimasCita) {
@@ -192,13 +196,14 @@ public class VerificadorRespuesta {
         List<String> descartes = new ArrayList<>();
         Map<String, ResultadoFuente> citas = new LinkedHashMap<>();
         Map<String, String> datosCitados = new LinkedHashMap<>();
+        Set<String> memoriasMostradas = new HashSet<>();
         Entregas entregas = new Entregas(enviadas, resultadosHerramientas, memoriasEntregadas, esVigente);
         List<FraseRespuesta> directa = revisarSeccion(salida.respuestaDirecta(), "respuesta", entregas,
-                citas, datosCitados, descartes);
+                citas, datosCitados, descartes, memoriasMostradas);
         List<FraseRespuesta> detalles = revisarSeccion(salida.detalles(), "detalles", entregas,
-                citas, datosCitados, descartes);
+                citas, datosCitados, descartes, memoriasMostradas);
         List<FraseRespuesta> condiciones = revisarSeccion(salida.condiciones(), "condiciones", entregas,
-                citas, datosCitados, descartes);
+                citas, datosCitados, descartes, memoriasMostradas);
 
         String cifraSinRespaldo = buscarCifraSinRespaldo(
                 consulta, citas.values(), datosCitados.values(), directa, detalles, condiciones
@@ -225,7 +230,8 @@ public class VerificadorRespuesta {
             Entregas entregas,
             Map<String, ResultadoFuente> citas,
             Map<String, String> datosCitados,
-            List<String> descartes
+            List<String> descartes,
+            Set<String> memoriasMostradas
     ) {
         Map<String, ResultadoFuente> enviadas = entregas.fuentes();
         Map<String, String> resultadosHerramientas = entregas.resultadosHerramientas();
@@ -267,28 +273,30 @@ public class VerificadorRespuesta {
                             + " no se entregó en este turno");
                     continue;
                 }
+                String motivoDescarte = null;
                 if (REGLA_DE_POLITICA.matcher(texto).find()) {
-                    descartes.add(donde + ": frase de memoria que afirma reglas de una política");
-                    continue;
+                    motivoDescarte = donde + ": frase de memoria que afirma reglas de una política";
+                } else if (!cifras(memoria.contenido()).containsAll(cifras(texto))) {
+                    motivoDescarte = donde + ": cifra ausente en la memoria " + fuenteId;
+                } else if (AFIRMACION_DE_REGLA_EN_MEMORIA.matcher(texto).find()) {
+                    motivoDescarte = donde + ": frase de memoria que afirma reglas de una política";
+                } else if (tieneNegacionAjena(texto, memoria.contenido())) {
+                    motivoDescarte = donde + ": negación ausente en la memoria " + fuenteId;
+                } else if (pierdeNegacionDeLaOracionQueLaRespalda(texto, memoria.contenido())) {
+                    motivoDescarte = donde + ": la frase no conserva la negación de la memoria " + fuenteId;
+                } else if (!palabrasRespaldadasEnMemoria(texto, memoria.contenido())) {
+                    motivoDescarte = donde + ": palabras sin respaldo en la memoria " + fuenteId;
                 }
-                if (!cifras(memoria.contenido()).containsAll(cifras(texto))) {
-                    descartes.add(donde + ": cifra ausente en la memoria " + fuenteId);
-                    continue;
+                if (motivoDescarte != null) {
+                    if (REGLA_DE_POLITICA.matcher(memoria.contenido()).find()
+                            || AFIRMACION_DE_REGLA_EN_MEMORIA.matcher(memoria.contenido()).find()) {
+                        descartes.add(motivoDescarte);
+                        continue;
+                    }
+                    log.info("Frase de memoria sustituida por el contenido aprobado en {}.", donde);
+                    texto = memoria.contenido();
                 }
-                if (AFIRMACION_DE_REGLA_EN_MEMORIA.matcher(texto).find()) {
-                    descartes.add(donde + ": frase de memoria que afirma reglas de una política");
-                    continue;
-                }
-                if (tieneNegacionAjena(texto, memoria.contenido())) {
-                    descartes.add(donde + ": negación ausente en la memoria " + fuenteId);
-                    continue;
-                }
-                if (pierdeNegacionDeLaOracionQueLaRespalda(texto, memoria.contenido())) {
-                    descartes.add(donde + ": la frase no conserva la negación de la memoria " + fuenteId);
-                    continue;
-                }
-                if (!palabrasRespaldadasEnMemoria(texto, memoria.contenido())) {
-                    descartes.add(donde + ": palabras sin respaldo en la memoria " + fuenteId);
+                if (!memoriasMostradas.add(memoria.id() + "\n" + normalizar(texto))) {
                     continue;
                 }
                 // La memoria cuenta como respaldo de sus cifras: se agrega a los datos citados.

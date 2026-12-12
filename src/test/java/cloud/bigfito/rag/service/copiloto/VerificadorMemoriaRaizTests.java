@@ -26,7 +26,10 @@ class VerificadorMemoriaRaizTests {
             "La preferencia registrada del cliente es devolver sus compras en la tienda física de su país."
     })
     void aceptaFormulacionesConLaMismaRaiz(String frase) {
-        assertThat(verificar(frase).respuestaDirecta()).hasSize(1);
+        VerificadorRespuesta.Resultado resultado = verificar(frase);
+        assertThat(resultado.respuestaDirecta()).singleElement()
+                .satisfies(f -> assertThat(f.texto()).isEqualTo(frase));
+        assertThat(resultado.descartes()).isEmpty();
     }
 
     @ParameterizedTest
@@ -36,10 +39,17 @@ class VerificadorMemoriaRaizTests {
             "Prefieres que te reembolsen en efectivo.",
             "Puedes devolver gratis en la tienda física.",
             "Prefieres devolver tus compras en la tienda física en 30 días.",
-            "Prefieres devolver tus compras en la tienda física con tiempo."
+            "Prefieres devolver tus compras en la tienda física con tiempo.",
+            "Según tus datos guardados, prefieres devolver tus compras en la tienda física de tu país."
     })
-    void descartaDatosAjenosANegados(String frase) {
-        assertThat(verificar(frase).respuestaDirecta()).isEmpty();
+    void sustituyeDatosAjenosANegados(String frase) {
+        VerificadorRespuesta.Resultado resultado = verificar(frase);
+        assertThat(resultado.respuestaDirecta()).singleElement().satisfies(f -> {
+            assertThat(f.texto()).isEqualTo(MEMORIA);
+            assertThat(f.idMemoria()).isEqualTo("memoria-real");
+        });
+        assertThat(resultado.tieneRespaldo()).isTrue();
+        assertThat(resultado.descartes()).isEmpty();
     }
 
     private VerificadorRespuesta.Resultado verificar(String texto) {

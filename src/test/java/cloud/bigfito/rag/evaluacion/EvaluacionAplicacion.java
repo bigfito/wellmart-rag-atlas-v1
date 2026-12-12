@@ -271,7 +271,10 @@ public final class EvaluacionAplicacion {
                     List<Document> eventos = mongo.getCollection("session_event")
                             .find(Filters.eq("session_id", conversacionId)).sort(new Document("seq", 1)).into(new ArrayList<>());
                     boolean falloModelo = respuesta.estado() == EstadoRespuestaCopiloto.FALLO_MODELO;
-                    JuezEvaluacion.Resultado veredicto = falloModelo
+                    boolean sinFrases = respuesta.respuestaDirecta().isEmpty()
+                            && respuesta.detalles().isEmpty()
+                            && respuesta.condiciones().isEmpty();
+                    JuezEvaluacion.Resultado veredicto = falloModelo || sinFrases
                             ? new JuezEvaluacion.Resultado(List.of(), false)
                             : juez.juzgar(p, respuesta, eventos);
                     ChatModelMedidor.Tokens tokens = medidor.entre(antes);
