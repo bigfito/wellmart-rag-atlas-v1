@@ -35,7 +35,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.42. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.44. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -45,10 +45,10 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 |---|---:|
 | Cerrado | 46 |
 | En construcción, con una comprobación pendiente | 2 |
-| Aprobado, pendiente de cierre (RF-51 a RF-56, RF-58 a RF-62 y RF-63 opcional) | 12 |
+| Aprobado, pendiente de cierre (RF-51 a RF-56, RF-58 a RF-62 y los opcionales RF-63 y RF-64) | 13 |
 | Propuesto (RF-40, fuera del alcance local) | 1 |
 | Unido a otro requerimiento | 2 |
-| **Total** | **63** |
+| **Total** | **64** |
 
 ## 🗂️ Tabla
 
@@ -117,6 +117,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-61 | Listar, ordenar y buscar todas las políticas | — | — | Diseñado | Aprobado | Maqueta: [`politicas.html`](../frontend-mockups/politicas.html). |
 | RF-62 | Ver el documento completo de una política | — | — | Diseñado | Aprobado | Maqueta: [`politica-detalle.html`](../frontend-mockups/politica-detalle.html). |
 | RF-63 | Actividad del agente en tiempo real. Opcional | — | — | Diseñado | Aprobado | [Ficha técnica y criterios](rf-63-actividad-agente.md) y [maqueta](../frontend-mockups/chat.html?estado=trabajando). Prioridad alta. Ola 6. |
+| RF-64 | Evaluar la migración de MongoDB Community Server a MongoDB Atlas y realizarla si se aprueba. Opcional | — | — | Diseñado | Aprobado | [Ficha técnica y criterios](rf-64-mongodb-atlas.md). Ola 7, tras validar el sistema local de extremo a extremo. Prioridad por definir. |
 
 ## 🌊 Olas de desarrollo de RF-51 a RF-62
 
@@ -151,6 +152,15 @@ Los [dos encargos](encargos-rf-63.md) se ejecutarán en orden si se activa este 
 | Interfaz | `home.html`, `copilot-response.html` y los estilos y scripts del chat de RF-51 |
 
 [Trabajando](../frontend-mockups/chat.html?estado=trabajando) · [Vista expandida](../frontend-mockups/chat.html?estado=expandido) · [Actividad fallida](../frontend-mockups/chat.html?estado=actividad-fallida) · [Turno cancelado](../frontend-mockups/chat.html?estado=cancelado) · [Reconectando](../frontend-mockups/chat.html?estado=reconectando)
+
+## Ola 7 · RF-64 aprobado como opcional
+
+RF-64 se aprobó el 13 de diciembre de 2026. Tras validar Wellmart ROC de extremo a extremo
+en local, se evaluará la migración a MongoDB Atlas. El análisis cubrirá `autoEmbed` para
+los campos de texto y las búsquedas de texto completo, semántica e híbrida dentro de Atlas.
+Se compararán la recuperación, los resultados de RF-41, los tiempos y los costos con los del
+entorno local. La decisión de migrar queda pendiente. RF-64 es independiente de RF-63 y
+mantiene el alcance de las olas 5 y 6.
 
 ## ⏳ Lo que falta para cerrar todo
 
