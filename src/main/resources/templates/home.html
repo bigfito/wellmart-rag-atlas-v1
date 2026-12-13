@@ -8,6 +8,7 @@
   <link rel="stylesheet" th:href="@{/css/wellmart.css}">
   <link rel="stylesheet" th:href="@{/css/mockups.css}">
   <link rel="stylesheet" th:href="@{/css/rastro.css}">
+  <link rel="stylesheet" th:href="@{/css/conexion-agente.css}">
   <script th:src="@{/js/iconos.js}" defer></script>
   <script th:src="@{/js/interfaz.js}" defer></script>
 </head>
@@ -30,14 +31,28 @@
            th:text="${vista != null ? 'Modalidad ejecutada: ' + vista.modalidadEtiqueta : 'Listo para consultar'}">
           Listo para consultar
         </p>
-        <form class="end-conversation-form" method="post" th:action="@{/home/terminar}">
-          <button class="btn btn-secondary" type="submit" id="end-conversation" data-icon="logout"
-                  th:disabled="${#lists.isEmpty(turnos)}"
-                  th:attr="title=${#lists.isEmpty(turnos)} ? 'Disponible cuando la conversación tenga al menos un turno' : null">
-            <span>Terminar conversación</span>
-          </button>
-        </form>
+        <div class="conexion-agente" id="conexion-agente"
+             th:attr="data-conexion=${conversacionActivaId != null ? 'conectado' : 'desconectado'}">
+          <p class="conexion-estado" id="conexion-estado" role="status" aria-live="polite">
+            <span class="conexion-punto" aria-hidden="true"></span>
+            <span id="conexion-estado-texto"
+                  th:text="${conversacionActivaId != null ? 'Agente conectado' : 'Agente desconectado'}">Agente desconectado</span>
+          </p>
+          <form class="conexion-form" method="post" th:action="@{/home/conectar}">
+            <button class="btn btn-primary" type="submit" id="conectar" data-icon="message-circle"
+                    th:disabled="${conversacionActivaId != null}"><span>Conectar agente</span></button>
+          </form>
+          <form class="conexion-form" method="post" th:action="@{/home/desconectar}">
+            <button class="btn btn-secondary" type="submit" id="desconectar" data-icon="circle-x"
+                    th:disabled="${conversacionActivaId == null}"><span>Desconectar agente</span></button>
+          </form>
+        </div>
       </header>
+
+      <div class="alert alert-warning" role="alert" id="conexion-error" th:if="${errorConexion != null}">
+        <span data-icon="info-circle"></span>
+        <div><p th:text="${errorConexion}">Conecta al agente para escribir o desconectar.</p></div>
+      </div>
 
       <link rel="stylesheet" th:href="@{/css/memoria.css}">
 
@@ -82,6 +97,11 @@
             <button class="btn btn-secondary" type="submit">Buscar en texto</button>
           </form>
         </div>
+      </div>
+
+      <!-- RF-52: saludo del agente, repintado desde el evento AGENT_CONNECTED al recargar o navegar -->
+      <div class="thread-item thread-item-agente" id="saludo-agente" th:if="${saludoAgente != null}">
+        <div class="agent-message"><p th:text="${saludoAgente}">Hola, soy Copiloto ROC, el agente de IA de Wellmart.</p></div>
       </div>
 
       <!-- Lista completa de turnos de la conversación activa en orden cronológico (RF-01 y RF-03) -->
@@ -152,6 +172,48 @@
         </th:block>
       </ol>
 
+      <!-- RF-53: despedida del agente, repintada desde el evento AGENT_DISCONNECTED -->
+      <div class="thread-item thread-item-agente" id="despedida-agente" th:if="${despedidaAgente != null}">
+        <div class="agent-message"><p th:text="${despedidaAgente}">Gracias, la conversación termina.</p></div>
+      </div>
+
+      <!-- RF-53: decisión de cierre dentro del chat (resumen con aprobación). Única vía de cierre. -->
+      <div class="cierre-inline" id="cierre-inline" th:if="${cierreInline != null}">
+        <th:block th:if="${cierreInline.conResumen()}">
+          <p>Resumen propuesto para
+            <strong th:if="${clienteSeleccionado != null}" th:text="${clienteSeleccionado.nombreCompleto()}">Bruno Keller</strong>.
+            Nada se guarda en su memoria sin tu aprobación.</p>
+          <blockquote class="source-fragment" th:text="${cierreInline.resumen}">Preguntó por el plazo de devolución.</blockquote>
+          <p class="help">Revisa que el resumen no incluya datos de contacto, de pago ni de salud.</p>
+        </th:block>
+        <th:block th:if="${cierreInline.conError()}">
+          <p>No se guardó nada en la memoria del cliente.</p>
+          <div class="alert alert-error" role="alert">
+            <span data-icon="alert-circle"></span>
+            <div>
+              <strong class="alert-title">No hay resumen para guardar</strong>
+              <p th:text="${cierreInline.mensaje}">No pudimos redactar el resumen en este momento.</p>
+            </div>
+          </div>
+        </th:block>
+        <p th:if="${cierreInline.esConsultaGeneral()}">Esta es una consulta general sin cliente identificado: no se propone un resumen.</p>
+        <div class="composer-bar">
+          <form method="post" th:action="@{/home/desconectar/guardar}" th:if="${cierreInline.conResumen()}">
+            <input type="hidden" name="conversacionId" th:value="${cierreConversacionId}">
+            <input type="hidden" name="version" th:value="${cierreVersion}">
+            <button class="btn btn-primary" type="submit" id="cierre-inline-save" data-icon="circle-check"><span>Guardar resumen</span></button>
+          </form>
+          <form method="post" th:action="@{/home/terminar}" th:if="${cierreInline.puedeReintentar()}">
+            <button class="btn btn-primary" type="submit" id="cierre-inline-retry" data-icon="refresh"><span>Reintentar resumen</span></button>
+          </form>
+          <form method="post" th:action="@{/home/desconectar/sin-guardar}">
+            <input type="hidden" name="conversacionId" th:value="${cierreConversacionId}">
+            <input type="hidden" name="version" th:value="${cierreVersion}">
+            <button class="btn btn-secondary" type="submit" id="cierre-inline-drop"><span>No guardar</span></button>
+          </form>
+        </div>
+      </div>
+
       <!-- Formulario de consulta -->
       <form class="composer" id="query-form" method="post" th:action="@{/home}" novalidate>
         <div class="field">
@@ -160,6 +222,7 @@
                     name="consulta"
                     rows="3"
                     placeholder="Ejemplo: ¿Cuántos días tengo para devolver un producto que compré en línea?"
+                    th:disabled="${conversacionActivaId == null}"
                     th:attr="aria-invalid=${errorValidacion != null ? 'true' : null},
                              aria-describedby=${errorValidacion != null ? 'customer-query-help customer-query-error' : 'customer-query-help'}"
                     th:text="${formulario.consulta}"></textarea>
@@ -181,7 +244,8 @@
             </div>
           </div>
 
-          <button class="btn btn-primary" id="send-submit" type="submit" data-icon="send">
+          <button class="btn btn-primary" id="send-submit" type="submit" data-icon="send"
+                  th:disabled="${conversacionActivaId == null}">
             <span>Enviar consulta</span>
           </button>
           <button class="btn btn-secondary" id="search-submit" type="submit" form="form-fuentes" data-icon="book-2">
@@ -346,8 +410,8 @@
     <div><p th:text="${errorMemoria}">No pudimos guardar la memoria.</p></div>
   </div>
   <div th:replace="~{fragments/customer-memory :: propuesta-memoria}"></div>
-  <div th:replace="~{fragments/conversation-end :: finalizar-conversacion}"></div>
   <link rel="stylesheet" th:href="@{/css/memoria-cliente.css}">
+  <script th:src="@{/js/conexion-agente.js}" defer></script>
   <script th:src="@{/js/memoria-cliente.js}" defer></script>
 </body>
 </html>

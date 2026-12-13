@@ -83,6 +83,10 @@ public class ConversacionMemoriaService {
     public static final String METADATA_MEMORY_PROPOSAL = "memory_proposal";
     /** Decisión del operador sobre una propuesta de memoria: sin mensaje y nunca va al modelo (RF-04). */
     public static final EventType EVENTO_MEMORY_REVIEWED = EventType.of("MEMORY_REVIEWED");
+    /** RF-52/RF-53: saludo y despedida del agente; eventos distintos de una pregunta o turno. */
+    public static final EventType EVENTO_AGENT_CONNECTED = EventType.of("AGENT_CONNECTED");
+    public static final EventType EVENTO_AGENT_DISCONNECTED = EventType.of("AGENT_DISCONNECTED");
+    public static final String METADATA_CONEXION_AGENTE = "agent_connection";
 
     private static final String AVISO_FALLO_POR_OMISION =
             "No pudimos generar la respuesta del copiloto en este momento. "
@@ -701,6 +705,65 @@ public class ConversacionMemoriaService {
                 .metadata("turn_id", turnId)
                 .build();
         return sessionService.appendEvents(conversacionId, List.of(evento), versionEsperada);
+    }
+
+    /**
+     * RF-52/RF-53: guarda el saludo ({@code AGENT_CONNECTED}) o la despedida ({@code AGENT_DISCONNECTED})
+     * como un evento sin mensaje, distinto de una pregunta o turno: no reconstruye turno ni entra al
+     * contexto del modelo. La escritura usa el mismo reintento por {@code event_version} que los turnos.
+     */
+    public void registrarEventoConexionAgente(String conversacionId, EventType tipo, String texto) {
+        if (!EVENTO_AGENT_CONNECTED.equals(tipo) && !EVENTO_AGENT_DISCONNECTED.equals(tipo)) {
+            throw new IllegalArgumentException("Tipo de evento de conexión no permitido: " + tipo);
+        }
+        if (conversacionId == null || conversacionId.isBlank()) {
+            throw new IllegalArgumentException("La conversación es obligatoria para el evento de conexión.");
+        }
+        SessionEvent evento = SessionEvent.builder()
+                .id(UUID.randomUUID().toString())
+                .sessionId(conversacionId)
+                .timestamp(Instant.now(clock))
+                .type(tipo)
+                .payload("texto", texto == null ? "" : texto)
+                .metadata(METADATA_CONEXION_AGENTE, true)
+                .build();
+        escribirEventosConReintento(conversacionId, List.of(evento));
+    }
+
+    /** RF-52/RF-53: saludo y despedida guardados, en orden, para repintar la conexión al recargar o navegar. */
+    public List<EventoConexionAgente> listarEventosConexionAgente(String conversacionId) {
+        if (conversacionId == null || conversacionId.isBlank()) {
+            return List.of();
+        }
+        List<EventoConexionAgente> eventos = new ArrayList<>();
+        for (SessionEvent ev : sessionService.getEvents(conversacionId, EventFilter.all())) {
+            if (!EVENTO_AGENT_CONNECTED.equals(ev.getType()) && !EVENTO_AGENT_DISCONNECTED.equals(ev.getType())) {
+                continue;
+            }
+            Object texto = ev.getPayload() != null ? ev.getPayload().get("texto") : null;
+            eventos.add(new EventoConexionAgente(ev.getType(), texto == null ? "" : String.valueOf(texto), ev.getTimestamp()));
+        }
+        return List.copyOf(eventos);
+    }
+
+    /** Un evento de conexión del agente: tipo, texto y marca de tiempo. */
+    public record EventoConexionAgente(EventType tipo, String texto, Instant instante) {
+    }
+
+    /**
+     * RF-53: una conversación con despedida registrada ({@code AGENT_DISCONNECTED}) está cerrada y no
+     * se reabre ni se reinstala como activa; solo puede leerse su historial.
+     */
+    public boolean estaCerrada(String conversacionId) {
+        if (conversacionId == null || conversacionId.isBlank()) {
+            return false;
+        }
+        for (EventoConexionAgente ev : listarEventosConexionAgente(conversacionId)) {
+            if (EVENTO_AGENT_DISCONNECTED.equals(ev.tipo())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

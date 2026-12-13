@@ -114,6 +114,9 @@ class Fase1IntegracionIT {
     @Autowired
     private CopilotoProperties copilotoProperties;
 
+    @Autowired
+    private cloud.bigfito.rag.service.memoria.ConversacionMemoriaService conversaciones;
+
     @MockitoBean
     private ChatModel chatModel;
 
@@ -300,6 +303,7 @@ class Fase1IntegracionIT {
         String pregunta = "me cobraron el flete, ¿me lo regresan si mando de vuelta el paquete?";
         String html = mockMvc.perform(post("/home")
                         .with(csrf())
+                        .session(sesionConectada())
                         .param("consulta", pregunta)
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -361,12 +365,21 @@ class Fase1IntegracionIT {
     void unaPreguntaAjenaNoLlamaAlModeloYMuestraInformacionInsuficiente() throws Exception {
         mockMvc.perform(post("/home")
                         .with(csrf())
+                        .session(sesionConectada())
                         .param("consulta", "¿Cuál es la capital de Australia?")
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("No tengo información suficiente")))
                 .andExpect(content().string(not(containsString("Respuesta del copiloto"))));
         verify(chatModel, never()).call(any(Prompt.class));
+    }
+
+    /** RF-52: precondition de agente conectado con una conversación activa real del operador de prueba. */
+    private org.springframework.mock.web.MockHttpSession sesionConectada() {
+        org.springframework.ai.session.Session sesion = conversaciones.asegurarConversacionActiva(null, OPERADOR_PRUEBA, null);
+        org.springframework.mock.web.MockHttpSession http = new org.springframework.mock.web.MockHttpSession();
+        http.setAttribute(cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.CONVERSACION_SESION, sesion.id());
+        return http;
     }
 
     private double mejorPuntaje(String pregunta, TipoBusqueda modalidad) {
@@ -395,6 +408,7 @@ class Fase1IntegracionIT {
         String pregunta = "¿cuántos días tengo para regresar algo que ya no quiero?";
         mockMvc.perform(post("/home")
                         .with(csrf())
+                        .session(sesionConectada())
                         .param("consulta", pregunta)
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())
