@@ -25,7 +25,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.35. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.36. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -36,6 +36,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | Cerrado | 45 |
 | En construcción, con una comprobación pendiente | 2 |
 | Aprobado, sin construir: rediseño del chat con el agente, RF-51 a RF-56 | 6 |
+| Propuesto: elegir el campo de búsqueda del cliente, RF-57 | 1 |
 | Propuesto, fuera del alcance | 1 |
 | Unido a otro requerimiento | 2 |
 
@@ -99,6 +100,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-54 | Definir la identidad y la personalidad del agente en un documento propio | — | — | Diseñado | Aprobado | Borrador en [`identidad-agente.md`](../src/main/resources/prompts/identidad-agente.md). La aplicación no lo lee todavía. |
 | RF-55 | Recordar los mensajes anteriores a partir de los eventos de la conversación | — | — | Diseñado | Aprobado | Incluye el objetivo de RF-50, sin búsqueda. Maqueta: estado `conversacion`. |
 | RF-56 | Conversar con naturalidad sin perder el respaldo de las respuestas | — | — | Diseñado | Aprobado | Maqueta: estado `conversacion`. |
+| RF-57 | Elegir el campo por el que se busca al cliente | — | — | Diseñado | Propuesto | Maqueta: estados `general` y `cliente-varios`. |
 
 ## ⏳ Lo que falta para cerrar todo
 
@@ -107,5 +109,6 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-09 | Ejecutar `06-prueba-memoria.js` con el usuario `wellmart_pruebas`. Hace falta su contraseña, que no está en `.env` |
 | RF-24 | Revisar cada pantalla contra la guía de imagen y confirmar que no hay peticiones a dominios externos |
 | RF-51 a RF-56 | Construir el rediseño del chat. Cambia RF-01, RF-03, RF-04, RF-20, RF-23 y RF-31, que siguen cerrados con la pantalla actual |
+| RF-57 | Aprobarlo y construirlo. Cambia RF-25, que sigue cerrado con la pantalla actual |
 
 RF-40 queda como trabajo futuro: no hace falta para la demostración en local.

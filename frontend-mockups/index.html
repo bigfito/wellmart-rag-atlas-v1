@@ -46,10 +46,14 @@
       </section>
       <section class="surface state-group" aria-labelledby="index-chat">
         <div class="cluster"><span data-icon="sparkles"></span><h2 id="index-chat">PAGE-02 · Chat con el agente (rediseño)</h2></div>
-        <p class="muted">Archivo: <span class="mono">chat.html</span> (RF-51 a RF-56)</p>
+        <p class="muted">Archivo: <span class="mono">chat.html</span> (RF-51 a RF-57)</p>
         <div class="state-links">
           <a class="state-link" href="chat.html" data-icon="message-circle">Agente desconectado</a>
-          <a class="state-link" href="chat.html?estado=general" data-icon="world">Desconectado, sin cliente</a>
+          <a class="state-link" href="chat.html?estado=general" data-icon="world">Desconectado, sin cliente: elegir campo de búsqueda</a>
+          <a class="state-link" href="chat.html?estado=cliente-varios" data-icon="users">Cliente: varias coincidencias</a>
+          <a class="state-link" href="chat.html?estado=cliente-ninguno" data-icon="search">Cliente: sin coincidencias</a>
+          <a class="state-link" href="chat.html?estado=cliente-formato" data-icon="alert-circle">Cliente: el dato no corresponde al campo</a>
+          <a class="state-link" href="chat.html?estado=cliente-error" data-icon="alert-circle">Cliente: error al consultar</a>
           <a class="state-link" href="chat.html?estado=conectando" data-icon="loader-2">Conectando</a>
           <a class="state-link" href="chat.html?estado=conectado" data-icon="sparkles">Saludo del agente, con cliente</a>
           <a class="state-link" href="chat.html?estado=general-conectado" data-icon="sparkles">Saludo del agente, sin cliente</a>

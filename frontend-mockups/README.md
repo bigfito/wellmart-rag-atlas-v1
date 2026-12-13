@@ -134,14 +134,18 @@ Presente de forma uniforme en las cuatro páginas autenticadas (`PAGE-02` a `PAG
 
 ### `PAGE-02` · `chat.html` (Rediseño: chat con el agente de IA)
 
-Rediseño aprobado el 13 de diciembre de 2026. Sustituye la región central de `inicio.html` por un chat entre el operador y el agente de IA, con **Conectar agente** y **Desconectar agente**. Lo definen `RF-51` a `RF-56` del documento base. La aplicación todavía muestra el diseño anterior; `inicio.html` se conserva como referencia.
+Rediseño aprobado el 13 de diciembre de 2026. Sustituye la región central de `inicio.html` por un chat entre el operador y el agente de IA, con **Conectar agente** y **Desconectar agente**. Lo definen `RF-51` a `RF-57` del documento base. La aplicación todavía muestra el diseño anterior; `inicio.html` se conserva como referencia.
 
 Los botones, la caja de escritura y los reintentos funcionan con respuestas de ejemplo. Escribe, por ejemplo, `¿Cuántos días tiene para devolver algo?`, `¿Dónde está su pedido WM-0016?`, `¿Qué fue lo primero que te pregunté?` o `gracias`.
 
 | Estado | URL | Requerimientos |
 |---|---|---|
 | Agente desconectado | `chat.html` | `RF-51`, `RF-52` |
-| Desconectado, sin cliente | `chat.html?estado=general` | `RF-52` |
+| Desconectado, sin cliente: elegir campo de búsqueda | `chat.html?estado=general` | `RF-52`, `RF-57` |
+| Cliente: varias coincidencias | `chat.html?estado=cliente-varios` | `RF-57` |
+| Cliente: sin coincidencias | `chat.html?estado=cliente-ninguno` | `RF-57` |
+| Cliente: el dato no corresponde al campo | `chat.html?estado=cliente-formato` | `RF-57` |
+| Cliente: error al consultar | `chat.html?estado=cliente-error` | `RF-57` |
 | Conectando | `chat.html?estado=conectando` | `RF-52` |
 | Saludo del agente, con cliente | `chat.html?estado=conectado` | `RF-52`, `RF-54` |
 | Saludo del agente, sin cliente | `chat.html?estado=general-conectado` | `RF-52`, `RF-54` |
@@ -157,9 +161,10 @@ Los botones, la caja de escritura y los reintentos funcionan con respuestas de e
 
 - `CMP-06` (ventana para terminar) pasa a ser una decisión dentro del chat, después de la despedida.
 - Salen del chat el tipo de búsqueda y `Explorar fuentes`. Los tres tipos siguen en `PAGE-03` y en el historial.
+- `CMP-01`: el operador elige con un botón de opción si busca por nombre, correo, número de cliente, teléfono o folio de pedido, y `Identificar cliente` queda a la derecha. La maqueta reconoce a Ana Solís (`1`), Camila Restrepo (`3`), Irene Campos (`9`) y Camila Benítez (`15`).
 - El perfil del cliente, el historial y la memoria conservan sus funciones; la maqueta los muestra abreviados.
 
-**Archivos propios:** `css/chat.css` (solo variables `--wm-*`) y `js/chat.js`. No usa `js/servicios.js`.
+**Archivos propios:** `css/chat.css` (solo variables `--wm-*`), `js/chat.js` y `js/identificar-cliente.js`. No usa `js/servicios.js`.
 
 ### `PAGE-03` · `resultados.html` (Explorador de resultados y fuentes RAG)
 
@@ -214,6 +219,7 @@ Todas las capturas anteriores (29 archivos PNG) se conservaron intactas en `capt
 - **Componentes contextuales (`1280 × 800`):** `v2-cmp03-memorias-cliente.png` (`CMP-03`), `v2-cmp04-propuesta-memoria.png` (`CMP-04`), `v2-cmp05-resumen-pedido-workspace.png` (`CMP-05`), `v2-cmp06-finalizar-conversacion.png` (`CMP-06`).
 
 - **Chat con el agente, v3:** `v3-chat-desconectado.png`, `v3-chat-saludo.png`, `v3-chat-conversacion.png`, `v3-chat-respondiendo.png`, `v3-chat-despedida.png` (`1280 × 800`), `v3-chat-tableta.png` (`768 × 1024`) y `v3-chat-movil.png` (`375 × 812`).
+- **Identificación del cliente, v3:** `v3-cliente-opciones.png`, `v3-cliente-varios.png`, `v3-cliente-formato.png` (`1280 × 800`) y `v3-cliente-tableta.png` (`1024 × 768`).
 
 ---
 
@@ -228,7 +234,7 @@ Se ejecutaron dos suites automatizadas reales en **Google Chrome headless** medi
    - **Métricas del Workspace a `1280 × 800`:** conversación central `486 × 333 px`, **3 filas completas** visibles en el historial lateral con paginador a la vista y `0 px` de desbordamiento horizontal.
    - **Funcionalidad verificada:** conversación multiturno, modalidades `Texto` / `Semántica` / `Híbrida` tanto en `PAGE-03` como en el historial lateral de `PAGE-02`, apertura de `CMP-05` sin perder turnos activos, exclusión de memorias caducadas en `CMP-03`, aprobación explícita en `CMP-04`, aislamiento de cliente en `PAGE-04` y `PAGE-05`, funcionamiento `file://` en las 5 páginas y `0` errores de consola JavaScript o recursos faltantes.
 
-3. **Chat con el agente (`chat.html`, 13 dic 2026):** **540 / 540 comprobaciones aprobadas** sobre `file://`: los 12 estados en las 6 resoluciones anteriores, sin desbordamiento horizontal, controles de al menos `44 × 44 px`, contraste mínimo de `5.82:1`, y el recorrido de conectar, conversar, abrir una cita, desconectar, decidir el resumen y reintentar tras un error.
+3. **Chat con el agente (`chat.html`, 13 dic 2026):** **734 / 734 comprobaciones aprobadas** sobre `file://`: los 16 estados en las 6 resoluciones anteriores, sin desbordamiento horizontal, controles de al menos `44 × 44 px`, contraste mínimo de `5.82:1`, y el recorrido de conectar, conversar, abrir una cita, desconectar, decidir el resumen y reintentar tras un error. Incluye la identificación por los cinco campos, con formatos equivocados y solo con el teclado.
 
 ---
 
@@ -271,6 +277,7 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 | `RF-54` | Identidad del agente en un documento propio | `chat.html` (texto del saludo y de la despedida) |
 | `RF-55` | Recordar los mensajes anteriores de la conversación | `chat.html` (estado `conversacion`, marca «De esta conversación») |
 | `RF-56` | Conversar con naturalidad | `chat.html` (respuestas a un saludo y a un agradecimiento) |
+| `RF-57` | Elegir el campo de búsqueda del cliente | `chat.html` (`#client-form`; estados `general` y `cliente-*`) |
 
 ---
 

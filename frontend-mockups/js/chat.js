@@ -1,4 +1,4 @@
-/* Maqueta del chat con el agente de IA (RF-51 a RF-56).
+/* Maqueta del chat con el agente de IA (RF-51 a RF-56). El cliente se identifica en identificar-cliente.js (RF-57).
  * Los mensajes son de ejemplo: aquí no se llama a ningún servicio. En la aplicación, el saludo,
  * las respuestas y la despedida los escribe el LLM según prompts/identidad-agente.md. */
 (function () {
@@ -9,7 +9,8 @@
   var historial = $("chat-historial");
   var texto = $("chat-texto");
   var estadoInicial = new URLSearchParams(window.location.search).get("estado") || "desconectado";
-  var conCliente = !/^general/.test(estadoInicial);
+  var conCliente = !/^(general|cliente-)/.test(estadoInicial);
+  var clienteId = 1;
   var primeraPregunta = null;
   var hora = { h: 10, m: 41 };
 
@@ -278,7 +279,8 @@
       return { parrafos: ["Lo primero que me preguntaste fue: «" + primeraPregunta + "»."], recuerdo: true };
     }
     if (/wm-0016/.test(c)) {
-      return conCliente ? PEDIDO : { parrafos: ["Para consultar un pedido, primero identifica al cliente."] };
+      if (!conCliente) { return { parrafos: ["Para consultar un pedido, primero identifica al cliente."] }; }
+      return clienteId === 1 ? PEDIDO : { parrafos: ["No encontré el pedido WM-0016 entre los pedidos de este cliente."] };
     }
     if (/devol|regres/.test(c)) { return PLAZO; }
     if (/gracias/.test(c)) { return { parrafos: ["Con gusto. ¿Necesitas algo más?"] }; }
@@ -393,6 +395,29 @@
     });
   }
 
+  function mostrarCliente() {
+    var esAna = conCliente && clienteId === 1;
+    $("identify-title").textContent = conCliente ? "Perfil del cliente" : "Identifica al cliente";
+    document.querySelectorAll("[data-con-cliente]").forEach(function (n) { n.hidden = !conCliente; });
+    document.querySelectorAll("[data-sin-cliente]").forEach(function (n) { n.hidden = conCliente; });
+    document.querySelectorAll("[data-solo-ana]").forEach(function (n) { n.hidden = !esAna; });
+    document.querySelectorAll("[data-otro-cliente]").forEach(function (n) { n.hidden = !conCliente || esAna; });
+  }
+
+  /* Identificar a un cliente empieza otra conversación: el agente queda desconectado (RF-53). */
+  function cambiarCliente(cliente) {
+    conCliente = true;
+    clienteId = cliente.id;
+    $("perfil-nombre").textContent = cliente.nombre;
+    $("perfil-numero").textContent = "N.º " + cliente.id;
+    $("perfil-pais").textContent = cliente.pais;
+    $("perfil-correo").textContent = cliente.correo;
+    $("perfil-pedidos").href = "pedidos.html?cliente=" + cliente.id + "&origen=inicio";
+    lista.replaceChildren();
+    mostrarCliente();
+    fijarConexion("desconectado");
+  }
+
   function configurarPaneles() {
     var pestanas = [$("tab-historial"), $("tab-memoria")];
     var cajones = [["nav-toggle", "app-nav"], ["context-toggle", "context-panel"]];
@@ -428,10 +453,9 @@
     });
     $("drawer-backdrop").addEventListener("click", cerrarCajones);
     document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { cerrarCajones(); } });
-    $("identify-title").textContent = conCliente ? "Perfil del cliente" : "Identifica al cliente";
-    document.querySelectorAll("[data-con-cliente]").forEach(function (n) { n.hidden = !conCliente; });
-    document.querySelectorAll("[data-sin-cliente]").forEach(function (n) { n.hidden = conCliente; });
-    $("client-form").addEventListener("submit", function (ev) { ev.preventDefault(); window.location.href = "chat.html"; });
+    mostrarCliente();
+    document.addEventListener("wm:iconos", function () { pintarIconos(document); });
+    document.addEventListener("wm:cliente", function (ev) { cambiarCliente(ev.detail); });
     $("historial-form").addEventListener("submit", function (ev) { ev.preventDefault(); });
   }
 

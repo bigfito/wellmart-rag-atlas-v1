@@ -1,4 +1,4 @@
-/* Rediseño del chat con el agente de IA (RF-51 a RF-56).
+/* Rediseño del chat con el agente de IA (RF-51 a RF-56) y de la identificación del cliente (RF-57).
  * Se carga después de mockups.css y solo usa las variables --wm-*. */
 .pagina-chat .chat-panel {
   display: flex;
@@ -331,6 +331,100 @@
   border-radius: var(--wm-radio-pill);
 }
 
+/* Identificación del cliente por un campo elegido (RF-57). Opción según BRANDING.md, 12.4 */
+.pagina-chat .opciones {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pagina-chat .opciones legend {
+  padding: 0;
+  color: var(--wm-color-texto);
+  font-family: var(--wm-fuente-texto);
+  font-size: var(--wm-tamano-etiqueta);
+  font-weight: var(--wm-peso-seminegrita);
+  line-height: var(--wm-interlineado-etiqueta);
+}
+.pagina-chat .opciones-lista {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--wm-espacio-5);
+}
+.pagina-chat .opcion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-espacio-2);
+  min-height: var(--wm-toque-min);
+  padding-inline-end: var(--wm-espacio-2);
+  border-radius: var(--wm-radio-md);
+  color: var(--wm-color-texto);
+  font-size: var(--wm-tamano-cuerpo);
+  font-weight: var(--wm-peso-regular);
+  cursor: pointer;
+}
+.pagina-chat .opcion input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--wm-espacio-5);
+  height: var(--wm-espacio-5);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: var(--wm-borde-2) solid var(--wm-color-borde-control);
+  border-radius: var(--wm-radio-pill);
+  background: var(--wm-color-fondo-superficie);
+  cursor: pointer;
+}
+.pagina-chat .opcion:hover input {
+  border-color: var(--wm-color-primario-700);
+  background: var(--wm-color-primario-50);
+}
+.pagina-chat .opcion input:checked {
+  border-color: var(--wm-color-primario-600);
+}
+.pagina-chat .opcion input:checked::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--wm-radio-pill);
+  background: var(--wm-color-primario-600);
+}
+.pagina-chat .opcion input:focus-visible {
+  outline: none;
+  box-shadow: var(--wm-sombra-foco);
+}
+.pagina-chat .opcion:has(input:checked) {
+  font-weight: var(--wm-peso-seminegrita);
+}
+.pagina-chat #client-form .client-identificar {
+  justify-self: end;
+}
+.pagina-chat #client-resultado:empty {
+  display: none;
+}
+.pagina-chat #client-resultado {
+  display: grid;
+  gap: var(--wm-espacio-3);
+}
+.pagina-chat .client-coincidencias {
+  display: grid;
+  gap: var(--wm-espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pagina-chat .client-coincidencias .client-data {
+  gap: 0;
+  color: var(--wm-color-texto);
+  font-size: var(--wm-tamano-cuerpo-sm);
+}
+.pagina-chat .client-coincidencias .btn {
+  justify-self: end;
+}
+
 @media (max-width: 1279px) {
   .pagina-chat .client-card .cluster {
     flex-direction: row;
@@ -355,6 +449,9 @@
   }
   .pagina-chat .chat-panel {
     height: auto;
+  }
+  .pagina-chat .opciones-lista {
+    flex-direction: column;
   }
 }
 @media (prefers-reduced-motion: reduce) {

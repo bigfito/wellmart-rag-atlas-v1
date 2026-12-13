@@ -10,8 +10,9 @@
   <link rel="stylesheet" href="css/chat.css" th:href="@{/css/chat.css}">
   <script src="js/iconos.js" th:src="@{/js/iconos.js}" defer></script>
   <script src="js/chat.js" th:src="@{/js/chat.js}" defer></script>
+  <script src="js/identificar-cliente.js" th:src="@{/js/identificar-cliente.js}" defer></script>
 </head>
-<!-- PAGE-02, rediseño del 13 dic 2026 (RF-51 a RF-56). Sustituye a inicio.html como diseño del workspace. -->
+<!-- PAGE-02, rediseño del 13 dic 2026 (RF-51 a RF-57). Sustituye a inicio.html como diseño del workspace. -->
 <body class="app-shell pagina-chat" data-page="inicio">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
@@ -51,23 +52,37 @@
         <h2 id="identify-title">Perfil del cliente</h2>
         <div class="client-card" data-con-cliente>
           <div class="client-data">
-            <strong>Ana Solís</strong>
-            <span><span class="mono">N.º 1</span> · País: <strong>México</strong></span>
-            <span>ana.solis@correo.demo</span>
-            <span>6 pedidos · 2 memorias vigentes</span>
+            <strong id="perfil-nombre">Ana Solís</strong>
+            <span><span class="mono" id="perfil-numero">N.º 1</span> · País: <strong id="perfil-pais">México</strong></span>
+            <span id="perfil-correo">ana.solis@correo.demo</span>
+            <span data-solo-ana>6 pedidos · 2 memorias vigentes</span>
           </div>
           <div class="cluster">
-            <a class="btn btn-secondary" href="pedidos.html?cliente=1&amp;origen=inicio" th:href="@{/pedidos}" data-icon="package">Ver pedidos</a>
+            <a class="btn btn-secondary" id="perfil-pedidos" href="pedidos.html?cliente=1&amp;origen=inicio" th:href="@{/pedidos}" data-icon="package">Ver pedidos</a>
             <a class="btn btn-secondary" href="chat.html?estado=general" data-icon="x">Quitar cliente</a>
           </div>
         </div>
+        <!-- El operador elige el campo de búsqueda (RF-57) -->
         <form id="client-form" data-sin-cliente novalidate hidden>
+          <fieldset class="opciones">
+            <legend>Buscar por</legend>
+            <div class="opciones-lista">
+              <label class="opcion"><input type="radio" name="campo" value="nombre" checked><span>Nombre</span></label>
+              <label class="opcion"><input type="radio" name="campo" value="correo"><span>Correo</span></label>
+              <label class="opcion"><input type="radio" name="campo" value="numero"><span>Número de cliente</span></label>
+              <label class="opcion"><input type="radio" name="campo" value="telefono"><span>Teléfono</span></label>
+              <label class="opcion"><input type="radio" name="campo" value="folio"><span>Folio de pedido</span></label>
+            </div>
+          </fieldset>
           <div class="field">
-            <label for="client-query">Dato del cliente</label>
-            <input id="client-query" type="search" placeholder="Ejemplo: Ana Solís" autocomplete="off" aria-describedby="client-query-help">
-            <p class="help" id="client-query-help">Si no identificas a nadie, la consulta será general y el agente no podrá ver pedidos ni memorias.</p>
+            <label for="client-query" id="client-query-label">Nombre del cliente</label>
+            <input id="client-query" name="criterio" type="search" placeholder="Ejemplo: Ana Solís" autocomplete="off" aria-describedby="client-query-help client-query-error">
+            <p class="help" id="client-query-help">Escribe el nombre, el apellido o una parte. Respeta los acentos.</p>
+            <p class="field-error" id="client-query-error" role="alert" hidden></p>
           </div>
-          <button class="btn btn-secondary" type="submit" data-icon="search">Identificar cliente</button>
+          <button class="btn btn-secondary client-identificar" type="submit" data-icon="search">Identificar cliente</button>
+          <div id="client-resultado" aria-live="polite"></div>
+          <p class="help">Sin cliente identificado, la consulta será general: el agente no podrá ver pedidos ni memorias.</p>
         </form>
       </section>
 
@@ -131,18 +146,20 @@
             </div>
             <button class="btn btn-secondary" type="submit" data-icon="search">Buscar</button>
           </form>
-          <ol class="history-list" data-con-cliente>
+          <ol class="history-list" data-con-cliente data-solo-ana>
               <li class="history-row"><a class="history-title" href="conversacion.html?cliente=1&amp;conversacion=1">Devolución de un pedido</a><span class="history-who">Atendió María López</span><time class="small muted" datetime="2026-12-10T14:35:08-06:00">10 dic 2026, 14:35:08 CST (UTC−06:00)</time></li>
               <li class="history-row"><a class="history-title" href="conversacion.html?cliente=1&amp;conversacion=2">Seguimiento de envío</a><span class="history-who">Atendió Teresa Aguilar</span><time class="small muted" datetime="2026-12-10T09:35:08-06:00">10 dic 2026, 09:35:08 CST (UTC−06:00)</time></li>
               <li class="history-row"><a class="history-title" href="conversacion.html?cliente=1&amp;conversacion=3">Duda sobre métodos de pago</a><span class="history-who">Atendió Raúl Ceballos</span><time class="small muted" datetime="2026-12-10T04:35:08-06:00">10 dic 2026, 04:35:08 CST (UTC−06:00)</time></li>
           </ol>
+          <p class="muted" data-otro-cliente hidden>La maqueta solo incluye el historial de Ana Solís.</p>
           <p class="muted" data-sin-cliente hidden>Identifica al cliente para ver su historial.</p>
         </div>
         <div id="panel-memory" role="tabpanel" aria-labelledby="tab-memoria" hidden>
-          <ul class="memory-list" data-con-cliente>
+          <ul class="memory-list" data-con-cliente data-solo-ana>
             <li class="memory-item"><strong>Preferencia</strong><span>Prefiere recibir sus compras en línea en su domicilio.</span><span class="small muted">Aprobó María López</span></li>
             <li class="memory-item"><strong>Resumen</strong><span>Preguntó por los métodos de pago aceptados en la tienda en línea.</span><span class="small muted">Aprobó Raúl Ceballos</span></li>
           </ul>
+          <p class="muted" data-otro-cliente hidden>La maqueta solo incluye la memoria de Ana Solís.</p>
           <p class="muted" data-sin-cliente hidden>Identifica al cliente para ver su memoria.</p>
         </div>
       </aside>
