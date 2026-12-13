@@ -3,8 +3,10 @@
 Relaciona cada requerimiento con su código, su prueba y su avance (RF-48). Los requerimientos
 completos están en [`wellmart-mongodb-rag-v1.docx`](wellmart-mongodb-rag-v1.docx).
 
-Actualización documental del 13 de diciembre de 2026. Corte de pruebas del 12 de diciembre de 2026, rama `main`, con 616 pruebas unitarias y 126 de integración
-sin fallos.
+Corte del 13 de diciembre de 2026 para RF-57 en `codex/roc4-kimi`. Pasaron 643 pruebas
+unitarias y las 125 de integración ejecutadas en la repetición. Se excluyó el alta de operadores
+que escribe contraseñas temporales en disco. La primera ejecución agotó la espera de 20 segundos
+para encontrar una memoria vencida en el índice de búsqueda de MongoDB.
 
 ## ✅ Lista de comprobación de una entrega
 
@@ -25,7 +27,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.41. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.42. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -33,9 +35,9 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 | Estado | Requerimientos |
 |---|---:|
-| Cerrado | 45 |
+| Cerrado | 46 |
 | En construcción, con una comprobación pendiente | 2 |
-| Aprobado, sin construir (RF-51 a RF-62 y RF-63 opcional) | 13 |
+| Aprobado, pendiente de cierre (RF-51 a RF-56, RF-58 a RF-62 y RF-63 opcional) | 12 |
 | Propuesto (RF-40, fuera del alcance local) | 1 |
 | Unido a otro requerimiento | 2 |
 | **Total** | **63** |
@@ -88,7 +90,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-42 | Contar con un guion para presentar la demostración | [`guion-demo.md`](../docs/guion-demo.md) | — | Probado | Cerrado | Ensayado completo el 12 dic 2026 con Claude real: las cuatro peticiones, los límites, la búsqueda, el corte de vectores y el borrado. |
 | RF-43 | Impedir que una fuente no vigente llegue a una respuesta | [`FiltrosBusqueda`](../src/main/java/cloud/bigfito/rag/model/busqueda/FiltrosBusqueda.java)<br>[`BusquedaConocimientoService`](../src/main/java/cloud/bigfito/rag/service/busqueda/BusquedaConocimientoService.java) | [`BusquedaConocimientoServiceTests`](../src/test/java/cloud/bigfito/rag/service/busqueda/BusquedaConocimientoServiceTests.java)<br>[`Fase1IntegracionIT`](../src/test/java/cloud/bigfito/rag/Fase1IntegracionIT.java) | Probado | Cerrado | — |
 | RF-44 | Aislar los datos de cada cliente e ignorar lo caducado | [`IdentificadorCliente`](../src/main/java/cloud/bigfito/rag/model/memoriacliente/IdentificadorCliente.java)<br>[`MongoMemoriaClienteRepository`](../src/main/java/cloud/bigfito/rag/repository/memoriacliente/MongoMemoriaClienteRepository.java) | [`MemoriaClienteRepositoryIT`](../src/test/java/cloud/bigfito/rag/repository/memoriacliente/MemoriaClienteRepositoryIT.java)<br>[`IdentificadorClienteTests`](../src/test/java/cloud/bigfito/rag/model/memoriacliente/IdentificadorClienteTests.java) | Probado | Cerrado | Memorias aisladas por cliente y caducidad comprobadas. |
-| RF-45 | Comprobar la aplicación con pruebas automáticas | [`pom.xml`](../pom.xml) | [`ReglasPedidosRf45IT`](../src/test/java/cloud/bigfito/rag/ReglasPedidosRf45IT.java)<br>[`SeguridadRf09IT`](../src/test/java/cloud/bigfito/rag/SeguridadRf09IT.java) | Probado | Cerrado | 616 pruebas unitarias y 126 de integración. Cada entrega se revisó rompiendo el código a propósito. |
+| RF-45 | Comprobar la aplicación con pruebas automáticas | [`pom.xml`](../pom.xml) | [`ReglasPedidosRf45IT`](../src/test/java/cloud/bigfito/rag/ReglasPedidosRf45IT.java)<br>[`SeguridadRf09IT`](../src/test/java/cloud/bigfito/rag/SeguridadRf09IT.java) | Probado | Cerrado | El corte del 12 de diciembre tuvo 616 pruebas unitarias y 126 de integración. Los resultados de RF-57 figuran al inicio de esta matriz. |
 | RF-46 | Construir una sola aplicación, con responsabilidades separadas | [`CopilotoService`](../src/main/java/cloud/bigfito/rag/service/copiloto/CopilotoService.java)<br>[`MemoriaClienteService`](../src/main/java/cloud/bigfito/rag/service/memoriacliente/MemoriaClienteService.java) | [`CopilotoServiceTests`](../src/test/java/cloud/bigfito/rag/service/copiloto/CopilotoServiceTests.java)<br>[`Fase1IntegracionIT`](../src/test/java/cloud/bigfito/rag/Fase1IntegracionIT.java) | Probado | Cerrado | Sin dependencias cruzadas entre paquetes. Solo tres clases usan el cliente de Claude. |
 | RF-47 | Comprobar el entorno con un solo comando | [`verificar-entorno.ps1`](../scripts/verificar-entorno.ps1) | — | Probado | Cerrado | — |
 | RF-48 | Aceptar cada entrega de código con la misma lista de comprobación | [`matriz-trazabilidad.md`](../docs/matriz-trazabilidad.md) | — | Probado | Cerrado | Esta tabla. La lista de arriba se aplicó en cada entrega de las olas 2 y 3. |
@@ -100,7 +102,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-54 | Definir la identidad y la personalidad del agente en un documento propio | — | — | Diseñado | Aprobado | Borrador en [`identidad-agente.md`](../src/main/resources/prompts/identidad-agente.md). La aplicación no lo lee todavía. |
 | RF-55 | Recordar los mensajes anteriores a partir de los eventos de la conversación | — | — | Diseñado | Aprobado | Incluye el objetivo de RF-50, sin búsqueda. Maqueta: estado `conversacion`. |
 | RF-56 | Conversar con naturalidad sin perder el respaldo de las respuestas | — | — | Diseñado | Aprobado | Maqueta: estado `conversacion`. |
-| RF-57 | Elegir el campo por el que se busca al cliente | — | — | Diseñado | Aprobado | Maqueta: estados `general` y `cliente-varios`. |
+| RF-57 | Elegir el campo por el que se busca al cliente | [`CriterioBusquedaCliente`](../src/main/java/cloud/bigfito/rag/model/cliente/CriterioBusquedaCliente.java)<br>[`ClienteService`](../src/main/java/cloud/bigfito/rag/service/cliente/ClienteService.java)<br>[`ClienteController`](../src/main/java/cloud/bigfito/rag/controller/cliente/ClienteController.java)<br>[`customer-profile.html`](../src/main/resources/templates/fragments/customer-profile.html)<br>[`identificar-cliente.js`](../src/main/resources/static/js/identificar-cliente.js) | [`CriterioBusquedaClienteTests`](../src/test/java/cloud/bigfito/rag/model/cliente/CriterioBusquedaClienteTests.java)<br>[`ClienteServiceTests`](../src/test/java/cloud/bigfito/rag/service/cliente/ClienteServiceTests.java)<br>[`ClienteControllerTests`](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java)<br>[`ClientesPedidosIntegracionIT`](../src/test/java/cloud/bigfito/rag/ClientesPedidosIntegracionIT.java) | Probado | Cerrado | Se comprobaron los cinco campos, la validación previa a la consulta, la selección entre coincidencias y la caída de PostgreSQL. Chromium conservó el dato y retiró los resultados anteriores al cambiar de campo. Se revisaron seis anchos, teclado y uso sin JavaScript. |
 | RF-58 | Separar FAQs y Políticas en el menú principal | — | — | Diseñado | Aprobado | Maqueta: [`faqs.html`](../frontend-mockups/faqs.html). |
 | RF-59 | Listar, ordenar y buscar todas las FAQs | — | — | Diseñado | Aprobado | Maqueta: [`faqs.html`](../frontend-mockups/faqs.html). |
 | RF-60 | Ver el documento completo de una FAQ | — | — | Diseñado | Aprobado | Maqueta: [`faq-detalle.html`](../frontend-mockups/faq-detalle.html). |
@@ -149,7 +151,6 @@ Los [dos encargos](encargos-rf-63.md) se ejecutarán en orden si se activa este 
 | RF-09 | Ejecutar `06-prueba-memoria.js` con el usuario `wellmart_pruebas`. Hace falta su contraseña, que no está en `.env` |
 | RF-24 | Revisar cada pantalla contra la guía de imagen y confirmar que no hay peticiones a dominios externos |
 | RF-51 a RF-56 | Construir el rediseño del chat. Cambia RF-01, RF-03, RF-04, RF-20, RF-23 y RF-31, que siguen cerrados con la pantalla actual |
-| RF-57 | Construirlo. Cambia RF-25, que sigue cerrado con la pantalla actual |
 | RF-58 a RF-62 | Construirlos. Sustituyen la página de RF-31 y cambian RF-23 |
 
 RF-40 queda como trabajo futuro: no hace falta para la demostración en local.

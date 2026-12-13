@@ -264,25 +264,29 @@ class FallosServicioTests {
 
     @Test
     void identificarConPostgresqlCaidoConservaLaSeleccion() throws Exception {
-        when(clienteService.identificar(any())).thenReturn(ResultadoIdentificacionCliente.de(
+        when(clienteService.identificar(any(), any())).thenReturn(ResultadoIdentificacionCliente.de(
                 EstadoIdentificacionCliente.ERROR, List.of(), "No pudimos consultar los clientes en este momento."));
         MockHttpSession http = sesionHttp();
+        http.setAttribute(ClienteController.CONVERSACION_FINALIZADA_SESION, "finalizada");
+        http.setAttribute(CierrePendiente.ATRIBUTO_SESION, new CierrePendiente(CONVERSACION, 1L, null));
 
-        mockMvc.perform(post("/clientes/identificar").session(http).with(csrf()).param("criterio", "Ana"))
+        mockMvc.perform(post("/clientes/identificar").session(http).with(csrf()).param("campo", "nombre").param("criterio", "Ana"))
                 .andExpect(status().is3xxRedirection());
 
         assertThat(http.getAttribute(ClienteController.CLIENTE_SESION)).isEqualTo(CLIENTE);
         assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo(CONVERSACION);
+        assertThat(http.getAttribute(ClienteController.CONVERSACION_FINALIZADA_SESION)).isEqualTo("finalizada");
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isNotNull();
     }
 
     @Test
     void identificarConPostgresqlCaidoMuestraElAviso() throws Exception {
-        when(clienteService.identificar(any())).thenReturn(ResultadoIdentificacionCliente.de(
+        when(clienteService.identificar(any(), any())).thenReturn(ResultadoIdentificacionCliente.de(
                 EstadoIdentificacionCliente.ERROR, List.of(),
                 "No pudimos consultar los clientes en este momento. Inténtalo de nuevo."));
         MockHttpSession http = new MockHttpSession();
 
-        mockMvc.perform(post("/clientes/identificar").session(http).with(csrf()).param("criterio", "Ana"))
+        mockMvc.perform(post("/clientes/identificar").session(http).with(csrf()).param("campo", "nombre").param("criterio", "Ana"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"));
 

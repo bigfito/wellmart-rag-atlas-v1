@@ -9,6 +9,7 @@ import cloud.bigfito.rag.model.cliente.ClientePorFolio;
 import cloud.bigfito.rag.model.cliente.CriterioBusquedaCliente;
 import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
+import cloud.bigfito.rag.model.cliente.TipoCriterioCliente;
 import cloud.bigfito.rag.repository.cliente.PantallaClienteRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,19 +39,19 @@ public class ClienteService {
         this.clienteRepository = clienteRepository;
     }
 
-    public ResultadoIdentificacionCliente identificar(String entrada) {
-        if (entrada == null || entrada.isBlank()) {
-            return resultado(EstadoIdentificacionCliente.INVALIDO, List.of(), MENSAJE_VACIO);
-        }
-
+    public ResultadoIdentificacionCliente identificar(String campo, String entrada) {
         try {
-            CriterioBusquedaCliente criterio = CriterioBusquedaCliente.detectar(entrada);
+            TipoCriterioCliente tipo = TipoCriterioCliente.desde(campo);
+            if (entrada == null || entrada.isBlank()) {
+                return resultado(EstadoIdentificacionCliente.INVALIDO, List.of(), MENSAJE_VACIO);
+            }
+            CriterioBusquedaCliente criterio = CriterioBusquedaCliente.crear(tipo, entrada);
             List<ClientePerfil> coincidencias = buscar(criterio);
             return clasificar(coincidencias);
         } catch (IllegalArgumentException ex) {
-            return resultado(EstadoIdentificacionCliente.INVALIDO, List.of(), MENSAJE_NUMERO_INVALIDO);
+            return resultado(EstadoIdentificacionCliente.INVALIDO, List.of(), ex.getMessage());
         } catch (DataAccessException ex) {
-            log.error("Fallo controlado al identificar un cliente: {}", ex.getMessage());
+            log.error("Fallo controlado al identificar un cliente: {}", ex.getClass().getSimpleName());
             return resultado(EstadoIdentificacionCliente.ERROR, List.of(), MENSAJE_ERROR);
         }
     }
