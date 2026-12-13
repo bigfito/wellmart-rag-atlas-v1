@@ -67,7 +67,7 @@ services:
     ports:
       - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     volumes:
-      - ./mongo-data:/data/db
+      - ./data/mongo:/data/db
       - mongo-secrets:/secrets:ro
       - ./config/mongod.conf:/etc/mongod.conf:ro
       - ./scripts/mongod-init.js:/scripts/mongod-init.js:ro
@@ -90,7 +90,7 @@ services:
       mongod:
         condition: service_healthy
     volumes:
-      - ./mongot-data:/data/mongot
+      - ./data/mongot:/data/mongot
       - mongo-secrets:/secrets:ro
       - ./config/mongot.conf:/mongot-community/config.default.yml:ro
     ports:
@@ -133,7 +133,7 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # Desde PostgreSQL 18 la imagen guarda los datos en /var/lib/postgresql/<versión>/docker.
-      - ./postgres-data:/var/lib/postgresql
+      - ./data/postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
@@ -204,7 +204,7 @@ services:
     ports:
       - "127.0.0.1:${EMBEDDINGS_PORT:-8082}:8080"
     volumes:
-      - ./embeddings-data:/models
+      - ./data/embeddings:/models
     healthcheck:
       # Responde 503 mientras descarga o carga el modelo.
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
@@ -214,7 +214,7 @@ services:
       start_period: 300s
     restart: unless-stopped
 
-# Datos: carpetas ./mongo-data, ./mongot-data, ./postgres-data y ./embeddings-data del
+# Datos: carpetas ./data/mongo, ./data/mongot, ./data/postgres y ./data/embeddings del
 # proyecto (bind mounts).
 # Los secretos siguen en un volumen con nombre porque el keyfile necesita
 # permisos 400, que una carpeta de Windows no conserva.

@@ -130,7 +130,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
-└── 💾 mongo-data/ · mongot-data/ · postgres-data/ · embeddings-data/   datos locales (no se versionan)
+└── 💾 data/                   datos locales: mongo/, mongot/, postgres/ y embeddings/ (no se versionan)
 ```
 
 | Carpeta | Contenido principal |
@@ -328,14 +328,14 @@ postgresql://wellmart:<contraseña>@127.0.0.1:5432/wellmart
 
 La base, el usuario y la contraseña salen de `POSTGRES_DB`, `POSTGRES_USER` y
 `POSTGRES_PASSWORD` en `.env`. Solo se usan la primera vez que arranca con la carpeta
-`postgres-data` vacía: cambiarlos después no modifica la base existente.
+`data/postgres` vacía: cambiarlos después no modifica la base existente.
 
 ### 🧮 Embeddings en local
 
 El servicio `embeddings` calcula los vectores en tu equipo con **`voyage-4-nano`**, el modelo
 de pesos abiertos de Voyage AI (licencia Apache 2.0). No necesita llave de API.
 
-1. Levanta el servicio. La primera vez descarga el modelo, de 374 MB, a `./embeddings-data`:
+1. Levanta el servicio. La primera vez descarga el modelo, de 374 MB, a `./data/embeddings`:
 
    ```powershell
    docker compose up -d --wait embeddings
@@ -1128,11 +1128,11 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
    puede ejecutar cualquier comando; solo se publica en `127.0.0.1`. Para que el navegador
    pida usuario y contraseña, define `COMPASS_USERNAME` y `COMPASS_PASSWORD` en `.env`. Para
    quitar el shell, define `COMPASS_ENABLE_SHELL=false`.
-4. **Datos de MongoDB en carpetas del proyecto.** `./mongo-data` guarda la base y
-   `./mongot-data`, los índices de Search. Para borrar los datos, detén los servicios y
-   vacía las dos carpetas. Si vacías solo `mongo-data`, los índices de `mongot-data`
+4. **Datos de MongoDB en carpetas del proyecto.** `./data/mongo` guarda la base y
+   `./data/mongot`, los índices de Search. Para borrar los datos, detén los servicios y
+   vacía las dos carpetas. Si vacías solo `data/mongo`, los índices de `data/mongot`
    apuntarían a colecciones que ya no existen.
-5. **Datos de PostgreSQL en `./postgres-data`.** Desde la versión 18 la imagen usa
+5. **Datos de PostgreSQL en `./data/postgres`.** Desde la versión 18 la imagen usa
    `/var/lib/postgresql/<versión>/docker`, así que el compose monta `/var/lib/postgresql` y
    no `/var/lib/postgresql/data`.
 6. **Secretos de MongoDB en un volumen.** El keyfile y la contraseña de mongot viven en el
