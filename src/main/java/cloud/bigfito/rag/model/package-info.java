@@ -1,2 +1,2 @@
-/** Modelo de dominio: records y documentos. */
+/** Modelo de dominio: records y clases de vista. */
 package cloud.bigfito.rag.model;

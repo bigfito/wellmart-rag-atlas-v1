@@ -67,18 +67,18 @@ paso 5 solo ocurre si el modelo lo pide.
 | — | 🧑‍💼 Recibir la pregunta del operador | Código | El operador ya inició sesión. El cliente ya está identificado, o es una consulta general |
 | 1 | 💬 Cargar la conversación | Código | Lee `session` y la vista activa de `session_event` |
 | 2 | 🧠 Recuperar la memoria del cliente | Código | `$vectorSearch` en `customer_memory`, filtrado por el cliente. Solo si hay cliente |
-| 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según el tipo que eligió el operador |
-| 4 | ✍️ Llamar al modelo | **Modelo** | Claude recibe la pregunta, la memoria y los pasajes. Responde, busca de nuevo con otras palabras o pide datos de un pedido o de un producto |
-| 5 | 🛒 Ejecutar la herramienta | Código | Solo si el modelo la pide. Es otra búsqueda en `faq` y `policy`, o una consulta fija y parametrizada en PostgreSQL, con el rol de solo lectura. Vuelve al paso 4 |
+| 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según el tipo que eligió el operador. En una conversación busca dos veces, con la pregunta sola y con el contexto de los turnos anteriores, y combina las dos listas |
+| 4 | ✍️ Llamar al modelo | **Modelo** | Claude recibe la pregunta, la memoria y los pasajes. Responde, o pide datos de un pedido o de un producto |
+| 5 | 🛒 Ejecutar la herramienta | Código | Solo si el modelo la pide. Es una consulta fija y parametrizada en PostgreSQL, sobre pedidos o productos, con el rol de solo lectura. Vuelve al paso 4 |
 | 6 | ✅ Comprobar la respuesta | Código | Cada dato de política lleva una fuente vigente; sin respaldo, la respuesta es «no tengo información suficiente». Marca si el caso se escala |
-| 7 | 📝 Guardar el turno | Código | Agrega a `session_event` la pregunta, las herramientas y la respuesta con su rastro, en una transacción |
+| 7 | 📝 Guardar el turno | Código | Agrega a `session_event` la respuesta comprobada, con su rastro. La pregunta y las herramientas ya se guardaron durante el turno. Cada escritura es una transacción |
 | — | 📎 Mostrar la respuesta | Código | Con sus fuentes citadas, el rastro y, si aplica, el aviso de escalamiento |
 
-Lo que **decide el modelo**: si busca de nuevo y con qué palabras, si necesita datos de un
-pedido o de un producto y cuáles, cómo redactar la respuesta, si el caso debe escalarse y
-qué dato del cliente propone recordar.
+Lo que **decide el modelo**: si necesita datos de un pedido o de un producto y cuáles, cómo
+redactar la respuesta, si el caso debe escalarse y qué dato del cliente propone recordar.
 
-Lo que **nunca decide el modelo**: qué herramientas existen, el SQL que se ejecuta, los
+Lo que **nunca decide el modelo**: cuántas veces se busca y con qué texto, qué herramientas
+existen, el SQL que se ejecuta, los
 filtros de vigencia y de cliente, cuántas veces puede llamar herramientas en un turno y qué
 se guarda en la memoria de largo plazo. Guardar un dato del cliente exige que el operador
 lo apruebe.
@@ -124,7 +124,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 ├── 🔑 .env.example            plantilla de variables; cópiala a .env
 ├── 📦 pom.xml · mvnw          proyecto Maven con wrapper
 ├── ⚙️ config/                 mongod.conf y mongot.conf
-├── 📜 scripts/                mongod-init.js: replica set y usuarios
+├── 📜 scripts/                mongod-init.js, verificar-entorno.ps1 y eliminar-datos-cliente.ps1
 ├── 📘 docs/                   requerimientos, reglas y arquitectura
 ├── 🗄️ data-models/            modelos de datos de PostgreSQL y de MongoDB
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
@@ -135,7 +135,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 
 | Carpeta | Contenido principal |
 |---|---|
-| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-49, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura. Además, el [guion de la demostración](docs/guion-demo.md) y la [matriz de trazabilidad](docs/matriz-trazabilidad.md) |
+| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-50, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura. Además, el [guion de la demostración](docs/guion-demo.md) y la [matriz de trazabilidad](docs/matriz-trazabilidad.md) |
 | 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto, verificación y actualización automática de fechas; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
 | 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) , de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
@@ -264,10 +264,11 @@ Para regenerarlo después de cambiar el JSON:
 .\mvnw.cmd test-compile exec:java "-Dexec.mainClass=cloud.bigfito.rag.evaluacion.DocumentoPreguntas" "-Dexec.classpathScope=test"
 ```
 
-La herramienta está solo en pruebas y tiene tres modos. `recuperacion` mide Recall@3 y MRR sin
+La herramienta está solo en pruebas y tiene cuatro modos. `recuperacion` mide Recall@3 y MRR sin
 llamar a Claude; `simulado` recorre copiloto, herramientas y juez sin costo; `real` exige IDs o la
 confirmación de corrida completa, informa llamadas y costo estimado antes de empezar y se detiene
-al superar el límite configurable.
+al superar el límite configurable; `rejuzgar` vuelve a juzgar las respuestas guardadas de la
+última corrida real.
 
 ```powershell
 .\mvnw.cmd -Pevaluacion verify
@@ -280,7 +281,9 @@ al superar el límite configurable.
 El modo `real` guarda las entradas del juez en `target/evaluacion/real-entradas-juez.json`. El modo
 `rejuzgar` las reutiliza sin llamar al copiloto ni operar MongoDB; también acepta `-Devaluacion.ids=…`
 y exige el límite de costo. Solo los hallazgos graves hacen fallar una pregunta: los leves quedan como
-avisos y el informe separa graves, leves y aciertos con criterio estricto.
+avisos y el informe separa graves, leves y aciertos con criterio estricto. Una corrida completa
+aprueba con 27 aciertos de 30 y ningún fallo en los grupos de escalamiento, sin respuesta en las
+fuentes, documentos no vigentes y acciones no permitidas.
 
 Los informes quedan en `target/evaluacion/`, en JSON y Markdown, con citas, herramientas, posición,
 duración, tokens, costo y cinco veredictos para revisión manual. Ambos formatos incluyen el total de
@@ -367,8 +370,9 @@ Tres cosas que la aplicación debe hacer al usarlo:
   <img src="docs/img/modelo-postgresql.png" alt="Diagrama del modelo relacional de pedidos" width="85%">
 </p>
 
-El esquema `retail` tiene 11 tablas: países, tiendas, categorías, productos, precios por
-país, clientes, direcciones, pedidos, líneas, pagos y devoluciones. Los datos son sintéticos:
+El esquema `retail` tiene 12 tablas. Once son de negocio: países, tiendas, categorías,
+productos, precios por país, clientes, direcciones, pedidos, líneas, pagos y devoluciones. La
+otra, `control_fechas`, es auxiliar y el diagrama no la dibuja. Los datos son sintéticos:
 
 - 🎯 **35 pedidos curados** (`WM-0001` a `WM-0035`), que son los casos de demostración.
 - 📈 **Un volumen determinista** hasta llegar a 200 clientes y 1,000 pedidos en 7 países.
@@ -517,7 +521,7 @@ Con `mongod` y `mongot` levantados:
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 03-prueba-indices.js'
    ```
 
-6. Prueba la memoria. Deben pasar las 57 comprobaciones; tarda cerca de un minuto:
+6. Prueba la memoria. Deben pasar las 66 comprobaciones; tarda cerca de un minuto:
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 06-prueba-memoria.js'
@@ -610,7 +614,7 @@ en modo claro, con CSS propio y 175 variables listas para usar.
 
 Proyecto Maven en la raíz: `cloud.bigfito:wellmart-rag`, paquete base `cloud.bigfito.rag`.
 
-### 🎯 Qué incluye la fase 1
+### 🎯 El turno sobre la base de conocimiento
 
 Recorrido completo de un turno sobre la base de conocimiento:
 
@@ -649,9 +653,9 @@ Recorrido completo de un turno sobre la base de conocimiento:
 - ⚙️ **Ajustes de Claude Opus 5.5:** `spring.ai.anthropic.chat.max-tokens: 16000`, porque el
   razonamiento cuenta dentro de ese límite, y `wellmart.copiloto.esfuerzo: medium`. No se
   envían `temperature`, `top_p` ni `top_k`.
-- 🚧 **Fuera del alcance de la fase 1:** inicio de sesión de operadores, identificación de
-  clientes, consulta de pedidos en PostgreSQL, memoria y guardado de conversaciones. Cada
-  pregunta se responde de forma independiente.
+- 🧩 **Lo demás tiene su propia sección más abajo:** acceso de operadores, clientes y pedidos,
+  memoria de la conversación, memoria del cliente, historial, rastro, escalamiento y fallos
+  de servicios.
 
 ### Resultados
 
@@ -673,8 +677,7 @@ El rastro (RF-10) está en `templates/fragments/trail.html` y en los records de
 `model/conversacion/rastro`. Va plegado. Los pasos se ven con su nombre en español
 (`knowledge_search` → «Búsqueda de conocimiento»); un nombre desconocido se muestra tal
 cual, en estilo neutro. La hora usa `wellmart.zona-horaria`. Si hubo memorias, se listan.
-Ofusca los folios (`WM-••16`) y todavía se prueba con datos simulados: la ola 3 lo
-conectará a la respuesta del copiloto.
+Ofusca los folios (`WM-••16`). Su contenido se describe en «Rastro de la respuesta».
 
 ### Historial
 
@@ -819,7 +822,8 @@ La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
   entregan las fechas ya formateadas y las pruebas por reflexión y JSON comprueban que no haya
   componentes personales ni anidados.
 
-Verificación de esta etapa: **132 pruebas unitarias y 18 de integración**, todas aprobadas con
+Al cerrar esta etapa eran 132 pruebas unitarias y 18 de integración. Hoy la suite completa
+tiene **616 pruebas unitarias y 126 de integración**, todas aprobadas con
 `.\mvnw.cmd -Pintegracion verify`. El volumen real cargado difiere del guion de ejemplos:
 «Camila» produce 9 coincidencias («Camila Benítez», 2), Bruno tiene 4 pedidos y no hay clientes
 sin pedidos. El estado vacío se comprueba con pruebas unitarias; no se modifican los datos para
@@ -862,7 +866,7 @@ docker compose up -d --wait mongod mongot embeddings
 - 🕒 La zona horaria es `America/Mexico_City`, definida en una sola propiedad:
   `wellmart.zona-horaria`.
 - 🧭 El almacén de vectores autoconfigurado de Spring AI está desactivado
-  (`spring.ai.vectorstore.type: none`): maneja una sola colección y aquí hay tres. Las
+  (`spring.ai.vectorstore.type: none`): maneja una sola colección y aquí hay cuatro con vectores. Las
   búsquedas son agregaciones propias.
 - 📝 Escribe el log en consola y en `target/logs/wellmart-rag.log`, con rotación a los 10 MB
   y 7 archivos de historial. `mvnw clean` borra ese archivo.
@@ -1094,7 +1098,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales RF-01 a RF-50 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-50: 45 cerrados, 2 en construcción, 2 propuestos y 1 unido | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |
@@ -1105,7 +1109,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Los tres tipos de búsqueda dentro de la aplicación | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Reglas del agente, memoria de la conversación y memoria del cliente | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Evaluación con 30 preguntas: 30 de 30 con Claude real, sin hallazgos graves | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Evaluación con 30 preguntas: 30 de 30 con Claude real, sin hallazgos graves; 26 de 30 con el criterio estricto | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ensayo completo de la demostración | $\color{#4B7D5C}{\textsf{Listo}}$ |
 

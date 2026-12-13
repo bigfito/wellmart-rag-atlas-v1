@@ -222,7 +222,7 @@
       "id": "herramienta",
       "type": "backend",
       "label": "5 · Herramienta",
-      "sublabel": "pedidos · otra búsqueda",
+      "sublabel": "pedidos · productos",
       "pos": [
         1046,
         390
@@ -237,7 +237,7 @@
       "id": "guardar",
       "type": "backend",
       "label": "7 · Guardar el turno",
-      "sublabel": "una transacción · pregunta, herramientas, respuesta y rastro",
+      "sublabel": "respuesta comprobada y rastro · la pregunta se guardó en el paso 4",
       "pos": [
         458,
         580
@@ -426,13 +426,6 @@
       "toSide": "bottom"
     },
     {
-      "id": "otra-busqueda",
-      "from": "herramienta",
-      "to": "col-conocimiento",
-      "fromSide": "left",
-      "toSide": "right"
-    },
-    {
       "id": "sql",
       "from": "herramienta",
       "to": "postgres",
@@ -462,7 +455,7 @@
       "id": "escribe-sesion",
       "from": "guardar",
       "to": "col-sesion",
-      "label": "eventos + rastro",
+      "label": "respuesta + rastro",
       "fromSide": "top",
       "toSide": "bottom"
     },
@@ -499,7 +492,7 @@
       "title": "Quién decide",
       "items": [
         "El código fija los pasos 1, 2, 3, 6 y 7 y su orden",
-        "En el paso 4 el modelo responde, busca de nuevo o pide un pedido (paso 5)",
+        "En el paso 4 el modelo responde o pide un pedido o un producto (paso 5)",
         "El paso 2 se omite en una consulta general, sin cliente",
         "El modelo nunca escribe SQL ni elige filtros"
       ]
@@ -508,9 +501,9 @@
       "dot": "violet",
       "title": "Memoria y búsqueda",
       "items": [
-        "Corto plazo: se lee en el paso 1 y se escribe en el paso 7",
-        "Largo plazo: se lee en el paso 2; se escribe solo si el operador aprueba",
-        "Paso 3: $search, $vectorSearch o $rankFusion, 1024 dimensiones",
+        "Corto plazo: se lee en el paso 1; la pregunta se guarda en el 4 y la respuesta en el 7",
+        "Largo plazo: se lee en el paso 2; se escribe después, solo si el operador aprueba",
+        "Paso 3: $search, $vectorSearch o $rankFusion; con conversación, busca también con su contexto",
         "Los pasajes van al contexto del modelo y la respuesta los cita"
       ]
     },

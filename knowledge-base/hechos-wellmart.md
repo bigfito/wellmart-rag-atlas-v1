@@ -42,7 +42,7 @@ Los identificadores `H-nnn` son estables: no se renumeran. Un hecho agregado des
 - **H-010 (Ventana de cancelación de pedidos):**
   - En pedidos en línea con envío a domicilio (`envio`), el pedido puede cancelarse sin costo únicamente mientras se encuentre en estado `recibida` o `pagada`, antes de pasar a `preparando` o `enviada` (como el pedido `WM-0007`).
   - En pedidos en línea con recogida en tienda (`recogida`), la cancelación sin costo puede solicitarse en cualquier momento previo a la entrega física en sucursal (estados `recibida`, `pagada`, `preparando` o `lista_para_recoger`).
-  - En compras de punto de venta (`mostrador`), la cancelación solo procede en la misma sucursal antes de que los productos se entreguen al cliente (mientras el pedido permanezca en `pagada` sin fecha de entrega registrada, como el pedido `WM-0020`); una vez entregado (`entregada`), cualquier desistimiento se rige por la política de devoluciones.
+  - En compras de punto de venta (`mostrador`), la cancelación solo procede en la misma sucursal antes de que los productos se entreguen al cliente (mientras el pedido permanezca en `pagada` sin fecha de entrega registrada; el pedido `WM-0020` es un ejemplo ya cancelado dentro de esa ventana, con su pago reembolsado); una vez entregado (`entregada`), cualquier desistimiento se rige por la política de devoluciones.
 - **H-011 (Imposibilidad de editar artículos o cupones en pedidos creados):** Una vez generado el folio del pedido, no es posible añadir ni eliminar productos, modificar cantidades, cambiar el método de pago ni aplicar códigos promocionales omitidos. Si el pedido aún se encuentra dentro de la ventana de cancelación de **H-010**, debe cancelarse para realizar una nueva compra.
 - **H-012 (Cambio de dirección de entrega):** El pedido guarda una copia fija de la dirección seleccionada al momento de la compra; editar la libreta de direcciones del perfil no modifica pedidos ya registrados. Atención a clientes solo puede corregir o actualizar la dirección de entrega dentro del **mismo país de compra** mientras el pedido esté en estado `recibida` o `pagada` (antes de `preparando`). En ningún caso se permite cambiar el país de destino de un pedido.
 
@@ -165,7 +165,7 @@ Los identificadores `H-nnn` son estables: no se renumeran. Un hecho agregado des
   - **Exclusiones**: excluye todos los productos de la categoría **Hogar** y las tarjetas de regalo.
   - **Canal**: aplica en comercio electrónico (`ecommerce`) y en tienda física (`pos`).
   - **Vigencia**: desde `2026-10-01` hasta `2027-05-31`.
-- **H-041 (Promoción activa exclusiva para miembros — Doble Puntaje en Hogar):**
+- **H-041 (Promoción activa exclusiva para miembros — Doble Puntaje de Temporada en Hogar):**
   - **Mecánica**: los clientes inscritos en el programa **Círculo Aura** obtienen **doble acumulación base de Puntos Aura (`2x`)** al comprar cualquier artículo de la categoría **Hogar** (velas de hogar, difusores de ambiente y sachets de cajón). Es una campaña promocional temporal y no un beneficio fijo del programa.
   - **Canal**: tienda en línea (`ecommerce`) y tiendas físicas (`pos`).
   - **Vigencia**: desde `2026-11-01` hasta `2027-04-30`.

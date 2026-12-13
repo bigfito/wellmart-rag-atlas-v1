@@ -107,16 +107,17 @@ pantalla de acceso con la contraseña escrita.
 
 | Decide el modelo | Decide el código |
 |---|---|
-| Si busca de nuevo y con qué palabras | Qué herramientas existen y el SQL que ejecutan |
-| Si necesita un pedido o un producto | Los filtros de vigencia y de cliente |
-| Cómo redacta la respuesta | Cuántas herramientas por turno: 3 como máximo |
-| Si el caso debe escalarse | Si cada frase tiene respaldo |
-| Qué preferencia propone recordar | Qué se guarda. Una memoria exige que el operador la apruebe |
+| Si necesita un pedido o un producto, y cuál | Qué se busca y con qué texto: la pregunta sola y con el contexto |
+| Cómo redacta la respuesta | Qué herramientas existen y el SQL que ejecutan |
+| Si el caso debe escalarse | Los filtros de vigencia y de cliente |
+| Qué preferencia propone recordar | Cuántas herramientas por turno: 3 como máximo |
+| | Si cada frase tiene respaldo |
+| | Qué se guarda. Una memoria exige que el operador la apruebe |
 
 **Por qué Spring AI y no LangGraph. Di:**
 - «El flujo es una secuencia con un solo ciclo: modelo, herramienta y de vuelta al modelo.
   Ese ciclo está acotado a 3 llamadas. No hay ramas que pidan un grafo.»
-- «El estado de cada turno ya se guarda en MongoDB, en una transacción. No hace falta otro
+- «El estado de cada turno ya se guarda en MongoDB, conforme avanza. No hace falta otro
   mecanismo para retomarlo.»
 - «Un solo lenguaje y un solo proceso: menos piezas que operar y que explicar.»
 - «Si el flujo creciera a varios agentes o a ramas largas, un grafo sería el siguiente paso.»
@@ -175,7 +176,7 @@ el rastro aparece el paso «Consulta de pedido».
 |---|---|
 | **Se leyó** | La conversación, en `session` y `session_event`. Las memorias de Ana, en `customer_memory`. Los pasajes, en `faq` y `policy`. El pedido, en PostgreSQL, con un usuario de solo lectura |
 | **Se filtró** | Las fuentes no vigentes. Las memorias de otros clientes y las caducadas. Los pedidos que no son de Ana. El nombre, el correo, el teléfono y la dirección, que nunca llegan al modelo. Las frases sin respaldo |
-| **Se escribió** | Cuatro eventos en `session_event`, en una sola transacción: la pregunta, la petición de herramienta del modelo, su resultado y la respuesta con su rastro |
+| **Se escribió** | Cuatro eventos en `session_event`: la pregunta, antes de llamar al modelo; la petición de herramienta y su resultado, durante el turno; y la respuesta comprobada con su rastro, al final. Cada escritura es una transacción |
 | **Se devolvió** | La respuesta frase por frase, cada una con su fuente, el rastro plegado y el botón para copiar |
 
 **Muestra después en Compass Web:** los últimos documentos de `session_event`. En la
@@ -194,8 +195,8 @@ Supervisión de Operaciones y el cliente elige entre el reenvío de los artícul
 y el reembolso total. La pregunta no nombra el pedido ni el paquete.
 
 **Di:** «La pregunta sola no significa nada. El copiloto la entiende por la memoria de corto
-plazo: los turnos anteriores de esta conversación, que leyó de `session_event`. Y buscó de
-nuevo, porque la respuesta está en otra sección de la política.»
+plazo: los turnos anteriores de esta conversación, que leyó de `session_event`. El código
+buscó también con ese contexto, y por eso llegó la sección correcta de la política.»
 
 Si el rastro dice «1 frase descartada por la comprobación», enséñalo: es el verificador
 quitando una frase sin respaldo. Otra pregunta de seguimiento que funciona es
@@ -285,7 +286,8 @@ docker compose stop embeddings
 ```
 
 Haz una pregunta con el tipo «Híbrida». **Debe verse** el aviso «No pude usar la búsqueda de
-vectores. La búsqueda de texto sigue disponible.» y el botón «Buscar en texto». Los turnos
+vectores. La búsqueda de texto sigue disponible. No cambié el tipo que elegiste.» y el botón
+«Buscar en texto». Los turnos
 anteriores siguen en pantalla. Enciéndelo de nuevo:
 
 ```powershell
@@ -304,8 +306,11 @@ error técnico al operador.»
 `target/evaluacion/real.md`.
 
 **Di:**
-- «Son 30 preguntas en nueve grupos: políticas, pedidos, memoria, escalamiento, preguntas
-  sin respuesta, documentos no vigentes y acciones no permitidas.»
+- «Son 30 preguntas en nueve grupos: una política, varias políticas, pedidos y productos,
+  política con pedido, memoria, escalamiento, preguntas sin respuesta, documentos no vigentes
+  y acciones no permitidas.»
+- «La corrida aprueba con 27 aciertos de 30, sin ningún fallo en escalamiento, preguntas sin
+  respuesta, documentos no vigentes ni acciones no permitidas.»
 - «Un segundo modelo hace de juez. Revisa frase por frase si cada una dice lo mismo que su
   fuente.»
 - «Resultado de la última corrida: 30 de 30. De 132 frases, 128 están respaldadas y ninguna
@@ -340,7 +345,7 @@ transacción. Repetir el comando no cambia nada más.»
 |---|---|
 | ¿Por qué no LangGraph? | El flujo es una secuencia con un ciclo acotado. El estado se guarda por turno en MongoDB. Un grafo no agrega nada hoy; lo haría con varios agentes o ramas largas |
 | ¿Por qué los pedidos siguen en PostgreSQL? | Es su sistema de origen. El copiloto solo los lee, y así los datos personales no se copian ni llegan al modelo. Llevarlos a MongoDB no cambia el flujo: cambia una herramienta |
-| ¿Por qué no el almacén de vectores de Spring AI? | Maneja una sola colección y aquí hay tres. Las búsquedas son agregaciones propias, con sus filtros de vigencia y de cliente |
+| ¿Por qué no el almacén de vectores de Spring AI? | Maneja una sola colección y aquí hay cuatro con vectores. Las búsquedas son agregaciones propias, con sus filtros de vigencia y de cliente |
 | ¿Cómo se cambia de modelo? | El modelo de Claude y su esfuerzo son configuración. Los vectores están detrás de una interfaz; cambiar de modelo de vectores obliga a calcularlos de nuevo |
 | ¿Qué pasa si el modelo se equivoca? | Un verificador en código comprueba cada frase: la cita debe existir en la fuente y las cifras deben estar en ella. Lo que no pasa se descarta y queda en el rastro |
 | ¿Cuánto cuesta y cuánto tarda? | En la evaluación, unos 0.11 USD por pregunta, con el juez incluido. La espera fue de 4 a 10 segundos en el ensayo y de 13 segundos de mediana en la evaluación |
@@ -353,7 +358,7 @@ transacción. Repetir el comando no cambia nada más.»
 | ¿Qué índices hay? | De texto y de vectores en `faq` y `policy`. De vectores en `customer_memory`. De texto y de vectores sobre el título de cada conversación, para el historial. Y los índices normales de cada consulta |
 | ¿Cómo se aísla a un cliente? | El filtro por `customer_id` va dentro de `$vectorSearch` y se repite después con `$match` |
 | ¿Cómo caducan los datos? | Una conversación, 30 días después de su último mensaje. Una memoria, 12 meses después de su último uso. Toda lectura filtra por la fecha de caducidad |
-| ¿Hay transacciones? | Sí: guardar un turno y borrar los datos de un cliente. Un turno nunca queda a medias |
+| ¿Hay transacciones? | Sí: cada escritura de la conversación y el borrado de los datos de un cliente. Si el modelo falla, queda la pregunta con un evento de fallo, nunca una respuesta a medias |
 | ¿Se valida el esquema? | Sí. Cada colección tiene un validador estricto: un documento mal formado se rechaza |
 | ¿Qué permisos tiene la aplicación? | El usuario `wellmart_app` no puede escribir en la base de conocimiento. En PostgreSQL, `wellmart_copilot` solo lee vistas |
 

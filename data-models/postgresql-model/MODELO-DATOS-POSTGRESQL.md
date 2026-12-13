@@ -121,7 +121,7 @@ PostgreSQL no indexa solo las claves foráneas. Estos sí:
 | `pago_orden_idx` | Pagos de una orden. |
 | `devolucion_detalle_idx` | Devoluciones de una línea; con el índice de líneas, las de una orden. |
 
-También hay índice en las claves foráneas que no quedaron cubiertas (`direccion.cliente_id`, `producto.categoria_id`, `orden.tienda_id`, `orden.direccion_id`, `detalle_orden.producto_id`).
+También hay índice en las claves foráneas que no quedaron cubiertas (`direccion.cliente_id`, `orden.tienda_id`, `orden.direccion_id`, `detalle_orden.producto_id`). `producto.categoria_id` no tiene índice: son 15 productos en 3 categorías.
 
 Con 1000 pedidos el folio, las líneas, los pagos y las devoluciones entran por índice. Con 200 clientes el optimizador puede leer `cliente` completo: la tabla cabe en pocas páginas. La búsqueda por nombre siempre la lee completa. El precio de lista entra por `producto_sku_uk` y filtra `precio_producto` (105 filas). Los planes medidos están más abajo.
 

@@ -451,18 +451,19 @@ Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 
 - `04` se ejecuta dos veces sin error, junto con `01`, y deja consultables sus tres índices de
   búsqueda.
-- `06` pasa sus 57 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
+- `06` pasa sus 66 comprobaciones. Entre ellas: una escritura con versión vieja no escribe
   nada; un turno posterior no cambia un evento ya escrito; una conversación o memoria ya
   caducada no puede leerse ni resucitarse aunque siga en disco antes del barrido TTL; la
   búsqueda y la renovación nunca tocan memorias de otro cliente; un dato con la misma clave
   reemplaza al anterior; el rastro de un turno se reúne por su `turn_id`; y MongoDB borra por
   sí solo una conversación caducada con sus eventos.
-- Las 13 comprobaciones del historial (RF-30): el título se pone una sola vez; las tres
+- Las 16 comprobaciones del historial (RF-30): el título se pone una sola vez; las tres
   búsquedas encuentran lo esperado y nunca devuelven conversaciones de otro cliente,
   caducadas ni sin título; la híbrida pone primero la que sale en las dos búsquedas.
-- `06` pasa también con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
-  desechable. Las comprobaciones del historial solo se han ejecutado con el usuario
-  administrador: repetirlas con `wellmart_pruebas` y `wellmart_app` es una prueba de RF-09.
+- `06` pasó con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
+  desechable, antes de agregar las comprobaciones del historial. Con las 66 actuales solo se
+  ha ejecutado con el usuario administrador: repetirlo con `wellmart_pruebas` es la
+  comprobación que RF-09 tiene pendiente.
 - Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y
   buscar memorias y eliminar los datos de un cliente. No se puede escribir en `faq` ni en
   `policy`, ni borrar colecciones, ni crear índices, ni cambiar validadores.

@@ -392,6 +392,6 @@ Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
   primeros en 10 de 10 con la búsqueda semántica y en 9 de 10 con la híbrida.
 - El vector se guarda como arreglo de números de doble precisión, como exige el validador.
 
-## Pendiente
+## Construido después
 
-- La clase que conecta Spring AI con el servicio `embeddings` (RF-34).
+- La clase que conecta la aplicación con el servicio `embeddings` ya existe: `VoyageLocalEmbeddingsService` (RF-34, cerrado).

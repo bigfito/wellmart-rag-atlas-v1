@@ -93,6 +93,6 @@ No comprobado todavía:
 
 - **Los hashes reales.** La prueba usa hashes inventados con la forma de BCrypt.
 
-## Pendiente
+## Construido después
 
-- Programar el alta de operadores (RF-38) y el inicio de sesión (RF-29).
+- El alta de operadores (RF-38) y el inicio de sesión (RF-29) ya están programados y cerrados: `AltaOperadoresService` y `SeguridadConfig`.

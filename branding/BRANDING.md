@@ -254,6 +254,8 @@ Todas las etiquetas usan icono Tabler de 16 px, trazo 2 px, texto visible de 12 
 
 **Mapeo documental:** `active` se presenta como `Vigente`; `under_review` y `revisión`, como `En revisión`; `expired`, `superseded`, `archived` y `obsoleto`, como `Obsoleta`, conservando el estado original en el detalle de la fuente. Una fuente no vigente no se presenta como respaldo de una respuesta actual.
 
+> El icono `archive` todavía no está en `src/main/resources/static/assets/icons/`. La aplicación no dibuja hoy el estado `Obsoleta` ni la cita deshabilitada, porque una fuente no vigente nunca llega a la pantalla (RF-43). Antes de mostrar ese estado hay que agregar el SVG.
+
 ### 6.7 Forma de pago y motivo de devolución
 
 No son estados: se muestran solo como texto, sin color ni icono propios. La interfaz nunca muestra el valor interno.
@@ -273,13 +275,13 @@ No son estados: se muestran solo como texto, sin color ni icono propios. La inte
 
 ### Familias, existencia y licencia
 
-Se alojan localmente bajo `src/main/resources/static/fonts/`; no se solicitan a un CDN. Conservar cada archivo de licencia junto a la fuente. Usar WOFF2 con subconjunto latino que incluya español, sin quitar glifos de folios o símbolos monetarios.
+Se alojan localmente bajo `src/main/resources/static/assets/fonts/`; no se solicitan a un CDN. Conservar cada archivo de licencia junto a la fuente. Usar WOFF2 con subconjunto latino que incluya español, sin quitar glifos de folios o símbolos monetarios.
 
 | Familia | Función y justificación | Pesos | Existencia y licencia verificadas |
 |---|---|---|---|
 | **Source Sans 3** | Texto de interfaz, formularios y tablas; formas abiertas para lectura prolongada. | 400, 500, 600, 700 | [Repositorio oficial](https://github.com/adobe-fonts/source-sans) y [distribución](https://github.com/google/fonts/tree/main/ofl/sourcesans3). **SIL OFL 1.1**; nombre reservado `Source`. |
 | **Fraunces** | Logotipo y h1–h3; serif de curvas suaves para el carácter botánico, limitada a texto grande. | 600 | [Proyecto](https://github.com/undercasetype/Fraunces) y [distribución](https://github.com/google/fonts/tree/main/ofl/fraunces). **SIL OFL 1.1**. |
-| **IBM Plex Mono** | Folios, SKU, guías, referencias y código; evita confusiones entre caracteres. | 400, 500, 600 | [Proyecto](https://github.com/IBM/plex) y [distribución](https://github.com/google/fonts/tree/main/ofl/ibmplexmono). **SIL OFL 1.1**; nombre reservado `Plex`. |
+| **IBM Plex Mono** | Folios, SKU, guías, referencias y código; evita confusiones entre caracteres. | 400, 500 | [Proyecto](https://github.com/IBM/plex) y [distribución](https://github.com/google/fonts/tree/main/ofl/ibmplexmono). **SIL OFL 1.1**; nombre reservado `Plex`. |
 
 La licencia permite alojar y redistribuir las fuentes con el software siempre que se conserven copyright y licencia. No vender los archivos por separado ni reutilizar nombres reservados en versiones modificadas.
 
@@ -415,7 +417,7 @@ Las curvas son moderadas: amables en controles y tarjetas, nunca orgánicas ni i
 
 ## 10. Iconografía
 
-**Conjunto:** [Tabler Icons](https://github.com/tabler/tabler-icons), variante **outline**, verificada bajo **licencia MIT**. Alojar solo los SVG necesarios en `src/main/resources/static/icons/tabler/` y conservar el aviso de copyright y la licencia. Su retícula de 24 px y trazo redondeado encajan con la calidez de la interfaz.
+**Conjunto:** [Tabler Icons](https://github.com/tabler/tabler-icons), variante **outline**, verificada bajo **licencia MIT**. Alojar solo los SVG necesarios en `src/main/resources/static/assets/icons/` y conservar el aviso de copyright y la licencia. Su retícula de 24 px y trazo redondeado encajan con la calidez de la interfaz.
 
 | Variable | Valor | Uso |
 |---|---:|---|
@@ -1057,4 +1059,3 @@ No quedan decisiones visuales abiertas. Las siguientes dependen de información 
 |---|---|---|
 | **Matriz oficial de navegadores y tecnologías de apoyo para QA.** No se especifican versiones ni lectores de pantalla objetivo. | Producto + QA + Accesibilidad. | Implementar HTML semántico y WCAG 2.2 AA; no declarar compatibilidad certificada hasta ejecutar la matriz. |
 | **Producción y propiedad de fotografías de producto.** No se proporcionó un banco de imágenes propio ni su cobertura por SKU. | Marca + Catálogo + Legal. | No mostrar miniaturas ni usar imágenes de terceros; nombre, SKU y tamaño permanecen completos. |
-| **Versión y subconjunto finales de archivos WOFF2.** Las familias y licencias están verificadas, pero el proyecto aún no fija artefactos de distribución. | Desarrollo frontend. | Usar archivos oficiales sin modificar, conservar licencias y verificar cobertura latina antes de habilitar subconjuntos. |

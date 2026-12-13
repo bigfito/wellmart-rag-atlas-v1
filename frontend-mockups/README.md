@@ -235,7 +235,9 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 
 ---
 
-## 8. Dependencias pendientes de backend
+## 8. Integración con el backend (hecha)
+
+> Estos cinco puntos eran dependencias cuando se construyeron las maquetas. La aplicación ya los resolvió; se conservan como registro de lo que se pidió. Las plantillas reales cambiaron de nombre: `inicio.html` es `home.html`, `resultados.html` es `fuentes.html` y `conversacion.html` es `historial-detalle.html`.
 
 1. **Seguridad y sesiones (`Spring Security`):** incorporar `spring-boot-starter-security` y limitador por `username + IP` (p. ej., Bucket4j para `RF-39`: 5 intentos / 15 min sin escribir en `wellmart.USUARIO`, donde `wellmart_app` tiene solo lectura), `BCryptPasswordEncoder(12)`, CSRF activo en `POST /login` y `POST /logout`, `timeout=8h`, `HttpOnly`, `SameSite=Lax` y rotación de ID de sesión (`RF-29`, `RF-36`, `RF-37`).
 2. **Controladores Spring MVC y plantillas Thymeleaf:** trasladar `login.html`, `inicio.html`, `resultados.html`, `pedidos.html`, `conversacion.html` y `fragments/*.html` a `src/main/resources/templates/`, manteniendo el contexto del cliente identificado y de la conversación activa en la sesión del servidor en lugar de parámetros de URL (la URL nunca debe operar como mecanismo de autorización).
@@ -245,7 +247,9 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 
 ---
 
-## 9. Decisiones arquitectónicas pendientes
+## 9. Decisiones arquitectónicas (resueltas)
+
+> Estas decisiones estaban abiertas cuando se construyeron las maquetas. La aplicación ya las resolvió: `/home` es la ruta tras iniciar sesión y el historial busca por texto, significado o de las dos formas.
 
 1. **Ruta canónica del Workspace tras iniciar sesión:** `RF-29` y `RF-36` definen `/home` (`defaultSuccessUrl("/home", true)`), mientras que el diagrama conceptual del proceso de autenticación propuso `/atencion`. Los fragmentos Thymeleaf están preparados con `@{/home}` y admiten definir `/atencion` como alias o ruta definitiva en `SecurityFilterChain`.
 2. **Búsqueda semántica e híbrida sobre el historial de conversaciones (decidido):** `RF-30` adopta el selector `Texto`, `Semántica` e `Híbrida` del panel lateral de `PAGE-02`. Se busca sobre el título de la conversación (`session.metadata.title`), no sobre los mensajes. El modelo ya lo tiene: el vector del título en `session.title_embedding`, los índices `session_text_index` y `session_vector_index`, y las funciones `busquedaTextoDeHistorial`, `busquedaSemanticaDeHistorial` y `busquedaHibridaDeHistorial` de `05-consultas-memoria.js`, todas restringidas al cliente seleccionado y a conversaciones vigentes.
