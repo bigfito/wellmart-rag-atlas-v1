@@ -183,6 +183,12 @@
     });
   }
 
+  function registrarIconoFaqs() {
+    if (window.WM_ICONOS && !window.WM_ICONOS["help-circle"]) {
+      window.WM_ICONOS["help-circle"] = "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\" />\n  <path d=\"M12 16v.01\" />\n  <path d=\"M12 13a2 2 0 0 0 .914 -1.769a1.98 1.98 0 0 0 -1.414 -1.731a1.98 1.98 0 0 0 -2.5 .5\" />";
+    }
+  }
+
   function configurarNavegacionMovil() {
     var btnMenu = document.getElementById("nav-toggle");
     var nav = document.getElementById("app-nav");
@@ -218,6 +224,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    registrarIconoFaqs();
     hidratarIconos(document);
     configurarFormularioLogin();
     configurarNavegacionMovil();
