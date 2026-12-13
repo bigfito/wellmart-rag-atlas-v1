@@ -6,8 +6,9 @@ import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
  * Una frase de la respuesta que ya pasó la comprobación de RF-08.
  *
  * @param texto       la frase que ve el operador
- * @param tipo        {@link TipoFrase#FUENTE}, {@link TipoFrase#DATO}, {@link TipoFrase#MEMORIA} o {@link TipoFrase#ENLACE}
- * @param fuente      la fuente que la respalda; {@code null} en una frase de enlace, dato o memoria
+ * @param tipo        {@link TipoFrase#FUENTE}, {@link TipoFrase#DATO}, {@link TipoFrase#MEMORIA},
+ *                    {@link TipoFrase#CONVERSACION} o {@link TipoFrase#ENLACE}
+ * @param fuente      la fuente que la respalda; {@code null} en una frase de enlace, dato, memoria o recuerdo
  * @param citaTextual la frase exacta de la fuente; en DATO la referencia y en MEMORIA el
  *                    identificador real de la memoria, que nunca se muestra ni se envía al modelo
  */
@@ -27,6 +28,11 @@ public record FraseRespuesta(String texto, TipoFrase tipo, ResultadoFuente fuent
         return new FraseRespuesta(texto, TipoFrase.MEMORIA, null, idMemoria);
     }
 
+    /** Recuerdo verificado contra los eventos originales de esta conversación (RF-56): sin ID visible. */
+    public static FraseRespuesta conversacion(String texto) {
+        return new FraseRespuesta(texto, TipoFrase.CONVERSACION, null, null);
+    }
+
     public boolean esFuente() {
         return tipo == TipoFrase.FUENTE;
     }
@@ -37,6 +43,10 @@ public record FraseRespuesta(String texto, TipoFrase tipo, ResultadoFuente fuent
 
     public boolean esMemoria() {
         return tipo == TipoFrase.MEMORIA;
+    }
+
+    public boolean esConversacion() {
+        return tipo == TipoFrase.CONVERSACION;
     }
 
     /** Identificador real de la memoria citada, o {@code null} si la frase no es de memoria. */

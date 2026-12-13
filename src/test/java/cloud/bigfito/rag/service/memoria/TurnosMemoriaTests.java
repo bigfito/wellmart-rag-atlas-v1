@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
 import cloud.bigfito.rag.config.memoria.MemoriaProperties;
@@ -32,9 +35,12 @@ import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
 import cloud.bigfito.rag.model.conversacion.FormularioConsulta;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
+import cloud.bigfito.rag.model.conversacion.VistaFrase;
 import cloud.bigfito.rag.model.copiloto.Escalamiento;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.TipoFrase;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings.Codigo;
 import cloud.bigfito.rag.model.memoria.ExcepcionConversacionAjena;
@@ -49,6 +55,11 @@ import cloud.bigfito.rag.service.pedido.PresentadorEstados;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -65,6 +76,10 @@ import org.springframework.ai.session.EventType;
 import org.springframework.ai.session.InMemorySessionRepository;
 import org.springframework.ai.session.Session;
 import org.springframework.ai.session.SessionEvent;
+import org.springframework.ai.session.compaction.CompactionResult;
+import org.springframework.ai.session.compaction.SummaryRequest;
+import org.springframework.ai.session.compaction.TurnCountTrigger;
+import org.springframework.ai.session.compaction.WindowCompactionStrategy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -460,28 +475,1065 @@ class TurnosMemoriaTests {
         assertThat(sessionService.getEvents(sesion.id(), EventFilter.active())).hasSize(40);
 
         // Turno 21: supera 20 turnos -> se compacta conservando los 10 turnos más recientes (turnos 12..21 = 20 mensajes)
+        // y un resumen local sintético de lo cubierto (RF-55), sin llamadas adicionales al modelo.
         copiloto.responder("Pregunta del turno #21", TipoBusqueda.HIBRIDA, null, sesion.id());
 
         List<SessionEvent> vistaActiva = sessionService.getEvents(sesion.id(), EventFilter.active());
-        assertThat(vistaActiva).hasSize(20);
-        assertThat(vistaActiva).noneMatch(SessionEvent::isSynthetic);
-        assertThat(vistaActiva.getFirst().getMessage().getText()).isEqualTo("Pregunta del turno #12");
-        assertThat(vistaActiva.get(18).getMessage().getText()).isEqualTo("Pregunta del turno #21");
+        assertThat(vistaActiva).hasSize(22);
+        assertThat(vistaActiva.subList(0, 2)).allMatch(SessionEvent::isSynthetic);
+        assertThat(vistaActiva.subList(2, 22)).noneMatch(SessionEvent::isSynthetic);
+        assertThat(vistaActiva.get(2).getMessage().getText()).isEqualTo("Pregunta del turno #12");
+        assertThat(vistaActiva.get(20).getMessage().getText()).isEqualTo("Pregunta del turno #21");
 
-        // La bitácora completa conserva los 21 turnos (42 mensajes) más el evento COMPACTION = 43 eventos
+        // El resumen conserva la primera pregunta con su respuesta y queda acotado (RF-55)
+        String resumen = vistaActiva.get(1).getMessage().getText();
+        assertThat(resumen)
+                .contains("Primera pregunta del operador: «Pregunta del turno #1»")
+                .contains("Tienes 30 días naturales.");
+        assertThat(resumen.length()).isLessThanOrEqualTo(1800);
+
+        // La bitácora completa conserva los 21 turnos (42 mensajes) + COMPACTION + 2 eventos sintéticos = 45
         List<SessionEvent> bitacoraCompleta = sessionService.getEvents(sesion.id(), EventFilter.all());
-        assertThat(bitacoraCompleta).hasSize(43);
+        assertThat(bitacoraCompleta).hasSize(45);
         assertThat(bitacoraCompleta).filteredOn(e -> EventType.COMPACTION.equals(e.getType())).hasSize(1);
         assertThat(bitacoraCompleta.getFirst().getMessage().getText()).isEqualTo("Pregunta del turno #1");
 
-        // En el turno 22, el modelo recibe solo la vista compactada (desde el turno #12) y no los turnos #1..#11
+        // En el turno 22, el modelo recibe el resumen y los mensajes recientes completos (desde el turno #12);
+        // los turnos #2..#11 ya no viajan como mensajes completos, solo como resumen acotado.
         copiloto.responder("Pregunta del turno #22", TipoBusqueda.HIBRIDA, null, sesion.id());
-        String textoEnviadoTurno22 = ultimoPrompt.get().getContents();
+        Prompt promptTurno22 = ultimoPrompt.get();
+        String textoEnviadoTurno22 = promptTurno22.getContents();
         assertThat(textoEnviadoTurno22)
                 .contains("Pregunta del turno #12")
                 .contains("Pregunta del turno #21")
-                .doesNotContain("Pregunta del turno #1\n")
-                .doesNotContain("Pregunta del turno #11");
+                .contains("Primera pregunta del operador: «Pregunta del turno #1»");
+        List<String> preguntasUsuario = promptTurno22.getInstructions().stream()
+                .filter(m -> m.getMessageType() == MessageType.USER)
+                .map(Message::getText)
+                .toList();
+        for (int turno = 2; turno <= 11; turno++) {
+            assertThat(preguntasUsuario).doesNotContain("Pregunta del turno #" + turno);
+        }
+        assertThat(preguntasUsuario).contains("Pregunta del turno #12", "Pregunta del turno #22");
+    }
+
+    private CopilotoService copilotoConModeloFijo(String jsonRespuesta) {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        return crearCopiloto(prompt -> respuestaJson(jsonRespuesta), true, copilotoProperties);
+    }
+
+    private static final String JSON_FUENTE_PLAZO = """
+            {"informacionSuficiente": true,
+             "respuestaDirecta": [{"texto": "Tienes 30 días naturales.", "tipo": "FUENTE",
+               "fuenteId": "POL-DEVO-001#2", "citaTextual": "plazo único de 30 días naturales"}],
+             "detalles": [], "condiciones": [], "explicacion": ""}
+            """;
+
+    @Test
+    void tresTurnosNoCompactanNiGeneranResumen() {
+        CopilotoService copiloto = copilotoConModeloFijo(JSON_FUENTE_PLAZO);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        for (int turno = 1; turno <= 3; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+        List<SessionEvent> vista = sessionService.getEvents(sesion.id(), EventFilter.active());
+        assertThat(vista).hasSize(6);
+        assertThat(vista).noneMatch(SessionEvent::isSynthetic);
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all())).hasSize(6);
+    }
+
+    @Test
+    void veinticincoTurnosConservanElResumenConLaPrimeraPreguntaYLaVentanaCompleta() {
+        CopilotoService copiloto = copilotoConModeloFijo(JSON_FUENTE_PLAZO);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        for (int turno = 1; turno <= 25; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+        List<SessionEvent> vista = sessionService.getEvents(sesion.id(), EventFilter.active());
+        // Resumen sintético (2 eventos) + turnos 12..25 completos (28 mensajes); una sola compactación.
+        assertThat(vista).hasSize(30);
+        assertThat(vista.subList(0, 2)).allMatch(SessionEvent::isSynthetic);
+        assertThat(vista.get(2).getMessage().getText()).isEqualTo("Pregunta del turno #12");
+        assertThat(vista.getLast().getMessage().getText()).isEqualTo("Tienes 30 días naturales.");
+        assertThat(vista.get(1).getMessage().getText())
+                .contains("Primera pregunta del operador: «Pregunta del turno #1»");
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all()))
+                .filteredOn(e -> EventType.COMPACTION.equals(e.getType())).hasSize(1);
+    }
+
+    @Test
+    void laPrimeraPreguntaSeRecuerdaTrasCompactarConFraseConversacionVerificada() {
+        AtomicReference<Prompt> promptRecuerdo = new AtomicReference<>();
+        AtomicInteger ronda = new AtomicInteger();
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() <= 21) {
+                return respuestaJson(JSON_FUENTE_PLAZO);
+            }
+            promptRecuerdo.set(prompt);
+            return respuestaJson("""
+                    {"informacionSuficiente": true,
+                     "respuestaDirecta": [{"texto": "Lo primero que me preguntaste fue: Pregunta del turno #1.",
+                       "tipo": "CONVERSACION", "fuenteId": null, "citaTextual": null}],
+                     "detalles": [], "condiciones": [], "explicacion": ""}
+                    """);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        for (int turno = 1; turno <= 21; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+
+        RespuestaCopiloto recuerdo = copiloto.responder(
+                "¿Qué fue lo primero que te pregunté?", TipoBusqueda.HIBRIDA, null, sesion.id());
+
+        assertThat(recuerdo.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(recuerdo.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.tipo()).isEqualTo(TipoFrase.CONVERSACION);
+            assertThat(frase.texto()).isEqualTo("Lo primero que me preguntaste fue: Pregunta del turno #1.");
+        });
+        assertThat(recuerdo.citasVerificadas()).isEmpty();
+        // El modelo recibió el resumen local con la primera pregunta, no los mensajes completos antiguos.
+        assertThat(promptRecuerdo.get().getContents())
+                .contains("Primera pregunta del operador: «Pregunta del turno #1»")
+                .contains("Pregunta del turno #12");
+        // La vista guardada lleva la etiqueta del contrato con Kimi, sin enlace ni ID visible.
+        VistaFrase vista = VistaFrase.desde(recuerdo.respuestaDirecta().getFirst());
+        assertThat(vista.etiquetaCita()).isEqualTo("De esta conversación");
+        assertThat(vista.esFuente()).isFalse();
+        assertThat(vista.esDato()).isFalse();
+        assertThat(vista.esMemoria()).isFalse();
+        assertThat(vista.enlaceDato()).isNull();
+        List<SessionEvent> bitacora = sessionService.getEvents(sesion.id(), EventFilter.all());
+        assertThat((String) bitacora.getLast().getMetadata().get(ConversacionMemoriaService.METADATA_UI_TURN))
+                .contains("De esta conversación");
+    }
+
+    @Test
+    void recuerdoSinTurnosPreviosRespondeQueNoHayHistorialSinLlamarAlModelo() {
+        ChatModel noDebeLlamarse = prompt -> {
+            throw new AssertionError("No se debía invocar al modelo");
+        };
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        RespuestaCopiloto respuesta = crearCopiloto(noDebeLlamarse, true, copilotoProperties)
+                .responder("¿Qué fue lo primero que te pregunté?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.tipo()).isEqualTo(TipoFrase.ENLACE);
+            assertThat(frase.texto()).contains("aún no tiene turnos anteriores");
+        });
+    }
+
+    @Test
+    void dosSesionesDelMismoOperadorNoMezclanSusResumenes() {
+        CopilotoService copiloto = copilotoConModeloFijo(JSON_FUENTE_PLAZO);
+        Session sesionA = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        Session sesionB = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        for (int turno = 1; turno <= 21; turno++) {
+            copiloto.responder("Sesión A turno #" + turno, TipoBusqueda.HIBRIDA, null, sesionA.id());
+            copiloto.responder("Sesión B turno #" + turno, TipoBusqueda.HIBRIDA, null, sesionB.id());
+        }
+        String resumenA = sessionService.getEvents(sesionA.id(), EventFilter.active()).get(1).getMessage().getText();
+        String resumenB = sessionService.getEvents(sesionB.id(), EventFilter.active()).get(1).getMessage().getText();
+        assertThat(resumenA).contains("Sesión A turno #1").doesNotContain("Sesión B");
+        assertThat(resumenB).contains("Sesión B turno #1").doesNotContain("Sesión A");
+    }
+
+    @Test
+    void laReconexionConservaElResumenYLaVentanaReciente() {
+        CopilotoService copiloto = copilotoConModeloFijo(JSON_FUENTE_PLAZO);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        for (int turno = 1; turno <= 21; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+
+        // Reinicio: nuevos servicios sobre el mismo repositorio; la conversación se reanuda por id.
+        TurnoMemoriaSessionService sessionServiceReiniciado =
+                new TurnoMemoriaSessionService(sessionRepository, MemoriaProperties.porOmision());
+        ConversacionMemoriaService memoriaReiniciada = new ConversacionMemoriaService(
+                sessionServiceReiniciado, sessionRepository, embeddingsService, MemoriaProperties.porOmision(), RELOJ);
+        AtomicReference<Prompt> promptTrasReconexion = new AtomicReference<>();
+        CopilotoService copilotoReiniciado = crearCopilotoConMemoria(
+                prompt -> {
+                    promptTrasReconexion.set(prompt);
+                    return respuestaJson(JSON_FUENTE_PLAZO);
+                }, memoriaReiniciada);
+        Session reanudada = memoriaReiniciada.obtenerConversacionPropiaPorId(sesion.id(), "maria.lopez").orElseThrow();
+        copilotoReiniciado.responder("Pregunta del turno #22", TipoBusqueda.HIBRIDA, null, reanudada.id());
+
+        assertThat(promptTrasReconexion.get().getContents())
+                .contains("Primera pregunta del operador: «Pregunta del turno #1»")
+                .contains("Pregunta del turno #12")
+                .contains("Pregunta del turno #21");
+    }
+
+    @Test
+    void elFalloDelResumenLocalDejaLaVistaIntactaYContinuaConLosRecientes() {
+        ResumenLocalConversacion queFalla = new ResumenLocalConversacion() {
+            @Override
+            protected List<Message> construir(SummaryRequest request) {
+                throw new IllegalStateException("Fallo simulado del resumen local");
+            }
+        };
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        List<SessionEvent> lote = new ArrayList<>();
+        for (int turno = 1; turno <= 11; turno++) {
+            lote.add(SessionEvent.builder()
+                    .id(UUID.randomUUID().toString()).sessionId(sesion.id()).timestamp(Instant.now(RELOJ))
+                    .message(new UserMessage("Pregunta del turno #" + turno))
+                    .metadata("turn_id", "turno-" + turno).metadata("search_type", "hybrid").build());
+            lote.add(SessionEvent.builder()
+                    .id(UUID.randomUUID().toString()).sessionId(sesion.id()).timestamp(Instant.now(RELOJ))
+                    .message(new AssistantMessage("Tienes 30 días naturales."))
+                    .metadata("turn_id", "turno-" + turno).metadata("search_type", "hybrid").build());
+        }
+        assertThat(sessionService.appendEvents(sesion.id(), lote, sessionService.getEventVersion(sesion.id()))).isTrue();
+
+        List<SessionEvent> vistaPrevia = sessionService.getEvents(sesion.id(), EventFilter.active());
+        assertThat(queFalla.summarize(new SummaryRequest(sesion, List.of(), vistaPrevia, List.of()))).isEmpty();
+        CompactionResult resultado = sessionService.compact(sesion.id(), new TurnCountTrigger(10),
+                WindowCompactionStrategy.builder().lastTurns(10).summarizer(queFalla).build());
+        assertThat(resultado.isUnchanged()).isTrue();
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.active())).hasSize(vistaPrevia.size());
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all()))
+                .noneMatch(e -> EventType.COMPACTION.equals(e.getType()));
+    }
+
+    @Test
+    void elResumenLocalExcluyeDatosPersonalesYConservaLosOriginales() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        ChatModel chatModel = prompt -> respuestaJson(JSON_FUENTE_PLAZO);
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("Mi teléfono es 55 1234 5678 y quiero devolver", TipoBusqueda.HIBRIDA, null, sesion.id());
+        for (int turno = 2; turno <= 21; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+        String resumen = sessionService.getEvents(sesion.id(), EventFilter.active()).get(1).getMessage().getText();
+        assertThat(resumen)
+                .doesNotContain("1234")
+                .doesNotContain("55 1234 5678")
+                .doesNotContain("Primera pregunta del operador");
+        // La lista acotada conserva los turnos cubiertos más recientes que sí pasan privacidad.
+        assertThat(resumen).contains("Pregunta del turno #4").contains("Pregunta del turno #11");
+        // El evento original no se altera: la bitácora conserva la pregunta tal cual.
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all()).getFirst().getMessage().getText())
+                .isEqualTo("Mi teléfono es 55 1234 5678 y quiero devolver");
+    }
+
+    // Devolución 1 de RF-55/RF-56: privacidad del nombre, posición de la primera pregunta,
+    // exclusión del turno actual y aclaración que solo pide el folio.
+
+    private static SessionEvent eventoDeTurno(String texto, boolean operador, String turnId) {
+        return eventoDeTurno("conversacion-prueba", texto, operador, turnId);
+    }
+
+    private static SessionEvent eventoDeTurno(String sessionId, String texto, boolean operador, String turnId) {
+        return SessionEvent.builder()
+                .id(UUID.randomUUID().toString()).sessionId(sessionId)
+                .timestamp(Instant.parse("2026-12-13T18:00:00Z"))
+                .message(operador ? new UserMessage(texto) : new AssistantMessage(texto))
+                .metadata("turn_id", turnId).metadata("search_type", "hybrid").build();
+    }
+
+    private static SessionEvent eventoSinInformacion(String texto, String turnId) {
+        return SessionEvent.builder()
+                .id(UUID.randomUUID().toString()).sessionId("conversacion-prueba")
+                .timestamp(Instant.parse("2026-12-13T18:00:00Z"))
+                .message(new AssistantMessage(texto))
+                .metadata("turn_id", turnId).metadata("search_type", "hybrid")
+                .metadata(ConversacionMemoriaService.METADATA_UI_TURN, "{\"estado\":\"SIN_INFORMACION\"}")
+                .build();
+    }
+
+    @Test
+    void elNombreDelClienteNoLlegaAlResumenNiAlMensajeEnviadoAlModelo() {
+        ClienteService clienteService = mock(ClienteService.class);
+        when(clienteService.revalidar(910001L)).thenReturn(Optional.of(
+                new ClientePerfil(910001L, "Alondra", "Nubes", "alondra@wellmart.example", null, 3)));
+        memoriaService.configurarClienteParaResumenLocal(clienteService);
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicReference<Prompt> promptTurno22 = new AtomicReference<>();
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 22) {
+                promptTurno22.set(prompt);
+            }
+            return respuestaJson(JSON_FUENTE_PLAZO);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", 910001L);
+        copiloto.responder("¿Qué pedidos tiene Alondra Nubes?", TipoBusqueda.HIBRIDA, 910001L, sesion.id());
+        for (int turno = 2; turno <= 22; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, 910001L, sesion.id());
+        }
+        assertThat(promptTurno22.get().getContents()).doesNotContain("Alondra").doesNotContain("Nubes");
+        String resumen = sessionService.getEvents(sesion.id(), EventFilter.active()).get(1).getMessage().getText();
+        assertThat(resumen).doesNotContain("Alondra").doesNotContain("Nubes");
+        // El evento original no se altera.
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all()).getFirst().getMessage().getText())
+                .isEqualTo("¿Qué pedidos tiene Alondra Nubes?");
+    }
+
+    @Test
+    void elResumenLocalFiltraElNombreDelClienteEnPreguntasYRespuestas() {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", 910001L);
+        ResumenLocalConversacion conNombres =
+                new ResumenLocalConversacion(id -> Optional.of(List.of("Alondra", "Nubes")));
+        List<SessionEvent> covered = List.of(
+                eventoDeTurno("¿Qué pedidos tiene Alondra Nubes?", true, "t1"),
+                eventoDeTurno("Alondra Nubes tiene tres pedidos.", false, "t1"),
+                eventoDeTurno("¿Cuál es el plazo de devolución?", true, "t2"),
+                eventoDeTurno("Tienes 30 días naturales.", false, "t2"));
+        String texto = conNombres.summarize(new SummaryRequest(sesion, List.of(), covered, List.of()))
+                .getLast().getText();
+        assertThat(texto).doesNotContain("Alondra").doesNotContain("Nubes");
+        assertThat(texto).contains("plazo de devolución");
+
+        // Pregunta limpia pero respuesta con el nombre: el par se omite y la primera pregunta
+        // conserva su posición con la nota de que no tuvo respuesta verificada.
+        List<SessionEvent> respuestaConNombre = List.of(
+                eventoDeTurno("¿Qué pedidos tiene el cliente?", true, "t1"),
+                eventoDeTurno("Alondra Nubes tiene tres pedidos.", false, "t1"));
+        String texto2 = conNombres.summarize(new SummaryRequest(sesion, List.of(), respuestaConNombre, List.of()))
+                .getLast().getText();
+        assertThat(texto2).doesNotContain("Alondra").doesNotContain("Nubes");
+        assertThat(texto2).contains("Primera pregunta del operador: «¿Qué pedidos tiene el cliente?»");
+        assertThat(texto2).contains("Sin respuesta verificada");
+
+        // Si los nombres no se pueden leer, el resumen se omite por completo (fail-closed).
+        ResumenLocalConversacion sinNombres = new ResumenLocalConversacion(id -> Optional.empty());
+        assertThat(sinNombres.summarize(new SummaryRequest(sesion, List.of(), covered, List.of()))).isEmpty();
+    }
+
+    @Test
+    void laPrimeraPreguntaConservaSuPosicionAunqueRecibaSinInformacion() {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        List<SessionEvent> covered = List.of(
+                eventoDeTurno("Pregunta del turno #1", true, "t1"),
+                eventoSinInformacion("No encontré información suficiente en las fuentes.", "t1"),
+                eventoDeTurno("Pregunta del turno #2", true, "t2"),
+                eventoDeTurno("Tienes 30 días naturales.", false, "t2"),
+                eventoDeTurno("Pregunta del turno #3", true, "t3"),
+                eventoDeTurno("Tienes 30 días naturales.", false, "t3"));
+        String texto = new ResumenLocalConversacion()
+                .summarize(new SummaryRequest(sesion, List.of(), covered, List.of()))
+                .getLast().getText();
+        assertThat(texto).contains("Primera pregunta del operador: «Pregunta del turno #1»");
+        assertThat(texto).contains("Sin respuesta verificada");
+        assertThat(texto).doesNotContain("Primera pregunta del operador: «Pregunta del turno #2»");
+    }
+
+    @Test
+    void laPrimeraPreguntaSinRespuestaVerificadaNoSeSustituyeTrasCompactar() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicReference<Prompt> promptRecuerdo = new AtomicReference<>();
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 1) {
+                return respuestaJson("""
+                        {"informacionSuficiente": false, "respuestaDirecta": [], "detalles": [], "condiciones": [],
+                         "explicacion": "Las fuentes consultadas no documentan ese dato."}
+                        """);
+            }
+            if (ronda.get() == 22) {
+                promptRecuerdo.set(prompt);
+            }
+            return respuestaJson(JSON_FUENTE_PLAZO);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        for (int turno = 1; turno <= 21; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+        copiloto.responder("¿Qué fue lo primero que te pregunté?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(promptRecuerdo.get().getContents())
+                .contains("Primera pregunta del operador: «Pregunta del turno #1»")
+                .contains("Sin respuesta verificada")
+                .doesNotContain("Primera pregunta del operador: «Pregunta del turno #2»");
+    }
+
+    @Test
+    void laPreguntaDelTurnoActualNoPuedeAcreditarUnRecuerdo() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 1) {
+                return respuestaJson(JSON_FUENTE_PLAZO);
+            }
+            return respuestaJson("""
+                    {"informacionSuficiente": true,
+                     "respuestaDirecta": [{"texto": "Me preguntaste sobre la mochila violeta.",
+                       "tipo": "CONVERSACION", "fuenteId": null, "citaTextual": null}],
+                     "detalles": [], "condiciones": [], "explicacion": ""}
+                    """);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Cuántos días tengo para devolver un producto?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        RespuestaCopiloto recuerdo = copiloto.responder(
+                "¿Qué te pregunté sobre la mochila violeta?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(recuerdo.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(recuerdo.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void elPrecioPreguntadoNoSeAcreditaComoVigenteEnUnRecuerdoPosterior() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 1) {
+                return respuestaJson("""
+                        {"informacionSuficiente": false, "respuestaDirecta": [], "detalles": [], "condiciones": [],
+                         "explicacion": "Las fuentes consultadas no documentan ese precio."}
+                        """);
+            }
+            return respuestaJson("""
+                    {"informacionSuficiente": true,
+                     "respuestaDirecta": [{"texto": "Me preguntaste si la crema facial cuesta 950 pesos.",
+                       "tipo": "CONVERSACION", "fuenteId": null, "citaTextual": null}],
+                     "detalles": [], "condiciones": [], "explicacion": ""}
+                    """);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿El producto crema facial cuesta 950 pesos?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        RespuestaCopiloto recuerdo = copiloto.responder("¿Qué te pregunté?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(recuerdo.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(recuerdo.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void conClienteYSinFolioLaConsultaDeEstadoDePedidoPideSoloElFolioSinModelo() {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", 910001L);
+        ChatModel noDebeLlamarse = prompt -> {
+            throw new AssertionError("No se debía invocar al modelo");
+        };
+        RespuestaCopiloto respuesta = crearCopiloto(noDebeLlamarse, true, copilotoProperties)
+                .responder("Quiero consultar el estado de mi pedido", TipoBusqueda.HIBRIDA, 910001L, sesion.id());
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.tipo()).isEqualTo(TipoFrase.ENLACE);
+            assertThat(frase.texto()).contains("folio").contains("WM-");
+        });
+    }
+
+    @Test
+    void eventosOriginalesDeConversacionExcluyeElTurnoEnCurso() {
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        List<SessionEvent> lote = List.of(
+                eventoDeTurno(sesion.id(), "Pregunta del turno #1", true, "t1"),
+                eventoDeTurno(sesion.id(), "Tienes 30 días naturales.", false, "t1"),
+                eventoDeTurno(sesion.id(), "¿Qué te pregunté sobre la mochila violeta?", true, "t2"));
+        assertThat(sessionService.appendEvents(sesion.id(), lote, sessionService.getEventVersion(sesion.id()))).isTrue();
+        assertThat(memoriaService.eventosOriginalesDeConversacion(sesion.id())).hasSize(3);
+        assertThat(memoriaService.eventosOriginalesDeConversacion(sesion.id(), "t2")).hasSize(2);
+        assertThat(memoriaService.eventosOriginalesDeConversacion(sesion.id(), "t2"))
+                .noneMatch(ev -> "t2".equals(ev.getMetadata().get("turn_id")));
+    }
+
+    // Devolución 2 de RF-55/RF-56: nombres introducidos sin perfil coincidente, perspectiva del
+    // agente y aclaración acotada, comprobados en la entrada real al doble del modelo.
+
+    /** Corre 22 turnos con la primera pregunta dada y devuelve el prompt enviado en el turno 22. */
+    private Prompt promptDelTurno22(String primeraPregunta, Long clienteId, ClienteService clienteService) {
+        return ejecutarHastaTurno22(primeraPregunta, JSON_FUENTE_PLAZO, clienteId, clienteService).prompt();
+    }
+
+    private record Turno22(Prompt prompt, List<SessionEvent> eventos) {}
+
+    private Turno22 ejecutarHastaTurno22(String primeraPregunta, String primeraRespuestaJson,
+            Long clienteId, ClienteService clienteService) {
+        if (clienteService != null) {
+            memoriaService.configurarClienteParaResumenLocal(clienteService);
+        }
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicReference<Prompt> prompt22 = new AtomicReference<>();
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            int turno = ronda.incrementAndGet();
+            if (turno == 22) {
+                prompt22.set(prompt);
+            }
+            return respuestaJson(turno == 1 ? primeraRespuestaJson : JSON_FUENTE_PLAZO);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", clienteId);
+        copiloto.responder(primeraPregunta, TipoBusqueda.HIBRIDA, clienteId, sesion.id());
+        for (int turno = 2; turno <= 22; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, clienteId, sesion.id());
+        }
+        return new Turno22(prompt22.get(), sessionService.getEvents(sesion.id(), EventFilter.all()));
+    }
+
+    @Test
+    void elNombreIntroducidoSinClienteIdentificadoNoLlegaAlModelo() {
+        Prompt prompt = promptDelTurno22("El cliente se llama Alondra Nubes y quiere devolver", null, null);
+        assertThat(prompt.getContents()).doesNotContain("Alondra").doesNotContain("Nubes");
+        // La primera pregunta se descarta por privacidad y la segunda nunca se presenta como primera.
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @Test
+    void elNombreIntroducidoConOtroPerfilFicticioNoLlegaAlModelo() {
+        ClienteService clienteService = mock(ClienteService.class);
+        when(clienteService.revalidar(910002L)).thenReturn(Optional.of(
+                new ClientePerfil(910002L, "Perfil", "Distinto", "perfil@wellmart.example", null, 1)));
+        Prompt prompt = promptDelTurno22("El cliente se llama Alondra Nubes y quiere devolver", 910002L, clienteService);
+        assertThat(prompt.getContents()).doesNotContain("Alondra").doesNotContain("Nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @Test
+    void laRespuestaConNombreIntroducidoSeOmiteDelResumenYConservaLosOriginales() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicReference<Prompt> prompt22 = new AtomicReference<>();
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            int r = ronda.incrementAndGet();
+            if (r == 22) {
+                prompt22.set(prompt);
+            }
+            if (r == 1) {
+                return respuestaJson("""
+                        {"informacionSuficiente": true,
+                         "respuestaDirecta": [{"texto": "El cliente se llama Alondra Nubes.", "tipo": "FUENTE",
+                           "fuenteId": "POL-DEVO-001#2", "citaTextual": "plazo único de 30 días naturales"}],
+                         "detalles": [], "condiciones": [], "explicacion": ""}
+                        """);
+            }
+            return respuestaJson(JSON_FUENTE_PLAZO);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Quién es el cliente de esta conversación?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        for (int turno = 2; turno <= 22; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+        assertThat(prompt22.get().getContents()).doesNotContain("Alondra").doesNotContain("Nubes");
+        String resumen = sessionService.getEvents(sesion.id(), EventFilter.active()).get(1).getMessage().getText();
+        assertThat(resumen).doesNotContain("Alondra").doesNotContain("Nubes");
+        // La primera pregunta conserva su posición con la nota de respuesta no verificada.
+        assertThat(resumen).contains("Primera pregunta del operador: «¿Quién es el cliente de esta conversación?»");
+        assertThat(resumen).contains("Sin respuesta verificada");
+        // El evento original no se altera.
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all()).get(1).getMessage().getText())
+                .isEqualTo("El cliente se llama Alondra Nubes.");
+    }
+
+    @Test
+    void teRespondiSinRespuestaAnteriorDelAgenteSeDescarta() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 1) {
+                return respuestaJson(JSON_FUENTE_PLAZO);
+            }
+            return respuestaJson("""
+                    {"informacionSuficiente": true,
+                     "respuestaDirecta": [{"texto": "Te respondí sobre la mochila violeta.",
+                       "tipo": "CONVERSACION", "fuenteId": null, "citaTextual": null}],
+                     "detalles": [], "condiciones": [], "explicacion": ""}
+                    """);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Tienen la mochila violeta en tienda?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        RespuestaCopiloto recuerdo = copiloto.responder("¿Qué me respondiste?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(recuerdo.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(recuerdo.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void laAclaracionDeFolioDelModeloSeAdmiteYLaAfirmacionDeReglaNo() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        ChatModel pideFolio = prompt -> respuestaJson("""
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "¿Cuál es el folio del pedido?",
+                   "tipo": "ENLACE", "fuenteId": null, "citaTextual": null}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """);
+        RespuestaCopiloto aclaracion = crearCopiloto(pideFolio, true, copilotoProperties)
+                .responder("¿puedo pedir un reembolso?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(aclaracion.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(aclaracion.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.tipo()).isEqualTo(TipoFrase.ENLACE);
+            assertThat(frase.texto()).isEqualTo("¿Cuál es el folio del pedido?");
+        });
+
+        ChatModel afirmaRegla = prompt -> respuestaJson("""
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Puedes solicitar el reembolso sin presentar el folio.",
+                   "tipo": "ENLACE", "fuenteId": null, "citaTextual": null}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """);
+        RespuestaCopiloto regla = crearCopiloto(afirmaRegla, true, copilotoProperties)
+                .responder("¿puedo pedir un reembolso?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(regla.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(regla.respuestaDirecta()).isEmpty();
+    }
+
+    // Devolución 3 de RF-55/RF-56: variaciones de nombre y mayúsculas, atribución en primera
+    // persona y excepción de folio limitada a la petición.
+
+    @Test
+    void elClienteEsNombreSinClienteIdentificadoNoLlegaAlModelo() {
+        Prompt prompt = promptDelTurno22("El cliente es Alondra Nubes", null, null);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @Test
+    void elNombreEnMinusculasConOtroPerfilNoLlegaAlModelo() {
+        ClienteService clienteService = mock(ClienteService.class);
+        when(clienteService.revalidar(910002L)).thenReturn(Optional.of(
+                new ClientePerfil(910002L, "Perfil", "Distinto", "perfil@wellmart.example", null, 1)));
+        Prompt prompt = promptDelTurno22("El cliente se llama alondra nubes", 910002L, clienteService);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @Test
+    void respondiSobreUnTemaNoRespondidoSeDescarta() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 1) {
+                return respuestaJson(JSON_FUENTE_PLAZO);
+            }
+            return respuestaJson("""
+                    {"informacionSuficiente": true,
+                     "respuestaDirecta": [{"texto": "Respondí sobre la mochila violeta.",
+                       "tipo": "CONVERSACION", "fuenteId": null, "citaTextual": null}],
+                     "detalles": [], "condiciones": [], "explicacion": ""}
+                    """);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Tienen la mochila violeta en tienda?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        RespuestaCopiloto recuerdo = copiloto.responder("¿Qué me respondiste?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(recuerdo.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(recuerdo.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void laAclaracionConAfirmacionEnDetallesNoProduceConFuentes() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        ChatModel conAfirmacion = prompt -> respuestaJson("""
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "¿Cuál es el folio del pedido?",
+                   "tipo": "ENLACE", "fuenteId": null, "citaTextual": null}],
+                 "detalles": [{"texto": "La crema facial está disponible.",
+                   "tipo": "ENLACE", "fuenteId": null, "citaTextual": null}],
+                 "condiciones": [], "explicacion": ""}
+                """);
+        RespuestaCopiloto respuesta = crearCopiloto(conAfirmacion, true, copilotoProperties)
+                .responder("¿puedo pedir un reembolso?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.respuestaDirecta()).isEmpty();
+    }
+
+    // Devolución 4 de RF-55/RF-56: rótulos y puntuación en nombres, proposiciones independientes
+    // y petición de folio completa.
+
+    @Test
+    void elRotuloClienteConNombreNoLlegaAlModelo() {
+        Prompt prompt = promptDelTurno22("Cliente: Alondra Nubes", null, null);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @Test
+    void elNombreDelClienteEsEnMinusculasSinClienteNoLlegaAlModelo() {
+        Prompt prompt = promptDelTurno22("El nombre del cliente es alondra nubes", null, null);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @Test
+    void elClienteSeLlamaConDosPuntosConOtroPerfilNoLlegaAlModelo() {
+        ClienteService clienteService = mock(ClienteService.class);
+        when(clienteService.revalidar(910002L)).thenReturn(Optional.of(
+                new ClientePerfil(910002L, "Perfil", "Distinto", "perfil@wellmart.example", null, 1)));
+        Prompt prompt = promptDelTurno22("El cliente se llama: Alondra Nubes", 910002L, clienteService);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @Test
+    void laPreguntaInocuaSobreElProductoSeConservaEnElResumen() {
+        Prompt prompt = promptDelTurno22("¿Cómo se llama el producto de la crema facial?", null, null);
+        assertThat(prompt.getContents())
+                .contains("Primera pregunta del operador: «¿Cómo se llama el producto de la crema facial?»");
+    }
+
+    @Test
+    void laAtribucionNoCubreAseveracionesEnElServicio() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 1) {
+                return respuestaJson(JSON_FUENTE_PLAZO);
+            }
+            return respuestaJson("""
+                    {"informacionSuficiente": true,
+                     "respuestaDirecta": [{"texto": "Me preguntaste por la mochila violeta. Tienen la mochila violeta en tienda.",
+                       "tipo": "CONVERSACION", "fuenteId": null, "citaTextual": null}],
+                     "detalles": [], "condiciones": [], "explicacion": ""}
+                    """);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Tienen la mochila violeta en tienda?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        RespuestaCopiloto recuerdo = copiloto.responder("¿Qué te pregunté?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(recuerdo.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(recuerdo.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void laPeticionDeFolioConAseveracionEnElMismoEnlaceSeDescarta() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        ChatModel conAseveracion = prompt -> respuestaJson("""
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "¿Cuál es el folio del pedido? Tu envío se perdió.",
+                   "tipo": "ENLACE", "fuenteId": null, "citaTextual": null}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """);
+        RespuestaCopiloto respuesta = crearCopiloto(conAseveracion, true, copilotoProperties)
+                .responder("¿puedo pedir un reembolso?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.respuestaDirecta()).isEmpty();
+    }
+
+    // Devolución 5 de RF-55/RF-56: rótulos de identidad con calificadores y comillas, cláusulas
+    // compuestas y petición de folio con causal, en el prompt real del doble del modelo.
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Nombre completo: Alondra Nubes",
+            "Nombre y apellidos: Alondra Nubes",
+            "Cliente: “Alondra Nubes”"
+    })
+    void losRotulosDeIdentidadNoLleganAlModeloSinPerfil(String primeraPregunta) {
+        Prompt prompt = promptDelTurno22(primeraPregunta, null, null);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Nombre completo: Alondra Nubes",
+            "Nombre y apellidos: Alondra Nubes",
+            "Cliente: “Alondra Nubes”"
+    })
+    void losRotulosDeIdentidadNoLleganAlModeloConOtroPerfil(String primeraPregunta) {
+        ClienteService clienteService = mock(ClienteService.class);
+        when(clienteService.revalidar(910002L)).thenReturn(Optional.of(
+                new ClientePerfil(910002L, "Perfil", "Distinto", "perfil@wellmart.example", null, 1)));
+        Prompt prompt = promptDelTurno22(primeraPregunta, 910002L, clienteService);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Nombre completo: Alondra Nubes.",
+            "Nombre y apellidos: Alondra Nubes.",
+            "Cliente: “Alondra Nubes”."
+    })
+    void laRespuestaConRotuloDeIdentidadSeOmiteDelResumen(String respuestaConNombre) {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        String json = "{\"informacionSuficiente\": true, \"respuestaDirecta\": [{\"texto\": \""
+                + respuestaConNombre.replace("\"", "\\\"")
+                + "\", \"tipo\": \"FUENTE\", \"fuenteId\": \"POL-DEVO-001#2\","
+                + " \"citaTextual\": \"plazo único de 30 días naturales\"}],"
+                + " \"detalles\": [], \"condiciones\": [], \"explicacion\": \"\"}";
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> respuestaJson(ronda.incrementAndGet() == 1 ? json : JSON_FUENTE_PLAZO);
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Quién es el cliente de esta conversación?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        for (int turno = 2; turno <= 22; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+        String resumen = sessionService.getEvents(sesion.id(), EventFilter.active()).get(1).getMessage().getText();
+        assertThat(resumen).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(resumen).contains("Primera pregunta del operador: «¿Quién es el cliente de esta conversación?»");
+        assertThat(resumen).contains("Sin respuesta verificada");
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all()).get(1).getMessage().getText())
+                .isEqualTo(respuestaConNombre);
+    }
+
+    @Test
+    void laAtribucionCompuestaNoPasaEnElServicio() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> {
+            if (ronda.incrementAndGet() == 1) {
+                return respuestaJson(JSON_FUENTE_PLAZO);
+            }
+            return respuestaJson("""
+                    {"informacionSuficiente": true,
+                     "respuestaDirecta": [{"texto": "Me preguntaste por la mochila violeta, tienen la mochila violeta en tienda",
+                       "tipo": "CONVERSACION", "fuenteId": null, "citaTextual": null}],
+                     "detalles": [], "condiciones": [], "explicacion": ""}
+                    """);
+        };
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Tienen la mochila violeta en tienda?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        RespuestaCopiloto recuerdo = copiloto.responder("¿Qué te pregunté?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(recuerdo.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(recuerdo.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void laPeticionDeFolioConCausalNoPasaEnElServicio() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        ChatModel conCausal = prompt -> respuestaJson("""
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "Necesito el folio porque tu envío se perdió",
+                   "tipo": "ENLACE", "fuenteId": null, "citaTextual": null}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """);
+        RespuestaCopiloto respuesta = crearCopiloto(conCausal, true, copilotoProperties)
+                .responder("¿puedo pedir un reembolso?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void laPeticionLegitimaConFacilitasSeAdmiteEnElServicio() {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        ChatModel pideFolio = prompt -> respuestaJson("""
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "¿Me facilitas el folio del pedido?",
+                   "tipo": "ENLACE", "fuenteId": null, "citaTextual": null}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """);
+        RespuestaCopiloto respuesta = crearCopiloto(pideFolio, true, copilotoProperties)
+                .responder("¿puedo pedir un reembolso?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.respuestaDirecta()).singleElement()
+                .extracting(FraseRespuesta::texto).isEqualTo("¿Me facilitas el folio del pedido?");
+    }
+
+    // Devolución 6 de RF-55: rótulos con rayas Unicode, plurales y valor entre comillas,
+    // comprobados en el prompt real del doble del modelo.
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Titular - Alondra Nubes",
+            "Cliente — Alondra Nubes",
+            "Cliente – Alondra Nubes",
+            "Nombre completo — Alondra Nubes",
+            "Nombres y apellidos: Alondra Nubes"
+    })
+    void losRotulosConRayasYPluralesNoLleganAlModeloSinPerfil(String primeraPregunta) {
+        Prompt prompt = promptDelTurno22(primeraPregunta, null, null);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Titular - Alondra Nubes",
+            "Cliente — Alondra Nubes",
+            "Cliente – Alondra Nubes",
+            "Nombre completo — Alondra Nubes",
+            "Nombres y apellidos: Alondra Nubes"
+    })
+    void losRotulosConRayasYPluralesNoLleganAlModeloConOtroPerfil(String primeraPregunta) {
+        ClienteService clienteService = mock(ClienteService.class);
+        when(clienteService.revalidar(910002L)).thenReturn(Optional.of(
+                new ClientePerfil(910002L, "Perfil", "Distinto", "perfil@wellmart.example", null, 1)));
+        Prompt prompt = promptDelTurno22(primeraPregunta, 910002L, clienteService);
+        assertThat(prompt.getContents()).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(prompt.getContents()).doesNotContain("Primera pregunta del operador");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Titular - Alondra Nubes.",
+            "Cliente — Alondra Nubes.",
+            "Nombres y apellidos: Alondra Nubes."
+    })
+    void laRespuestaConRotuloConRayaSeOmiteDelResumen(String respuestaConNombre) {
+        ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(polPlazo)));
+        String json = "{\"informacionSuficiente\": true, \"respuestaDirecta\": [{\"texto\": \""
+                + respuestaConNombre.replace("\"", "\\\"")
+                + "\", \"tipo\": \"FUENTE\", \"fuenteId\": \"POL-DEVO-001#2\","
+                + " \"citaTextual\": \"plazo único de 30 días naturales\"}],"
+                + " \"detalles\": [], \"condiciones\": [], \"explicacion\": \"\"}";
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel chatModel = prompt -> respuestaJson(ronda.incrementAndGet() == 1 ? json : JSON_FUENTE_PLAZO);
+        CopilotoService copiloto = crearCopiloto(chatModel, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("¿Cuál es el plazo de devolución?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        for (int turno = 2; turno <= 22; turno++) {
+            copiloto.responder("Pregunta del turno #" + turno, TipoBusqueda.HIBRIDA, null, sesion.id());
+        }
+        String resumen = sessionService.getEvents(sesion.id(), EventFilter.active()).get(1).getMessage().getText();
+        assertThat(resumen).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+        assertThat(resumen).contains("Primera pregunta del operador: «¿Cuál es el plazo de devolución?»");
+        assertThat(resumen).contains("Sin respuesta verificada");
+        assertThat(sessionService.getEvents(sesion.id(), EventFilter.all()).get(1).getMessage().getText())
+                .isEqualTo(respuestaConNombre);
+    }
+
+    private static Stream<Arguments> casosDeRotulos() {
+        List<Arguments> casos = new ArrayList<>();
+        for (String rotulo : List.of("Nombre completo：Alondra Nubes", "Titular：Alondra Nubes",
+                "Nombre del titular：Alondra Nubes", "Nombre(s) y apellidos: Alondra Nubes",
+                "Cliente | Alondra Nubes", "Nombre (s) y apellido(s)　｜ Alondra Nubes",
+                "Nombre del producto: Crema facial")) {
+            for (boolean perfil : List.of(false, true)) {
+                casos.add(Arguments.of(rotulo, perfil, false));
+                casos.add(Arguments.of(rotulo, perfil, true));
+            }
+        }
+        return casos.stream();
+    }
+
+    @ParameterizedTest
+    @MethodSource("casosDeRotulos")
+    void elRotuloSeFiltraSoloEnElResumenDelPrompt(String rotulo, boolean perfil, boolean enRespuesta) {
+        Long clienteId = perfil ? 910002L : null;
+        ClienteService clientes = mock(ClienteService.class);
+        if (perfil) {
+            when(clientes.revalidar(clienteId)).thenReturn(Optional.of(
+                    new ClientePerfil(clienteId, "Perfil", "Distinto", "perfil@wellmart.example", null, 1)));
+        }
+        String pregunta = enRespuesta ? "¿Cuál es el plazo de devolución?" : rotulo;
+        String respuesta = enRespuesta ? rotulo : "Tienes 30 días naturales.";
+        Turno22 turno = ejecutarHastaTurno22(pregunta, respuestaDeFuente(respuesta), clienteId,
+                perfil ? clientes : null);
+        String prompt = turno.prompt().getContents();
+        assertThat(turno.eventos().getFirst().getMessage().getText()).isEqualTo(pregunta);
+        assertThat(turno.eventos().get(1).getMessage().getText()).isEqualTo(respuesta);
+        assertThat(prompt).contains("Resumen local de los turnos anteriores");
+        if (rotulo.contains("producto")) {
+            assertThat(prompt).contains("Primera pregunta del operador: «" + pregunta + "»").contains(rotulo);
+        } else {
+            assertThat(prompt).doesNotContainIgnoringCase("alondra").doesNotContainIgnoringCase("nubes");
+            if (enRespuesta) {
+                assertThat(prompt).contains("Primera pregunta del operador: «" + pregunta + "»")
+                        .contains("Sin respuesta verificada");
+            } else {
+                assertThat(prompt).doesNotContain("Primera pregunta del operador");
+            }
+        }
+    }
+
+    private static String respuestaDeFuente(String texto) {
+        return JSON_FUENTE_PLAZO.replace("Tienes 30 días naturales.", texto);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "¿Cuál es el plazo? | ¿Necesitas más ayuda? Tienes 30 días naturales. | Te respondí que tienes 30 días naturales | true",
+            "¿Cuál es el plazo? | ¿Necesitas más ayuda? Tienes 30 días naturales. | Te pregunté si tienes 30 días naturales | false",
+            "Tengo la mochila violeta. | Recibido. | Me preguntaste por la mochila violeta | false",
+            "¿Dónde está la tienda? Compré la mochila violeta. | Recibido. | Me preguntaste por la mochila violeta | false",
+            "¿Tienen la mochila violeta y la crema facial? | Recibido. | Me preguntaste por la mochila violeta y la crema facial | true",
+            "¿Tienen la mochila violeta y la crema facial? | Recibido. | Me preguntaste si tienen la mochila violeta y tienen la crema facial | true",
+            "¿Tienen la mochila violeta en tienda? | Recibido. | Me preguntaste si tienen la mochila violeta y la tienen en tienda | false",
+            "¿Qué colores hay? | La mochila es violeta y la crema es blanca. | Te respondí que la mochila es blanca | false",
+            "¿Qué cambió? | Cambiaste la mochila por la crema. | Te respondí que cambiaste la crema por la mochila | false",
+            " | | Confirmo el folio del pedido. | false",
+            " | | Envío el folio del pedido. | false",
+            " | | ¿Podrías decirme el folio del pedido? | true"
+    })
+    void elServicioMuestraSoloRecuerdosRespaldadosYPeticiones(String pregunta, String respuesta,
+            String candidata, boolean visible) {
+        ResultadoFuente fuente = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(fuente)));
+        boolean conHistoria = pregunta != null;
+        String salida = """
+                {"informacionSuficiente": true,
+                 "respuestaDirecta": [{"texto": "%s", "tipo": "%s", "fuenteId": null, "citaTextual": null}],
+                 "detalles": [], "condiciones": [], "explicacion": ""}
+                """.formatted(candidata, conHistoria ? "CONVERSACION" : "ENLACE");
+        AtomicInteger ronda = new AtomicInteger();
+        ChatModel modelo = prompt -> respuestaJson(conHistoria && ronda.incrementAndGet() == 1
+                ? respuestaDeFuente(respuesta) : salida);
+        CopilotoService copiloto = crearCopiloto(modelo, true, copilotoProperties);
+        Session sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        if (conHistoria) {
+            var primera = copiloto.responder(pregunta, TipoBusqueda.HIBRIDA, null, sesion.id());
+            assertThat(primera.respuestaDirecta()).singleElement().extracting(FraseRespuesta::texto).isEqualTo(respuesta);
+        }
+        String consulta = conHistoria ? "¿Qué hablamos?" : "¿Puedo pedir un reembolso?";
+        var resultado = copiloto.responder(consulta, TipoBusqueda.HIBRIDA, null, sesion.id());
+        if (visible) {
+            assertThat(resultado.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+            assertThat(resultado.respuestaDirecta()).singleElement().extracting(FraseRespuesta::texto).isEqualTo(candidata);
+        } else {
+            assertThat(resultado.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+            assertThat(resultado.respuestaDirecta()).isEmpty();
+        }
+    }
+
+    private CopilotoService crearCopilotoConMemoria(ChatModel chatModel, ConversacionMemoriaService memoria) {
+        return new CopilotoService(
+                busquedaService,
+                ChatClient.builder(chatModel).build(),
+                copilotoProperties,
+                RELOJ,
+                () -> true,
+                new ClassPathResource("prompts/instrucciones-sistema.txt"),
+                null,
+                null,
+                null,
+                memoria,
+                ZONA_MEXICO
+        );
     }
 
     @Test

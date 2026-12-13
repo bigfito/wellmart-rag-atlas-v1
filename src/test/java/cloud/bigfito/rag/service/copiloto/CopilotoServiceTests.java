@@ -19,6 +19,7 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.TipoFrase;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -540,6 +541,94 @@ class CopilotoServiceTests {
         assertThat(respuesta.respuestaDirecta()).hasSize(1);
         assertThat(respuesta.condiciones()).hasSize(1);
         assertThat(respuesta.escalamiento()).isNull();
+    }
+
+    // RF-56: conversación natural antes del corte por relevancia.
+
+    @Test
+    void cortesiaCapacidadesYAclaracionRecibenRespuestaUtilSinFuenteNiModelo() {
+        RespuestaCopiloto hola = crearServicio(modeloQueFallaSiSeLlama(), true).responder("Hola", TipoBusqueda.HIBRIDA);
+        assertThat(hola.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(hola.citasVerificadas()).isEmpty();
+        assertThat(hola.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.tipo()).isEqualTo(TipoFrase.ENLACE);
+            assertThat(frase.texto()).contains("Copiloto ROC");
+        });
+
+        RespuestaCopiloto gracias = crearServicio(modeloQueFallaSiSeLlama(), true).responder("Gracias", TipoBusqueda.HIBRIDA);
+        assertThat(gracias.respuestaDirecta()).singleElement()
+                .extracting(FraseRespuesta::texto).asString().contains("Con gusto");
+
+        RespuestaCopiloto capacidades = crearServicio(modeloQueFallaSiSeLlama(), true)
+                .responder("¿Qué puedes hacer?", TipoBusqueda.HIBRIDA);
+        assertThat(capacidades.respuestaDirecta()).singleElement()
+                .extracting(FraseRespuesta::texto).asString().contains("políticas y preguntas frecuentes");
+
+        RespuestaCopiloto aclaracion = crearServicio(modeloQueFallaSiSeLlama(), true)
+                .responder("No entendí", TipoBusqueda.HIBRIDA);
+        assertThat(aclaracion.respuestaDirecta()).singleElement()
+                .extracting(FraseRespuesta::texto).asString().contains("Qué parte no quedó clara");
+    }
+
+    @Test
+    void unTemaAjenoSeRedirigeAWellmartSinResponderLaPreguntaAjena() {
+        RespuestaCopiloto respuesta = crearServicio(modeloQueFallaSiSeLlama(), true)
+                .responder("¿Cuál es la capital de Australia?", TipoBusqueda.SEMANTICA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.mensaje()).isEqualTo(CopilotoService.MENSAJE_TEMA_AJENO);
+        assertThat(respuesta.respuestaDirecta()).isEmpty();
+    }
+
+    @Test
+    void unSaludoMixtoConPreguntaDeFondoSigueElFlujoNormalSinAtajos() {
+        RespuestaCopiloto respuesta = crearServicio(modeloQueFallaSiSeLlama(), true)
+                .responder("Hola, ¿cuántos días tengo para devolver?", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.mensaje()).isEqualTo(CopilotoService.MENSAJE_SIN_INFORMACION_POR_OMISION);
+    }
+
+    @Test
+    void unaPoliticaInexistenteSigueSinInformacionSuficienteNoRedirigida() {
+        RespuestaCopiloto respuesta = crearServicio(modeloQueFallaSiSeLlama(), true)
+                .responder("¿Qué dice la política POL-XXXX-999 sobre devoluciones?", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.mensaje()).isEqualTo(CopilotoService.MENSAJE_SIN_INFORMACION_POR_OMISION);
+    }
+
+    // Devolución 1 de RF-56: la consulta de estado de pedido sin folio solo pide el folio.
+
+    @Test
+    void consultaDeEstadoDePedidoConClienteYSinFolioPideSoloElFolioSinModelo() {
+        RespuestaCopiloto respuesta = crearServicio(modeloQueFallaSiSeLlama(), true)
+                .responder("Quiero consultar el estado de mi pedido", TipoBusqueda.HIBRIDA, 910001L);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.citasVerificadas()).isEmpty();
+        assertThat(respuesta.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.tipo()).isEqualTo(TipoFrase.ENLACE);
+            assertThat(frase.texto()).isEqualTo(CopilotoService.RESPUESTA_PEDIR_FOLIO);
+            assertThat(frase.texto()).contains("folio");
+        });
+    }
+
+    @Test
+    void consultaDeEstadoDePedidoSinClienteRecibeLaAclaracionGeneral() {
+        RespuestaCopiloto respuesta = crearServicio(modeloQueFallaSiSeLlama(), true)
+                .responder("Quiero consultar el estado de mi pedido", TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.respuestaDirecta()).singleElement()
+                .extracting(FraseRespuesta::texto).isEqualTo(CopilotoService.RESPUESTA_ACLARACION);
+    }
+
+    @Test
+    void consultaDeEstadoDePedidoConFolioSigueElFlujoNormalConModelo() {
+        buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of());
+        String json = """
+                {"informacionSuficiente":true,"respuestaDirecta":[{"texto":"Puedes devolver compras hechas en tienda o en línea dentro del plazo de la política.","tipo":"FUENTE","fuenteId":"FAQ-DEVO-001","citaTextual":"devolver compras hechas en tienda o en línea dentro del plazo"}],"detalles":[],"condiciones":[],"explicacion":""}
+                """;
+        RespuestaCopiloto respuesta = crearServicio(modeloOk(json), true)
+                .responder("Quiero consultar el estado de mi pedido WM-0010", TipoBusqueda.HIBRIDA, 910001L);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(ultimoPromptEnviado.get()).isNotNull();
+        assertThat(ultimoPromptEnviado.get().getContents()).contains("WM-0010");
     }
 
     private static ChatModel modeloQueFallaSiSeLlama() {

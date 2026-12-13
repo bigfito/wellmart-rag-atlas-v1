@@ -172,6 +172,22 @@ class EsquemaRespuestaTests {
         assertThat(salida.motivoEscalamiento()).isEqualTo("cargo_desconocido");
     }
 
+    @Test
+    void unJsonConFraseConversacionSeConvierte() {
+        String texto = """
+                {"informacionSuficiente":true,"respuestaDirecta":[{
+                "texto":"Me preguntaste por el plazo de devolución.","tipo":"CONVERSACION","fuenteId":null,"citaTextual":null}],
+                "detalles":[],"condiciones":[],"explicacion":null,"propuestaMemoria":null,
+                "motivoEscalamiento":null}
+                """;
+        SalidaModelo salida = new BeanOutputConverter<>(SalidaModelo.class).convert(texto);
+        assertThat(salida.respuestaDirecta()).singleElement().satisfies(frase -> {
+            assertThat(frase.tipo()).isEqualTo(TipoFrase.CONVERSACION);
+            assertThat(frase.fuenteId()).isNull();
+            assertThat(frase.citaTextual()).isNull();
+        });
+    }
+
     private void validarObjetos(JsonNode nodo) {
         if (nodo.has("enum")) {
             assertThat(nodo.path("type").isArray()).isFalse();
