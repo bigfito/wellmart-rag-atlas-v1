@@ -31,6 +31,11 @@ public enum IntencionConversacion {
     private static final Pattern ACLARACION_TOTAL = Pattern.compile(
             "^(?:no (?:entendi|comprendo|me queda claro|me quedo claro)|que significa eso|a que te refieres"
             + "|que quieres decir|puedes explicarlo mejor|no me quedo con nada)(?: por favor)?$");
+    // Una interacción anterior se consulta mediante las memorias aprobadas del cliente (RF-04).
+    // No es un turno del chat activo ni implica consultar el estado actual de un pedido.
+    private static final Pattern INTERACCION_ANTERIOR = Pattern.compile(
+            "\\b(?:(?:conversacion|llamada|sesion|chat) (?:anterior|pasad[oa]|previ[oa])"
+            + "|(?:anterior|ultim[oa]|pasad[oa]|previ[oa]) (?:conversacion|llamada|sesion|chat))\\b");
     private static final Pattern PATRON_RECUERDO = Pattern.compile(
             "\\b(?:lo primero que|que fue lo primero|cual fue (?:lo primero|mi primera|la primera)"
             + "|mi primera (?:pregunta|consulta)|primera pregunta que|que (?:te|me) (?:pregunte|preguntaste|dije|dijiste|indicaste|indique|respondiste)"
@@ -55,6 +60,9 @@ public enum IntencionConversacion {
         }
         String limpio = normalizar(consulta);
         if (limpio.isEmpty()) {
+            return CONSULTA;
+        }
+        if (INTERACCION_ANTERIOR.matcher(limpio).find()) {
             return CONSULTA;
         }
         if (PATRON_RECUERDO.matcher(limpio).find()) {
@@ -88,7 +96,9 @@ public enum IntencionConversacion {
             return false;
         }
         String limpio = normalizar(consulta);
-        return PATRON_ESTADO_PEDIDO.matcher(limpio).find() && !FOLIO_EN_CONSULTA.matcher(limpio).find();
+        return PATRON_ESTADO_PEDIDO.matcher(limpio).find()
+                && !INTERACCION_ANTERIOR.matcher(limpio).find()
+                && !FOLIO_EN_CONSULTA.matcher(limpio).find();
     }
 
     /** Minúsculas sin acentos ni puntuación de apertura/cierre, para comparar sin depender de la escritura. */

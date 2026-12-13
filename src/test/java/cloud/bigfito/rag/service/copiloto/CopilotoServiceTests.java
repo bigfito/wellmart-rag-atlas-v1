@@ -595,6 +595,28 @@ class CopilotoServiceTests {
         assertThat(respuesta.mensaje()).isEqualTo(CopilotoService.MENSAJE_SIN_INFORMACION_POR_OMISION);
     }
 
+    @Test
+    void elSeguimientoDeUnaConversacionAnteriorSeConsultaEnLasMemoriasDelCliente() {
+        for (String consulta : List.of(
+                "¿Qué seguimiento de mi pedido quedó pendiente de la conversación anterior?",
+                "En la última llamada, ¿qué acordamos sobre el rastreo de mi paquete?",
+                "¿Qué me dijiste sobre el estado de mi pedido en el chat anterior?")) {
+            assertThat(IntencionConversacion.clasificar(consulta)).as(consulta)
+                    .isEqualTo(IntencionConversacion.CONSULTA);
+            assertThat(IntencionConversacion.pideEstadoDePedidoSinFolio(consulta)).as(consulta).isFalse();
+        }
+    }
+
+    @Test
+    void elSeguimientoActualSinFolioSiguePidiendoElDatoFaltante() {
+        for (String consulta : List.of("Quiero ver el seguimiento de mi pedido",
+                "¿Dónde está mi paquete?", "¿Cuál es el estado de mi pedido de la semana anterior?")) {
+            assertThat(IntencionConversacion.clasificar(consulta)).as(consulta)
+                    .isEqualTo(IntencionConversacion.ACLARACION);
+            assertThat(IntencionConversacion.pideEstadoDePedidoSinFolio(consulta)).as(consulta).isTrue();
+        }
+    }
+
     // Devolución 1 de RF-56: la consulta de estado de pedido sin folio solo pide el folio.
 
     @Test
