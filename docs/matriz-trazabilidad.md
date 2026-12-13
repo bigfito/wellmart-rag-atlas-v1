@@ -25,7 +25,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.37. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.38. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -35,7 +35,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 |---|---:|
 | Cerrado | 45 |
 | En construcción, con una comprobación pendiente | 2 |
-| Aprobado, sin construir: chat con el agente y búsqueda del cliente, RF-51 a RF-57 | 7 |
+| Aprobado, sin construir: chat con el agente, búsqueda del cliente, menú y catálogos, RF-51 a RF-62 | 12 |
 | Propuesto, fuera del alcance | 1 |
 | Unido a otro requerimiento | 2 |
 
@@ -100,6 +100,11 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-55 | Recordar los mensajes anteriores a partir de los eventos de la conversación | — | — | Diseñado | Aprobado | Incluye el objetivo de RF-50, sin búsqueda. Maqueta: estado `conversacion`. |
 | RF-56 | Conversar con naturalidad sin perder el respaldo de las respuestas | — | — | Diseñado | Aprobado | Maqueta: estado `conversacion`. |
 | RF-57 | Elegir el campo por el que se busca al cliente | — | — | Diseñado | Aprobado | Maqueta: estados `general` y `cliente-varios`. |
+| RF-58 | Separar FAQs y Políticas en el menú principal | — | — | Diseñado | Aprobado | Maqueta: [`faqs.html`](../frontend-mockups/faqs.html). |
+| RF-59 | Listar, ordenar y buscar todas las FAQs | — | — | Diseñado | Aprobado | Maqueta: [`faqs.html`](../frontend-mockups/faqs.html). |
+| RF-60 | Ver el documento completo de una FAQ | — | — | Diseñado | Aprobado | Maqueta: [`faq-detalle.html`](../frontend-mockups/faq-detalle.html). |
+| RF-61 | Listar, ordenar y buscar todas las políticas | — | — | Diseñado | Aprobado | Maqueta: [`politicas.html`](../frontend-mockups/politicas.html). |
+| RF-62 | Ver el documento completo de una política | — | — | Diseñado | Aprobado | Maqueta: [`politica-detalle.html`](../frontend-mockups/politica-detalle.html). |
 
 ## ⏳ Lo que falta para cerrar todo
 
@@ -109,5 +114,6 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-24 | Revisar cada pantalla contra la guía de imagen y confirmar que no hay peticiones a dominios externos |
 | RF-51 a RF-56 | Construir el rediseño del chat. Cambia RF-01, RF-03, RF-04, RF-20, RF-23 y RF-31, que siguen cerrados con la pantalla actual |
 | RF-57 | Construirlo. Cambia RF-25, que sigue cerrado con la pantalla actual |
+| RF-58 a RF-62 | Construirlos. Sustituyen la página de RF-31 y cambian RF-23 |
 
 RF-40 queda como trabajo futuro: no hace falta para la demostración en local.

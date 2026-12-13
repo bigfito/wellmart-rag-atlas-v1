@@ -166,6 +166,48 @@ Los botones, la caja de escritura y los reintentos funcionan con respuestas de e
 
 **Archivos propios:** `css/chat.css` (solo variables `--wm-*`), `js/chat.js` y `js/identificar-cliente.js`. No usa `js/servicios.js`.
 
+### `PAGE-06` a `PAGE-09` · Catálogos de FAQs y políticas
+
+Rediseño aprobado el 13 de diciembre de 2026. La opción `Fuentes` del menú se divide en `FAQs` y `Políticas`, cada una con su catálogo y su página de detalle. Sustituyen a `resultados.html`, que se conserva como referencia.
+
+**Menú (`RF-58`):** `Conversación`, `Pedidos`, `FAQs`, `Políticas` e `Historial`. Desde `1024 px` es una barra horizontal con icono y texto; por debajo, un cajón. Está en `chat.html`, `pedidos.html`, `conversacion.html` y las cuatro páginas nuevas. El fragmento es `fragments/navigation.html` y sus estilos, `css/menu.css`.
+
+| Página | Archivo | Requerimiento | Estado | URL |
+|---|---|---|---|---|
+| `PAGE-06` | `faqs.html` | `RF-59` | Lista completa | `faqs.html` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Cien por página, por tamaño descendente | `faqs.html?tamano=100&orden=tamano&direccion=desc` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Búsqueda de texto completo | `faqs.html?tipo=texto&consulta=BIENVENIDA` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Búsqueda semántica | `faqs.html?tipo=semantica&consulta=me%20arrepent%C3%AD` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Búsqueda híbrida | `faqs.html?tipo=hibrida&consulta=devolver%20un%20regalo` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Sin resultados | `faqs.html?consulta=xyzzy` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Sin búsqueda de vectores | `faqs.html?consulta=devolver&estado=sin-vectores` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Cargando | `faqs.html?estado=cargando` |
+| `PAGE-06` | `faqs.html` | `RF-59` | Error | `faqs.html?estado=error` |
+| `PAGE-07` | `faq-detalle.html` | `RF-60` | FAQ vigente | `faq-detalle.html?id=FAQ-DEVO-001` |
+| `PAGE-07` | `faq-detalle.html` | `RF-60` | FAQ de un producto | `faq-detalle.html?id=FAQ-PROD-001` |
+| `PAGE-07` | `faq-detalle.html` | `RF-60` | FAQ no vigente | `faq-detalle.html?id=FAQ-DESC-016` |
+| `PAGE-07` | `faq-detalle.html` | `RF-60` | No existe | `faq-detalle.html?id=FAQ-DEVO-999` |
+| `PAGE-07` | `faq-detalle.html` | `RF-60` | Error | `faq-detalle.html?id=FAQ-DEVO-001&estado=error` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Lista completa | `politicas.html` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Cien por página, por tamaño descendente | `politicas.html?tamano=100&orden=tamano&direccion=desc` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Búsqueda de texto completo | `politicas.html?tipo=texto&consulta=TRIO3X2` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Búsqueda semántica | `politicas.html?tipo=semantica&consulta=me%20arrepent%C3%AD` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Búsqueda híbrida | `politicas.html?tipo=hibrida&consulta=devolver%20un%20regalo` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Sin resultados | `politicas.html?consulta=xyzzy` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Sin búsqueda de vectores | `politicas.html?consulta=devolver&estado=sin-vectores` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Cargando | `politicas.html?estado=cargando` |
+| `PAGE-08` | `politicas.html` | `RF-61` | Error | `politicas.html?estado=error` |
+| `PAGE-09` | `politica-detalle.html` | `RF-62` | Política vigente | `politica-detalle.html?id=POL-DEVO-001` |
+| `PAGE-09` | `politica-detalle.html` | `RF-62` | Abierta en una sección | `politica-detalle.html?id=POL-DEVO-001#seccion-4` |
+| `PAGE-09` | `politica-detalle.html` | `RF-62` | Política no vigente | `politica-detalle.html?id=POL-PROM-006` |
+| `PAGE-09` | `politica-detalle.html` | `RF-62` | No existe | `politica-detalle.html?id=POL-DEVO-999` |
+| `PAGE-09` | `politica-detalle.html` | `RF-62` | Error | `politica-detalle.html?id=POL-DEVO-001&estado=error` |
+
+- **Datos:** `js/catalogo-datos.js` es una copia del corpus cargado en MongoDB, sin vectores: 87 FAQs y 55 políticas con 227 secciones, incluidas las no vigentes.
+- **Búsqueda:** se simula en el navegador. La semántica usa una lista corta de sinónimos; la aplicación usará `$search`, `$vectorSearch` y `$rankFusion`.
+- **No vigentes:** aparecen en la lista con su estado y con un aviso en su detalle, pero nunca en una búsqueda (`RF-43`).
+- **Archivos propios:** `css/catalogo.css`, `js/catalogo-comun.js`, `js/catalogo.js` y `js/catalogo-detalle.js`.
+
 ### `PAGE-03` · `resultados.html` (Explorador de resultados y fuentes RAG)
 
 La conversación principal reside en `PAGE-02`; `PAGE-03` opera exclusivamente como explorador de evidencias recuperadas sin duplicar el chat.
@@ -203,7 +245,7 @@ La conversación principal reside en `PAGE-02`; `PAGE-03` opera exclusivamente c
 ## 4. Recursos locales incluidos
 
 - **Tipografías (SIL OFL 1.1, WOFF2 locales en `assets/fonts/`):** `Source Sans 3` (400, 500, 600, 700), `Fraunces` (600) e `IBM Plex Mono` (400, 500).
-- **Iconografía (MIT, 47 SVG locales en `assets/icons/` y `js/iconos.js`):** Tabler Icons `v3.35.0` variante `outline` (`trazo 2 px`, `currentColor`).
+- **Iconografía (MIT, 49 SVG locales en `assets/icons/` y `js/iconos.js`):** Tabler Icons `v3.35.0` variante `outline` (`trazo 2 px`, `currentColor`).
 - **Corpus vigente (`js/datos.js` y `js/fuentes-meta.js`):** 85 FAQs activas y 215 secciones de políticas activas generadas desde `knowledge-base/fuentes/`, excluyendo los 14 documentos no vigentes (`RF-43`).
 
 ---
@@ -220,6 +262,7 @@ Todas las capturas anteriores (29 archivos PNG) se conservaron intactas en `capt
 
 - **Chat con el agente, v3:** `v3-chat-desconectado.png`, `v3-chat-saludo.png`, `v3-chat-conversacion.png`, `v3-chat-respondiendo.png`, `v3-chat-despedida.png` (`1280 × 800`), `v3-chat-tableta.png` (`768 × 1024`) y `v3-chat-movil.png` (`375 × 812`).
 - **Identificación del cliente, v3:** `v3-cliente-opciones.png`, `v3-cliente-varios.png`, `v3-cliente-formato.png` (`1280 × 800`) y `v3-cliente-tableta.png` (`1024 × 768`).
+- **Catálogos, v4:** `v4-faqs-lista.png`, `v4-faqs-busqueda.png`, `v4-faq-detalle.png`, `v4-politicas-lista.png`, `v4-politicas-busqueda.png`, `v4-politica-detalle.png`, `v4-politica-no-vigente.png` (`1280 × 800`), `v4-faqs-movil.png` y `v4-menu-movil.png` (`375 × 812`).
 
 ---
 
@@ -235,6 +278,7 @@ Se ejecutaron dos suites automatizadas reales en **Google Chrome headless** medi
    - **Funcionalidad verificada:** conversación multiturno, modalidades `Texto` / `Semántica` / `Híbrida` tanto en `PAGE-03` como en el historial lateral de `PAGE-02`, apertura de `CMP-05` sin perder turnos activos, exclusión de memorias caducadas en `CMP-03`, aprobación explícita en `CMP-04`, aislamiento de cliente en `PAGE-04` y `PAGE-05`, funcionamiento `file://` en las 5 páginas y `0` errores de consola JavaScript o recursos faltantes.
 
 3. **Chat con el agente (`chat.html`, 13 dic 2026):** **734 / 734 comprobaciones aprobadas** sobre `file://`: los 16 estados en las 6 resoluciones anteriores, sin desbordamiento horizontal, controles de al menos `44 × 44 px`, contraste mínimo de `5.82:1`, y el recorrido de conectar, conversar, abrir una cita, desconectar, decidir el resumen y reintentar tras un error. Incluye la identificación por los cinco campos, con formatos equivocados y solo con el teclado.
+4. **Menú y catálogos (13 dic 2026):** **911 / 911 comprobaciones aprobadas** sobre `file://`, en las 6 resoluciones: todas las páginas con 25, 50 y 100 documentos, cada orden en las dos direcciones, los tres tipos de búsqueda sin documentos no vigentes, los 142 detalles y sus enlaces, y el regreso a la lista con la misma búsqueda.
 
 ---
 
@@ -278,6 +322,11 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 | `RF-55` | Recordar los mensajes anteriores de la conversación | `chat.html` (estado `conversacion`, marca «De esta conversación») |
 | `RF-56` | Conversar con naturalidad | `chat.html` (respuestas a un saludo y a un agradecimiento) |
 | `RF-57` | Elegir el campo de búsqueda del cliente | `chat.html` (`#client-form`; estados `general` y `cliente-*`) |
+| `RF-58` | Menú principal con FAQs y Políticas | `fragments/navigation.html` y las siete páginas con el menú nuevo |
+| `RF-59` | Catálogo de FAQs | `faqs.html` |
+| `RF-60` | Detalle de una FAQ | `faq-detalle.html` |
+| `RF-61` | Catálogo de políticas | `politicas.html` |
+| `RF-62` | Detalle de una política | `politica-detalle.html` |
 
 ---
 
