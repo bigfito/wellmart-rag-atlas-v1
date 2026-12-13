@@ -301,9 +301,12 @@ class Fase1IntegracionIT {
         });
 
         String pregunta = "me cobraron el flete, ¿me lo regresan si mando de vuelta el paquete?";
+        org.springframework.mock.web.MockHttpSession sesion = sesionConectada();
         String html = mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(sesionConectada())
+                        .session(sesion)
+                        .param("conversacionId", (String) sesion.getAttribute(
+                                cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.CONVERSACION_SESION))
                         .param("consulta", pregunta)
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -362,15 +365,20 @@ class Fase1IntegracionIT {
     }
 
     @Test
-    void unaPreguntaAjenaNoLlamaAlModeloYMuestraInformacionInsuficiente() throws Exception {
+    void unaPreguntaAjenaNoLlamaAlModeloYRedirigeAWellmartSinContestarLaPregunta() throws Exception {
+        org.springframework.mock.web.MockHttpSession sesion = sesionConectada();
         mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(sesionConectada())
+                        .session(sesion)
+                        .param("conversacionId", (String) sesion.getAttribute(
+                                cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.CONVERSACION_SESION))
                         .param("consulta", "¿Cuál es la capital de Australia?")
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No tengo información suficiente")))
-                .andExpect(content().string(not(containsString("Respuesta del copiloto"))));
+                // RF-56: el tema ajeno se redirige a Wellmart; no se contesta la pregunta ajena.
+                .andExpect(content().string(containsString("Solo puedo ayudarte con temas de Wellmart Care Stores")))
+                .andExpect(content().string(not(containsString("Respuesta del copiloto"))))
+                .andExpect(content().string(not(containsString("Canberra"))));
         verify(chatModel, never()).call(any(Prompt.class));
     }
 
@@ -406,9 +414,12 @@ class Fase1IntegracionIT {
                 .thenThrow(new RuntimeException("401 Unauthorized - invalid x-api-key"));
 
         String pregunta = "¿cuántos días tengo para regresar algo que ya no quiero?";
+        org.springframework.mock.web.MockHttpSession sesion = sesionConectada();
         mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(sesionConectada())
+                        .session(sesion)
+                        .param("conversacionId", (String) sesion.getAttribute(
+                                cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.CONVERSACION_SESION))
                         .param("consulta", pregunta)
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())

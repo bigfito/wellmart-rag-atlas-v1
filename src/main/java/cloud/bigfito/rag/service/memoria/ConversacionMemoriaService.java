@@ -22,6 +22,7 @@ import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
 import cloud.bigfito.rag.model.busqueda.OrigenHibrido;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
+import cloud.bigfito.rag.model.cliente.ClientePerfil;
 import cloud.bigfito.rag.model.conversacion.FormateadorMarcaWellmart;
 import cloud.bigfito.rag.model.conversacion.VistaAvisoEscalamiento;
 import cloud.bigfito.rag.model.conversacion.VistaFrase;
@@ -39,6 +40,7 @@ import cloud.bigfito.rag.model.memoriacliente.PropuestaRegistrada;
 import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
 import cloud.bigfito.rag.model.memoriacliente.VistaPropuestaMemoria;
 import cloud.bigfito.rag.repository.memoria.MongoSessionRepository;
+import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -153,8 +155,10 @@ public class ConversacionMemoriaService {
         this.properties = properties;
         this.clock = clock;
         this.compactionTrigger = new TurnCountTrigger(properties.compactarDesdeTurnos());
+        // RF-55: ventana 20/10 con resumen local de lo cubierto, sin llamadas al modelo.
         this.compactionStrategy = WindowCompactionStrategy.builder()
                 .lastTurns(properties.conservarTurnos())
+                .summarizer(new ResumenLocalConversacion(this::nombresParaResumenLocal))
                 .build();
         this.sessionMemoryAdvisor = SessionMemoryAdvisor.builder(sessionService)
                 .messageFilter(MessageFilter.byMessageType(MessageType.USER))
@@ -164,6 +168,39 @@ public class ConversacionMemoriaService {
     /** Advisor conectado al {@link TurnoMemoriaSessionService} para los turnos con modelo. */
     public SessionMemoryAdvisor advisor() {
         return sessionMemoryAdvisor;
+    }
+
+    private volatile @Nullable ClienteService clienteServiceParaResumen;
+
+    /**
+     * Inyección opcional del servicio de clientes: el resumen local (RF-55) necesita los nombres
+     * del cliente para rechazar preguntas o respuestas que los lleven. Sin él, el filtro trabaja
+     * sin nombres, como antes.
+     */
+    @Autowired(required = false)
+    public void configurarClienteParaResumenLocal(@Nullable ClienteService clienteService) {
+        this.clienteServiceParaResumen = clienteService;
+    }
+
+    /** Nombres del cliente para el filtro de privacidad del resumen; vacío si no se pudieron leer. */
+    private Optional<List<String>> nombresParaResumenLocal(Long clienteId) {
+        ClienteService clienteService = this.clienteServiceParaResumen;
+        if (clienteService == null) {
+            return Optional.of(List.of());
+        }
+        try {
+            Optional<ClientePerfil> perfil = clienteService.revalidar(clienteId);
+            if (perfil.isEmpty()) {
+                return Optional.empty();
+            }
+            ClientePerfil c = perfil.get();
+            return Optional.of(List.of(
+                    c.nombre() == null ? "" : c.nombre(),
+                    c.apellido() == null ? "" : c.apellido()));
+        } catch (RuntimeException ex) {
+            log.warn("No se pudo leer el nombre del cliente para el resumen local: {}", ex.getMessage());
+            return Optional.empty();
+        }
     }
 
     /**
@@ -400,6 +437,40 @@ public class ConversacionMemoriaService {
     /** Cantidad de mensajes presentes actualmente en la vista activa antes de iniciar el turno. */
     public int contarMensajesVistaActiva(String conversacionId) {
         return sessionService.getEvents(conversacionId, EventFilter.active()).size();
+    }
+
+    /**
+     * Eventos originales de la conversación activa del operador (RF-56): preguntas y respuestas
+     * tal como se guardaron, desde la bitácora completa. Excluye los resúmenes sintéticos de la
+     * compactación, las herramientas y los eventos sin mensaje: solo lo dicho por el operador y
+     * el copiloto prueba un recuerdo.
+     */
+    public List<SessionEvent> eventosOriginalesDeConversacion(String conversacionId) {
+        return eventosOriginalesDeConversacion(conversacionId, null);
+    }
+
+    /**
+     * Igual que {@link #eventosOriginalesDeConversacion(String)}, pero excluye los eventos del
+     * turno en curso ({@code turnIdActual}): la pregunta de este turno no puede acreditarse a sí
+     * misma como recuerdo (RF-56).
+     */
+    public List<SessionEvent> eventosOriginalesDeConversacion(String conversacionId, @Nullable String turnIdActual) {
+        if (conversacionId == null || conversacionId.isBlank()) {
+            return List.of();
+        }
+        List<SessionEvent> originales = new ArrayList<>();
+        for (SessionEvent ev : sessionService.getEvents(conversacionId, EventFilter.all())) {
+            if (ev.isSynthetic() || !ev.hasMessage() || ev.hasToolCalls()) {
+                continue;
+            }
+            if (turnIdActual != null && turnIdActual.equals(ev.getMetadata().get("turn_id"))) {
+                continue;
+            }
+            if (ev.getMessageType() == MessageType.USER || ev.getMessageType() == MessageType.ASSISTANT) {
+                originales.add(ev);
+            }
+        }
+        return List.copyOf(originales);
     }
 
     /**

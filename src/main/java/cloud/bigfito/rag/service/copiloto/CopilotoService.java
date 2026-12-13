@@ -23,6 +23,7 @@ import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.rastro.OfuscadorRastro;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
 import cloud.bigfito.rag.model.memoriacliente.ClaveMemoria;
@@ -51,6 +52,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.model.tool.ToolCallLimitExceededException;
+import org.springframework.ai.session.SessionEvent;
 import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -88,6 +90,27 @@ public class CopilotoService {
     static final String MENSAJE_LIMITE_HERRAMIENTAS =
             "Se alcanzó el límite de consultas transaccionales para este turno. "
             + "No se generó una respuesta con información incompleta; reformula la consulta en pasos más pequeños.";
+
+    /** RF-56: redirección de un tema ajeno a Wellmart; no responde la pregunta ajena ni llama al modelo. */
+    public static final String MENSAJE_TEMA_AJENO =
+            "Solo puedo ayudarte con temas de Wellmart Care Stores: políticas, pedidos, productos "
+            + "y lo hablado en esta conversación. ¿Qué consulta de Wellmart revisamos?";
+    static final String RESPUESTA_SALUDO =
+            "¡Hola! Soy Copiloto ROC, el agente de IA de Wellmart. ¿Qué consulta de Wellmart revisamos?";
+    static final String RESPUESTA_GRACIAS = "Con gusto. ¿Necesitas revisar algo más de Wellmart?";
+    static final String RESPUESTA_DESPEDIDA_OPERADOR = "Hasta luego. Aquí estaré para tu próxima consulta de Wellmart.";
+    static final String RESPUESTA_CAPACIDADES =
+            "Puedo consultar políticas y preguntas frecuentes de Wellmart, revisar pedidos y productos "
+            + "del cliente identificado, y recordar lo hablado en esta conversación. ¿Qué necesitas revisar?";
+    static final String RESPUESTA_ACLARACION =
+            "¿Qué parte no quedó clara? Indícame el dato o la condición que quieres revisar "
+            + "y lo consulto en las fuentes vigentes.";
+    /** RF-56: con cliente identificado y sin folio, la consulta de estado de pedido solo pide el folio. */
+    static final String RESPUESTA_PEDIR_FOLIO =
+            "Para consultar el estado de tu pedido, compárteme el folio del pedido (empieza con WM-).";
+    static final String RESPUESTA_RECUERDO_SIN_HISTORIAL =
+            "Esta conversación aún no tiene turnos anteriores registrados: no hay nada que recordar todavía. "
+            + "¿Qué quieres consultar?";
 
     private static final Pattern DIGITO = Pattern.compile("\\d");
     private static final Logger log = LoggerFactory.getLogger(CopilotoService.class);
@@ -362,7 +385,36 @@ public class CopilotoService {
         // RF-04: con cliente identificado se buscan sus memorias; una consulta general no las toca.
         RecuperacionMemorias memorias = recuperarMemoriasDelCliente(clienteId, consulta);
 
-        if (fuentesEnviadas.isEmpty() && !herramientasDisponibles() && !memorias.hayMemoriasUtiles()) {
+        // RF-56: cortesía, capacidades, aclaración y tema ajeno se resuelven antes del corte por
+        // relevancia. Un saludo mixto con una pregunta de fondo sigue el flujo normal de fuentes.
+        IntencionConversacion intencion = IntencionConversacion.clasificar(consulta);
+        boolean recuerdoConHistoria = usarMemoria
+                && intencion == IntencionConversacion.RECUERDO && mensajesPrevios > 0;
+        if (intencion == IntencionConversacion.TEMA_AJENO) {
+            log.info("Turno de tema ajeno a Wellmart: se redirige sin llamar al modelo (modalidad={}).", modalidad.codigo());
+            RespuestaCopiloto resp = sinInformacion(
+                    consulta, modalidad, MENSAJE_TEMA_AJENO, fuentesEnviadas, resultados, memorias);
+            if (usarMemoria) {
+                memoriaService.registrarTurnoSinModelo(
+                        conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
+            }
+            return resp;
+        }
+        if (intencion == IntencionConversacion.CORTESIA
+                || intencion == IntencionConversacion.CAPACIDADES
+                || intencion == IntencionConversacion.ACLARACION
+                || (intencion == IntencionConversacion.RECUERDO && usarMemoria && mensajesPrevios == 0)) {
+            RespuestaCopiloto resp = respuestaConversacionLocal(
+                    intencion, consulta, clienteId, modalidad, fuentesEnviadas, resultados, memorias);
+            if (usarMemoria) {
+                memoriaService.registrarTurnoSinModelo(
+                        conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
+            }
+            return resp;
+        }
+
+        if (fuentesEnviadas.isEmpty() && !herramientasDisponibles() && !memorias.hayMemoriasUtiles()
+                && !recuerdoConHistoria) {
             log.info("Turno sin fuentes vigentes recuperadas (modalidad={}). Se devuelve aviso de información insuficiente.",
                     modalidad.codigo());
             RespuestaCopiloto resp = sinInformacion(
@@ -378,7 +430,7 @@ public class CopilotoService {
         // contextualizada, se llama únicamente cuando la pregunta parece de seguimiento.
         // RF-04: una memoria del cliente que pasa su puntaje mínimo también permite llamarlo.
         double umbral = properties.umbralRelevancia().para(modalidad);
-        if (!fuentesEnviadas.isEmpty() && !debeLlamarAlModelo(evaluacion, memorias)) {
+        if (!fuentesEnviadas.isEmpty() && !debeLlamarAlModelo(evaluacion, memorias) && !recuerdoConHistoria) {
             log.info("Turno sin fuentes relevantes: puntajeSola={}, puntajeContexto={}, seguimiento={}, umbral={} (modalidad={}). No se llama al modelo.",
                     String.format(Locale.ROOT, "%.4f", evaluacion.puntajeSola()),
                     String.format(Locale.ROOT, "%.4f", evaluacion.puntajeContextualizada()),
@@ -527,8 +579,14 @@ public class CopilotoService {
         }
 
         LocalDate hoyCiudadDeMexico = LocalDate.now(clock);
+        // RF-56: un recuerdo solo se prueba con los eventos originales de turnos anteriores;
+        // la pregunta de este turno no puede acreditarse a sí misma.
+        List<SessionEvent> eventosConversacion = usarMemoria
+                ? memoriaService.eventosOriginalesDeConversacion(conversacionId, turnId)
+                : List.of();
         VerificadorRespuesta.Resultado verificacion = verificador.verificar(
                 salida, consulta, fuentesEnviadas, registroHerramientas.resultados(), memorias.porFuenteId(),
+                eventosConversacion,
                 fuente -> busquedaService.esFuenteVigente(fuente, hoyCiudadDeMexico)
         );
         verificacion.descartes().forEach(motivo ->
@@ -796,6 +854,57 @@ public class CopilotoService {
                 memorias,
                 null
         );
+    }
+
+    /**
+     * RF-56: respuesta útil de cortesía, capacidades, aclaración o recuerdo sin historial, sin
+     * exigir fuente y sin llamar al modelo. Solo frases de enlace, sin cifras ni datos.
+     */
+    private RespuestaCopiloto respuestaConversacionLocal(
+            IntencionConversacion intencion,
+            String consulta,
+            @Nullable Long clienteId,
+            TipoBusqueda modalidad,
+            List<ResultadoFuente> fuentesEnviadas,
+            ResultadosBusqueda resultados,
+            RecuperacionMemorias memorias
+    ) {
+        String texto = switch (intencion) {
+            case CAPACIDADES -> RESPUESTA_CAPACIDADES;
+            case ACLARACION -> clienteId != null && IntencionConversacion.pideEstadoDePedidoSinFolio(consulta)
+                    ? RESPUESTA_PEDIR_FOLIO
+                    : RESPUESTA_ACLARACION;
+            case RECUERDO -> RESPUESTA_RECUERDO_SIN_HISTORIAL;
+            default -> textoCortesia(consulta);
+        };
+        return new RespuestaCopiloto(
+                EstadoRespuestaCopiloto.CON_FUENTES,
+                consulta,
+                modalidad,
+                Instant.now(clock),
+                List.of(FraseRespuesta.enlace(texto)),
+                List.of(),
+                List.of(),
+                null,
+                null,
+                List.of(),
+                fuentesEnviadas,
+                resultados,
+                memorias,
+                null
+        );
+    }
+
+    private static String textoCortesia(String consulta) {
+        String limpio = IntencionConversacion.normalizar(consulta);
+        if (limpio.contains("gracias")) {
+            return RESPUESTA_GRACIAS;
+        }
+        if (limpio.contains("adios") || limpio.contains("hasta luego")
+                || limpio.contains("hasta pronto") || limpio.contains("nos vemos")) {
+            return RESPUESTA_DESPEDIDA_OPERADOR;
+        }
+        return RESPUESTA_SALUDO;
     }
 
     private RespuestaCopiloto falloModelo(

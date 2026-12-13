@@ -59,9 +59,9 @@ public record SalidaModelo(
      * Una frase tal como la escribe el modelo, antes de comprobarla.
      *
      * @param texto       la frase para el operador
-     * @param tipo        {@code FUENTE}, {@code DATO}, {@code MEMORIA} o {@code ENLACE}
+     * @param tipo        {@code FUENTE}, {@code DATO}, {@code MEMORIA}, {@code CONVERSACION} o {@code ENLACE}
      * @param fuenteId    ID documental, referencia {@code pedido:...}/{@code producto:...} o {@code memoria:M1}
-     * @param citaTextual frase copiada de una fuente; vacía en {@code DATO}, {@code MEMORIA} y {@code ENLACE}
+     * @param citaTextual frase copiada de una fuente; vacía en {@code DATO}, {@code MEMORIA}, {@code CONVERSACION} y {@code ENLACE}
      */
     public record FraseModelo(String texto, TipoFrase tipo, String fuenteId, String citaTextual) {
     }
