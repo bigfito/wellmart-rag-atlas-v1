@@ -450,7 +450,7 @@ La base `wellmart` tiene seis colecciones. Dos guardan la **base de conocimiento
 </p>
 
 Cada documento guarda su texto en `content`, sus metadatos en `metadata` y un vector de 1024
-dimensiones de `voyage-4-nano`. El operador elige entre tres tipos de búsqueda:
+dimensiones de `voyage-4-nano`. En los catálogos, el operador puede elegir entre tres tipos de búsqueda.
 
 1. 🔤 **Texto**, con `$search` y un analizador en español: encuentra palabras y códigos exactos.
 2. 🧭 **Semántica**, con `$vectorSearch`: encuentra por significado, aunque cambien las palabras.
@@ -622,11 +622,12 @@ pantallas y volver al chat sin perder la conexión. La aplicación carga
 [`identidad-agente.md`](src/main/resources/prompts/identidad-agente.md) al arrancar y lo usa
 en el saludo, en cada turno y en la despedida. Prevalecen las instrucciones del sistema.
 
-- 🖥️ **Pantalla de consulta en `/home`** (`/` redirige a `/home`), con Thymeleaf, aviso de
-  privacidad, selector de modalidad (**Texto**, **Semántica** o **Híbrida** por omisión),
-  listas independientes de políticas y FAQs vigentes recuperadas, botón para copiar la
-  respuesta y ventana modal con el fragmento oficial de cada cita. Tipografías e iconos se
-  sirven en local desde `src/main/resources/static/` con las variables de `BRANDING.md`.
+- 🖥️ **Chat en `/home`**. Enter envía la pregunta y Mayús+Enter inserta una línea.
+  El chat usa búsqueda híbrida y ofrece reintentar por texto si fallan los vectores.
+  Con JavaScript se mantiene la posición de lectura y aparece «Nueva respuesta» cuando
+  el operador está leyendo más arriba. Sin JavaScript, el formulario recarga la página.
+  El operador puede copiar la respuesta y consultar el fragmento oficial de cada cita.
+  Las tipografías e iconos se sirven desde `src/main/resources/static/`.
 - 🧮 **Componente único de vectores** (`VoyageLocalEmbeddingsService`) contra el servicio
   local `embeddings` (`http://127.0.0.1:8082/v1/embeddings`): normalización Unicode NFC,
   prefijo de documento o de consulta, recorte de 2048 a 1024 dimensiones y normalización L2.
@@ -661,21 +662,15 @@ en el saludo, en cada turno y en la despedida. Prevalecen las instrucciones del 
   memoria de la conversación, memoria del cliente, historial, rastro, escalamiento y fallos
   de servicios.
 
-### Resultados
+### Navegación y consulta de fuentes
 
-Página propia en `GET /fuentes` (RF-31 y RF-23). Muestra las preguntas frecuentes y las
-políticas en dos listas, cada una con 10 resultados por página y como máximo 50. El tipo
-por omisión es híbrida; también se puede elegir texto o semántica. Cada lista se ordena
-por su relevancia o por identificador, y pasar de página no pierde la consulta ni la página
-de la otra lista. Abrir un resultado muestra el fragmento, el identificador, la sección,
-la versión, la fecha de verificación y la vigencia. «Buscar fuentes» está en la fila del
-formulario de `/home`, pero usa un formulario GET propio: la dirección lleva solo
-`consulta` y `tipo`, nunca el token de la consulta. El tipo se llama `tipo` en toda la
-página de fuentes. Si el JavaScript no carga, el botón abre `/fuentes` con la consulta y
-el tipo que ya venían pintados, no con un cambio posterior en la caja. «Volver a la
-consulta» regresa a `/home`. El contenido usa el mismo margen que `/home` y `/pedidos`.
-Si el servicio de vectores falla, la página lo dice y ofrece la búsqueda de texto sin
-cambiar el tipo por su cuenta. No llama a Claude y no escribe la consulta en el log.
+El menú da acceso a **Conversación**, **Pedidos**, **FAQs**, **Políticas** e **Historial**.
+En pantallas de menos de 1024 px, el botón **Menú** abre la navegación y Escape la cierra
+y devuelve el foco al botón. Los enlaces siguen disponibles sin JavaScript.
+
+Las búsquedas independientes se realizan en `/faqs` y `/politicas` (RF-23, RF-31 y RF-58).
+La antigua ruta `GET /fuentes` redirige a `/faqs` sin ejecutar la consulta.
+Consultar los catálogos no invoca al modelo conversacional.
 
 El rastro (RF-10) está en `templates/fragments/trail.html` y en los records de
 `model/conversacion/rastro`. Va plegado. Los pasos se ven con su nombre en español
@@ -691,8 +686,18 @@ La búsqueda por texto, semántica o híbrida devuelve hasta 50 FAQs vigentes. S
 de vectores falla, puedes repetir la consulta por texto.
 
 Cada pregunta abre `/faqs/{id}`. Al volver se conservan la consulta, el orden y la página.
-El menú de acceso y el destino de los enlaces a secciones de políticas se incorporarán
-en la ola 5 con RF-58 y RF-62.
+Las referencias de la ficha enlazan con la sección correspondiente de la política.
+
+### Catálogo de políticas
+
+En `/politicas`, las secciones se agrupan por política antes de ordenar y paginar.
+El listado incluye los documentos no vigentes y ofrece páginas de 25, 50 o 100 filas.
+Las búsquedas por texto, semántica e híbrida muestran hasta 50 políticas vigentes,
+con la sección más relevante de cada una. Si fallan los vectores se puede buscar por texto.
+
+En `/politicas/{id}` se puede consultar el índice y leer las secciones completas en orden
+numérico. Los enlaces con `#seccion-{n}` permiten ir directamente a la sección citada.
+Al volver al catálogo se conservan la consulta, el orden y la página.
 
 ### Historial
 
@@ -847,6 +852,9 @@ resultado de integración. El volumen real cargado difiere del guion de ejemplos
 «Camila» produce 9 coincidencias («Camila Benítez», 2), Bruno tiene 4 pedidos y no hay clientes
 sin pedidos. El estado vacío se comprueba con pruebas unitarias; no se modifican los datos para
 forzar esos escenarios.
+
+La [matriz de trazabilidad](docs/matriz-trazabilidad.md) recoge la verificación de la ola 5,
+la exclusión del alta que escribe contraseñas temporales y la evaluación RF-41.
 
 ### 🧪 Cómo ejecutar las suites de pruebas
 
@@ -1003,8 +1011,15 @@ sobrevive a reinicios de la aplicación:
   conversación mientras un turno está en curso, se rechaza con **HTTP 409** sin escribir en
   MongoDB ni borrar el texto del formulario. Cuando la vista activa supera **20 turnos**
   (`wellmart.memoria.compactar-desde-turnos`), `TurnCountTrigger` y `WindowCompactionStrategy`
-  conservan los **10 turnos** más recientes (`wellmart.memoria.conservar-turnos`) sin resumen,
-  preservando todos los eventos históricos en `session_event`.
+  conservan los **10 turnos** más recientes (`wellmart.memoria.conservar-turnos`) y generan
+  un resumen local acotado de lo anterior. El filtro de privacidad omite los datos personales
+  detectados. Si falla el resumen, el chat continúa con los mensajes recientes. Los eventos
+  originales permanecen en `session_event`.
+- **Recuerdos de la conversación** (RF-55 y RF-56). El verificador contrasta cada recuerdo
+  con los eventos originales del hilo activo, incluidos autor, orden, negación y cifras.
+  La interfaz lo marca «De esta conversación». Las memorias aprobadas de interacciones
+  anteriores llevan la marca «Memoria del cliente». Para consultar el estado actual de
+  un pedido con cliente identificado y sin folio, el agente pide el folio.
 - 🧹 **Pruebas sin conversaciones residuales.** Las suites de integración que ejercitan `/home` o
   `session` usan operadores de prueba (`prueba.it.*`), eliminan al finalizar por su identificador
   las conversaciones creadas y comprueban que el conteo en `session` queda idéntico al inicial.
@@ -1127,9 +1142,9 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Los tres tipos de búsqueda dentro de la aplicación | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Reglas del agente, memoria de la conversación y memoria del cliente | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟠 | RF-57 verificado. Conexión, cierre e identidad del agente integrados (RF-52 a RF-54). El [rediseño del chat](frontend-mockups/chat.html) continúa en la ola 5 | $\color{#C26337}{\textsf{En curso}}$ |
-| 🟠 | Catálogo y detalle de FAQs integrados (RF-59 y RF-60). Quedan el menú y las políticas (RF-58, RF-61 y RF-62) | $\color{#C26337}{\textsf{En curso}}$ |
-| 🟢 | Evaluación con 30 preguntas: 30 de 30 con Claude real, sin hallazgos graves; 26 de 30 con el criterio estricto | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟠 | RF-57 verificado. Conexión, cierre e identidad del agente integrados (RF-52 a RF-54). Chat, memoria y conversación natural integrados (RF-51, RF-55 y RF-56). Falta la comprobación con el modelo real | $\color{#C26337}{\textsf{En curso}}$ |
+| 🟠 | Menú, catálogos de FAQs y políticas y enlaces entre sus fichas integrados (RF-58 a RF-62) | $\color{#C26337}{\textsf{En curso}}$ |
+| 🟢 | RF-41 del 12 dic 2026 con Claude real, 30 de 30 y 26 de 30 con el criterio estricto. Ola 5 del 13 dic 2026, 30 de 30 en simulación | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ensayo completo de la demostración | $\color{#4B7D5C}{\textsf{Listo}}$ |
 
