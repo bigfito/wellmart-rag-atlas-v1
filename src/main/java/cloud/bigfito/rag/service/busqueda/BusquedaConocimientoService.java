@@ -35,6 +35,8 @@ import org.springframework.stereotype.Service;
 public class BusquedaConocimientoService {
 
     private static final int MARGEN_FILTRO_FECHAS = 5;
+    public static final int CANDIDATOS_POLITICA = 300;
+    public static final int POLITICAS_CATALOGO = 50;
     private static final Logger log = LoggerFactory.getLogger(BusquedaConocimientoService.class);
 
     private final ConocimientoBusquedaRepository repository;
@@ -118,6 +120,45 @@ public class BusquedaConocimientoService {
         List<ResultadoFuente> faqsVigentes = filtrarYRenumerar(faqsCrudas, LocalDate.now(clock), limiteEfectivo);
         log.info("Búsqueda de FAQs {} completada: {} vigentes.", modalidad.codigo(), faqsVigentes.size());
         return faqsVigentes;
+    }
+
+    /**
+     * Secciones de política para el catálogo (RF-61). Pide bastantes secciones, filtra vigencia
+     * y se queda con la mejor de cada política, hasta 50. No altera los límites del chat ni de FAQs.
+     */
+    public List<ResultadoFuente> buscarPoliticasCatalogo(String consulta, TipoBusqueda tipo) {
+        String texto = CriteriosCatalogo.normalizarConsulta(consulta);
+        if (texto.isEmpty()) {
+            throw new IllegalArgumentException("La consulta de búsqueda no puede estar vacía.");
+        }
+        TipoBusqueda modalidad = tipo != null ? tipo : TipoBusqueda.porOmision();
+        List<Double> vectorConsulta = modalidad.requiereVector()
+                ? embeddingsService.vectorizarPregunta(texto)
+                : null;
+        List<ResultadoFuente> crudas = switch (modalidad) {
+            case TEXTO -> repository.buscarPorTexto(ColeccionConocimiento.POLICY, texto, FiltrosBusqueda.VACIO, CANDIDATOS_POLITICA);
+            case SEMANTICA -> repository.buscarSemantica(ColeccionConocimiento.POLICY, vectorConsulta, FiltrosBusqueda.VACIO, CANDIDATOS_POLITICA);
+            case HIBRIDA -> repository.buscarHibrida(
+                    ColeccionConocimiento.POLICY, texto, vectorConsulta, FiltrosBusqueda.VACIO,
+                    CANDIDATOS_POLITICA, CANDIDATOS_POLITICA);
+        };
+        LocalDate hoy = LocalDate.now(clock);
+        java.util.LinkedHashMap<String, ResultadoFuente> mejores = new java.util.LinkedHashMap<>();
+        for (ResultadoFuente item : crudas) {
+            if (esFuenteVigente(item, hoy)) {
+                mejores.putIfAbsent(item.documentoId(), item);
+            }
+        }
+        List<ResultadoFuente> politicas = new ArrayList<>();
+        int posicion = 1;
+        for (ResultadoFuente item : mejores.values()) {
+            if (politicas.size() >= POLITICAS_CATALOGO) {
+                break;
+            }
+            politicas.add(item.conPosicion(posicion++));
+        }
+        log.info("Búsqueda de políticas {} completada: {} distintas.", modalidad.codigo(), politicas.size());
+        return List.copyOf(politicas);
     }
 
     /** Lee una sección de política por su {@code _id} y la devuelve solo si está vigente hoy (RF-21). */

@@ -34,6 +34,16 @@ public interface ConocimientoBusquedaRepository {
             int limite
     );
 
+    /** Híbrida con el tamaño de cada rama. El catálogo de políticas pide más secciones que el chat. */
+    List<ResultadoFuente> buscarHibrida(
+            ColeccionConocimiento coleccion,
+            String consulta,
+            List<Double> vectorConsulta,
+            FiltrosBusqueda filtros,
+            int limite,
+            int porRama
+    );
+
     /** Lee una sección de política por su {@code _id} exacto (por ejemplo, {@code POL-ATEN-002#2}). */
     Optional<ResultadoFuente> buscarPoliticaPorId(String id);
 }

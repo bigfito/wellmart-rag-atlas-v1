@@ -158,13 +158,13 @@
   line-height: var(--wm-interlineado-auxiliar);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .app-topbar .nav-toggle {
     display: none;
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .app-topbar {
     flex-wrap: wrap;
     height: auto;

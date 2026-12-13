@@ -69,7 +69,19 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
             FiltrosBusqueda filtros,
             int limite
     ) {
-        List<Document> etapas = construirPipelineHibrida(coleccion, consulta, vectorConsulta, filtros, limite);
+        return buscarHibrida(coleccion, consulta, vectorConsulta, filtros, limite, properties.porBusquedaHibrida());
+    }
+
+    @Override
+    public List<ResultadoFuente> buscarHibrida(
+            ColeccionConocimiento coleccion,
+            String consulta,
+            List<Double> vectorConsulta,
+            FiltrosBusqueda filtros,
+            int limite,
+            int porRama
+    ) {
+        List<Document> etapas = construirPipelineHibrida(coleccion, consulta, vectorConsulta, filtros, limite, porRama);
         return ejecutarYMapea(coleccion, etapas, true);
     }
 
@@ -116,7 +128,18 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
             FiltrosBusqueda filtros,
             int limite
     ) {
-        int porBusqueda = properties.porBusquedaHibrida();
+        return construirPipelineHibrida(coleccion, consulta, vectorConsulta, filtros, limite, properties.porBusquedaHibrida());
+    }
+
+    List<Document> construirPipelineHibrida(
+            ColeccionConocimiento coleccion,
+            String consulta,
+            List<Double> vectorConsulta,
+            FiltrosBusqueda filtros,
+            int limite,
+            int porRama
+    ) {
+        int porBusqueda = porRama > 0 ? porRama : properties.porBusquedaHibrida();
 
         Document pipelines = new Document()
                 .append("semantica", List.of(etapaVectorial(coleccion, vectorConsulta, filtros, porBusqueda)))
@@ -295,7 +318,7 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
                 .append("index", coleccion.indiceVectorial())
                 .append("path", coleccion.rutaVector())
                 .append("queryVector", vectorConsulta)
-                .append("numCandidates", properties.candidatosVector())
+                .append("numCandidates", Math.max(properties.candidatosVector(), limite))
                 .append("limit", limite)
                 .append("filter", filtroVectorial(coleccion, filtros)));
     }
