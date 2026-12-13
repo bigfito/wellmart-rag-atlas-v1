@@ -616,7 +616,11 @@ Proyecto Maven en la raíz: `cloud.bigfito:wellmart-rag`, paquete base `cloud.bi
 
 ### 🎯 El turno sobre la base de conocimiento
 
-Recorrido completo de un turno sobre la base de conocimiento:
+En `/home`, pulsa **Conectar agente** antes de escribir. El saludo inicia una conversación
+con el cliente seleccionado o una consulta general si no hay cliente. Puedes visitar otras
+pantallas y volver al chat sin perder la conexión. La aplicación carga
+[`identidad-agente.md`](src/main/resources/prompts/identidad-agente.md) al arrancar y lo usa
+en el saludo, en cada turno y en la despedida. Prevalecen las instrucciones del sistema.
 
 - 🖥️ **Pantalla de consulta en `/home`** (`/` redirige a `/home`), con Thymeleaf, aviso de
   privacidad, selector de modalidad (**Texto**, **Semántica** o **Híbrida** por omisión),
@@ -678,6 +682,17 @@ El rastro (RF-10) está en `templates/fragments/trail.html` y en los records de
 (`knowledge_search` → «Búsqueda de conocimiento»); un nombre desconocido se muestra tal
 cual, en estilo neutro. La hora usa `wellmart.zona-horaria`. Si hubo memorias, se listan.
 Ofusca los folios (`WM-••16`). Su contenido se describe en «Rastro de la respuesta».
+
+### Catálogo de FAQs
+
+Abre `/faqs` con la sesión iniciada. El listado incluye todas las preguntas frecuentes, incluso
+las que ya no están vigentes. Puedes ordenarlo y elegir páginas de 25, 50 o 100 filas.
+La búsqueda por texto, semántica o híbrida devuelve hasta 50 FAQs vigentes. Si el servicio
+de vectores falla, puedes repetir la consulta por texto.
+
+Cada pregunta abre `/faqs/{id}`. Al volver se conservan la consulta, el orden y la página.
+El menú de acceso y el destino de los enlaces a secciones de políticas se incorporarán
+en la ola 5 con RF-58 y RF-62.
 
 ### Historial
 
@@ -953,12 +968,12 @@ sobrevive a reinicios de la aplicación:
   `message_content` (`searchEvents`) y caducidad deslizante a **30 días** (`expires_at`) que se
   renueva en la sesión y en todos sus eventos. Los registros vencidos nunca se leen ni admiten
   nuevos eventos aunque el hilo TTL de MongoDB todavía no los haya borrado físicamente.
-- 🔗 **Conversación activa y titularidad (`RF-03` y `RF-44`).** La sesión HTTP guarda únicamente
-  el identificador `wellmart.conversacionId`; el contenido vive en MongoDB ligado a
-  `metadata.principal_name` (username del operador) y, cuando hay cliente identificado, a
-  `metadata.customer_id`. Identificar, seleccionar, cambiar o quitar al cliente inicia una
-  conversación nueva. Un operador solo puede leer o continuar sus propias conversaciones
-  (también al reanudarlas tras un reinicio con `GET /home?conversacionId=<id>`).
+- 🔗 **Conversación activa y titularidad (RF-03 y RF-44).** La sesión HTTP identifica la
+  conversación activa con `wellmart.conversacionId`. MongoDB guarda su contenido, el operador
+  (`metadata.principal_name`) y, cuando corresponde, el cliente (`metadata.customer_id`).
+  Al cambiar o quitar al cliente se pierde la conexión con el agente. Para empezar otra
+  conversación, pulsa **Conectar agente**. Con `GET /home?conversacionId=<id>` solo puedes
+  reanudar una conversación propia, vigente y abierta. Las cerradas solo se pueden leer.
 - 🔎 **Búsqueda combinada y umbral en conversación (`RF-02`, `RF-03` y `RF-08`).** En el primer
   turno o ante un código documental exacto se ejecuta una sola búsqueda. En los turnos siguientes
   se busca con la pregunta sola y con la pregunta contextualizada, combinando sin repetir por
@@ -1045,17 +1060,16 @@ Una consulta general nunca lee ni escribe esa colección.
   modelo. Repetir la petición no duplica nada. Un dato con una clave existente reemplaza al anterior
   en un solo `findOneAndUpdate`, y ante el error 11000 se reintenta una vez. Si el servicio de
   vectores falla, no se guarda nada y la propuesta sigue pendiente.
-- 🏁 **Terminar conversación.** El botón se habilita con al menos un turno (`POST /home/terminar`).
-  Con cliente, el copiloto redacta con Claude un resumen de los turnos verificados de 400
-  caracteres como máximo, con los mismos filtros de privacidad. El resumen pendiente vive en la
-  sesión del servidor, ligado a la conversación y a su `event_version`, y deja de valer si llega
-  otro turno. El diálogo ofrece guardar el resumen (`/home/terminar/guardar`), terminar sin
-  guardarlo (`/home/terminar/sin-guardar`) o seguir conversando. Si el filtro descarta el resumen
-  (`RESUMEN_DESCARTADO_PRIVACIDAD`), la pantalla informa que se descartó por privacidad sin mostrar
-  el texto ni el dato y ofrece terminar sin guardar o seguir conversando, sin invitar a reintentar;
-  si Claude falla (`RESUMEN_NO_DISPONIBLE`), sí se puede reintentar o terminar sin guardar. En una
-  consulta general solo se confirma el cierre, sin resumen y sin llamar al modelo. Con un turno en
-  curso responde **HTTP 409**. Si el operador no pulsa el botón, no se propone ningún resumen.
+- 🏁 **Desconectar agente (RF-53).** Al pulsar el botón, `POST /home/desconectar` registra
+  la despedida y deja los mensajes a la vista. Si el modelo falla, se usa una despedida fija.
+  Si hay un turno en curso, la petición recibe **HTTP 409**. Si falla el registro de la
+  despedida, la pantalla avisa y permite reintentar el cierre.
+  Con cliente y consultas verificadas, el chat puede ofrecer un resumen de hasta 400
+  caracteres después de aplicar el filtro de privacidad. La propuesta se conserva en el
+  servidor y solo admite una decisión para esa conversación y versión. **Guardar resumen**
+  envía la aprobación a `/home/desconectar/guardar` y **No guardar** descarta la propuesta
+  en `/home/desconectar/sin-guardar`. Las consultas generales se cierran sin resumen.
+  Las rutas de `/home/terminar` siguen disponibles por compatibilidad.
 - 🛡️ **Filtro de privacidad y revisión humana.** `FiltroPrivacidadMemoria` revisa en código cada
   texto antes de proponerlo o guardarlo. Busca el dato, no el tema: nombrar una entrega, una
   tarjeta, una dirección, un teléfono o una contraseña se permite; solo se rechaza el valor (por
@@ -1113,8 +1127,8 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Los tres tipos de búsqueda dentro de la aplicación | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Reglas del agente, memoria de la conversación y memoria del cliente | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟠 | Búsqueda del cliente por campo (RF-57) verificada. Sigue en curso el [rediseño del chat](frontend-mockups/chat.html) de RF-51 a RF-56 | $\color{#C26337}{\textsf{En curso}}$ |
-| 🟠 | Menú con FAQs y Políticas, sus catálogos y sus detalles, RF-58 a RF-62: [maqueta](frontend-mockups/faqs.html) y requerimientos hechos; falta construirlos | $\color{#C26337}{\textsf{En curso}}$ |
+| 🟠 | RF-57 verificado. Conexión, cierre e identidad del agente integrados (RF-52 a RF-54). El [rediseño del chat](frontend-mockups/chat.html) continúa en la ola 5 | $\color{#C26337}{\textsf{En curso}}$ |
+| 🟠 | Catálogo y detalle de FAQs integrados (RF-59 y RF-60). Quedan el menú y las políticas (RF-58, RF-61 y RF-62) | $\color{#C26337}{\textsf{En curso}}$ |
 | 🟢 | Evaluación con 30 preguntas: 30 de 30 con Claude real, sin hallazgos graves; 26 de 30 con el criterio estricto | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ensayo completo de la demostración | $\color{#4B7D5C}{\textsf{Listo}}$ |
