@@ -132,6 +132,35 @@ Presente de forma uniforme en las cuatro páginas autenticadas (`PAGE-02` a `PAG
 | Información insuficiente / Caso escalable | `inicio.html?cliente=1&estado=insuficiente` · `inicio.html?cliente=1&estado=escalamiento` |
 | Pedido retrasado / Folio sin cliente / Folio ajeno | `inicio.html?cliente=1&estado=retrasado` · `inicio.html?estado=folio-general` · `inicio.html?cliente=1&estado=folio-ajeno&consulta=¿Dónde está el pedido WM-0008?` |
 
+### `PAGE-02` · `chat.html` (Rediseño: chat con el agente de IA)
+
+Rediseño aprobado el 13 de diciembre de 2026. Sustituye la región central de `inicio.html` por un chat entre el operador y el agente de IA, con **Conectar agente** y **Desconectar agente**. Lo definen `RF-51` a `RF-56` del documento base. La aplicación todavía muestra el diseño anterior; `inicio.html` se conserva como referencia.
+
+Los botones, la caja de escritura y los reintentos funcionan con respuestas de ejemplo. Escribe, por ejemplo, `¿Cuántos días tiene para devolver algo?`, `¿Dónde está su pedido WM-0016?`, `¿Qué fue lo primero que te pregunté?` o `gracias`.
+
+| Estado | URL | Requerimientos |
+|---|---|---|
+| Agente desconectado | `chat.html` | `RF-51`, `RF-52` |
+| Desconectado, sin cliente | `chat.html?estado=general` | `RF-52` |
+| Conectando | `chat.html?estado=conectando` | `RF-52` |
+| Saludo del agente, con cliente | `chat.html?estado=conectado` | `RF-52`, `RF-54` |
+| Saludo del agente, sin cliente | `chat.html?estado=general-conectado` | `RF-52`, `RF-54` |
+| Conversación con citas, pedido y recuerdo | `chat.html?estado=conversacion` | `RF-51`, `RF-55`, `RF-56` |
+| El agente está respondiendo | `chat.html?estado=respondiendo` | `RF-51` |
+| Propuesta de memoria en el chat | `chat.html?estado=propuesta-memoria` | `RF-04`, `RF-51` |
+| Caso que debe escalarse | `chat.html?estado=escalamiento` | `RF-21`, `RF-51` |
+| Despedida y resumen por aprobar | `chat.html?estado=despedida` | `RF-53`, `RF-54` |
+| Error al conectar | `chat.html?estado=error-conexion` | `RF-49`, `RF-52` |
+| Error al responder | `chat.html?estado=error-respuesta` | `RF-49`, `RF-51` |
+
+**Qué cambia respecto de `inicio.html`:**
+
+- `CMP-06` (ventana para terminar) pasa a ser una decisión dentro del chat, después de la despedida.
+- Salen del chat el tipo de búsqueda y `Explorar fuentes`. Los tres tipos siguen en `PAGE-03` y en el historial.
+- El perfil del cliente, el historial y la memoria conservan sus funciones; la maqueta los muestra abreviados.
+
+**Archivos propios:** `css/chat.css` (solo variables `--wm-*`) y `js/chat.js`. No usa `js/servicios.js`.
+
 ### `PAGE-03` · `resultados.html` (Explorador de resultados y fuentes RAG)
 
 La conversación principal reside en `PAGE-02`; `PAGE-03` opera exclusivamente como explorador de evidencias recuperadas sin duplicar el chat.
@@ -184,6 +213,8 @@ Todas las capturas anteriores (29 archivos PNG) se conservaron intactas en `capt
 - **Móvil v2 (`375 × 812`):** `v2-workspace-movil.png` (`PAGE-02`), `v2-pedidos-movil.png` (`PAGE-04`).
 - **Componentes contextuales (`1280 × 800`):** `v2-cmp03-memorias-cliente.png` (`CMP-03`), `v2-cmp04-propuesta-memoria.png` (`CMP-04`), `v2-cmp05-resumen-pedido-workspace.png` (`CMP-05`), `v2-cmp06-finalizar-conversacion.png` (`CMP-06`).
 
+- **Chat con el agente, v3:** `v3-chat-desconectado.png`, `v3-chat-saludo.png`, `v3-chat-conversacion.png`, `v3-chat-respondiendo.png`, `v3-chat-despedida.png` (`1280 × 800`), `v3-chat-tableta.png` (`768 × 1024`) y `v3-chat-movil.png` (`375 × 812`).
+
 ---
 
 ## 6. Reporte de pruebas ejecutadas
@@ -196,6 +227,8 @@ Se ejecutaron dos suites automatizadas reales en **Google Chrome headless** medi
    - **Accesibilidad WCAG 2.2 AA:** exactamente un `h1` por vista, jerarquía de encabezados sin saltos, cero atributos `id` duplicados, 100 % de controles interactivos visibles con dimensiones `≥ 44 × 44 px` (`--wm-toque-min`), contención de foco y cierre con `Escape` en los diálogos modales (`CMP-02`, `CMP-04`, `CMP-05`, `CMP-06` y ayuda).
    - **Métricas del Workspace a `1280 × 800`:** conversación central `486 × 333 px`, **3 filas completas** visibles en el historial lateral con paginador a la vista y `0 px` de desbordamiento horizontal.
    - **Funcionalidad verificada:** conversación multiturno, modalidades `Texto` / `Semántica` / `Híbrida` tanto en `PAGE-03` como en el historial lateral de `PAGE-02`, apertura de `CMP-05` sin perder turnos activos, exclusión de memorias caducadas en `CMP-03`, aprobación explícita en `CMP-04`, aislamiento de cliente en `PAGE-04` y `PAGE-05`, funcionamiento `file://` en las 5 páginas y `0` errores de consola JavaScript o recursos faltantes.
+
+3. **Chat con el agente (`chat.html`, 13 dic 2026):** **540 / 540 comprobaciones aprobadas** sobre `file://`: los 12 estados en las 6 resoluciones anteriores, sin desbordamiento horizontal, controles de al menos `44 × 44 px`, contraste mínimo de `5.82:1`, y el recorrido de conectar, conversar, abrir una cita, desconectar, decidir el resumen y reintentar tras un error.
 
 ---
 
@@ -232,6 +265,12 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 | `RF-44` | Aislamiento entre clientes e ignorar caducados | `js/servicios.js`, `CMP-01`, `CMP-03`, `CMP-05`, `PAGE-04` y `PAGE-05` |
 | `RF-46` | Separación de responsabilidades en una sola aplicación | Separación en plantillas, fragmentos Thymeleaf, tokens CSS, interacción UI, adaptador `js/servicios.js` y datos demo |
 | `RF-49` | Avisos claros ante fallos de servicio | Estados de error recuperables con `Reintentar` y preservación de entrada en `PAGE-01` a `PAGE-05` |
+| `RF-51` | Chat tradicional entre el operador y el agente de IA | `chat.html` (`.chat-panel`, `#chat-mensajes`, `#chat-form`) |
+| `RF-52` | Conectar al agente | `chat.html` (`#conectar`; estados `conectando`, `conectado`, `general-conectado` y `error-conexion`) |
+| `RF-53` | Desconectar al agente | `chat.html` (`#desconectar`; estado `despedida`) |
+| `RF-54` | Identidad del agente en un documento propio | `chat.html` (texto del saludo y de la despedida) |
+| `RF-55` | Recordar los mensajes anteriores de la conversación | `chat.html` (estado `conversacion`, marca «De esta conversación») |
+| `RF-56` | Conversar con naturalidad | `chat.html` (respuestas a un saludo y a un agradecimiento) |
 
 ---
 

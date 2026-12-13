@@ -25,7 +25,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.34. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.35. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -35,8 +35,9 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 |---|---:|
 | Cerrado | 45 |
 | En construcción, con una comprobación pendiente | 2 |
-| Propuesto, fuera del alcance | 2 |
-| Unido a otro requerimiento | 1 |
+| Aprobado, sin construir: rediseño del chat con el agente, RF-51 a RF-56 | 6 |
+| Propuesto, fuera del alcance | 1 |
+| Unido a otro requerimiento | 2 |
 
 ## 🗂️ Tabla
 
@@ -91,7 +92,13 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-47 | Comprobar el entorno con un solo comando | [`verificar-entorno.ps1`](../scripts/verificar-entorno.ps1) | — | Probado | Cerrado | — |
 | RF-48 | Aceptar cada entrega de código con la misma lista de comprobación | [`matriz-trazabilidad.md`](../docs/matriz-trazabilidad.md) | — | Probado | Cerrado | Esta tabla. La lista de arriba se aplicó en cada entrega de las olas 2 y 3. |
 | RF-49 | Avisar con claridad cuando un servicio falla | [`TiemposMongo`](../src/main/java/cloud/bigfito/rag/config/TiemposMongo.java)<br>[`ConversacionController`](../src/main/java/cloud/bigfito/rag/controller/conversacion/ConversacionController.java)<br>[`error.html`](../src/main/resources/templates/error.html) | [`FallosServicioTests`](../src/test/java/cloud/bigfito/rag/controller/conversacion/FallosServicioTests.java) | Probado | Cerrado | Se cortó la conexión real con MongoDB, PostgreSQL y el servicio de vectores. |
-| RF-50 | Recuperar del historial de la conversación activa lo que ya salió de la vista del modelo. Opcional | — | — | Diseñado | Propuesto | Opcional. Fuera del alcance de la demostración. |
+| RF-50 | Recuperar del historial de la conversación activa lo que ya salió de la vista del modelo. Opcional | — | — | Diseñado | Unido | Su objetivo quedó en RF-55. No habrá búsqueda sobre los mensajes de la conversación. |
+| RF-51 | Conversar con el agente de IA como en un chat tradicional | — | — | Diseñado | Aprobado | [`chat.html`](../frontend-mockups/chat.html) es la maqueta. |
+| RF-52 | Iniciar la interacción al conectar al agente de IA | — | — | Diseñado | Aprobado | Maqueta: estados `conectando`, `conectado` y `error-conexion`. |
+| RF-53 | Terminar la interacción al desconectar al agente de IA | — | — | Diseñado | Aprobado | Maqueta: estado `despedida`. |
+| RF-54 | Definir la identidad y la personalidad del agente en un documento propio | — | — | Diseñado | Aprobado | Borrador en [`identidad-agente.md`](../src/main/resources/prompts/identidad-agente.md). La aplicación no lo lee todavía. |
+| RF-55 | Recordar los mensajes anteriores a partir de los eventos de la conversación | — | — | Diseñado | Aprobado | Incluye el objetivo de RF-50, sin búsqueda. Maqueta: estado `conversacion`. |
+| RF-56 | Conversar con naturalidad sin perder el respaldo de las respuestas | — | — | Diseñado | Aprobado | Maqueta: estado `conversacion`. |
 
 ## ⏳ Lo que falta para cerrar todo
 
@@ -99,5 +106,6 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 |---|---|
 | RF-09 | Ejecutar `06-prueba-memoria.js` con el usuario `wellmart_pruebas`. Hace falta su contraseña, que no está en `.env` |
 | RF-24 | Revisar cada pantalla contra la guía de imagen y confirmar que no hay peticiones a dominios externos |
+| RF-51 a RF-56 | Construir el rediseño del chat. Cambia RF-01, RF-03, RF-04, RF-20, RF-23 y RF-31, que siguen cerrados con la pantalla actual |
 
-RF-40 y RF-50 quedan como trabajo futuro: no hacen falta para la demostración en local.
+RF-40 queda como trabajo futuro: no hace falta para la demostración en local.

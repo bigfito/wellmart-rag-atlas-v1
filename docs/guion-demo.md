@@ -394,7 +394,7 @@ Dilos antes de que te los pregunten.
 - **Es un entorno local.** No hay cifrado entre los servicios y los puertos solo escuchan
   en la propia máquina. Preparar el acceso para otro ambiente está pendiente (RF-40).
 - **Conversaciones muy largas.** Lo que ya salió de la vista del modelo no se recupera
-  todavía del historial (RF-50).
+  todavía del historial (RF-55).
 - **La evaluación distingue hallazgos graves y leves.** Con el criterio que no perdona
   ninguno, el resultado es 26 de 30.
 - **Las respuestas varían.** El modelo no redacta igual dos veces. Por eso cada frase lleva
