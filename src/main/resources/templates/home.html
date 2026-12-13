@@ -9,6 +9,7 @@
   <link rel="stylesheet" th:href="@{/css/mockups.css}">
   <link rel="stylesheet" th:href="@{/css/rastro.css}">
   <link rel="stylesheet" th:href="@{/css/conexion-agente.css}">
+  <link rel="stylesheet" th:href="@{/css/chat.css}">
   <script th:src="@{/js/iconos.js}" defer></script>
   <script th:src="@{/js/interfaz.js}" defer></script>
 </head>
@@ -21,8 +22,10 @@
   <main class="phase1-main" id="contenido">
     <th:block th:insert="~{fragments/customer-profile :: perfil-cliente}"></th:block>
 
-    <section class="thread-panel" aria-labelledby="thread-title">
-      <header class="thread-header">
+    <section class="thread-panel chat-panel" id="chat-panel" aria-labelledby="thread-title"
+             th:attr="data-conversacion-id=${conversacionActivaId},data-cliente-id=${clienteSeleccionado != null ? clienteSeleccionado.clienteId : ''}">
+      <header class="thread-header chat-cabecera">
+        <span class="chat-avatar chat-avatar-agente" data-icon="sparkles" aria-hidden="true"></span>
         <div class="thread-kicker">
           <span class="copilot-mark"><span data-icon="sparkles"></span><span>ROC</span></span>
           <h1 id="thread-title">Consulta al copiloto</h1>
@@ -43,6 +46,7 @@
                     th:disabled="${conversacionActivaId != null}"><span>Conectar agente</span></button>
           </form>
           <form class="conexion-form" method="post" th:action="@{/home/desconectar}">
+            <input type="hidden" name="conversacionId" th:value="${conversacionActivaId}">
             <button class="btn btn-secondary" type="submit" id="desconectar" data-icon="circle-x"
                     th:disabled="${conversacionActivaId == null}"><span>Desconectar agente</span></button>
           </form>
@@ -56,8 +60,9 @@
 
       <link rel="stylesheet" th:href="@{/css/memoria.css}">
 
+      <div class="chat-historial" id="chat-historial" tabindex="0" role="region" aria-label="Mensajes de la conversación">
       <!-- Estado inicial sin consulta -->
-      <div class="empty-state" id="thread-empty" th:if="${#lists.isEmpty(turnos) and errorSistema == null and avisoConcurrencia == null}">
+      <div class="empty-state chat-vacio" id="thread-empty" th:if="${#lists.isEmpty(turnos) and errorSistema == null and avisoConcurrencia == null}">
         <span class="empty-icon" data-icon="message-circle"></span>
         <h2>Escribe la consulta del cliente para comenzar</h2>
         <p>El copiloto busca en las políticas oficiales y preguntas frecuentes vigentes de Wellmart y cita las fuentes que respaldan cada respuesta.</p>
@@ -78,7 +83,7 @@
       </div>
 
       <!-- Fallo al consultar la base de conocimiento -->
-      <div class="alert alert-error" role="alert" th:if="${errorSistema != null}">
+      <div class="alert alert-error" id="thread-system-error" role="alert" th:if="${errorSistema != null}">
         <span data-icon="alert-circle"></span>
         <div>
           <strong class="alert-title">No pudimos completar la acción</strong>
@@ -86,12 +91,15 @@
         </div>
       </div>
 
-      <div class="alert alert-warning" role="status" th:if="${avisoVectores != null}">
+      <div class="alert alert-warning" id="thread-vector-alert" role="status" th:if="${avisoVectores != null}">
         <span data-icon="alert-triangle"></span>
         <div>
           <p th:text="${avisoVectores}">No pude usar la búsqueda de vectores.</p>
           <form method="post" th:action="@{/home}">
             <input type="hidden" name="consulta" th:value="${formulario.consulta}">
+            <input type="hidden" name="conversacionId" th:value="${conversacionActivaId}">
+            <input type="hidden" id="envio-reintento-id" name="envioId"
+                   th:value="${envioId != null ? envioId : T(java.util.UUID).randomUUID().toString()}">
             <input type="hidden" name="modo" value="texto">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button class="btn btn-secondary" type="submit">Buscar en texto</button>
@@ -100,14 +108,14 @@
       </div>
 
       <!-- RF-52: saludo del agente, repintado desde el evento AGENT_CONNECTED al recargar o navegar -->
-      <div class="thread-item thread-item-agente" id="saludo-agente" th:if="${saludoAgente != null}">
-        <div class="agent-message"><p th:text="${saludoAgente}">Hola, soy Copiloto ROC, el agente de IA de Wellmart.</p></div>
+      <div class="thread-item thread-item-agente chat-mensaje chat-mensaje-agente" id="saludo-agente" th:if="${saludoAgente != null}">
+        <span class="chat-avatar chat-avatar-agente" data-icon="sparkles" aria-hidden="true"></span>
+        <div class="agent-message chat-burbuja"><strong class="chat-autor">Copiloto ROC</strong><p th:text="${saludoAgente}">Hola, soy Copiloto ROC, el agente de IA de Wellmart.</p></div>
       </div>
 
       <!-- Lista completa de turnos de la conversación activa en orden cronológico (RF-01 y RF-03) -->
-      <ol class="thread-list" id="thread-list" role="log" aria-label="Conversación activa"
-          th:attr="data-conversacion-id=${conversacionActivaId}"
-          th:if="${!#lists.isEmpty(turnos)}">
+      <ol class="thread-list chat-mensajes" id="thread-list" role="log" aria-relevant="additions" aria-label="Conversación activa"
+          th:attr="data-conversacion-id=${conversacionActivaId}">
         <th:block th:each="turno, turnoStat : ${turnos}">
           <li th:replace="~{fragments/chat-message :: mensaje-operador-turno(${turno.consulta}, ${turno.instanteIso}, ${turno.instanteFormateado}, ${turnoStat.count})}"></li>
 
@@ -173,8 +181,9 @@
       </ol>
 
       <!-- RF-53: despedida del agente, repintada desde el evento AGENT_DISCONNECTED -->
-      <div class="thread-item thread-item-agente" id="despedida-agente" th:if="${despedidaAgente != null}">
-        <div class="agent-message"><p th:text="${despedidaAgente}">Gracias, la conversación termina.</p></div>
+      <div class="thread-item thread-item-agente chat-mensaje chat-mensaje-agente" id="despedida-agente" th:if="${despedidaAgente != null}">
+        <span class="chat-avatar chat-avatar-agente" data-icon="sparkles" aria-hidden="true"></span>
+        <div class="agent-message chat-burbuja"><strong class="chat-autor">Copiloto ROC</strong><p th:text="${despedidaAgente}">Gracias, la conversación termina.</p></div>
       </div>
 
       <!-- RF-53: decisión de cierre dentro del chat (resumen con aprobación). Única vía de cierre. -->
@@ -214,51 +223,36 @@
         </div>
       </div>
 
-      <!-- Formulario de consulta -->
-      <form class="composer" id="query-form" method="post" th:action="@{/home}" novalidate>
-        <div class="field">
-          <label for="customer-query">Consulta del cliente</label>
+      </div>
+      <div class="chat-nuevo" id="chat-nuevo" hidden>
+        <button class="btn btn-secondary" id="ir-respuesta" type="button" data-icon="chevron-down">Nueva respuesta</button>
+      </div>
+
+      <!-- Envío clásico por POST; chat.js añade la mejora progresiva sin recargar. -->
+      <form class="composer chat-redactar" id="query-form" method="post" th:action="@{/home}" novalidate>
+        <input type="hidden" name="conversacionId" th:value="${conversacionActivaId}">
+        <input type="hidden" id="envio-id" name="envioId"
+               th:value="${envioId != null ? envioId : T(java.util.UUID).randomUUID().toString()}">
+        <input type="hidden" name="modo" value="hibrida">
+        <div class="field chat-caja">
+          <label class="sr-only" for="customer-query">Mensaje para el agente</label>
           <textarea id="customer-query"
                     name="consulta"
-                    rows="3"
-                    placeholder="Ejemplo: ¿Cuántos días tengo para devolver un producto que compré en línea?"
+                    rows="1"
+                    placeholder="Escribe la consulta del cliente…"
                     th:disabled="${conversacionActivaId == null}"
                     th:attr="aria-invalid=${errorValidacion != null ? 'true' : null},
                              aria-describedby=${errorValidacion != null ? 'customer-query-help customer-query-error' : 'customer-query-help'}"
                     th:text="${formulario.consulta}"></textarea>
-          <p class="help" id="customer-query-help">No incluyas contraseñas, CVV ni números completos de tarjeta.</p>
-          <p class="field-error" id="customer-query-error" role="alert" th:if="${errorValidacion != null}">
-            <span data-icon="alert-circle"></span>
-            <span th:text="${errorValidacion}">Escribe la consulta del cliente.</span>
-          </p>
+          <button class="btn btn-primary btn-icon chat-enviar" id="send-submit" type="submit" data-icon="send"
+                  aria-label="Enviar mensaje" th:disabled="${conversacionActivaId == null}"><span>Enviar</span></button>
         </div>
-
-        <div class="composer-bar">
-          <div class="field mode-select-field">
-            <label for="search-mode">Tipo de búsqueda</label>
-            <div class="select-wrap">
-              <select id="search-mode" name="modo">
-                <option th:each="m : ${modalidades}" th:value="${m.codigo()}" th:text="${m.etiqueta()}" th:selected="${m.codigo() == formulario.modo}">Híbrida</option>
-              </select>
-              <span data-icon="chevron-down"></span>
-            </div>
-          </div>
-
-          <button class="btn btn-primary" id="send-submit" type="submit" data-icon="send"
-                  th:disabled="${conversacionActivaId == null}">
-            <span>Enviar consulta</span>
-          </button>
-          <button class="btn btn-secondary" id="search-submit" type="submit" form="form-fuentes" data-icon="book-2">
-            <span>Buscar fuentes</span>
-          </button>
-        </div>
+        <p class="help" id="customer-query-help">No incluyas contraseñas, CVV ni números completos de tarjeta.</p>
+        <p class="field-error" id="customer-query-error" role="alert" th:if="${errorValidacion != null}">
+          <span data-icon="alert-circle"></span>
+          <span th:text="${errorValidacion}">Escribe la consulta del cliente.</span>
+        </p>
       </form>
-      <!-- GET propio: no reutiliza el token del formulario de la consulta. -->
-      <form id="form-fuentes" class="form-fuentes" method="get" th:attr="action=@{/fuentes}" hidden>
-        <input type="hidden" name="consulta" id="fuentes-consulta" th:value="${formulario.consulta}">
-        <input type="hidden" name="tipo" id="fuentes-tipo" th:value="${formulario.modo}">
-      </form>
-      <script th:src="@{/js/fuentes.js}" defer></script>
     </section>
 
     <aside class="context-panel" id="context-panel" aria-label="Contexto del cliente">
@@ -281,7 +275,7 @@
     </aside>
 
     <!-- Listas independientes de fuentes vigentes recuperadas (RF-23 y RF-46) -->
-    <section class="sources-section" aria-labelledby="retrieved-sources-title" th:if="${vista != null and vista.tieneResultadosBusqueda()}">
+    <section class="sources-section" id="retrieved-sources" aria-labelledby="retrieved-sources-title" th:if="${vista != null and vista.tieneResultadosBusqueda()}">
       <div class="between">
         <h2 id="retrieved-sources-title">Fuentes vigentes recuperadas</h2>
         <p class="muted small">Los puntajes de Texto, Semántica e Híbrida usan escalas propias y solo incluyen documentos vigentes.</p>
@@ -412,6 +406,7 @@
   <div th:replace="~{fragments/customer-memory :: propuesta-memoria}"></div>
   <link rel="stylesheet" th:href="@{/css/memoria-cliente.css}">
   <script th:src="@{/js/conexion-agente.js}" defer></script>
+  <script th:src="@{/js/chat.js}" defer></script>
   <script th:src="@{/js/memoria-cliente.js}" defer></script>
 </body>
 </html>

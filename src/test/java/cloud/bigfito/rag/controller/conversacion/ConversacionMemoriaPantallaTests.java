@@ -48,6 +48,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -181,6 +182,15 @@ class ConversacionMemoriaPantallaTests {
         }
     }
 
+    private static RequestPostProcessor conversacionVisible() {
+        return request -> {
+            if (request.getSession().getAttribute(ConversacionController.CONVERSACION_SESION) instanceof String id) {
+                request.addParameter("conversacionId", id);
+            }
+            return request;
+        };
+    }
+
     /** RF-52: precondition de agente conectado con una conversación activa real de prueba. */
     private MockHttpSession sesionConectada() {
         org.springframework.ai.session.Session sesion = conversaciones.asegurarConversacionActiva(null, "maria.lopez", null);
@@ -207,7 +217,7 @@ class ConversacionMemoriaPantallaTests {
 
         MockHttpSession httpSession = sesionConectada();
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(httpSession)
                         .param("consulta", "¿Cuántos días tengo para devolver?")
                         .param("modo", "hibrida"))
@@ -223,7 +233,7 @@ class ConversacionMemoriaPantallaTests {
                 """));
 
         String htmlDosTurnos = mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(httpSession)
                         .param("consulta", "¿Y si ya lo abrió?")
                         .param("modo", "hibrida"))
@@ -318,7 +328,7 @@ class ConversacionMemoriaPantallaTests {
                  "detalles": [], "condiciones": [], "explicacion": ""}
                 """));
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(httpSession)
                         .param("consulta", "Primera pregunta")
                         .param("modo", "hibrida"))
@@ -329,7 +339,7 @@ class ConversacionMemoriaPantallaTests {
             throw new RuntimeException("Error simulado del proveedor");
         });
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(httpSession)
                         .param("consulta", "Consulta que falló en el modelo")
                         .param("modo", "hibrida"))
@@ -344,7 +354,7 @@ class ConversacionMemoriaPantallaTests {
         assertThat(controlConcurrencia.intentarAdquirir(conversacionId)).isTrue();
         try {
             mockMvc.perform(post("/home")
-                            .with(csrf())
+                            .with(csrf()).with(conversacionVisible())
                             .session(httpSession)
                             .param("consulta", "Consulta simultánea que debe conservarse")
                             .param("modo", "hibrida"))

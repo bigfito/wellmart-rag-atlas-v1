@@ -45,6 +45,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -187,6 +188,15 @@ class EscalamientoPantallaTests {
         }
     }
 
+    private static RequestPostProcessor conversacionVisible() {
+        return request -> {
+            if (request.getSession().getAttribute(ConversacionController.CONVERSACION_SESION) instanceof String id) {
+                request.addParameter("conversacionId", id);
+            }
+            return request;
+        };
+    }
+
     /** RF-52: precondition de agente conectado con una conversación activa real de prueba. */
     private MockHttpSession sesionConectada() {
         org.springframework.ai.session.Session sesion = conversaciones.asegurarConversacionActiva(null, "maria.lopez", null);
@@ -203,7 +213,7 @@ class EscalamientoPantallaTests {
         modeloConmutable.fijar(prompt -> respuestaJson(JSON_CON_FUENTES_Y_FRAUDE));
 
         String html = mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(sesionConectada())
                         .param("consulta", "me cobraron dos veces el mismo pedido")
                         .param("modo", "hibrida"))
@@ -235,7 +245,7 @@ class EscalamientoPantallaTests {
         modeloConmutable.fijar(prompt -> respuestaJson(JSON_SIN_INFORMACION_Y_FRAUDE));
 
         String html = mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(sesionConectada())
                         .param("consulta", "¿hay excepción para productos abiertos?")
                         .param("modo", "hibrida"))
@@ -264,7 +274,7 @@ class EscalamientoPantallaTests {
                 """));
 
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(sesionConectada())
                         .param("consulta", "¿hay excepción para productos abiertos?")
                         .param("modo", "hibrida"))
@@ -281,7 +291,7 @@ class EscalamientoPantallaTests {
         modeloConmutable.fijar(prompt -> respuestaJson(JSON_CON_FUENTES_Y_FRAUDE));
 
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(sesionConectada())
                         .param("consulta", "me cobraron dos veces el mismo pedido")
                         .param("modo", "hibrida"))
@@ -298,7 +308,7 @@ class EscalamientoPantallaTests {
         modeloConmutable.fijar(prompt -> respuestaJson(JSON_NORMAL));
 
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(sesionConectada())
                         .param("consulta", "¿cuántos días tengo para devolver?")
                         .param("modo", "hibrida"))
@@ -317,7 +327,7 @@ class EscalamientoPantallaTests {
         MockHttpSession sesion = sesionConectada();
         modeloConmutable.fijar(prompt -> respuestaJson(JSON_CON_FUENTES_Y_FRAUDE));
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(sesion)
                         .param("consulta", "me cobraron dos veces el mismo pedido")
                         .param("modo", "hibrida"))
@@ -325,7 +335,7 @@ class EscalamientoPantallaTests {
 
         modeloConmutable.fijar(prompt -> respuestaJson(JSON_SIN_INFORMACION_Y_FRAUDE));
         mockMvc.perform(post("/home")
-                        .with(csrf())
+                        .with(csrf()).with(conversacionVisible())
                         .session(sesion)
                         .param("consulta", "¿hay excepción para productos abiertos?")
                         .param("modo", "hibrida"))

@@ -74,23 +74,24 @@ class ConversacionControllerTests {
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("Buscar fuentes está en la fila del formulario y abre /fuentes")
-    void buscarFuentesEstaEnLaFilaDelFormulario() throws Exception {
+    @org.junit.jupiter.api.DisplayName("El chat tiene mejora progresiva y conserva el POST clásico")
+    void chatTieneMejoraProgresivaYConservaElPostClasico() throws Exception {
         String html = mockMvc.perform(get("/home"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String js = Files.readString(Path.of("src/main/resources/static/js/chat.js"), StandardCharsets.UTF_8);
 
-        int fila = html.indexOf("class=\"composer-bar\"");
-        int cierre = html.indexOf("</form>", fila);
-        assertThat(html.substring(fila, cierre))
-                .contains("id=\"search-submit\"")
-                .contains("Buscar fuentes")
-                .contains("form=\"form-fuentes\"")
-                .contains("Enviar consulta")
-                .doesNotContain("formaction=")
-                .doesNotContain("_csrf");
+        assertThat(html)
+                .contains("id=\"chat-panel\"", "id=\"chat-historial\"", "id=\"thread-list\"")
+                .contains("id=\"query-form\"", "method=\"post\"", "name=\"modo\" value=\"hibrida\"")
+                .contains("id=\"send-submit\"", "/js/chat.js")
+                .doesNotContain("id=\"search-submit\"", "id=\"search-mode\"", "id=\"form-fuentes\"");
+        assertThat(js)
+                .contains("fetch(formulario.action", "new FormData(formulario)", "credentials: \"same-origin\"")
+                .contains("respuesta.status !== 409", "new AbortController()", "pagehide")
+                .contains("mostrarOperador(consulta, id)", "mostrarEspera(id)");
     }
 
     @Test
@@ -102,10 +103,10 @@ class ConversacionControllerTests {
         mockMvc.perform(get("/home"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("lang=\"es\"")))
-                .andExpect(content().string(containsString("Consulta del cliente")))
+                .andExpect(content().string(containsString("Consulta al copiloto")))
                 .andExpect(content().string(containsString("No incluyas contraseñas, CVV ni números completos de tarjeta.")))
-                .andExpect(content().string(containsString("<option value=\"hibrida\" selected=\"selected\">Híbrida</option>")))
-                .andExpect(content().string(containsString("Enviar consulta")));
+                .andExpect(content().string(containsString("name=\"modo\" value=\"hibrida\"")))
+                .andExpect(content().string(containsString("Enviar mensaje")));
     }
 
     @Test
@@ -174,7 +175,7 @@ class ConversacionControllerTests {
         mockMvc.perform(post("/home").with(csrf()).param("consulta", "   ").param("modo", "texto"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(ConversacionController.ERROR_CONSULTA_VACIA)))
-                .andExpect(content().string(containsString("<option value=\"texto\" selected=\"selected\">Texto</option>")));
+                .andExpect(content().string(containsString("name=\"modo\" value=\"hibrida\"")));
 
         // 2. Fallo del modelo -> muestra las fuentes vigentes, un aviso sin detalles técnicos y conserva la consulta
         ResultadoFuente pol = new ResultadoFuente(
@@ -183,18 +184,18 @@ class ConversacionControllerTests {
                 "En México el envío estándar cuesta 99.00 MXN.", null, "Contenido",
                 "policy", "shipping", 1, "global", "es", "2026-12-10", null, null, "active", 1, false, null
         );
-        ResultadosBusqueda res = new ResultadosBusqueda("¿cuánto cuesta el envío en México?", TipoBusqueda.SEMANTICA, List.of(), List.of(pol));
+        ResultadosBusqueda res = new ResultadosBusqueda("¿cuánto cuesta el envío en México?", TipoBusqueda.HIBRIDA, List.of(), List.of(pol));
         RespuestaCopiloto falloModelo = new RespuestaCopiloto(
                 EstadoRespuestaCopiloto.FALLO_MODELO,
                 "¿cuánto cuesta el envío en México?",
-                TipoBusqueda.SEMANTICA,
+                TipoBusqueda.HIBRIDA,
                 Instant.parse("2026-12-11T20:00:00Z"),
                 List.of(), List.of(), List.of(),
                 null,
                 "No pudimos generar la respuesta del copiloto en este momento. Tu consulta se conservó.",
                 List.of(), List.of(pol), res
         );
-        when(copilotoService.responder(eq("¿cuánto cuesta el envío en México?"), eq(TipoBusqueda.SEMANTICA)))
+        when(copilotoService.responder(eq("¿cuánto cuesta el envío en México?"), eq(TipoBusqueda.HIBRIDA)))
                 .thenReturn(falloModelo);
 
         mockMvc.perform(post("/home")
