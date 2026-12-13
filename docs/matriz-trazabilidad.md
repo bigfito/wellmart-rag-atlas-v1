@@ -61,7 +61,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.44. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.45. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -71,10 +71,10 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 |---|---:|
 | Cerrado | 46 |
 | En construcción, con una comprobación pendiente | 2 |
-| Aprobado, pendiente de cierre (RF-51 a RF-56, RF-58 a RF-62 y los opcionales RF-63 y RF-64) | 13 |
+| Aprobado, pendiente de cierre (RF-51 a RF-56, RF-58 a RF-62, RF-65 y los opcionales RF-63 y RF-64) | 14 |
 | Propuesto (RF-40, fuera del alcance local) | 1 |
 | Unido a otro requerimiento | 2 |
-| **Total** | **64** |
+| **Total** | **65** |
 
 ## 🗂️ Tabla
 
@@ -144,6 +144,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-62 | Ver el documento completo de una política | [`PoliticasController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/PoliticasController.java)<br>[`politica-detalle.html`](../src/main/resources/templates/politica-detalle.html) | [`PoliticasControllerTests`](../src/test/java/cloud/bigfito/rag/controller/catalogo/PoliticasControllerTests.java)<br>[`TextosPoliticaTests`](../src/test/java/cloud/bigfito/rag/model/catalogo/TextosPoliticaTests.java)<br>[`FuentesIntegracionIT`](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) | Construido | Aprobado | Se verificaron el detalle, el índice de secciones y el enlace desde la ficha de una FAQ. |
 | RF-63 | Actividad del agente en tiempo real. Opcional | — | — | Diseñado | Aprobado | [Ficha técnica y criterios](rf-63-actividad-agente.md) y [maqueta](../frontend-mockups/chat.html?estado=trabajando). Prioridad alta. Ola 6. |
 | RF-64 | Evaluar la migración de MongoDB Community Server a MongoDB Atlas y realizarla si se aprueba. Opcional | — | — | Diseñado | Aprobado | [Ficha técnica y criterios](rf-64-mongodb-atlas.md). Ola 7, tras validar el sistema local de extremo a extremo. Prioridad por definir. |
+| RF-65 | Alinear en horizontal los criterios de búsqueda para identificar al cliente | — | — | Diseñado | Aprobado | [Ficha, captura y criterios](rf-65-criterios-horizontales.md). Ola 6. Conserva la búsqueda de RF-57. Prioridad por definir. |
 
 ## 🌊 Olas de desarrollo de RF-51 a RF-62
 
@@ -166,7 +167,16 @@ ola no modifican los mismos archivos.
   de ese dato se fija en los dos encargos.
 - Se repitió RF-41 en recuperación y simulación. Queda pendiente una nueva corrida con el modelo real.
 
-## Ola 6 · RF-63 aprobado como opcional
+## Ola 6 · Identificación del cliente y actividad del agente
+
+### RF-65 · Criterios de búsqueda en horizontal
+
+Aprobado el 13 de diciembre de 2026. En «Identifica al cliente», mostrar los cinco criterios de
+«Buscar por» en una fila siempre que quepan. En pantallas estrechas, pasar opciones completas a
+la línea siguiente. Se conserva el comportamiento de RF-57. La [ficha de RF-65](rf-65-criterios-horizontales.md)
+incluye la captura original y las comprobaciones previstas.
+
+### RF-63 · Actividad del agente en tiempo real (opcional)
 
 RF-63 se aprobó el 13 de diciembre de 2026. Está planificado después de RF-51, RF-55
 y RF-56 porque comparte archivos con ellos. Las olas 4 y 5 conservan su alcance.
@@ -197,5 +207,6 @@ mantiene el alcance de las olas 5 y 6.
 | RF-52 a RF-54 | Comprobar con Claude real el saludo, la despedida y el cumplimiento de la identidad |
 | RF-51, RF-55 y RF-56 | Comprobar el recorrido completo del chat con el modelo real, incluidos recuerdos y reintentos, y repetir RF-41 en modo real |
 | RF-58 a RF-62 | El recorrido entre los catálogos y las secciones de políticas ya se verificó. Queda registrar el cierre en el documento base al aceptar la integración |
+| RF-65 | Implementar la alineación horizontal y comprobar la distribución, el teclado y la selección de los cinco criterios de RF-57 |
 
 RF-40 queda como trabajo futuro: no hace falta para la demostración en local.
