@@ -93,6 +93,9 @@ class ConversacionMemoriaPantallaTests {
     @Autowired
     private TestMemoriaConfig.ModeloConmutable modeloConmutable;
 
+    @Autowired
+    private ConversacionMemoriaService conversaciones;
+
     @MockitoBean
     private ClienteService clienteService;
 
@@ -178,6 +181,14 @@ class ConversacionMemoriaPantallaTests {
         }
     }
 
+    /** RF-52: precondition de agente conectado con una conversación activa real de prueba. */
+    private MockHttpSession sesionConectada() {
+        org.springframework.ai.session.Session sesion = conversaciones.asegurarConversacionActiva(null, "maria.lopez", null);
+        MockHttpSession http = new MockHttpSession();
+        http.setAttribute(ConversacionController.CONVERSACION_SESION, sesion.id());
+        return http;
+    }
+
     @Test
     void listaDeTurnosMuestraTodosLosTurnosEnOrdenYPersisteAlVolverAHome() throws Exception {
         ResultadoFuente pol1 = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
@@ -194,7 +205,7 @@ class ConversacionMemoriaPantallaTests {
                  "detalles": [], "condiciones": [], "explicacion": ""}
                 """));
 
-        MockHttpSession httpSession = new MockHttpSession();
+        MockHttpSession httpSession = sesionConectada();
         mockMvc.perform(post("/home")
                         .with(csrf())
                         .session(httpSession)
@@ -296,7 +307,7 @@ class ConversacionMemoriaPantallaTests {
         when(busquedaService.buscar(anyString(), any(), anyInt()))
                 .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of(pol1)));
 
-        MockHttpSession httpSession = new MockHttpSession();
+        MockHttpSession httpSession = sesionConectada();
 
         // Turno 1 exitoso
         modeloConmutable.fijar(prompt -> respuestaJson("""

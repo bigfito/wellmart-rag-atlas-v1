@@ -71,6 +71,7 @@ import org.springframework.stereotype.Service;
 public class CopilotoService {
 
     static final String RUTA_INSTRUCCIONES = "prompts/instrucciones-sistema.txt";
+    static final String RUTA_IDENTIDAD = "prompts/identidad-agente.md";
 
     public static final String MENSAJE_SIN_INFORMACION_POR_OMISION =
             "No tengo información suficiente para confirmar esta condición. "
@@ -79,6 +80,10 @@ public class CopilotoService {
     public static final String AVISO_FALLO_MODELO =
             "No pudimos generar la respuesta del copiloto en este momento. "
             + "Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas o intentarlo de nuevo.";
+
+    /** RF-53: despedida fija cuando el modelo falla; la conversación cierra igualmente. */
+    public static final String DESPEDIDA_FIJA =
+            "Gracias por la conversación. La sesión del agente termina aquí.";
 
     static final String MENSAJE_LIMITE_HERRAMIENTAS =
             "Se alcanzó el límite de consultas transaccionales para este turno. "
@@ -93,6 +98,8 @@ public class CopilotoService {
     private final Clock clock;
     private final Supplier<Boolean> proveedorClaveConfigurada;
     private final String instruccionesSistema;
+    private final String identidadAgente;
+    private final String sistemaBase;
     private final VerificadorRespuesta verificador;
     private final @Nullable PedidoHerramientas pedidoHerramientas;
     private final @Nullable ProductoHerramientas productoHerramientas;
@@ -221,6 +228,10 @@ public class CopilotoService {
         this.clock = clock;
         this.proveedorClaveConfigurada = proveedorClaveConfigurada;
         this.instruccionesSistema = leerRecursoUtf8(recursoInstrucciones);
+        // RF-54: la identidad se carga al arrancar; si falta o está en blanco, leerRecursoUtf8
+        // falla la creación del bean e identifica el archivo. Las instrucciones prevalecen: van al final.
+        this.identidadAgente = leerRecursoUtf8(new ClassPathResource(RUTA_IDENTIDAD));
+        this.sistemaBase = this.identidadAgente + "\n\n" + this.instruccionesSistema;
         this.verificador = new VerificadorRespuesta(properties.palabrasMinimasCita());
         this.pedidoHerramientas = pedidoHerramientas;
         this.productoHerramientas = productoHerramientas;
@@ -256,6 +267,62 @@ public class CopilotoService {
 
     static String formatoDeSalida(boolean esquemaExigido, String formato) {
         return esquemaExigido ? "" : "\n" + formato;
+    }
+
+    /** RF-54: sistema con identidad del agente + instrucciones (estas prevalecen). Lo usan saludo, turno y despedida. */
+    String sistemaBaseConIdentidad() {
+        return sistemaBase;
+    }
+
+    /**
+     * RF-52: saludo del agente al conectar. Una sola llamada al modelo con la identidad del agente.
+     * El saludo presenta al agente como IA, describe capacidades y la presencia de cliente, y termina
+     * con una pregunta; sin plazos, importes ni datos personales.
+     *
+     * @throws IllegalStateException si no hay clave configurada o el modelo no devuelve un saludo utilizable
+     */
+    public String generarSaludo(@Nullable Long clienteId) {
+        if (!Boolean.TRUE.equals(proveedorClaveConfigurada.get())) {
+            throw new IllegalStateException("No se puede saludar: la clave del modelo no está configurada.");
+        }
+        String sistema = sistemaBase
+                + "\n\n=== TAREA AHORA ===\n"
+                + "Saluda al operador siguiendo la sección «Al conectarte» de tu identidad. "
+                + "Máximo cinco frases breves. Preséntate como Copiloto ROC, el agente de IA de Wellmart, "
+                + "di en qué puedes ayudar y termina con una pregunta. "
+                + "No des plazos, importes, condiciones ni datos personales.";
+        String usuario = clienteId != null
+                ? "Hay un cliente identificado en la sesión."
+                : "No hay cliente identificado: aclara que hace falta identificarlo para consultar sus pedidos.";
+        String saludo = chatClient.prompt().system(sistema).user(usuario).call().content();
+        if (saludo == null || saludo.isBlank()) {
+            throw new IllegalStateException("El modelo no devolvió un saludo utilizable.");
+        }
+        return saludo.trim();
+    }
+
+    /**
+     * RF-53: despedida del agente al desconectar, de hasta tres frases, sin preguntas ni datos nuevos.
+     * Si el modelo falla o no hay clave, devuelve {@link #DESPEDIDA_FIJA} para cerrar igualmente.
+     */
+    public String generarDespedida() {
+        if (!Boolean.TRUE.equals(proveedorClaveConfigurada.get())) {
+            return DESPEDIDA_FIJA;
+        }
+        try {
+            String sistema = sistemaBase
+                    + "\n\n=== TAREA AHORA ===\n"
+                    + "Despídete del operador siguiendo la sección «Al desconectarte» de tu identidad. "
+                    + "Máximo tres frases breves. Agradece y confirma que la conversación termina. "
+                    + "No hagas preguntas ni des datos nuevos. No afirmes que el resumen ya se guardó.";
+            String despedida = chatClient.prompt().system(sistema)
+                    .user("La conversación termina ahora.").call().content();
+            return despedida == null || despedida.isBlank() ? DESPEDIDA_FIJA : despedida.trim();
+        } catch (RuntimeException ex) {
+            log.warn("Fallo al generar la despedida del agente ({}). Se usa la despedida fija.",
+                    ex.getClass().getSimpleName());
+            return DESPEDIDA_FIJA;
+        }
     }
 
     public RespuestaCopiloto responder(String consulta, TipoBusqueda tipoSolicitado) {
@@ -345,7 +412,7 @@ public class CopilotoService {
         try {
             ChatResponse chatResponse;
             if (usarMemoria) {
-                String sistemaConContexto = instruccionesSistema
+                String sistemaConContexto = sistemaBase
                         + "\n\n"
                         + armarContextoFuentesParaTurno(politicasSeleccionadas, faqsSeleccionadas)
                         + armarContextoMemorias(memorias)
@@ -379,7 +446,7 @@ public class CopilotoService {
                         + instruccionesHerramientas(clienteId)
                         + formatoDeSalida(opcionesEsquema != null, convertidor.getFormat());
                 ChatClient.ChatClientRequestSpec solicitud = chatClient.prompt()
-                        .system(instruccionesSistema)
+                        .system(sistemaBase)
                         .user(mensajeUsuario);
                 configurarEsquema(solicitud, opcionesEsquema);
                 if (herramientasDisponibles()) {
@@ -978,15 +1045,15 @@ public class CopilotoService {
         return (valor == null || valor.isBlank()) ? "No registrado" : valor;
     }
 
-    private static String leerRecursoUtf8(Resource recurso) {
+    static String leerRecursoUtf8(Resource recurso) {
         try {
             String contenido = recurso.getContentAsString(StandardCharsets.UTF_8);
             if (contenido.isBlank()) {
-                throw new IllegalStateException("El archivo de instrucciones del sistema está vacío: " + recurso);
+                throw new IllegalStateException("El archivo de prompts está vacío: " + recurso);
             }
             return contenido;
         } catch (IOException ex) {
-            throw new UncheckedIOException("No se pudo leer el archivo de instrucciones del sistema: " + recurso, ex);
+            throw new UncheckedIOException("No se pudo leer el archivo de prompts: " + recurso, ex);
         }
     }
 }

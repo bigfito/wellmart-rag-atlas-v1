@@ -98,7 +98,7 @@ class MemoriaClientePantallaTests {
     @Autowired
     private TurnoMemoriaSessionService sessionService;
 
-    @Autowired
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     private ConversacionMemoriaService conversaciones;
 
     @Autowired
@@ -282,14 +282,14 @@ class MemoriaClientePantallaTests {
     // ------------------------------------------------------------------ terminar (T5)
 
     @Test
-    void elBotonTerminarSeHabilitaSoloConAlMenosUnTurno() throws Exception {
-        String sinTurnos = pagina(get("/home").session(sesionHttp(null, CLIENTE)));
-        assertThat(fragmento(sinTurnos, "id=\"end-conversation\"", ">")).contains("disabled");
+    void elBotonDesconectarSeHabilitaSoloConAgenteConectado() throws Exception {
+        String desconectado = pagina(get("/home").session(sesionHttp(null, CLIENTE)));
+        assertThat(fragmento(desconectado, "id=\"desconectar\"", ">")).contains("disabled");
 
         Session sesion = conversacionConTurno(CLIENTE, false, null);
-        String conTurno = pagina(get("/home").session(sesionHttp(sesion.id(), CLIENTE)));
-        assertThat(fragmento(conTurno, "id=\"end-conversation\"", ">")).doesNotContain("disabled");
-        assertThat(conTurno).contains("action=\"/home/terminar\"");
+        String conectado = pagina(get("/home").session(sesionHttp(sesion.id(), CLIENTE)));
+        assertThat(fragmento(conectado, "id=\"desconectar\"", ">")).doesNotContain("disabled");
+        assertThat(conectado).contains("action=\"/home/desconectar\"");
     }
 
     @Test
@@ -312,11 +312,10 @@ class MemoriaClientePantallaTests {
         String html = pagina(get("/home").param("cierre", "1").session(http));
 
         assertThat(modelo.llamadas).hasValue(1);
-        String dialogo = fragmento(html, "id=\"end-dialog\"", "id=\"end-stay\"");
-        assertThat(dialogo).contains("Resumen propuesto para").contains("Bruno Keller")
+        String decision = fragmento(html, "id=\"cierre-inline\"", "id=\"query-form\"");
+        assertThat(decision).contains("Resumen propuesto para").contains("Bruno Keller")
                 .contains("El cliente preguntó si puede devolver en la tienda y se le explicó que sí.")
-                .contains("Guardar resumen").contains("Terminar sin guardar").contains("action=\"/home/terminar/guardar\"");
-        assertThat(html).contains("Continuar conversando");
+                .contains("Guardar resumen").contains("No guardar").contains("action=\"/home/desconectar/guardar\"");
         assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isInstanceOf(CierrePendiente.class);
     }
 
@@ -372,7 +371,7 @@ class MemoriaClientePantallaTests {
         assertThat(html).contains("No hay resumen para guardar")
                 .contains(ExcepcionMemoriaCliente.Codigo.RESUMEN_NO_DISPONIBLE.mensajeOperador())
                 .contains("Reintentar resumen")
-                .contains("Terminar sin guardar").doesNotContain("Guardar resumen")
+                .contains("No guardar").doesNotContain("Guardar resumen")
                 .doesNotContain("HTTP 529").doesNotContain("Overloaded");
         assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isNull();
     }
@@ -392,15 +391,14 @@ class MemoriaClientePantallaTests {
 
         String html = pagina(get("/home").param("cierre", "1").session(http)
                 .flashAttrs(resultado.getFlashMap()));
-        String dialogo = fragmento(html, "id=\"end-dialog\"", "id=\"end-stay\"");
+        String decision = fragmento(html, "id=\"cierre-inline\"", "id=\"query-form\"");
 
-        assertThat(dialogo)
+        assertThat(decision)
                 .contains("se descartó por privacidad")
-                .contains("Terminar sin guardar")
+                .contains("No guardar")
                 .doesNotContain("Reintentar resumen")
                 .doesNotContain("Guardar resumen");
         assertThat(html)
-                .contains("Continuar conversando")
                 .doesNotContain("KEBR800101AB1")
                 .doesNotContain("Gato2024")
                 .doesNotContain("dio su RFC");
@@ -452,6 +450,325 @@ class MemoriaClientePantallaTests {
     }
 
     @Test
+    void guardarDesdeLaDecisionInlineCierraLaConversacionUnaVez() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        String html = pagina(get("/home").param("cierre", "1").session(http));
+        assertThat(html).contains("action=\"/home/desconectar/guardar\"");
+
+        mockMvc.perform(post("/home/desconectar/guardar").with(csrf()).session(http)
+                        .param("conversacionId", campoOculto(html, "conversacionId"))
+                        .param("version", campoOculto(html, "version")))
+                .andExpect(redirectedUrl("/home"));
+
+        verify(repositorio).guardar(any(), any());
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isNull();
+        String tras = pagina(get("/home").param("conversacionId", sesion.id()).session(http));
+        assertThat(tras).contains("id=\"despedida-agente\"").doesNotContain("Agente conectado");
+    }
+
+    @Test
+    void noGuardarDesdeLaDecisionInlineCierraLaConversacionUnaVez() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        String html = pagina(get("/home").param("cierre", "1").session(http));
+        assertThat(html).contains("action=\"/home/desconectar/sin-guardar\"");
+
+        mockMvc.perform(post("/home/desconectar/sin-guardar").with(csrf()).session(http)
+                        .param("conversacionId", campoOculto(html, "conversacionId"))
+                        .param("version", campoOculto(html, "version")))
+                .andExpect(redirectedUrl("/home"));
+
+        verify(repositorio, never()).guardar(any(), any());
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isNull();
+        String tras = pagina(get("/home").param("conversacionId", sesion.id()).session(http));
+        assertThat(tras).doesNotContain("Agente conectado");
+    }
+
+    @Test
+    void falloDeCierreEnTerminarGuardarNoFingeExitoYReintentaConUnSoloGuardado() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        org.mockito.Mockito.doThrow(new com.mongodb.MongoException("mongo"))
+                .doCallRealMethod()
+                .when(conversaciones).registrarEventoConexionAgente(
+                        org.mockito.ArgumentMatchers.eq(sesion.id()),
+                        org.mockito.ArgumentMatchers.eq(ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED),
+                        anyString());
+
+        mockMvc.perform(post("/home/terminar/guardar").with(csrf()).session(http))
+                .andExpect(redirectedUrl("/home"))
+                .andExpect(flash().attributeExists(ConversacionController.ERROR_CONEXION));
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+
+        mockMvc.perform(post("/home/terminar/guardar").with(csrf()).session(http))
+                .andExpect(redirectedUrl("/home"));
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+
+        // Reintento real del cierre desde GET /home → Desconectar: solo la despedida, sin re-guardar.
+        pagina(get("/home").session(http));
+        mockMvc.perform(post("/home/desconectar").with(csrf()).session(http))
+                .andExpect(redirectedUrl("/home"));
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+        assertThat(eventosDespedida(sesion.id())).hasSize(1);
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isNull();
+        assertThat(http.getAttribute(ConversacionController.RESUMEN_GUARDADO_SESION)).isNull();
+    }
+
+    @Test
+    void guardarDeAConservaLaPropuestaNuevaDeB() throws Exception {
+        Session a = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(a.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        String html = pagina(get("/home").param("cierre", "1").session(http));
+        String idA = campoOculto(html, "conversacionId");
+        String verA = campoOculto(html, "version");
+        org.mockito.Mockito.doAnswer(inv -> {
+            // Durante el guardado de A aparece la propuesta nueva de B (otra pestaña ya conectada y cerrada).
+            Session b = conversaciones.asegurarConversacionActiva(null, OPERADOR, CLIENTE);
+            agregarTurno(b.id(), "turno-b", null);
+            long verB = conversaciones.versionDeEventos(b.id());
+            http.setAttribute(ConversacionMemoriaService.CONVERSACION_SESION, b.id());
+            http.setAttribute(CierrePendiente.ATRIBUTO_SESION, new CierrePendiente(b.id(), verB, "Resumen B."));
+            return ((NuevaMemoria) inv.getArgument(0)).id();
+        }).when(repositorio).guardar(any(), any());
+
+        mockMvc.perform(post("/home/desconectar/guardar").with(csrf()).session(http)
+                        .param("conversacionId", idA).param("version", verA))
+                .andExpect(redirectedUrl("/home"));
+
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isInstanceOf(CierrePendiente.class);
+        assertThat(((CierrePendiente) http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).conversacionId()).isNotEqualTo(idA);
+    }
+
+    @Test
+    void guardarYNoGuardarSimultaneosProducenUnaSolaDecision() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        String html = pagina(get("/home").param("cierre", "1").session(http));
+        String id = campoOculto(html, "conversacionId");
+        String ver = campoOculto(html, "version");
+        org.mockito.Mockito.doAnswer(inv -> {
+            mockMvc.perform(post("/home/desconectar/sin-guardar").with(csrf()).session(http)
+                            .param("conversacionId", id).param("version", ver))
+                    .andExpect(status().isConflict());
+            return ((NuevaMemoria) inv.getArgument(0)).id();
+        }).when(repositorio).guardar(any(), any());
+
+        mockMvc.perform(post("/home/desconectar/guardar").with(csrf()).session(http)
+                        .param("conversacionId", id).param("version", ver))
+                .andExpect(redirectedUrl("/home"));
+
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isNull();
+    }
+
+    private List<SessionEvent> eventosDespedida(String conversacionId) {
+        return sessionService.getEvents(conversacionId, org.springframework.ai.session.EventFilter.all()).stream()
+                .filter(ev -> ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED.equals(ev.getType())).toList();
+    }
+
+    @Test
+    void guardarLuegoNoGuardarSobreLaMismaPropuestaSoloConfirmaUnaVez() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/desconectar").with(csrf()).session(http)).andExpect(redirectedUrl("/home?cierreInline=1"));
+        String html = pagina(get("/home").param("cierreInline", "1").session(http));
+        String id = campoOculto(html, "conversacionId");
+        String ver = campoOculto(html, "version");
+
+        mockMvc.perform(post("/home/desconectar/guardar").with(csrf()).session(http).param("conversacionId", id).param("version", ver))
+                .andExpect(redirectedUrl("/home")).andExpect(flash().attributeExists(PropuestaMemoriaController.AVISO_MEMORIA));
+        pagina(get("/home").session(http));
+        mockMvc.perform(post("/home/desconectar/sin-guardar").with(csrf()).session(http).param("conversacionId", id).param("version", ver))
+                .andExpect(redirectedUrl("/home")).andExpect(flash().attribute(PropuestaMemoriaController.AVISO_MEMORIA, org.hamcrest.Matchers.nullValue()));
+
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+        assertThat(eventosDespedida(sesion.id())).hasSize(1);
+    }
+
+    @Test
+    void noGuardarLuegoGuardarSobreLaMismaPropuestaNoGuardaNiConfirma() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/desconectar").with(csrf()).session(http)).andExpect(redirectedUrl("/home?cierreInline=1"));
+        String html = pagina(get("/home").param("cierreInline", "1").session(http));
+        String id = campoOculto(html, "conversacionId");
+        String ver = campoOculto(html, "version");
+
+        mockMvc.perform(post("/home/desconectar/sin-guardar").with(csrf()).session(http).param("conversacionId", id).param("version", ver))
+                .andExpect(redirectedUrl("/home"));
+        mockMvc.perform(post("/home/desconectar/guardar").with(csrf()).session(http).param("conversacionId", id).param("version", ver))
+                .andExpect(redirectedUrl("/home")).andExpect(flash().attribute(PropuestaMemoriaController.AVISO_MEMORIA, org.hamcrest.Matchers.nullValue()));
+
+        verify(repositorio, org.mockito.Mockito.never()).guardar(any(), any());
+        assertThat(eventosDespedida(sesion.id())).hasSize(1);
+    }
+
+    @Test
+    void reintentoDeMismaVersionSoloCierraSinNuevaTarjeta() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        String html = pagina(get("/home").param("cierre", "1").session(http));
+        String id = campoOculto(html, "conversacionId");
+        String ver = campoOculto(html, "version");
+        org.mockito.Mockito.doThrow(new com.mongodb.MongoException("mongo")).doCallRealMethod()
+                .when(conversaciones).registrarEventoConexionAgente(
+                        org.mockito.ArgumentMatchers.eq(id),
+                        org.mockito.ArgumentMatchers.eq(ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED), anyString());
+        mockMvc.perform(post("/home/desconectar/guardar").with(csrf()).session(http).param("conversacionId", id).param("version", ver))
+                .andExpect(redirectedUrl("/home"));
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+
+        modelo.respuesta.set(p -> "Otro texto que no debe persistirse.");
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http)).andExpect(redirectedUrl("/home"));
+
+        assertThat(modelo.llamadas).hasValue(1);
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+        assertThat(eventosDespedida(sesion.id())).hasSize(1);
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isNull();
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isNull();
+        assertThat(http.getAttribute(ConversacionController.RESUMEN_GUARDADO_SESION)).isNull();
+        assertThat(pagina(get("/home").param("cierre", "1").session(http))).doesNotContain("id=\"cierre-inline\"");
+    }
+
+    @Test
+    void reintentoDeMismaVersionConGuardadoLegacySoloCierra() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        String html = pagina(get("/home").param("cierre", "1").session(http));
+        String id = campoOculto(html, "conversacionId");
+        String ver = campoOculto(html, "version");
+        org.mockito.Mockito.doThrow(new com.mongodb.MongoException("mongo")).doCallRealMethod()
+                .when(conversaciones).registrarEventoConexionAgente(
+                        org.mockito.ArgumentMatchers.eq(id),
+                        org.mockito.ArgumentMatchers.eq(ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED), anyString());
+        mockMvc.perform(post("/home/terminar/guardar").with(csrf()).session(http)).andExpect(redirectedUrl("/home"));
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+
+        modelo.respuesta.set(p -> "Otro texto que no debe persistirse.");
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http)).andExpect(redirectedUrl("/home"));
+
+        assertThat(modelo.llamadas).hasValue(1);
+        verify(repositorio, org.mockito.Mockito.times(1)).guardar(any(), any());
+        assertThat(eventosDespedida(sesion.id())).hasSize(1);
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isNull();
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isNull();
+        assertThat(http.getAttribute(ConversacionController.RESUMEN_GUARDADO_SESION)).isNull();
+    }
+
+    @Test
+    void nuevoTurnoTrasFalloOfreceNuevaPropuesta() throws Exception {
+        Session sesion = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(sesion.id(), CLIENTE);
+        mockMvc.perform(post("/home/terminar").with(csrf()).session(http));
+        String html = pagina(get("/home").param("cierre", "1").session(http));
+        org.mockito.Mockito.doThrow(new com.mongodb.MongoException("mongo")).doCallRealMethod()
+                .when(conversaciones).registrarEventoConexionAgente(
+                        org.mockito.ArgumentMatchers.eq(sesion.id()),
+                        org.mockito.ArgumentMatchers.eq(ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED), anyString());
+        mockMvc.perform(post("/home/desconectar/guardar").with(csrf()).session(http)
+                        .param("conversacionId", campoOculto(html, "conversacionId")).param("version", campoOculto(html, "version")))
+                .andExpect(redirectedUrl("/home"));
+
+        agregarTurno(sesion.id(), "turno-2", null);
+        mockMvc.perform(post("/home/desconectar").with(csrf()).session(http)).andExpect(redirectedUrl("/home?cierreInline=1"));
+
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isInstanceOf(CierrePendiente.class);
+    }
+
+    @Test
+    void alVolverARedactarASeConservaLaPropuestaDeB() throws Exception {
+        Session a = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(a.id(), CLIENTE);
+        java.util.concurrent.CountDownLatch redactando = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch liberar = new java.util.concurrent.CountDownLatch(1);
+        modelo.respuesta.set(p -> {
+            redactando.countDown();
+            try {
+                assertThat(liberar.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            return "Resumen de A.";
+        });
+        java.util.concurrent.ExecutorService ejecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        org.springframework.security.core.context.SecurityContext ctx =
+                org.springframework.security.core.context.SecurityContextHolder.getContext();
+        try {
+            java.util.concurrent.Future<?> fa = ejecutor.submit(() -> {
+                org.springframework.security.core.context.SecurityContextHolder.setContext(ctx);
+                try {
+                    mockMvc.perform(post("/home/desconectar").session(http).with(csrf())).andExpect(redirectedUrl("/home"));
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                } finally {
+                    org.springframework.security.core.context.SecurityContextHolder.clearContext();
+                }
+            });
+            assertThat(redactando.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+            String idB = (String) http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION);
+            agregarTurno(idB, "turno-b", null);
+            modelo.respuesta.set(p -> "Resumen de B.");
+            mockMvc.perform(post("/home/desconectar").session(http).with(csrf())).andExpect(redirectedUrl("/home?cierreInline=1"));
+            assertThat(((CierrePendiente) http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).conversacionId()).isEqualTo(idB);
+            liberar.countDown();
+            fa.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(((CierrePendiente) http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).conversacionId()).isEqualTo(idB);
+        } finally {
+            liberar.countDown();
+            ejecutor.shutdownNow();
+        }
+    }
+
+    @Test
+    void quitarClienteDuranteLaRedaccionNoPublicaLaPropuestaDeA() throws Exception {
+        Session a = conversacionConTurno(CLIENTE, false, null);
+        MockHttpSession http = sesionHttp(a.id(), CLIENTE);
+        java.util.concurrent.CountDownLatch redactando = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch liberar = new java.util.concurrent.CountDownLatch(1);
+        modelo.respuesta.set(p -> {
+            redactando.countDown();
+            try {
+                assertThat(liberar.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            return "Resumen de A.";
+        });
+        java.util.concurrent.ExecutorService ejecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        org.springframework.security.core.context.SecurityContext ctx =
+                org.springframework.security.core.context.SecurityContextHolder.getContext();
+        try {
+            java.util.concurrent.Future<?> fa = ejecutor.submit(() -> {
+                org.springframework.security.core.context.SecurityContextHolder.setContext(ctx);
+                try {
+                    mockMvc.perform(post("/home/desconectar").session(http).with(csrf())).andExpect(redirectedUrl("/home"));
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                } finally {
+                    org.springframework.security.core.context.SecurityContextHolder.clearContext();
+                }
+            });
+            assertThat(redactando.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            http.removeAttribute(ClienteController.CLIENTE_SESION);
+            liberar.countDown();
+            fa.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isNull();
+        } finally {
+            liberar.countDown();
+            ejecutor.shutdownNow();
+        }
+    }
+
+    @Test
     void terminarSinCsrfSeRechaza() throws Exception {
         Session sesion = conversacionConTurno(CLIENTE, false, null);
         mockMvc.perform(post("/home/terminar").session(sesionHttp(sesion.id(), CLIENTE)))
@@ -498,6 +815,14 @@ class MemoriaClientePantallaTests {
     private String pagina(org.springframework.test.web.servlet.RequestBuilder peticion) throws Exception {
         return mockMvc.perform(peticion).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    /** Valor de un campo oculto de la tarjeta de cierre inline (action real de home.html). */
+    private static String campoOculto(String html, String name) {
+        int i = html.indexOf("name=\"" + name + "\"");
+        int v = html.indexOf("value=\"", i);
+        int inicio = v + "value=\"".length();
+        return html.substring(inicio, html.indexOf('"', inicio));
     }
 
     private static String fragmento(String html, String desde, String hasta) {

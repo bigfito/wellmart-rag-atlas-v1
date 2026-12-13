@@ -106,6 +106,72 @@ class CopilotoServiceTests {
     }
 
     @Test
+    void sistemaBaseIncluyeIdentidadDelAgenteEInstruccionesConPrecedencia() {
+        String base = crearServicio(modeloOk("{}"), true).sistemaBaseConIdentidad();
+        assertThat(base).contains("Copiloto ROC").contains("Eres una IA");
+        assertThat(base).contains("REGLAS OBLIGATORIAS DE COMPORTAMIENTO");
+        assertThat(base.indexOf("Copiloto ROC")).isLessThan(base.indexOf("REGLAS OBLIGATORIAS"));
+    }
+
+    @Test
+    void turnoEnviaIdentidadDelAgenteEnElMensajeDeSistema() {
+        buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of());
+        String json = """
+                {"informacionSuficiente":true,"respuestaDirecta":[{"texto":"Puedes devolver compras hechas en tienda o en línea dentro del plazo de la política.","tipo":"FUENTE","fuenteId":"FAQ-DEVO-001","citaTextual":"devolver compras hechas en tienda o en línea dentro del plazo"}],"detalles":[],"condiciones":[],"explicacion":""}
+                """;
+        crearServicio(modeloOk(json), true).responder("plazo de devolución", TipoBusqueda.HIBRIDA);
+        assertThat(ultimoPromptEnviado.get().getContents()).contains("Copiloto ROC");
+    }
+
+    @Test
+    void fallaArranqueSiIdentidadEstaVaciaOFalta() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> CopilotoService.leerRecursoUtf8(
+                new org.springframework.core.io.ByteArrayResource("".getBytes(java.nio.charset.StandardCharsets.UTF_8))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("prompts");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> CopilotoService.leerRecursoUtf8(
+                new ClassPathResource("prompts/identidad-inexistente.md")))
+                .isInstanceOf(java.io.UncheckedIOException.class)
+                .hasMessageContaining("identidad-inexistente.md");
+    }
+
+    @Test
+    void saludoConClienteEnviaIdentidadYPresenciaDeCliente() {
+        String saludo = crearServicio(modeloOk("Hola, soy Copiloto ROC, el agente de IA de Wellmart. ¿En qué te ayudo?"), true)
+                .generarSaludo(910001L);
+        assertThat(saludo).contains("Copiloto ROC");
+        assertThat(ultimoPromptEnviado.get().getContents()).contains("Al conectarte").contains("Hay un cliente identificado");
+    }
+
+    @Test
+    void saludoSinClienteAclaraQueFaltaIdentificarlo() {
+        crearServicio(modeloOk("Hola, soy Copiloto ROC. ¿En qué te ayudo?"), true).generarSaludo(null);
+        assertThat(ultimoPromptEnviado.get().getContents()).contains("No hay cliente identificado");
+    }
+
+    @Test
+    void saludoFallaSinClaveConfigurada() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                crearServicio(modeloOk("Hola"), false).generarSaludo(null))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void despedidaDelModeloEnviaIdentidadDeDespedida() {
+        String despedida = crearServicio(modeloOk("Gracias, la conversación termina."), true).generarDespedida();
+        assertThat(despedida).isEqualTo("Gracias, la conversación termina.");
+        assertThat(ultimoPromptEnviado.get().getContents()).contains("Al desconectarte");
+    }
+
+    @Test
+    void despedidaFijaSiElModeloFalla() {
+        ChatModel fallo = (Prompt prompt) -> {
+            throw new RuntimeException("modelo caído");
+        };
+        assertThat(crearServicio(fallo, true).generarDespedida()).isEqualTo(CopilotoService.DESPEDIDA_FIJA);
+    }
+
+    @Test
     void conservaFrasesRespaldadasYEnviaComoMaximoCincoFuentesPorLista() {
         List<ResultadoFuente> sietePoliticas = List.of(
                 crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2),

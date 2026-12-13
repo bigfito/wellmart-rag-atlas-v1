@@ -1,0 +1,32 @@
+/* RF-52/RF-53: cabecera de conexión del agente (estado textual y ambos botones). */
+.conexion-agente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.conexion-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-texto-suave, #5b6b63);
+}
+
+.conexion-punto {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-borde, #9aa8a0);
+}
+
+.conexion-agente[data-conexion="conectado"] .conexion-punto {
+  background: var(--color-exito, #4b7d5c);
+}
+
+.conexion-form {
+  display: inline-flex;
+  margin: 0;
+}

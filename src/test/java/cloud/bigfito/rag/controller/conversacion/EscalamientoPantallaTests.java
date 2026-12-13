@@ -103,6 +103,9 @@ class EscalamientoPantallaTests {
     @Autowired
     private TestEscalamientoConfig.ModeloConmutable modeloConmutable;
 
+    @Autowired
+    private ConversacionMemoriaService conversaciones;
+
     @MockitoBean
     private ClienteService clienteService;
 
@@ -184,6 +187,14 @@ class EscalamientoPantallaTests {
         }
     }
 
+    /** RF-52: precondition de agente conectado con una conversación activa real de prueba. */
+    private MockHttpSession sesionConectada() {
+        org.springframework.ai.session.Session sesion = conversaciones.asegurarConversacionActiva(null, "maria.lopez", null);
+        MockHttpSession http = new MockHttpSession();
+        http.setAttribute(ConversacionController.CONVERSACION_SESION, sesion.id());
+        return http;
+    }
+
     @Test
     void turnoConFuentesMuestraElAvisoConMotivoDestinoYResumenCopiable() throws Exception {
         prepararBusqueda();
@@ -193,7 +204,7 @@ class EscalamientoPantallaTests {
 
         String html = mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(new MockHttpSession())
+                        .session(sesionConectada())
                         .param("consulta", "me cobraron dos veces el mismo pedido")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -225,7 +236,7 @@ class EscalamientoPantallaTests {
 
         String html = mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(new MockHttpSession())
+                        .session(sesionConectada())
                         .param("consulta", "¿hay excepción para productos abiertos?")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -254,7 +265,7 @@ class EscalamientoPantallaTests {
 
         mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(new MockHttpSession())
+                        .session(sesionConectada())
                         .param("consulta", "¿hay excepción para productos abiertos?")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -271,7 +282,7 @@ class EscalamientoPantallaTests {
 
         mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(new MockHttpSession())
+                        .session(sesionConectada())
                         .param("consulta", "me cobraron dos veces el mismo pedido")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -288,7 +299,7 @@ class EscalamientoPantallaTests {
 
         mockMvc.perform(post("/home")
                         .with(csrf())
-                        .session(new MockHttpSession())
+                        .session(sesionConectada())
                         .param("consulta", "¿cuántos días tengo para devolver?")
                         .param("modo", "hibrida"))
                 .andExpect(status().isOk())
@@ -303,7 +314,7 @@ class EscalamientoPantallaTests {
         when(busquedaService.politicaVigente("POL-ATEN-002#2"))
                 .thenReturn(Optional.of(crearPolitica("POL-ATEN-002#2", TEXTO_DESTINO)));
 
-        MockHttpSession sesion = new MockHttpSession();
+        MockHttpSession sesion = sesionConectada();
         modeloConmutable.fijar(prompt -> respuestaJson(JSON_CON_FUENTES_Y_FRAUDE));
         mockMvc.perform(post("/home")
                         .with(csrf())
@@ -334,7 +345,7 @@ class EscalamientoPantallaTests {
         assertThat(idConversacion).isNotBlank();
         String htmlReanudado = mockMvc.perform(get("/home")
                         .param("conversacionId", idConversacion)
-                        .session(new MockHttpSession()))
+                        .session(sesionConectada()))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
