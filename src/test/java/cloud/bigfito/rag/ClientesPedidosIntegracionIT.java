@@ -89,6 +89,9 @@ class ClientesPedidosIntegracionIT {
     private ClienteService clienteService;
 
     @Autowired
+    private cloud.bigfito.rag.service.memoria.ConversacionMemoriaService conversacionMemoriaService;
+
+    @Autowired
     private PedidoService pedidoService;
 
     @Autowired
@@ -173,30 +176,33 @@ class ClientesPedidosIntegracionIT {
     }
 
     @Test
-    void anaSeIdentificaPorLosCuatroCriteriosYClienteInexistenteNoDevuelveNada() {
-        for (String criterio : List.of("ana.solis@correo.demo", "1", "5500010001", "WM-0010")) {
-            ResultadoIdentificacionCliente resultado = clienteService.identificar(criterio);
-            assertThat(resultado.estado()).as(criterio).isEqualTo(EstadoIdentificacionCliente.UNICO);
-            assertThat(resultado.unico().clienteId()).as(criterio).isEqualTo(1L);
+    void anaSeIdentificaPorLosCincoCamposYClienteInexistenteNoDevuelveNada() {
+        for (String[] busqueda : List.of(
+                new String[]{"nombre", "Ana Solís"}, new String[]{"correo", "ana.solis@correo.demo"},
+                new String[]{"numero", "1"}, new String[]{"telefono", "5500010001"},
+                new String[]{"folio", "WM-0010"})) {
+            ResultadoIdentificacionCliente resultado = clienteService.identificar(busqueda[0], busqueda[1]);
+            assertThat(resultado.estado()).as(busqueda[1]).isEqualTo(EstadoIdentificacionCliente.UNICO);
+            assertThat(resultado.unico().clienteId()).as(busqueda[1]).isEqualTo(1L);
         }
 
-        ResultadoIdentificacionCliente colombia = clienteService.identificar("100010003");
+        ResultadoIdentificacionCliente colombia = clienteService.identificar("telefono", "100010003");
         assertThat(colombia.estado()).isEqualTo(EstadoIdentificacionCliente.UNICO);
         assertThat(colombia.unico().clienteId()).isEqualTo(3L);
 
-        assertThat(clienteService.identificar("no.existe@correo.demo").estado())
+        assertThat(clienteService.identificar("correo", "no.existe@correo.demo").estado())
                 .isEqualTo(EstadoIdentificacionCliente.NINGUNO);
         assertThat(clienteService.revalidar(999999)).isEmpty();
     }
 
     @Test
     void camilaTieneDosCoincidenciasYBrunoNoTienePedidos() {
-        ResultadoIdentificacionCliente camilas = clienteService.identificar("Camila");
+        ResultadoIdentificacionCliente camilas = clienteService.identificar("nombre", "Camila");
 
         assertThat(camilas.estado()).isEqualTo(EstadoIdentificacionCliente.VARIOS);
         assertThat(camilas.coincidencias()).hasSizeGreaterThan(1);
         assertThat(camilas.coincidencias()).anyMatch(cliente -> cliente.clienteId().equals(3L));
-        assertThat(clienteService.identificar("Camila Benítez").coincidencias()).hasSize(2);
+        assertThat(clienteService.identificar("nombre", "Camila Benítez").coincidencias()).hasSize(2);
 
         List<String> pedidosBruno = jdbcClient.sql("""
                         SELECT numero_orden FROM retail.v_orden_resumen
@@ -302,10 +308,12 @@ class ClientesPedidosIntegracionIT {
 
         MockHttpSession session = new MockHttpSession();
         mockMvc.perform(post("/clientes/identificar").with(csrf()).session(session)
-                        .param("criterio", "ana.solis@correo.demo"))
+                        .param("campo", "correo").param("criterio", "ana.solis@correo.demo"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"));
         assertThat(session.getAttribute(ClienteController.CLIENTE_SESION)).isEqualTo(1L);
+        var conversacionActiva = conversacionMemoriaService.asegurarConversacionActiva(null, OPERADOR_PRUEBA, 1L);
+        session.setAttribute("wellmart.conversacionId", conversacionActiva.id());
 
         String html = mockMvc.perform(post("/home").with(csrf()).session(session)
                         .param("consulta", "¿En qué estado está mi pedido WM-0010?")

@@ -382,7 +382,9 @@ class TurnosMemoriaTests {
                 proveedorFijo(operadorService)
         );
 
+        Session conversacionActiva = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
         MockHttpSession httpSession = new MockHttpSession();
+        httpSession.setAttribute(ConversacionMemoriaService.CONVERSACION_SESION, conversacionActiva.id());
         ExecutorService ejecutor = Executors.newFixedThreadPool(2);
         try {
             MockHttpServletResponse resp1 = new MockHttpServletResponse();
@@ -564,7 +566,7 @@ class TurnosMemoriaTests {
         // ClienteController limpia wellmart.conversacionId al identificar, seleccionar, cambiar o quitar al cliente
         ClienteService clienteService = mock(ClienteService.class);
         ClientePerfil ana = new ClientePerfil(1L, "Ana", "Solís", "ana@correo.demo", "+525500010001", 1);
-        when(clienteService.identificar("ana@correo.demo"))
+        when(clienteService.identificar("correo", "ana@correo.demo"))
                 .thenReturn(ResultadoIdentificacionCliente.de(EstadoIdentificacionCliente.UNICO, List.of(ana), null));
         when(clienteService.revalidar(1L)).thenReturn(Optional.of(ana));
 
@@ -572,7 +574,7 @@ class TurnosMemoriaTests {
         MockHttpSession httpSession = new MockHttpSession();
 
         httpSession.setAttribute(ConversacionMemoriaService.CONVERSACION_SESION, "conv-1");
-        clienteController.identificar("ana@correo.demo", httpSession, new RedirectAttributesModelMap());
+        clienteController.identificar("correo", "ana@correo.demo", httpSession, new RedirectAttributesModelMap());
         assertThat(httpSession.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isNull();
         assertThat(httpSession.getAttribute(ClienteController.CLIENTE_SESION)).isEqualTo(1L);
 

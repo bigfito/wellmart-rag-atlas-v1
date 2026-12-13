@@ -790,9 +790,12 @@ la traza ni los errores de validación.
 
 La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
 
-- **Identificación en `/home`:** nombre o apellido parcial, correo, teléfono con o sin formato,
-  número de cliente o folio. Sin `+`, una sola consulta `= ANY` prueba los prefijos de los siete
-  países; con `+`, conserva el número indicado. Las coincidencias múltiples exigen una selección
+- **Identificación en `/home` (RF-57).** En «Buscar por», el operador elige Nombre, Correo,
+  Número de cliente, Teléfono o Folio de pedido. El sistema valida el formato antes de consultar
+  y busca solo por ese campo. Al cambiar de opción conserva lo escrito y retira los resultados
+  anteriores. La identificación también funciona sin JavaScript. Para teléfonos sin `+`, una sola
+  consulta `= ANY` prueba los prefijos de los siete países. Con `+` conserva el número indicado.
+  Las coincidencias múltiples exigen una selección
   explícita y cada botón incluye nombre completo y número de cliente. La
   sesión conserva únicamente `wellmart.clienteId` como `Long`; cada selección y cada lectura se
   revalidan en PostgreSQL. Cambiar o quitar cliente vuelve a la consulta general. Todos los
@@ -822,9 +825,10 @@ La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
   entregan las fechas ya formateadas y las pruebas por reflexión y JSON comprueban que no haya
   componentes personales ni anidados.
 
-Al cerrar esta etapa eran 132 pruebas unitarias y 18 de integración. Hoy la suite completa
-tiene **616 pruebas unitarias y 126 de integración**, todas aprobadas con
-`.\mvnw.cmd -Pintegracion verify`. El volumen real cargado difiere del guion de ejemplos:
+Al cerrar la fase 2B/3 pasaron 132 pruebas unitarias y 18 de integración. Para RF-57 pasaron
+**643 pruebas unitarias y 125 de integración** en la segunda ejecución. La
+[matriz de trazabilidad](docs/matriz-trazabilidad.md) detalla la prueba excluida y el primer
+resultado de integración. El volumen real cargado difiere del guion de ejemplos.
 «Camila» produce 9 coincidencias («Camila Benítez», 2), Bruno tiene 4 pedidos y no hay clientes
 sin pedidos. El estado vacío se comprueba con pruebas unitarias; no se modifican los datos para
 forzar esos escenarios.
@@ -1098,7 +1102,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-62: 45 cerrados, 2 en construcción, 12 aprobados, 1 propuesto y 2 unidos | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-62: 46 cerrados, 2 en construcción, 11 aprobados, 1 propuesto y 2 unidos | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |
@@ -1109,7 +1113,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Los tres tipos de búsqueda dentro de la aplicación | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Reglas del agente, memoria de la conversación y memoria del cliente | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟠 | Rediseño del chat con el agente de IA y de la búsqueda del cliente, RF-51 a RF-57: [maqueta](frontend-mockups/chat.html) y requerimientos hechos; falta construirlo | $\color{#C26337}{\textsf{En curso}}$ |
+| 🟠 | Búsqueda del cliente por campo (RF-57) verificada. Sigue en curso el [rediseño del chat](frontend-mockups/chat.html) de RF-51 a RF-56 | $\color{#C26337}{\textsf{En curso}}$ |
 | 🟠 | Menú con FAQs y Políticas, sus catálogos y sus detalles, RF-58 a RF-62: [maqueta](frontend-mockups/faqs.html) y requerimientos hechos; falta construirlos | $\color{#C26337}{\textsf{En curso}}$ |
 | 🟢 | Evaluación con 30 preguntas: 30 de 30 con Claude real, sin hallazgos graves; 26 de 30 con el criterio estricto | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
