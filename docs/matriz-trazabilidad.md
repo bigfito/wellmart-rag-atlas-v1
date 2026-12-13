@@ -25,7 +25,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.38. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.39. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -105,6 +105,27 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-60 | Ver el documento completo de una FAQ | — | — | Diseñado | Aprobado | Maqueta: [`faq-detalle.html`](../frontend-mockups/faq-detalle.html). |
 | RF-61 | Listar, ordenar y buscar todas las políticas | — | — | Diseñado | Aprobado | Maqueta: [`politicas.html`](../frontend-mockups/politicas.html). |
 | RF-62 | Ver el documento completo de una política | — | — | Diseñado | Aprobado | Maqueta: [`politica-detalle.html`](../frontend-mockups/politica-detalle.html). |
+
+## 🌊 Olas de desarrollo de RF-51 a RF-62
+
+Cada ola tiene tres frentes que pueden construir tres agentes a la vez. Dos frentes de la misma
+ola no modifican los mismos archivos.
+
+| Ola | Frente | Requerimientos | Archivos principales | Espera a |
+|---|---|---|---|---|
+| 4 | A. Conexión e identidad del agente | RF-52, RF-53, RF-54 | `CopilotoService`, `ConversacionController`, `ConversacionMemoriaService`, `CierreConversacionService`, `home.html` | — |
+| 4 | B. Catálogo de FAQs | RF-59, RF-60 | `BusquedaConocimientoService` y archivos nuevos | — |
+| 4 | C. Búsqueda del cliente | RF-57 | `ClienteController`, `ClienteService`, `CriterioBusquedaCliente`, `customer-profile.html` | — |
+| 5 | A. Memoria y conversación natural | RF-55, RF-56 | `CopilotoService`, `ConversacionMemoriaService`, `VerificadorRespuesta`, `instrucciones-sistema.txt` | RF-52, RF-54 |
+| 5 | B. Menú y catálogo de políticas | RF-58, RF-61, RF-62 | `navigation.html`, `FuentesController`, `BusquedaConocimientoService` y archivos nuevos | RF-59, RF-60 |
+| 5 | C. Pantalla de chat | RF-51 | `home.html`, `ConversacionController`, `copilot-response.html`, `chat-message.html`, estilos y scripts | RF-52, RF-53, RF-57 |
+
+- La ola 5 empieza cuando la ola 4 está unida y probada.
+- Cada agente trabaja en su propia carpeta y su propia rama. Las pruebas de integración se
+  ejecutan de una en una, porque la base es compartida.
+- RF-55 define el dato que marca una frase «De esta conversación» y RF-51 lo muestra. El nombre
+  de ese dato se fija en los dos encargos.
+- Al terminar la ola 5 se repite la evaluación de 30 preguntas (RF-41).
 
 ## ⏳ Lo que falta para cerrar todo
 
