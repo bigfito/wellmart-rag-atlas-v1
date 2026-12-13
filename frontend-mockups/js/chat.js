@@ -314,6 +314,11 @@
 
   /* Catálogo de estados: chat.html?estado=… */
   var ESTADOS = {
+    trabajando: mostrarActividad,
+    expandido: mostrarActividad,
+    "actividad-fallida": mostrarActividad,
+    cancelado: mostrarActividad,
+    reconectando: mostrarActividad,
     desconectado: function () { fijarConexion("desconectado"); },
     general: function () { fijarConexion("desconectado"); },
     conectando: function () { fijarConexion("conectando"); escribiendo("Conectando al agente…"); },
@@ -354,6 +359,88 @@
       });
     }
   };
+
+  // RF-63. Estados de ejemplo del mismo turno, sin llamadas al servidor.
+  function mostrarActividad() {
+    var fallo = estadoInicial === "actividad-fallida";
+    var sinCanal = estadoInicial === "reconectando";
+    var panel = $("actividad");
+    var pasos = $("actividad-pasos");
+    var vista = $("actividad-vista");
+    var cancelar = $("actividad-cancelar");
+    var titulo = $("actividad-titulo");
+    var nota = $("actividad-nota");
+    var anuncio = $("actividad-anuncio");
+    var estados = {
+      COMPLETED: ["circle-check", "Completada"],
+      RUNNING: ["loader-2", "En curso"],
+      FAILED: ["alert-circle", "Fallida"],
+      PENDING: ["clock", "Pendiente"]
+    };
+    saludar();
+    decirOperador("¿Dónde está el pedido WM-0016 y qué puede hacer si ya se retrasó?");
+    var pregunta = lista.lastElementChild;
+
+    function mostrarEnPantalla() {
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        historial.closest(".chat-panel").scrollIntoView({ block: "center" });
+      }
+    }
+
+    function cancelarTurno() {
+      panel.hidden = true;
+      var marcaTurno = crear("span", "actividad-cancelada", "Turno cancelado");
+      marcaTurno.dataset.icon = "circle-x";
+      pregunta.querySelector(".chat-burbuja").appendChild(marcaTurno);
+      pintarIconos(pregunta);
+      fijarConexion("conectado");
+      anuncio.textContent = "Turno cancelado. Tu pregunta se ha conservado.";
+      historial.scrollTop = historial.scrollHeight;
+    }
+    if (estadoInicial === "cancelado") { cancelarTurno(); mostrarEnPantalla(); return; }
+    fijarConexion("respondiendo");
+    panel.hidden = false;
+    panel.classList.toggle("actividad-sin-canal", sinCanal);
+    var actual = sinCanal ? "Reconectando…" : "Redactando la respuesta";
+    var filas = [
+      ["Conversación leída", "COMPLETED"],
+      [fallo ? "No se pudieron consultar las memorias del cliente" : "Memorias del cliente consultadas", fallo ? "FAILED" : "COMPLETED"],
+      ["Políticas y preguntas frecuentes consultadas", "COMPLETED"],
+      ["Pedido consultado", "COMPLETED"]
+    ];
+    if (!sinCanal) { filas.push([actual, "RUNNING"]); }
+    filas.push(["Comprobación de la respuesta", "PENDING"]);
+    filas.forEach(function (paso) {
+      var estado = estados[paso[1]];
+      var fila = crear("li", "actividad-paso");
+      var simbolo = crear("span");
+      fila.dataset.estado = paso[1];
+      simbolo.dataset.icon = estado[0];
+      simbolo.setAttribute("aria-hidden", "true");
+      fila.append(simbolo, crear("span", "", paso[0]), crear("span", "sr-only", estado[1]));
+      pasos.appendChild(fila);
+    });
+    pintarIconos(pasos);
+    if (sinCanal) {
+      nota.textContent = "El turno continúa. Se muestran los últimos pasos recibidos. Podrás cancelar cuando vuelva la conexión.";
+      cancelar.disabled = true;
+    } else if (fallo) {
+      nota.textContent = "El agente puede continuar sin las memorias del cliente.";
+    }
+    function cambiarVista(expandida) {
+      vista.setAttribute("aria-expanded", String(expandida));
+      $("actividad-vista-texto").textContent = expandida ? "Ver menos" : "Ver actividades";
+      pasos.hidden = !expandida;
+      nota.hidden = !sinCanal && !(fallo && expandida);
+      titulo.textContent = expandida && !sinCanal ? "Actividad del agente" : actual;
+      historial.scrollTop = historial.scrollHeight;
+    }
+    cambiarVista(estadoInicial !== "trabajando");
+    mostrarEnPantalla();
+    anuncio.textContent = fallo ? "Falló la consulta de memorias. El agente sigue redactando." : actual;
+    vista.addEventListener("click", function () { cambiarVista(pasos.hidden); });
+    cancelar.addEventListener("click", function () { cancelarTurno(); texto.focus({ preventScroll: true }); });
+  }
 
   function avisar(contenido) {
     var toast = $("toast");
@@ -406,6 +493,8 @@
 
   /* Identificar a un cliente empieza otra conversación: el agente queda desconectado (RF-53). */
   function cambiarCliente(cliente) {
+    $("actividad").hidden = true;
+    $("actividad-anuncio").textContent = "";
     conCliente = true;
     clienteId = cliente.id;
     $("perfil-nombre").textContent = cliente.nombre;

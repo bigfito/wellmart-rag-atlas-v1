@@ -157,6 +157,14 @@ Los botones, la caja de escritura y los reintentos funcionan con respuestas de e
 | Error al conectar | `chat.html?estado=error-conexion` | `RF-49`, `RF-52` |
 | Error al responder | `chat.html?estado=error-respuesta` | `RF-49`, `RF-51` |
 
+**[RF-63](../docs/rf-63-actividad-agente.md) · Aprobado como opcional para la ola 6**
+
+Los cinco ejemplos ilustran la actividad del agente. No consumen servicios ni usan temporizadores para representar avances.
+
+[Trabajando](chat.html?estado=trabajando) · [Vista expandida](chat.html?estado=expandido) · [Actividad fallida](chat.html?estado=actividad-fallida) · [Turno cancelado](chat.html?estado=cancelado) · [Reconectando](chat.html?estado=reconectando)
+
+En un turno activo, cambia la vista con el botón de actividades o cancela el turno. En la vista de reconexión se conserva el último estado recibido.
+
 **Qué cambia respecto de `inicio.html`:**
 
 - `CMP-06` (ventana para terminar) pasa a ser una decisión dentro del chat, después de la despedida.
@@ -164,7 +172,7 @@ Los botones, la caja de escritura y los reintentos funcionan con respuestas de e
 - `CMP-01`: el operador elige con un botón de opción si busca por nombre, correo, número de cliente, teléfono o folio de pedido, y `Identificar cliente` queda a la derecha. La maqueta reconoce a Ana Solís (`1`), Camila Restrepo (`3`), Irene Campos (`9`) y Camila Benítez (`15`).
 - El perfil del cliente, el historial y la memoria conservan sus funciones; la maqueta los muestra abreviados.
 
-**Archivos propios:** `css/chat.css` (solo variables `--wm-*`), `js/chat.js` y `js/identificar-cliente.js`. No usa `js/servicios.js`.
+El chat usa `css/chat.css`, `js/chat.js` y `js/identificar-cliente.js`. La maqueta de RF-63 añade `css/actividad-agente.css`. No usa `js/servicios.js`.
 
 ### `PAGE-06` a `PAGE-09` · Catálogos de FAQs y políticas
 
@@ -327,6 +335,7 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 | `RF-60` | Detalle de una FAQ | `faq-detalle.html` |
 | `RF-61` | Catálogo de políticas | `politicas.html` |
 | `RF-62` | Detalle de una política | `politica-detalle.html` |
+| `RF-63` | Actividad del agente en tiempo real (opcional, ola 6) | [Chat](chat.html?estado=trabajando) |
 
 ---
 

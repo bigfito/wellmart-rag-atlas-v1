@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/wellmart.css" th:href="@{/css/wellmart.css}">
   <link rel="stylesheet" href="css/mockups.css" th:href="@{/css/mockups.css}">
   <link rel="stylesheet" href="css/chat.css" th:href="@{/css/chat.css}">
+  <link rel="stylesheet" href="css/actividad-agente.css">
   <link rel="stylesheet" href="css/menu.css" th:href="@{/css/menu.css}">
   <script src="js/iconos.js" th:src="@{/js/iconos.js}" defer></script>
   <script src="js/chat.js" th:src="@{/js/chat.js}" defer></script>
@@ -112,7 +113,23 @@
             <p>Conecta al agente para empezar una conversación.</p>
           </div>
           <ol class="chat-mensajes" id="chat-mensajes" role="log" aria-relevant="additions" aria-label="Conversación con el agente"></ol>
+          <!-- RF-63 opcional. Las vistas de ejemplo no abren un canal al servidor. -->
+          <section class="actividad" id="actividad" aria-label="Actividad del agente" hidden>
+            <div class="actividad-actual">
+              <span class="actividad-indicador" aria-hidden="true" data-icon="loader-2"></span>
+              <strong id="actividad-titulo"></strong>
+            </div>
+            <p id="actividad-nota" hidden></p>
+            <ol id="actividad-pasos" aria-label="Pasos del turno" hidden></ol>
+            <div class="actividad-acciones">
+              <button class="btn btn-secondary" type="button" id="actividad-vista" aria-controls="actividad-pasos" aria-expanded="false">
+                <span data-icon="chevron-down"></span><span id="actividad-vista-texto">Ver actividades</span>
+              </button>
+              <button class="btn btn-secondary" type="button" id="actividad-cancelar">Cancelar turno</button>
+            </div>
+          </section>
         </div>
+        <p id="actividad-anuncio" class="sr-only" role="status" aria-atomic="true"></p>
         <div class="chat-nuevo" id="chat-nuevo" hidden>
           <button class="btn btn-secondary" id="ir-respuesta" type="button" data-icon="chevron-down">Hay una respuesta nueva</button>
         </div>
