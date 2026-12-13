@@ -52,6 +52,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -185,6 +186,17 @@ class ConexionAgenteControllerTests {
         return http;
     }
 
+    private static RequestPostProcessor conversacionVisible() {
+        return request -> {
+            if ("/home/desconectar".equals(request.getRequestURI())
+                    && request.getParameter("conversacionId") == null && request.getSession() != null
+                    && request.getSession().getAttribute(ConversacionController.CONVERSACION_SESION) instanceof String id) {
+                request.addParameter("conversacionId", id);
+            }
+            return request;
+        };
+    }
+
     private List<SessionEvent> eventosDeConexion(String conversacionId) {
         return sessionService.getEvents(conversacionId, EventFilter.all()).stream()
                 .filter(ev -> ConversacionMemoriaService.EVENTO_AGENT_CONNECTED.equals(ev.getType())
@@ -196,7 +208,7 @@ class ConexionAgenteControllerTests {
     void conectarCreaConversacionSaludaUnaVezYGuardaAgentConnected() throws Exception {
         MockHttpSession http = new MockHttpSession();
 
-        mockMvc.perform(post("/home/conectar").session(http).with(csrf()))
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible()))
                 .andExpect(status().isOk());
 
         String id = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
@@ -209,10 +221,10 @@ class ConexionAgenteControllerTests {
     @Test
     void dobleClicNoGeneraOtroSaludoNiOtraConversacion() throws Exception {
         MockHttpSession http = new MockHttpSession();
-        mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(status().isOk());
         String primera = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
 
-        mockMvc.perform(post("/home/conectar").session(http).with(csrf()))
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"));
 
@@ -225,7 +237,7 @@ class ConexionAgenteControllerTests {
         when(copilotoService.generarSaludo(any())).thenThrow(new IllegalStateException("modelo caído"));
         MockHttpSession http = new MockHttpSession();
 
-        mockMvc.perform(post("/home/conectar").session(http).with(csrf()))
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible()))
                 .andExpect(status().isOk());
 
         assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isNull();
@@ -233,7 +245,7 @@ class ConexionAgenteControllerTests {
 
     @Test
     void desconectadoImpideDesconectarTambienEnServidor() throws Exception {
-        mockMvc.perform(post("/home/desconectar").session(new MockHttpSession()).with(csrf()))
+        mockMvc.perform(post("/home/desconectar").session(new MockHttpSession()).with(csrf()).with(conversacionVisible()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"))
                 .andExpect(flash().attributeExists(ConversacionController.ERROR_CONEXION));
@@ -242,11 +254,28 @@ class ConexionAgenteControllerTests {
     }
 
     @Test
+    void desconectarDesdeUnaPestanaAntiguaNoCierraLaConversacionActiva() throws Exception {
+        Session a = conversaciones.asegurarConversacionActiva(null, OPERADOR, null);
+        Session b = conversaciones.asegurarConversacionActiva(null, OPERADOR, null);
+        MockHttpSession http = new MockHttpSession();
+        http.setAttribute(ConversacionController.CONVERSACION_SESION, b.id());
+
+        mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible())
+                        .param("conversacionId", a.id()))
+                .andExpect(status().isConflict());
+
+        assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isEqualTo(b.id());
+        assertThat(conversaciones.estaCerrada(a.id())).isFalse();
+        assertThat(conversaciones.estaCerrada(b.id())).isFalse();
+        verify(copilotoService, never()).generarDespedida();
+    }
+
+    @Test
     void desconectarGeneraDespedidaGuardaAgentDisconnectedYCierraLaConversacion() throws Exception {
         MockHttpSession http = sesionConConversacion();
         String id = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
 
-        mockMvc.perform(post("/home/desconectar").session(http).with(csrf()))
+        mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"))
                 .andExpect(flash().attribute("despedidaAgente", "Gracias, la conversación termina."));
@@ -260,7 +289,7 @@ class ConexionAgenteControllerTests {
     @Test
     void desconectadoImpideEnviarTurnoTambienEnServidor() throws Exception {
         MockHttpSession http = new MockHttpSession();
-        mockMvc.perform(post("/home").session(http).with(csrf())
+        mockMvc.perform(post("/home").session(http).with(csrf()).with(conversacionVisible())
                         .param("consulta", "¿Cuántos días tengo para devolver?").param("modo", "hibrida"))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
@@ -324,7 +353,7 @@ class ConexionAgenteControllerTests {
         http.setAttribute(ConversacionController.CONVERSACION_SESION, sesion.id());
         http.setAttribute(CierrePendiente.ATRIBUTO_SESION, new CierrePendiente(sesion.id(), version, "Resumen."));
 
-        mockMvc.perform(post("/home/desconectar/sin-guardar").session(http).with(csrf())
+        mockMvc.perform(post("/home/desconectar/sin-guardar").session(http).with(csrf()).with(conversacionVisible())
                         .param("conversacionId", sesion.id()).param("version", String.valueOf(version)))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/home"));
@@ -350,7 +379,7 @@ class ConexionAgenteControllerTests {
             Future<?> primera = ejecutor.submit(() -> {
                 org.springframework.security.core.context.SecurityContextHolder.setContext(contexto);
                 try {
-                    mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+                    mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(status().isOk());
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 } finally {
@@ -358,7 +387,7 @@ class ConexionAgenteControllerTests {
                 }
             });
             assertThat(dentro.await(5, TimeUnit.SECONDS)).isTrue();
-            mockMvc.perform(post("/home/conectar").session(http).with(csrf()))
+            mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible()))
                     .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/home"));
             // Sigue el 302 con GET /home en la misma sesión antes de liberar la primera: la reserva
             // separada no se borra y la primera conexión confirma sin revivir un contexto cambiado.
@@ -386,7 +415,8 @@ class ConexionAgenteControllerTests {
         MockHttpSession http = new MockHttpSession();
         http.setAttribute(ConversacionController.CONVERSACION_SESION, "uuid-inexistente");
 
-        mockMvc.perform(post("/home").session(http).with(csrf()).param("consulta", "pregunta válida").param("modo", "hibrida"))
+        mockMvc.perform(post("/home").session(http).with(csrf()).with(conversacionVisible()).param("consulta", "pregunta válida").param("modo", "hibrida")
+                        .param("conversacionId", "uuid-inexistente"))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(org.hamcrest.Matchers.containsString("Conecta al agente")));
@@ -412,7 +442,7 @@ class ConexionAgenteControllerTests {
             Future<?> primera = ejecutor.submit(() -> {
                 org.springframework.security.core.context.SecurityContextHolder.setContext(contexto);
                 try {
-                    mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+                    mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(status().isOk());
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 } finally {
@@ -420,7 +450,7 @@ class ConexionAgenteControllerTests {
                 }
             });
             assertThat(dentro.await(5, TimeUnit.SECONDS)).isTrue();
-            mockMvc.perform(post("/home").session(http).with(csrf()).param("consulta", "consulta durante reserva").param("modo", "hibrida"))
+            mockMvc.perform(post("/home").session(http).with(csrf()).with(conversacionVisible()).param("consulta", "consulta durante reserva").param("modo", "hibrida"))
                     .andExpect(status().isOk())
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                             .string(org.hamcrest.Matchers.containsString("Conecta al agente")));
@@ -440,7 +470,7 @@ class ConexionAgenteControllerTests {
         MockHttpSession http = new MockHttpSession();
         http.setAttribute(ConversacionController.CONVERSACION_SESION, sesion.id());
 
-        mockMvc.perform(post("/home/terminar/sin-guardar").session(http).with(csrf()))
+        mockMvc.perform(post("/home/terminar/sin-guardar").session(http).with(csrf()).with(conversacionVisible()))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/home"));
 
         assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isNull();
@@ -475,7 +505,8 @@ class ConexionAgenteControllerTests {
         MockHttpSession http = new MockHttpSession();
         http.setAttribute(ConversacionController.CONVERSACION_SESION, sesion.id());
 
-        mockMvc.perform(post("/home").session(http).with(csrf()).param("consulta", "otra pregunta").param("modo", "hibrida"))
+        mockMvc.perform(post("/home").session(http).with(csrf()).with(conversacionVisible()).param("consulta", "otra pregunta").param("modo", "hibrida")
+                        .param("conversacionId", sesion.id()))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(org.hamcrest.Matchers.containsString("Conecta al agente")));
@@ -493,8 +524,9 @@ class ConexionAgenteControllerTests {
         MockHttpSession http = new MockHttpSession();
         http.setAttribute(ConversacionController.CONVERSACION_SESION, sesion.id());
 
-        String htmlPost = mockMvc.perform(post("/home").session(http).with(csrf())
-                        .param("consulta", "¿Cuántos días tengo para devolver?").param("modo", "hibrida"))
+        String htmlPost = mockMvc.perform(post("/home").session(http).with(csrf()).with(conversacionVisible())
+                        .param("consulta", "¿Cuántos días tengo para devolver?").param("modo", "hibrida")
+                        .param("conversacionId", sesion.id()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         String htmlGet = mockMvc.perform(get("/home").session(http))
@@ -523,7 +555,7 @@ class ConexionAgenteControllerTests {
             Future<?> primera = ejecutor.submit(() -> {
                 org.springframework.security.core.context.SecurityContextHolder.setContext(contexto);
                 try {
-                    mockMvc.perform(post("/home/conectar").session(http).with(csrf()))
+                    mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible()))
                             .andExpect(status().is3xxRedirection());
                 } catch (Exception e) {
                     throw new RuntimeException(e);
@@ -543,7 +575,7 @@ class ConexionAgenteControllerTests {
         assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isNull();
 
         when(copilotoService.generarSaludo(any())).thenReturn("Hola, soy Copiloto ROC, el agente de IA de Wellmart.");
-        mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(status().isOk());
         assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isNotNull();
     }
 
@@ -557,8 +589,8 @@ class ConexionAgenteControllerTests {
         mockMvc.perform(get("/home").param("conversacionId", sesion.id()).session(b)).andExpect(status().isOk());
         assertThat(b.getAttribute(ConversacionController.CONVERSACION_SESION)).isEqualTo(sesion.id());
 
-        mockMvc.perform(post("/home/desconectar").session(a).with(csrf())).andExpect(redirectedUrl("/home"));
-        mockMvc.perform(post("/home/desconectar").session(b).with(csrf())).andExpect(redirectedUrl("/home"));
+        mockMvc.perform(post("/home/desconectar").session(a).with(csrf()).with(conversacionVisible())).andExpect(redirectedUrl("/home"));
+        mockMvc.perform(post("/home/desconectar").session(b).with(csrf()).with(conversacionVisible())).andExpect(redirectedUrl("/home"));
 
         verify(copilotoService, times(1)).generarDespedida();
         assertThat(eventosDeConexion(sesion.id()))
@@ -572,11 +604,11 @@ class ConexionAgenteControllerTests {
         MockHttpSession http = new MockHttpSession();
         http.setAttribute(ClienteController.CLIENTE_SESION, CLIENTE);
         http.setAttribute(CierrePendiente.ATRIBUTO_SESION, new CierrePendiente(a.id(), verA, "Resumen A."));
-        mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(status().isOk());
         String idB = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
         assertThat(idB).isNotEqualTo(a.id());
 
-        mockMvc.perform(post("/home/desconectar/sin-guardar").session(http).with(csrf())
+        mockMvc.perform(post("/home/desconectar/sin-guardar").session(http).with(csrf()).with(conversacionVisible())
                         .param("conversacionId", a.id()).param("version", String.valueOf(verA)))
                 .andExpect(redirectedUrl("/home"));
 
@@ -590,10 +622,10 @@ class ConexionAgenteControllerTests {
         MockHttpSession http = new MockHttpSession();
         http.setAttribute(ClienteController.CLIENTE_SESION, CLIENTE);
         http.setAttribute(CierrePendiente.ATRIBUTO_SESION, new CierrePendiente(a.id(), verA, "Resumen A."));
-        mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(status().isOk());
         String idB = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
 
-        mockMvc.perform(post("/home/desconectar/guardar").session(http).with(csrf())
+        mockMvc.perform(post("/home/desconectar/guardar").session(http).with(csrf()).with(conversacionVisible())
                         .param("conversacionId", a.id()).param("version", String.valueOf(verA)))
                 .andExpect(redirectedUrl("/home"));
 
@@ -629,7 +661,7 @@ class ConexionAgenteControllerTests {
                         org.mockito.ArgumentMatchers.eq(ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED),
                         anyString());
         try {
-            mockMvc.perform(post("/home/desconectar").session(http).with(csrf()))
+            mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible()))
                     .andExpect(redirectedUrl("/home"))
                     .andExpect(flash().attributeExists(ConversacionController.ERROR_CONEXION));
             assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isEqualTo(sesion.id());
@@ -638,7 +670,7 @@ class ConexionAgenteControllerTests {
 
             org.mockito.Mockito.doCallRealMethod().when(conversaciones).registrarEventoConexionAgente(
                     anyString(), any(), anyString());
-            mockMvc.perform(post("/home/desconectar").session(http).with(csrf()))
+            mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible()))
                     .andExpect(redirectedUrl("/home"));
             assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isNull();
             assertThat(eventosDeConexion(sesion.id()))
@@ -682,7 +714,7 @@ class ConexionAgenteControllerTests {
         http.setAttribute(ConversacionController.CONVERSACION_FINALIZADA_SESION, sesion.id());
         http.setAttribute(CierrePendiente.ATRIBUTO_SESION, new CierrePendiente(sesion.id(), version, "Resumen."));
 
-        mockMvc.perform(post("/home/desconectar/sin-guardar").session(http).with(csrf())
+        mockMvc.perform(post("/home/desconectar/sin-guardar").session(http).with(csrf()).with(conversacionVisible())
                         .param("conversacionId", sesion.id()).param("version", String.valueOf(version)))
                 .andExpect(redirectedUrl("/home"));
 
@@ -701,7 +733,7 @@ class ConexionAgenteControllerTests {
         String id = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
         assertThat(controlConcurrencia.intentarAdquirir(id)).isTrue();
         try {
-            mockMvc.perform(post("/home/desconectar").session(http).with(csrf()))
+            mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible()))
                     .andExpect(status().isConflict());
             verify(copilotoService, never()).generarDespedida();
         } finally {

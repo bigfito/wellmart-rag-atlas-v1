@@ -1,7 +1,14 @@
 package cloud.bigfito.rag.controller.conversacion;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.ZoneId;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -66,8 +73,14 @@ public class ConversacionController {
     public static final String RESERVA_CONEXION_SESION = "wellmart.conversacionReservadaId";
     /** RF-53: conversación cuyo resumen ya se guardó; al reintentar solo se cierra, sin re-proponer. */
     public static final String RESUMEN_GUARDADO_SESION = "wellmart.resumenGuardadoId";
+    private static final String ENVIOS_RECIENTES_SESION = "wellmart.enviosRecientes";
+    private static final int MAX_ENVIOS_RECIENTES = 20;
+
     static final String ERROR_CONEXION = "errorConexion";
     static final String AVISO_DESCONECTADO = "Conecta al agente para escribir o desconectar.";
+    static final String AVISO_CONTEXTO_DESACTUALIZADO =
+            "Esta pestaña muestra una conversación que ya no está activa. "
+            + "Tu consulta se conservó; recarga la página para continuar.";
 
     static final String ERROR_CONSULTA_VACIA =
             "Escribe la consulta del cliente en lenguaje natural antes de enviar.";
@@ -496,12 +509,25 @@ public class ConversacionController {
      */
     @PostMapping("/home/desconectar")
     public String desconectarAgente(
+            @RequestParam(name = "conversacionId", required = false) String conversacionVistaId,
             Model model,
             HttpSession session,
             HttpServletResponse response,
             RedirectAttributes redireccion
     ) {
         String conversacionId = conversacionDeSesion(session);
+        String vistaId = conversacionVistaId == null || conversacionVistaId.isBlank()
+                ? null : conversacionVistaId.trim();
+        if (memoriaService != null) {
+            prepararCatalogos(model);
+            Long clienteVista = prepararCliente(model, session);
+            boolean contextoCambiado = conversacionId == null
+                    ? vistaId != null : !conversacionId.equals(vistaId);
+            if (contextoCambiado) {
+                return responderContextoDesactualizado(
+                        "", TipoBusqueda.HIBRIDA, vistaId, clienteVista, model, response);
+            }
+        }
         if (conversacionId == null) {
             redireccion.addFlashAttribute(ERROR_CONEXION, AVISO_DESCONECTADO);
             return "redirect:/home";
@@ -510,10 +536,20 @@ public class ConversacionController {
             return responderTurnoEnCurso(conversacionId, model, session, response);
         }
         try {
+            Long clienteId = clienteDeSesion(session);
+            if (memoriaService != null) {
+                boolean propiaYActual = conversacionId.equals(vistaId)
+                        && conversacionId.equals(conversacionDeSesion(session))
+                        && memoriaService.obtenerConversacionVigentePropia(
+                                conversacionId, resolverOperadorActual(), clienteId).isPresent();
+                if (!propiaYActual) {
+                    return responderContextoDesactualizado(
+                            "", TipoBusqueda.HIBRIDA, vistaId, clienteId, model, response);
+                }
+            }
             // Tras adquirir el bloqueo, comprobar el estado antes del modelo: una conversación ya cerrada
             // no genera otra despedida, evento ni propuesta (cierre único e idempotente).
             boolean yaCerrada = memoriaService != null && memoriaService.estaCerrada(conversacionId);
-            Long clienteId = clienteDeSesion(session);
             // Leer la versión antes del evento de cierre para la regla de reintento por conversación y versión.
             long versionAntes = memoriaService != null ? memoriaService.versionDeEventos(conversacionId) : 0L;
             String despedida = yaCerrada ? CopilotoService.DESPEDIDA_FIJA : copilotoService.generarDespedida();
@@ -690,15 +726,30 @@ public class ConversacionController {
         }
     }
 
+    /** Conserva la entrada interna existente; el POST web añade la conversación visible. */
+    public String procesarConsulta(
+            String consulta,
+            String modo,
+            Model model,
+            HttpSession session,
+            HttpServletResponse response
+    ) {
+        return procesarConsulta(consulta, modo, conversacionDeSesion(session), null, model, session, response);
+    }
+
     @PostMapping("/home")
     public String procesarConsulta(
             @RequestParam(name = "consulta", required = false) String consulta,
             @RequestParam(name = "modo", required = false) String modo,
+            @RequestParam(name = "conversacionId", required = false) String conversacionVistaId,
+            @RequestParam(name = "envioId", required = false) String envioIdParam,
             Model model,
             HttpSession session,
             HttpServletResponse response
     ) {
         prepararCatalogos(model);
+        UUID envioId = normalizarEnvio(envioIdParam);
+        model.addAttribute("envioId", envioId.toString());
         Long clienteId = prepararCliente(model, session);
 
         TipoBusqueda modalidad = resolverModalidadSegura(modo);
@@ -706,24 +757,37 @@ public class ConversacionController {
         // procesa la consulta; el operador debe conectar al agente primero.
         // RF-53: una conversación cerrada tampoco admite turnos; se comprueba el estado al enviar.
         String activaId = conversacionDeSesion(session);
+        String vistaId = conversacionVistaId == null || conversacionVistaId.isBlank()
+                ? null : conversacionVistaId.trim();
         if (memoriaService != null && controlConcurrencia != null) {
+            boolean contextoCambiado = activaId == null ? vistaId != null : !activaId.equals(vistaId);
+            if (contextoCambiado) {
+                return responderContextoDesactualizado(consulta, modalidad, vistaId, clienteId, model, response);
+            }
             boolean abierta;
+            boolean cerrada = false;
             try {
                 String operadorGuard = resolverOperadorActual();
-                abierta = activaId != null
-                        && memoriaService.obtenerConversacionVigentePropia(activaId, operadorGuard, clienteId).isPresent()
-                        && !memoriaService.estaCerrada(activaId);
+                boolean propia = activaId != null && memoriaService.obtenerConversacionVigentePropia(
+                        activaId, operadorGuard, clienteId).isPresent();
+                cerrada = propia && memoriaService.estaCerrada(activaId);
+                abierta = propia && !cerrada;
             } catch (DataAccessException | MongoException ex) {
                 publicarFalloDeConocimiento(model, consulta, modalidad, activaId, ex);
                 return "home";
             }
-            if (!abierta) {
-                if (activaId != null) {
+            synchronized (WebUtils.getSessionMutex(session)) {
+                if (!contextoDeSesionCoincide(session, vistaId, clienteId)) {
+                    return responderContextoDesactualizado(consulta, modalidad, vistaId, clienteId, model, response);
+                }
+                if (!abierta) {
                     session.removeAttribute(CONVERSACION_SESION);
-                    if (memoriaService.estaCerrada(activaId)) {
+                    if (cerrada) {
                         session.setAttribute(CONVERSACION_FINALIZADA_SESION, activaId);
                     }
                 }
+            }
+            if (!abierta) {
                 cargarTurnosConversacionActiva(model, session, clienteId);
                 model.addAttribute("formulario", new FormularioConsulta(consulta == null ? "" : consulta, modalidad.codigo()));
                 model.addAttribute(ERROR_CONEXION, AVISO_DESCONECTADO);
@@ -739,8 +803,6 @@ public class ConversacionController {
         }
 
         String consultaLimpia = consulta.trim();
-        // Un turno nuevo invalida cualquier resumen pendiente de «Terminar conversación» (RF-04).
-        session.removeAttribute(CierrePendiente.ATRIBUTO_SESION);
         if (memoriaService == null || controlConcurrencia == null) {
             ejecutarTurnoSinMemoria(consulta, consultaLimpia, modalidad, clienteId, model);
             return "home";
@@ -764,13 +826,50 @@ public class ConversacionController {
         }
 
         try {
+            boolean propia;
+            boolean cerrada;
+            try {
+                propia = vistaId != null && memoriaService.obtenerConversacionVigentePropia(
+                        vistaId, operador, clienteId).isPresent();
+                cerrada = propia && memoriaService.estaCerrada(vistaId);
+            } catch (DataAccessException | MongoException ex) {
+                publicarFalloDeConocimiento(model, consulta, modalidad, vistaId, ex);
+                return "home";
+            }
+
+            Optional<VistaTurno> envioPrevio;
+            synchronized (WebUtils.getSessionMutex(session)) {
+                if (!propia || cerrada || !contextoDeSesionCoincide(session, vistaId, clienteId)) {
+                    return responderContextoDesactualizado(consulta, modalidad, vistaId, clienteId, model, response);
+                }
+                envioPrevio = recuperarEnvio(session, conversacionId, envioId, consultaLimpia, modalidad);
+                if (envioPrevio.isEmpty()) {
+                    // Nunca retirar una propuesta creada para otra conversación durante las lecturas.
+                    retirarPropuestaProcesada(session, conversacionId);
+                }
+            }
+            if (envioPrevio.isPresent()) {
+                VistaTurno vistaActual = envioPrevio.get();
+                List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
+                publicarTurnosEnModelo(model, turnos.isEmpty() ? List.of(vistaActual) : turnos, vistaActual, conversacionId);
+                if (!turnos.isEmpty()) {
+                    publicarRastroGuardado(model, conversacionId, turnos.size());
+                }
+                publicarConexionAgente(model, conversacionId);
+                String textoEnCaja = vistaActual.esFalloModelo() ? consulta : "";
+                model.addAttribute("formulario", new FormularioConsulta(textoEnCaja, modalidad.codigo()));
+                model.addAttribute("envioId", UUID.randomUUID().toString());
+                return "home";
+            }
+
             var sesionActiva = memoriaService.asegurarConversacionConIdReservado(conversacionId, operador, clienteId);
-            session.setAttribute(CONVERSACION_SESION, sesionActiva.id());
             memoriaService.asignarTituloSiFalta(sesionActiva.id(), consultaLimpia);
 
             RespuestaCopiloto respuesta = copilotoService.responder(
                     consultaLimpia, modalidad, clienteId, sesionActiva.id());
             VistaTurno vistaActual = VistaTurno.desde(respuesta, zonaHoraria);
+            // Registrar antes de repintar: un fallo al listar no debe repetir modelo ni escritura al reintentar.
+            guardarEnvio(session, conversacionId, envioId, vistaActual, modalidad);
             List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(sesionActiva.id(), zonaHoraria);
             publicarTurnosEnModelo(model, turnos.isEmpty() ? List.of(vistaActual) : turnos, vistaActual, sesionActiva.id());
             if (!turnos.isEmpty()) {
@@ -782,6 +881,7 @@ public class ConversacionController {
                     ? consulta
                     : "";
             model.addAttribute("formulario", new FormularioConsulta(textoEnCaja, modalidad.codigo()));
+            model.addAttribute("envioId", UUID.randomUUID().toString());
         } catch (RuntimeException ex) {
             publicarFalloDeConocimiento(model, consulta, modalidad, conversacionId, ex);
         } finally {
@@ -1164,6 +1264,100 @@ public class ConversacionController {
         }
     }
 
+    private static UUID normalizarEnvio(@Nullable String envioId) {
+        if (envioId != null) {
+            try {
+                return UUID.fromString(envioId.trim());
+            } catch (IllegalArgumentException ex) {
+                // Un identificador inválido nunca reutiliza el resultado de otro envío.
+            }
+        }
+        return UUID.randomUUID();
+    }
+
+    private static boolean contextoDeSesionCoincide(
+            HttpSession session, @Nullable String conversacionId, @Nullable Long clienteId) {
+        return Objects.equals(conversacionId, conversacionDeSesion(session))
+                && Objects.equals(clienteId, session.getAttribute(ClienteController.CLIENTE_SESION));
+    }
+
+    private static String claveEnvio(
+            String conversacionId, UUID envioId, String consulta, TipoBusqueda modalidad) {
+        try {
+            byte[] huella = MessageDigest.getInstance("SHA-256").digest(
+                    (modalidad.codigo() + "\n" + consulta).getBytes(StandardCharsets.UTF_8));
+            return conversacionId + ":" + envioId + ":" + HexFormat.of().formatHex(huella);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 no está disponible", ex);
+        }
+    }
+
+    private static Optional<VistaTurno> recuperarEnvio(
+            HttpSession session, String conversacionId, UUID envioId,
+            String consulta, TipoBusqueda modalidad) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            String clave = claveEnvio(conversacionId, envioId, consulta, modalidad);
+            if (session.getAttribute(ENVIOS_RECIENTES_SESION) instanceof Map<?, ?> envios
+                    && envios.get(clave) instanceof VistaTurno vista) {
+                return Optional.of(vista);
+            }
+            return Optional.empty();
+        }
+    }
+
+    private static void guardarEnvio(
+            HttpSession session, String conversacionId, UUID envioId, VistaTurno vista, TipoBusqueda modalidad) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            Map<String, VistaTurno> copia = new LinkedHashMap<>();
+            if (session.getAttribute(ENVIOS_RECIENTES_SESION) instanceof Map<?, ?> anteriores) {
+                anteriores.forEach((clave, valor) -> {
+                    if (clave instanceof String id && valor instanceof VistaTurno turno) {
+                        copia.put(id, turno);
+                    }
+                });
+            }
+            String clave = claveEnvio(conversacionId, envioId, vista.consulta(), modalidad);
+            copia.remove(clave);
+            copia.put(clave, vista);
+            while (copia.size() > MAX_ENVIOS_RECIENTES) {
+                String primera = copia.keySet().iterator().next();
+                copia.remove(primera);
+            }
+            session.setAttribute(ENVIOS_RECIENTES_SESION, copia);
+        }
+    }
+
+    private String responderContextoDesactualizado(
+            String consulta,
+            TipoBusqueda modalidad,
+            @Nullable String vistaId,
+            @Nullable Long clienteId,
+            Model model,
+            HttpServletResponse response
+    ) {
+        response.setStatus(HttpStatus.CONFLICT.value());
+        List<VistaTurno> turnos = List.of();
+        String conversacionVisible = null;
+        try {
+            if (memoriaService.obtenerConversacionVigentePropia(
+                    vistaId, resolverOperadorActual(), clienteId).isPresent()) {
+                conversacionVisible = vistaId;
+                turnos = memoriaService.listarTurnosDeConversacion(vistaId, zonaHoraria);
+            }
+        } catch (DataAccessException | MongoException ex) {
+            log.warn("No se pudo repintar la conversación desactualizada: {}", ex.getClass().getSimpleName());
+        }
+        publicarTurnosEnModelo(model, turnos, null, conversacionVisible);
+        if (conversacionVisible != null) {
+            publicarRastroGuardado(model, conversacionVisible, turnos.size());
+            publicarConexionAgente(model, conversacionVisible);
+        }
+        model.addAttribute("formulario", new FormularioConsulta(consulta == null ? "" : consulta, modalidad.codigo()));
+        model.addAttribute(ERROR_CONEXION, AVISO_CONTEXTO_DESACTUALIZADO);
+        model.addAttribute("conexionEstado", "desactualizado");
+        return "home";
+    }
+
     private String responderTurnoEnCurso(String conversacionId, Model model, HttpSession session, HttpServletResponse response) {
         log.info("Terminar conversación rechazado con 409: hay un turno en curso en {}", conversacionId);
         response.setStatus(HttpStatus.CONFLICT.value());
@@ -1206,10 +1400,6 @@ public class ConversacionController {
     }
 
     private static TipoBusqueda resolverModalidadSegura(String modo) {
-        try {
-            return TipoBusqueda.desdeCodigo(modo);
-        } catch (IllegalArgumentException ex) {
-            return TipoBusqueda.porOmision();
-        }
+        return "texto".equals(modo) ? TipoBusqueda.TEXTO : TipoBusqueda.HIBRIDA;
     }
 }

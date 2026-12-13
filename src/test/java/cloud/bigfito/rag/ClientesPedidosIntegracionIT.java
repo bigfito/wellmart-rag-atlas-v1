@@ -317,7 +317,8 @@ class ClientesPedidosIntegracionIT {
 
         String html = mockMvc.perform(post("/home").with(csrf()).session(session)
                         .param("consulta", "¿En qué estado está mi pedido WM-0010?")
-                        .param("modo", "texto"))
+                        .param("modo", "texto")
+                        .param("conversacionId", conversacionActiva.id()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ana Solís")))
                 .andExpect(content().string(containsString("El pedido WM-0010 está en estado")))

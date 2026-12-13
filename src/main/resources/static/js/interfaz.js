@@ -368,6 +368,13 @@
     window.addEventListener("load", recolocar, { once: true });
   }
 
+  /* Copia y fuentes usan delegación documental: solo hay que dibujar los iconos nuevos. */
+  window.WellmartChatUI = {
+    actualizar: function () {
+      insertarIconos(document);
+    }
+  };
+
   document.addEventListener("DOMContentLoaded", function () {
     insertarIconos(document);
     configurarCopiaRespuesta();

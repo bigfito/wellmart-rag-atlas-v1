@@ -5,19 +5,23 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import cloud.bigfito.rag.controller.cliente.ClienteController;
 import cloud.bigfito.rag.controller.historial.HistorialController;
+import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.cliente.ClientePerfil;
 import cloud.bigfito.rag.model.cliente.EstadoIdentificacionCliente;
 import cloud.bigfito.rag.model.cliente.ExcepcionDatosCliente;
 import cloud.bigfito.rag.model.cliente.ResultadoIdentificacionCliente;
+import cloud.bigfito.rag.model.conversacion.VistaFrase;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
 import cloud.bigfito.rag.model.conversacion.rastro.VistaRastro;
 import cloud.bigfito.rag.model.memoriacliente.CierrePendiente;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.historial.PaginaConversaciones;
 import cloud.bigfito.rag.model.historial.ResumenConversacion;
@@ -52,6 +56,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -120,9 +127,9 @@ class FallosServicioTests {
 
         MockHttpSession http = sesionHttp();
         String html = pagina(post("/home").session(http).with(csrf())
-                .param("consulta", PREGUNTA).param("modo", "hibrida"));
+                .param("consulta", PREGUNTA).param("modo", "hibrida").param("conversacionId", CONVERSACION));
 
-        assertThat(html).contains(AVISO_CONOCIMIENTO).contains(PREGUNTA).contains("value=\"hibrida\" selected");
+        assertThat(html).contains(AVISO_CONOCIMIENTO).contains(PREGUNTA).contains("name=\"modo\" value=\"hibrida\"");
         assertThat(html).doesNotContain("Buscar en texto").doesNotContain("Exception")
                 .doesNotContain("mongodb").doesNotContain("127.0.0.1").doesNotContain("jdbc:");
         assertThat(http.getAttribute(ClienteController.CLIENTE_SESION)).isEqualTo(CLIENTE);
@@ -153,7 +160,7 @@ class FallosServicioTests {
         MockHttpSession http = sesionHttp();
 
         String caido = pagina(post("/home").session(http).with(csrf())
-                .param("consulta", PREGUNTA).param("modo", "hibrida"));
+                .param("consulta", PREGUNTA).param("modo", "hibrida").param("conversacionId", CONVERSACION));
 
         assertThat(caido).contains(AVISO_CLIENTE).contains(PREGUNTA).doesNotContain("Exception");
         assertThat(http.getAttribute(ClienteController.CLIENTE_SESION)).isEqualTo(CLIENTE);
@@ -184,16 +191,177 @@ class FallosServicioTests {
                         ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE, "http://127.0.0.1:8082/v1/embeddings"));
 
         String html = pagina(post("/home").session(sesionHttp()).with(csrf())
-                .param("consulta", PREGUNTA).param("modo", "hibrida"));
+                .param("consulta", PREGUNTA).param("modo", "hibrida").param("conversacionId", CONVERSACION));
 
         assertThat(html).contains("No pude usar la búsqueda de vectores")
                 .contains("Buscar en texto")
                 .contains("name=\"_csrf\"")
                 .contains("value=\"texto\"")
-                .contains("value=\"hibrida\" selected")
+                .contains("name=\"modo\" value=\"hibrida\"")
                 .contains(PREGUNTA)
                 .doesNotContain("Exception")
                 .doesNotContain("127.0.0.1");
+    }
+
+    @Test
+    void unaPestanaDesactualizadaNoEnviaNiGuardaNiSustituyeLaConversacionActiva() throws Exception {
+        MockHttpSession http = sesionHttp();
+        http.setAttribute(ConversacionMemoriaService.CONVERSACION_SESION, "conv-B");
+
+        String html = mockMvc.perform(post("/home").session(http).with(csrf())
+                        .param("consulta", PREGUNTA).param("modo", "hibrida")
+                        .param("conversacionId", CONVERSACION))
+                .andExpect(status().isConflict())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo("conv-B");
+        assertThat(html).contains(ConversacionController.AVISO_CONTEXTO_DESACTUALIZADO)
+                .contains(PREGUNTA)
+                .contains("data-conversacion-id=\"conv-fallos\"");
+        verify(copilotoService, never()).responder(anyString(), any(), any(), anyString());
+        verify(memoria, never()).asegurarConversacionConIdReservado(anyString(), anyString(), any());
+        verify(memoria, never()).asignarTituloSiFalta(anyString(), anyString());
+    }
+
+    @Test
+    void unCierreDeADuranteLaPrimeraLecturaNoEliminaLaActivaB() throws Exception {
+        MockHttpSession http = sesionHttp();
+        CierrePendiente propuestaB = new CierrePendiente("conv-B", 1L, "resumen B");
+        http.setAttribute(CierrePendiente.ATRIBUTO_SESION, propuestaB);
+        when(memoria.estaCerrada(CONVERSACION)).thenAnswer(inv -> {
+            http.setAttribute(ConversacionMemoriaService.CONVERSACION_SESION, "conv-B");
+            return true;
+        });
+
+        mockMvc.perform(post("/home").session(http).with(csrf())
+                        .param("consulta", PREGUNTA).param("modo", "hibrida")
+                        .param("conversacionId", CONVERSACION))
+                .andExpect(status().isConflict());
+
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo("conv-B");
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isSameAs(propuestaB);
+        verify(copilotoService, never()).responder(anyString(), any(), any(), anyString());
+        verify(memoria, never()).asegurarConversacionConIdReservado(anyString(), anyString(), any());
+        verify(memoria, never()).asignarTituloSiFalta(anyString(), anyString());
+    }
+
+    @Test
+    void unCambioDeConversacionDuranteLaValidacionNoRestauraANiBorraLaPropuestaDeB() throws Exception {
+        MockHttpSession http = sesionHttp();
+        CierrePendiente propuestaB = new CierrePendiente("conv-B", 1L, "resumen B");
+        http.setAttribute(CierrePendiente.ATRIBUTO_SESION, propuestaB);
+        when(memoria.estaCerrada(CONVERSACION)).thenReturn(false).thenAnswer(inv -> {
+            http.setAttribute(ConversacionMemoriaService.CONVERSACION_SESION, "conv-B");
+            return false;
+        });
+
+        mockMvc.perform(post("/home").session(http).with(csrf())
+                        .param("consulta", PREGUNTA).param("modo", "hibrida")
+                        .param("conversacionId", CONVERSACION))
+                .andExpect(status().isConflict());
+
+        assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo("conv-B");
+        assertThat(http.getAttribute(CierrePendiente.ATRIBUTO_SESION)).isSameAs(propuestaB);
+        verify(copilotoService, never()).responder(anyString(), any(), any(), anyString());
+        verify(memoria, never()).asegurarConversacionConIdReservado(anyString(), anyString(), any());
+        verify(memoria, never()).asignarTituloSiFalta(anyString(), anyString());
+    }
+
+    @Test
+    void reintentarElMismoEnvioRecuperaElTurnoYUnIdNuevoPermiteElMismoTexto() throws Exception {
+        when(memoria.asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE))).thenReturn(sesionMongo);
+        when(copilotoService.responder(anyString(), eq(TipoBusqueda.HIBRIDA), eq(CLIENTE), anyString()))
+                .thenReturn(respuestaCopiloto(PREGUNTA, TipoBusqueda.HIBRIDA));
+        MockHttpSession http = sesionHttp();
+        String envioId = "4c6c4c6f-1ca4-4e6b-b94a-cd5916f8e528";
+
+        for (int i = 0; i < 2; i++) {
+            pagina(post("/home").session(http).with(csrf()).param("consulta", PREGUNTA)
+                    .param("modo", "hibrida").param("conversacionId", CONVERSACION).param("envioId", envioId));
+        }
+        pagina(post("/home").session(http).with(csrf()).param("consulta", PREGUNTA)
+                .param("modo", "hibrida").param("conversacionId", CONVERSACION)
+                .param("envioId", "11f22b1f-e54d-4bd5-a94c-cf676158f181"));
+
+        verify(copilotoService, times(2)).responder(anyString(), eq(TipoBusqueda.HIBRIDA), eq(CLIENTE), anyString());
+        verify(memoria, times(2)).asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE));
+        verify(memoria, times(2)).asignarTituloSiFalta(anyString(), anyString());
+    }
+
+    @Test
+    void elMismoIdConOtroTextoOModalidadProcesaUnTurnoNuevo() throws Exception {
+        when(memoria.asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE))).thenReturn(sesionMongo);
+        when(copilotoService.responder(anyString(), any(), eq(CLIENTE), anyString()))
+                .thenAnswer(inv -> respuestaCopiloto(inv.getArgument(0), inv.getArgument(1)));
+        MockHttpSession http = sesionHttp();
+        String envioId = "4c6c4c6f-1ca4-4e6b-b94a-cd5916f8e528";
+
+        pagina(post("/home").session(http).with(csrf()).param("consulta", "gracias por todo")
+                .param("modo", "hibrida").param("conversacionId", CONVERSACION).param("envioId", envioId));
+        pagina(post("/home").session(http).with(csrf()).param("consulta", "gracias de nuevo")
+                .param("modo", "hibrida").param("conversacionId", CONVERSACION).param("envioId", envioId));
+        pagina(post("/home").session(http).with(csrf()).param("consulta", "gracias de nuevo")
+                .param("modo", "texto").param("conversacionId", CONVERSACION).param("envioId", envioId));
+
+        verify(copilotoService, times(3)).responder(anyString(), any(), eq(CLIENTE), anyString());
+        verify(memoria, times(3)).asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE));
+        verify(memoria, times(3)).asignarTituloSiFalta(anyString(), anyString());
+    }
+
+    @Test
+    void reenviarLaVarianteATrasBRecuperaASinSobrescribirNiRepetirEfectos() throws Exception {
+        when(memoria.asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE))).thenReturn(sesionMongo);
+        when(copilotoService.responder(anyString(), any(), eq(CLIENTE), anyString()))
+                .thenAnswer(inv -> respuestaCopiloto(inv.getArgument(0), inv.getArgument(1)));
+        MockHttpSession http = sesionHttp();
+        String envioId = "4c6c4c6f-1ca4-4e6b-b94a-cd5916f8e528";
+
+        enviar(http, "gracias por todo", TipoBusqueda.HIBRIDA, envioId);
+        enviar(http, "gracias de nuevo", TipoBusqueda.HIBRIDA, envioId);
+        enviar(http, "gracias por todo", TipoBusqueda.HIBRIDA, envioId);
+
+        verify(copilotoService, times(2)).responder(anyString(), any(), eq(CLIENTE), anyString());
+        verify(memoria, times(2)).asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE));
+        verify(memoria, times(2)).asignarTituloSiFalta(anyString(), anyString());
+        assertThat(((Map<?, ?>) http.getAttribute("wellmart.enviosRecientes")).keySet().toString())
+                .doesNotContain("gracias por todo", "gracias de nuevo");
+    }
+
+    @Test
+    void reenviarLaModalidadATrasBRecuperaASinRepetirEfectos() throws Exception {
+        when(memoria.asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE))).thenReturn(sesionMongo);
+        when(copilotoService.responder(anyString(), any(), eq(CLIENTE), anyString()))
+                .thenAnswer(inv -> respuestaCopiloto(inv.getArgument(0), inv.getArgument(1)));
+        MockHttpSession http = sesionHttp();
+        String envioId = "4c6c4c6f-1ca4-4e6b-b94a-cd5916f8e528";
+
+        enviar(http, PREGUNTA, TipoBusqueda.HIBRIDA, envioId);
+        enviar(http, PREGUNTA, TipoBusqueda.TEXTO, envioId);
+        enviar(http, PREGUNTA, TipoBusqueda.HIBRIDA, envioId);
+
+        verify(copilotoService, times(2)).responder(anyString(), any(), eq(CLIENTE), anyString());
+        verify(memoria, times(2)).asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE));
+        verify(memoria, times(2)).asignarTituloSiFalta(anyString(), anyString());
+    }
+
+    @Test
+    void unFalloAlRepintarNoRepiteModeloNiEscrituraAlReintentar() throws Exception {
+        when(memoria.asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE))).thenReturn(sesionMongo);
+        when(copilotoService.responder(anyString(), eq(TipoBusqueda.HIBRIDA), eq(CLIENTE), anyString()))
+                .thenReturn(respuestaCopiloto(PREGUNTA, TipoBusqueda.HIBRIDA));
+        when(memoria.listarTurnosDeConversacion(eq(CONVERSACION), any()))
+                .thenThrow(new DataAccessResourceFailureException("mongo")).thenReturn(List.of());
+        MockHttpSession http = sesionHttp();
+        String envioId = "4c6c4c6f-1ca4-4e6b-b94a-cd5916f8e528";
+
+        for (int i = 0; i < 2; i++) {
+            pagina(post("/home").session(http).with(csrf()).param("consulta", PREGUNTA)
+                    .param("modo", "hibrida").param("conversacionId", CONVERSACION).param("envioId", envioId));
+        }
+
+        verify(copilotoService, times(1)).responder(anyString(), eq(TipoBusqueda.HIBRIDA), eq(CLIENTE), anyString());
+        verify(memoria, times(1)).asegurarConversacionConIdReservado(anyString(), anyString(), eq(CLIENTE));
+        verify(memoria, times(1)).asignarTituloSiFalta(anyString(), anyString());
     }
 
     @Test
@@ -214,7 +382,7 @@ class FallosServicioTests {
                 .thenThrow(new DataAccessResourceFailureException("mongo"));
 
         String html = pagina(post("/home").session(sesionHttp()).with(csrf())
-                .param("consulta", PREGUNTA).param("modo", "hibrida"));
+                .param("consulta", PREGUNTA).param("modo", "hibrida").param("conversacionId", CONVERSACION));
 
         assertThat(html).contains(AVISO_CONOCIMIENTO).contains(PREGUNTA).doesNotContain("Exception");
     }
@@ -322,11 +490,37 @@ class FallosServicioTests {
                 .thenThrow(new ExcepcionEmbeddings(ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE, "vectores"));
 
         String html = pagina(post("/home").session(sesionHttp()).with(csrf())
-                .param("consulta", PREGUNTA).param("modo", "hibrida"));
+                .param("consulta", PREGUNTA).param("modo", "hibrida").param("conversacionId", CONVERSACION));
 
         assertThat(html).contains("turno-previo-visible").contains("rastro-previo-visible")
                 .contains("Cómo se obtuvo la respuesta")
                 .contains("Buscar en texto").contains(PREGUNTA);
+    }
+
+    @Test
+    void laRecargaMuestraRecuerdosEnLasTresSeccionesYDistingueLaMemoria() throws Exception {
+        VistaFrase directo = new VistaFrase(
+                "Recuerdo directo", false, null, "De esta conversación", null, false, null, false);
+        VistaFrase detalle = new VistaFrase(
+                "Recuerdo en detalles", false, null, "De esta conversación", null, false, null, false);
+        VistaFrase condicion = new VistaFrase(
+                "Recuerdo en condiciones", false, null, "De esta conversación", null, false, null, false);
+        VistaFrase memoriaCliente = new VistaFrase(
+                "Preferencia aprobada", false, null, "Memoria del cliente", null, false, null, true);
+        when(historial.rastros(eq(CONVERSACION), eq(1))).thenReturn(List.of(rastroPrevio()));
+        when(memoria.listarTurnosDeConversacion(eq(CONVERSACION), any())).thenReturn(List.of(new VistaTurno(
+                EstadoRespuestaCopiloto.CON_FUENTES, PREGUNTA, "Híbrida",
+                "2026-12-12T16:00:00Z", "12 dic 2026, 10:00:00 CST (UTC−06:00)",
+                List.of(directo, memoriaCliente), List.of(detalle), List.of(condicion),
+                null, null, "", List.of(), List.of(), List.of(), List.of())));
+
+        String html = pagina(get("/home").session(sesionHttp()));
+
+        assertThat(html)
+                .contains("Recuerdo directo", "Recuerdo en detalles", "Recuerdo en condiciones")
+                .contains("cite-recuerdo", ">De esta conversación</span>")
+                .contains("data-memoria-cliente=\"true\"", "Memoria del cliente")
+                .doesNotContain(">De esta conversación</a>");
     }
 
     @Test
@@ -347,6 +541,11 @@ class FallosServicioTests {
         assertThat(html).contains("No pudimos terminar la conversación en este momento. Inténtalo de nuevo.")
                 .doesNotContain("Resumen guardado en la memoria del cliente");
         assertThat(http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION)).isEqualTo(CONVERSACION);
+    }
+
+    private void enviar(MockHttpSession http, String consulta, TipoBusqueda modalidad, String envioId) throws Exception {
+        pagina(post("/home").session(http).with(csrf()).param("consulta", consulta)
+                .param("modo", modalidad.codigo()).param("conversacionId", CONVERSACION).param("envioId", envioId));
     }
 
     private String pagina(org.springframework.test.web.servlet.RequestBuilder peticion) throws Exception {
@@ -383,6 +582,12 @@ class FallosServicioTests {
                 "",
                 List.of(), List.of(), List.of(), List.of()
         );
+    }
+
+    private static RespuestaCopiloto respuestaCopiloto(String consulta, TipoBusqueda modalidad) {
+        return new RespuestaCopiloto(EstadoRespuestaCopiloto.CON_FUENTES, consulta, modalidad,
+                Instant.parse("2026-12-13T10:00:00Z"), List.of(), List.of(), List.of(), null, null,
+                List.of(), List.of(), new ResultadosBusqueda(consulta, modalidad, List.of(), List.of()));
     }
 
     private static ClientePerfil perfil() {

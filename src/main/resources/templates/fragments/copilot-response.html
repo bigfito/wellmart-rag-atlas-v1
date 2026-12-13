@@ -8,12 +8,14 @@
   <!-- Respuesta estructurada del copiloto dentro de la conversación activa (RF-01, RF-03 y RF-08).
        Cada turno tiene su propio botón y área de copia con identificador único y metadatos completos
        en sus citas para poder abrir el diálogo de fuente incluso al volver desde otra pantalla. -->
-  <li class="thread-item thread-item-copilot"
+  <li class="thread-item thread-item-copilot chat-mensaje chat-mensaje-agente"
       th:fragment="respuesta-copiloto-turno(vista, numeroTurno)"
       th:with="idCopia=${numeroTurno == 1 ? 'texto-copiable-respuesta' : 'texto-copiable-respuesta-' + numeroTurno}"
       th:attr="data-turno-respuesta=${numeroTurno}">
-    <article class="copilot-card" data-turn="done">
+    <span class="chat-avatar chat-avatar-agente" data-icon="sparkles" aria-hidden="true"></span>
+    <article class="copilot-card chat-burbuja" data-turn="done">
       <header class="copilot-head">
+        <strong class="chat-autor">Copiloto ROC</strong>
         <h2>Respuesta del copiloto</h2>
         <span class="copilot-mark"><span data-icon="sparkles"></span><span>ROC</span></span>
         <time th:attr="datetime=${vista.instanteIso}" th:text="${vista.instanteFormateado}">11 dic 2026, 12:00:05 CST (UTC−06:00)</time>
@@ -82,7 +84,10 @@
   <th:block th:fragment="frase(fr)"><span th:text="${fr.texto}">Frase de la respuesta.</span><span
       th:if="${fr.esMemoria}"
       class="cite cite-inline cite-memoria"
-      data-memoria-cliente="true"><span data-icon="brain"></span><span th:text="${fr.etiquetaCita}">Memoria del cliente</span></span><a
+      data-memoria-cliente="true"><span data-icon="brain"></span><span th:text="${fr.etiquetaCita}">Memoria del cliente</span></span><span
+      th:if="${!fr.esFuente and !fr.esDato and !fr.esMemoria and fr.etiquetaCita == 'De esta conversación'}"
+      class="cite cite-inline cite-recuerdo"
+      th:text="${fr.etiquetaCita}">De esta conversación</span><a
       th:if="${fr.esFuente}"
       class="cite cite-inline"
       th:href="'#fuente-' + ${fr.claveDom}"
