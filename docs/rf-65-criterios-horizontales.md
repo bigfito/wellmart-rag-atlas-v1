@@ -29,8 +29,10 @@ debajo de las opciones. El cambio afecta solo a la disposición visual del grupo
 4. Se conservan el dato escrito, las etiquetas, las ayudas, las validaciones y la búsqueda
    exclusiva por el campo elegido. La distribución horizontal funciona también sin JavaScript.
 
-## Verificación prevista
+## Verificación en la rama de integración
 
-Revisar el panel en el navegador a 1440, 1280, 1024, 768, 375 y 320 px, con y sin JavaScript.
-A 1440 px comprobar que los cinco botones comparten fila. En los demás anchos comprobar
-el ajuste según el espacio del panel. Recorrer las opciones y repetir las pruebas de RF-57.
+En Chromium pasaron 18 combinaciones de ancho y JavaScript. Con y sin JavaScript los cinco
+criterios compartieron fila a 768, 1024, 1279, 1280, 1281, 1422 y 1440 px. A 375 px ocuparon
+tres filas y a 320 px, cuatro. Se comprobaron el ajuste de cada opción, el orden, la ausencia
+de desbordamiento, la posición del campo, el foco, el cambio con flechas y el clic sobre cada
+etiqueta. El valor escrito se conservó durante los cambios.

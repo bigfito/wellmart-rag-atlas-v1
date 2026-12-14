@@ -117,8 +117,8 @@ pantalla de acceso con la contraseña escrita.
 **Por qué Spring AI y no LangGraph. Di:**
 - «El flujo es una secuencia con un solo ciclo: modelo, herramienta y de vuelta al modelo.
   Ese ciclo está acotado a 3 llamadas. No hay ramas que pidan un grafo.»
-- «El estado de cada turno ya se guarda en MongoDB, conforme avanza. No hace falta otro
-  mecanismo para retomarlo.»
+- «Mientras el agente trabaja, el servidor envía las actividades al chat. Al terminar,
+  podemos revisar el rastro guardado en MongoDB.»
 - «Un solo lenguaje y un solo proceso: menos piezas que operar y que explicar.»
 - «Si el flujo creciera a varios agentes o a ramas largas, un grafo sería el siguiente paso.»
 
@@ -146,7 +146,7 @@ pantalla de acceso con la contraseña escrita.
 
 ## 4. 💬 Cuatro peticiones (12 min)
 
-**Antes:** en la pantalla principal, escribe `WM-0016` y pulsa **Identificar cliente**.
+En «Identifica al cliente», selecciona **Folio de pedido**, escribe `WM-0016` y pulsa **Identificar cliente**.
 Aparece Ana Solís. Deja el tipo de búsqueda en «Híbrida».
 
 En el ensayo cada respuesta tardó entre 4 y 10 segundos. En la evaluación algunas llegaron
@@ -170,7 +170,9 @@ se ve la sección exacta de la política.»
 fecha estimada ya vencida. Junto a eso, la regla de retrasos de `POL-ENVI-004`, sección 1. En
 el rastro aparece el paso «Consulta de pedido».
 
-**Abre «Cómo se obtuvo la respuesta» y explica las cuatro cosas:**
+Mientras el agente trabaja, pulsa **Ver actividades** para mostrar los pasos que se están
+ejecutando. Cuando aparezca la respuesta verificada, abre **Cómo se obtuvo la respuesta**
+y explica lo que quedó registrado.
 
 | | Qué pasó en este turno |
 |---|---|

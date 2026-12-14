@@ -1,12 +1,9 @@
 # RF-63 · Actividad del agente en tiempo real
 
-**Aprobado como opcional para la ola 6. Pendiente de asignación.**
-
-Si se activa RF-63 después de RF-51, RF-55 y RF-56, usar un chat nuevo por encargo.
-Las líneas de Java y de las plantillas corresponden a `d1cb301`. Antes de asignar cada
-encargo, el líder técnico actualizará las referencias sobre la rama integrada e indicará
-el directorio y la rama del agente. La [ficha de RF-63](rf-63-actividad-agente.md)
-define los estados, los eventos y los criterios de aceptación comunes.
+**Encargos históricos de la ola 6.** El servidor se integró en `44931ba` y la interfaz en
+`1b206da`. Las líneas de los encargos originales corresponden a `d1cb301`. Consulta el
+[contrato implementado](rf-63-actividad-agente.md#eventos-del-servidor) y la
+[matriz de trazabilidad](matriz-trazabilidad.md) para revisar la entrega.
 
 ## 1. Eventos del servidor
 

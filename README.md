@@ -628,6 +628,12 @@ en el saludo, en cada turno y en la despedida. Prevalecen las instrucciones del 
   el operador está leyendo más arriba. Sin JavaScript, el formulario recarga la página.
   El operador puede copiar la respuesta y consultar el fragmento oficial de cada cita.
   Las tipografías e iconos se sirven desde `src/main/resources/static/`.
+- **Actividad del agente (RF-63, opcional activado en la ola 6).** Con JavaScript, pulsa
+  **Ver actividades** para seguir los pasos del turno. La respuesta se muestra completa
+  tras la verificación. **Cancelar turno** conserva la pregunta marcada. Si se corta el canal,
+  el servidor sigue trabajando y **Reintentar recuperación** permite consultar la misma
+  ejecución. El [contrato SSE](docs/rf-63-actividad-agente.md#eventos-del-servidor) detalla
+  los eventos, la retención y la recuperación.
 - 🧮 **Componente único de vectores** (`VoyageLocalEmbeddingsService`) contra el servicio
   local `embeddings` (`http://127.0.0.1:8082/v1/embeddings`): normalización Unicode NFC,
   prefijo de documento o de consulta, recorte de 2048 a 1024 dimensiones y normalización L2.
@@ -810,7 +816,9 @@ la traza ni los errores de validación.
 
 La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
 
-- **Identificación en `/home` (RF-57).** En «Buscar por», el operador elige Nombre, Correo,
+- **Identificación en `/home` (RF-57 y RF-65).** Los criterios de «Buscar por» comparten
+  una fila cuando hay espacio. En pantallas estrechas pasan a la línea siguiente sin separar
+  el botón de su etiqueta. El operador elige Nombre, Correo,
   Número de cliente, Teléfono o Folio de pedido. El sistema valida el formato antes de consultar
   y busca solo por ese campo. Al cambiar de opción conserva lo escrito y retira los resultados
   anteriores. La identificación también funciona sin JavaScript. Para teléfonos sin `+`, una sola
@@ -853,7 +861,7 @@ resultado de integración. El volumen real cargado difiere del guion de ejemplos
 sin pedidos. El estado vacío se comprueba con pruebas unitarias; no se modifican los datos para
 forzar esos escenarios.
 
-La [matriz de trazabilidad](docs/matriz-trazabilidad.md) recoge la verificación de la ola 5,
+La [matriz de trazabilidad](docs/matriz-trazabilidad.md) recoge las pruebas de las olas 5 y 6,
 la exclusión del alta que escribe contraseñas temporales y la evaluación RF-41.
 
 ### 🧪 Cómo ejecutar las suites de pruebas
@@ -1131,7 +1139,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-65 (46 cerrados, 2 en construcción, 14 aprobados, 1 propuesto y 2 unidos). La ola 6 incluye la [alineación horizontal de los criterios de búsqueda del cliente](docs/rf-65-criterios-horizontales.md) (RF-65). Los dos opcionales aprobados son [RF-63](docs/rf-63-actividad-agente.md) para la ola 6 y [RF-64](docs/rf-64-mongodb-atlas.md) para la ola 7. Este último evalúa la migración a MongoDB Atlas tras validar el sistema local de extremo a extremo. | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-65 (46 cerrados, 2 en construcción, 14 aprobados, 1 propuesto y 2 unidos). La ola 6 integra la [alineación horizontal de los criterios de búsqueda del cliente](docs/rf-65-criterios-horizontales.md) (RF-65). Los dos opcionales aprobados son [RF-63](docs/rf-63-actividad-agente.md) para la ola 6 y [RF-64](docs/rf-64-mongodb-atlas.md) para la ola 7. Este último evalúa la migración a MongoDB Atlas tras validar el sistema local de extremo a extremo. | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |

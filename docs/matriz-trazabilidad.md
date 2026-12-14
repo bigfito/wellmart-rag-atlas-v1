@@ -3,6 +3,27 @@
 Relaciona cada requerimiento con su código, su prueba y su avance (RF-48). Los requerimientos
 completos están en [`wellmart-mongodb-rag-v1.docx`](wellmart-mongodb-rag-v1.docx).
 
+## Integración de la ola 6 · 13 de diciembre de 2026
+
+Los tres frentes se unieron sin conflictos en `codex/roc6-integracion`, con base en
+`main` en `6255e4b`. La aceptación técnica se refiere a la rama de integración.
+
+| Frente | Requerimiento | Entrega | Integración |
+|---|---|---|---|
+| A · Criterios de identificación | RF-65 | `9d0753c` | `1b2f17d` |
+| B · Actividad del agente en el servidor | RF-63 | `e1432f5` | `44931ba` |
+| C · Interfaz del chat | RF-63 | `dee32c9` | `1b206da` |
+
+- **Maven y Node.** Pasaron 971 pruebas unitarias y de capa web, 130 de integración
+  con los servicios locales y 36 de JavaScript. Se excluyó únicamente el método de alta de
+  `AccesoIntegracionIT` que escribe contraseñas temporales en disco.
+- **Chromium.** Pasaron 34 escenarios del chat y 18 de identificación. Se usaron páginas
+  de Thymeleaf y respuestas de MockMvc con modelo simulado. Las pruebas de red reprodujeron
+  cortes, conflictos, reconexiones y reenvíos. Se verificaron la recuperación de fuentes,
+  el borrador, las cancelaciones, la precisión de las marcas de tiempo y el envío sin JavaScript.
+- **Alcance.** RF-63 mantiene su carácter opcional. Falta comprobar la experiencia con un
+  lector de pantalla y el recorrido con el modelo real. RF-64 se mantiene en la ola 7.
+
 ## Integración de la ola 5 · 13 de diciembre de 2026
 
 En `codex/roc5-integracion`, desde `main` en `582feca`, se unieron los tres frentes sin conflictos.
@@ -142,9 +163,9 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-60 | Ver el documento completo de una FAQ | [`FaqsController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/FaqsController.java)<br>[`faq-detalle.html`](../src/main/resources/templates/faq-detalle.html) | [`FaqsControllerTests`](../src/test/java/cloud/bigfito/rag/controller/catalogo/FaqsControllerTests.java)<br>[`CatalogoFaqIT`](../src/test/java/cloud/bigfito/rag/CatalogoFaqIT.java) | Construido | Aprobado | El detalle conserva la vista al volver al catálogo. En la ola 5 se comprobó el enlace a la sección de política con RF-62. |
 | RF-61 | Listar, ordenar y buscar todas las políticas | [`PoliticasController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/PoliticasController.java)<br>[`CatalogoPoliticaService`](../src/main/java/cloud/bigfito/rag/service/catalogo/CatalogoPoliticaService.java)<br>[`MongoCatalogoPoliticaRepository`](../src/main/java/cloud/bigfito/rag/repository/catalogo/MongoCatalogoPoliticaRepository.java)<br>[`politicas.html`](../src/main/resources/templates/politicas.html) | [`MongoCatalogoPoliticaRepositoryTests`](../src/test/java/cloud/bigfito/rag/repository/catalogo/MongoCatalogoPoliticaRepositoryTests.java)<br>[`CatalogoPoliticaBusquedaTests`](../src/test/java/cloud/bigfito/rag/service/catalogo/CatalogoPoliticaBusquedaTests.java)<br>[`FuentesIntegracionIT`](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) | Construido | Aprobado | Se comprobó la agrupación por política, la paginación completa y la búsqueda por texto, semántica e híbrida con filtro de vigencia. |
 | RF-62 | Ver el documento completo de una política | [`PoliticasController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/PoliticasController.java)<br>[`politica-detalle.html`](../src/main/resources/templates/politica-detalle.html) | [`PoliticasControllerTests`](../src/test/java/cloud/bigfito/rag/controller/catalogo/PoliticasControllerTests.java)<br>[`TextosPoliticaTests`](../src/test/java/cloud/bigfito/rag/model/catalogo/TextosPoliticaTests.java)<br>[`FuentesIntegracionIT`](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) | Construido | Aprobado | Se verificaron el detalle, el índice de secciones y el enlace desde la ficha de una FAQ. |
-| RF-63 | Actividad del agente en tiempo real. Opcional | — | — | Diseñado | Aprobado | [Ficha técnica y criterios](rf-63-actividad-agente.md) y [maqueta](../frontend-mockups/chat.html?estado=trabajando). Prioridad alta. Ola 6. |
+| RF-63 | Actividad del agente en tiempo real. Opcional | [`ServicioEjecucionAgente`](../src/main/java/cloud/bigfito/rag/service/actividad/ServicioEjecucionAgente.java)<br>[`ConversacionController`](../src/main/java/cloud/bigfito/rag/controller/conversacion/ConversacionController.java)<br>[`chat.js`](../src/main/resources/static/js/chat.js) | [`ActividadAgenteTests`](../src/test/java/cloud/bigfito/rag/service/actividad/ActividadAgenteTests.java)<br>[`actividad-agente.test.js`](../src/test/js/actividad-agente.test.js) | Construido | Aprobado | [Contrato SSE y criterios](rf-63-actividad-agente.md). Se verificaron el aislamiento de los turnos, la cancelación y la recuperación con el servidor y la interfaz de la ola 6. |
 | RF-64 | Evaluar la migración de MongoDB Community Server a MongoDB Atlas y realizarla si se aprueba. Opcional | — | — | Diseñado | Aprobado | [Ficha técnica y criterios](rf-64-mongodb-atlas.md). Ola 7, tras validar el sistema local de extremo a extremo. Prioridad por definir. |
-| RF-65 | Alinear en horizontal los criterios de búsqueda para identificar al cliente | — | — | Diseñado | Aprobado | [Ficha, captura y criterios](rf-65-criterios-horizontales.md). Ola 6. Conserva la búsqueda de RF-57. Prioridad por definir. |
+| RF-65 | Alinear en horizontal los criterios de búsqueda para identificar al cliente | [`identificar-cliente.css`](../src/main/resources/static/css/identificar-cliente.css) | [`ClienteControllerTests`](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java)<br>[`ClienteServiceTests`](../src/test/java/cloud/bigfito/rag/service/cliente/ClienteServiceTests.java) | Probado | Aprobado | [Verificación en Chromium](rf-65-criterios-horizontales.md). Se comprobó la distribución en nueve anchos con y sin JavaScript, la selección única, el teclado y el foco. |
 
 ## 🌊 Olas de desarrollo de RF-51 a RF-62
 
@@ -171,21 +192,16 @@ ola no modifican los mismos archivos.
 
 ### RF-65 · Criterios de búsqueda en horizontal
 
-Aprobado el 13 de diciembre de 2026. En «Identifica al cliente», mostrar los cinco criterios de
-«Buscar por» en una fila siempre que quepan. En pantallas estrechas, pasar opciones completas a
-la línea siguiente. Se conserva el comportamiento de RF-57. La [ficha de RF-65](rf-65-criterios-horizontales.md)
-incluye la captura original y las comprobaciones previstas.
+Los cinco criterios de «Buscar por» comparten una fila siempre que quepan. En pantallas
+estrechas, las opciones completas pasan a la línea siguiente. Se conserva el comportamiento de RF-57. La [ficha de RF-65](rf-65-criterios-horizontales.md)
+incluye la captura original y los resultados de la verificación.
 
 ### RF-63 · Actividad del agente en tiempo real (opcional)
 
-RF-63 se aprobó el 13 de diciembre de 2026. Está planificado después de RF-51, RF-55
-y RF-56 porque comparte archivos con ellos. Las olas 4 y 5 conservan su alcance.
-Los [dos encargos](encargos-rf-63.md) se ejecutarán en orden si se activa este trabajo opcional.
-
-| Encargo | Archivos principales previstos |
-|---|---|
-| Servidor | `ConversacionController.java`, `CopilotoService.java`, `EjecutorHerramientas.java`, `VerificadorRespuesta.java`, `ControlConcurrenciaConversacion.java` y `TurnoMemoriaSessionService.java` |
-| Interfaz | `home.html`, `copilot-response.html` y los estilos y scripts del chat de RF-51 |
+La ola 6 activó RF-63 tras la integración de RF-51, RF-55 y RF-56. El servidor emite
+eventos de actividad y el chat muestra el resultado completo tras la verificación de RF-08.
+La [ficha de RF-63](rf-63-actividad-agente.md) documenta la recuperación de un turno
+y la diferencia entre el canal temporal y el rastro guardado de RF-10.
 
 [Trabajando](../frontend-mockups/chat.html?estado=trabajando) · [Vista expandida](../frontend-mockups/chat.html?estado=expandido) · [Actividad fallida](../frontend-mockups/chat.html?estado=actividad-fallida) · [Turno cancelado](../frontend-mockups/chat.html?estado=cancelado) · [Reconectando](../frontend-mockups/chat.html?estado=reconectando)
 
@@ -207,6 +223,7 @@ mantiene el alcance de las olas 5 y 6.
 | RF-52 a RF-54 | Comprobar con Claude real el saludo, la despedida y el cumplimiento de la identidad |
 | RF-51, RF-55 y RF-56 | Comprobar el recorrido completo del chat con el modelo real, incluidos recuerdos y reintentos, y repetir RF-41 en modo real |
 | RF-58 a RF-62 | El recorrido entre los catálogos y las secciones de políticas ya se verificó. Queda registrar el cierre en el documento base al aceptar la integración |
-| RF-65 | Implementar la alineación horizontal y comprobar la distribución, el teclado y la selección de los cinco criterios de RF-57 |
+| RF-63 | Comprobar los anuncios con un lector de pantalla y el recorrido del chat con el modelo real |
+| RF-65 | Registrar el cierre en el documento base al aceptar la integración |
 
 RF-40 queda como trabajo futuro: no hace falta para la demostración en local.
