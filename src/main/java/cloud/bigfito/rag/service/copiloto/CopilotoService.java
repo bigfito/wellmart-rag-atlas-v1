@@ -24,6 +24,7 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.rastro.OfuscadorRastro;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
+import cloud.bigfito.rag.model.copiloto.MotivoEscalamiento;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
 import cloud.bigfito.rag.model.memoriacliente.ClaveMemoria;
@@ -673,12 +674,18 @@ public class CopilotoService {
             salida = OrientacionDevoluciones.completar(salida, fuentesEnviadas);
         }
         // En consultas mixtas los resultados disponibles aún deben pasar el verificador.
-        if (!salida.informacionSuficiente()
-                || (registroHerramientas.pedidoSinCoincidencia() && registroHerramientas.resultados().isEmpty())) {
+        boolean detalleSinDatos = registroHerramientas.pedidoSinCoincidencia() || registroHerramientas.falloDetallePedido();
+        String motivoSinDatos = salida.motivoEscalamiento();
+        // La ausencia de un resultado del servidor no acredita un pedido extraviado.
+        if (detalleSinDatos && motivoSinDatos != null
+                && MotivoEscalamiento.PEDIDO_NO_LOCALIZADO.codigo().equals(motivoSinDatos.trim())) {
+            motivoSinDatos = null;
+        }
+        if (!salida.informacionSuficiente() || (detalleSinDatos && registroHerramientas.resultados().isEmpty())) {
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, avisoSinDatos(registroHerramientas, salida.explicacion()),
                     fuentesEnviadas, resultados, memorias);
-            resp = resp.conEscalamiento(decisorEscalamiento.decidir(salida.motivoEscalamiento(), List.of()).orElse(null));
+            resp = resp.conEscalamiento(decisorEscalamiento.decidir(motivoSinDatos, List.of()).orElse(null));
             if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
@@ -724,7 +731,7 @@ public class CopilotoService {
                     consulta, modalidad, avisoSinDatos(registroHerramientas, null), fuentesEnviadas, resultados, memorias);
             resp = resp.conDescartes(verificacion.descartes());
             resp = resp.conEscalamiento(
-                    decisorEscalamiento.decidir(salida.motivoEscalamiento(), verificacion.citas()).orElse(null));
+                    decisorEscalamiento.decidir(motivoSinDatos, verificacion.citas()).orElse(null));
             if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
