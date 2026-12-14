@@ -10,6 +10,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+
+import cloud.bigfito.rag.service.actividad.ActividadTurno;
+import cloud.bigfito.rag.service.actividad.NotificadorActividad;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -398,6 +401,11 @@ public class VerificadorRespuesta {
             List<SessionEvent> eventosConversacion,
             Predicate<ResultadoFuente> esVigente
     ) {
+        NotificadorActividad actividad = ActividadTurno.actual();
+        if (actividad.cancelado()) {
+            return new Resultado(List.of(), List.of(), List.of(), List.of(), List.of(), null);
+        }
+        actividad.iniciar("validity_check", "Comprobando la respuesta");
         Map<String, ResultadoFuente> enviadas = new LinkedHashMap<>();
         for (ResultadoFuente fuente : fuentesEnviadas) {
             enviadas.put(fuente.id(), fuente);
@@ -423,7 +431,13 @@ public class VerificadorRespuesta {
             descartes.add("cifra sin respaldo en la pregunta, las fuentes, las herramientas o las memorias citadas");
         }
 
-        return new Resultado(directa, detalles, condiciones, List.copyOf(citas.values()), List.copyOf(descartes), cifraSinRespaldo);
+        Resultado resultado = new Resultado(directa, detalles, condiciones, List.copyOf(citas.values()), List.copyOf(descartes), cifraSinRespaldo);
+        if (resultado.tieneRespaldo()) {
+            actividad.completar("validity_check", "Respuesta comprobada");
+        } else {
+            actividad.fallar("validity_check", "La respuesta no pasó la comprobación");
+        }
+        return resultado;
     }
 
     /** Lo que se entregó al modelo en este turno y que una frase puede citar. */
