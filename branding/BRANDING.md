@@ -380,7 +380,7 @@ Las variables de punto de quiebre documentan valores; CSS no permite usar variab
 ### Estructura de pantalla
 
 1. **Barra superior:** 64 px, superficie blanca, borde inferior 1 px; logotipo a la izquierda, búsqueda global al centro cuando exista, usuario y ayuda a la derecha. No contiene promociones.
-2. **Navegación:** inicia bajo la barra; elementos de 44 px, icono 20 px + texto. Orden: `Conversación`, `Pedidos`, `Fuentes`, `Historial`. La sección activa usa primario 50, texto primario 800 e indicador lateral de 3 px.
+2. **Navegación:** inicia bajo la barra; elementos de 44 px, icono 20 px + texto. Orden: `Conversación`, `Pedidos`, `FAQs`, `Políticas`, `Historial`. La sección activa usa primario 50, texto primario 800 e indicador lateral de 3 px.
 3. **Área de trabajo:** fondo de página; cabecera con h1, descripción y acciones; contenido con hueco de 24 px. Máximo 1440 px, sin limitar tablas a 65ch.
 4. **Panel lateral:** 360 px en pantalla amplia, superficie blanca, borde izquierdo 1 px, relleno 24 px. Pedido y fuentes no se muestran en dos paneles simultáneos si el área principal queda por debajo de 480 px.
 5. **Orden responsive:** primero tarea y conversación, luego pedido, fuentes y metadatos. El desplazamiento horizontal se limita a tablas; la página no debe desplazarse lateralmente a 320 px de ancho.
@@ -455,7 +455,7 @@ Las curvas son moderadas: amables en controles y tarjetas, nunca orgánicas ni i
 
 ### 12.2 Barra superior y navegación
 
-**Para qué sirven:** mantener orientación y acceso a las cuatro áreas sin restar espacio a la consulta.
+**Para qué sirven:** mantener orientación y acceso a las cinco áreas sin restar espacio a la consulta.
 
 **Anatomía:** barra de 64 px con logotipo, búsqueda global opcional, ayuda y usuario; navegación con icono de 20 px, etiqueta, indicador activo y cajón en pantallas pequeñas. Variables: `--wm-alto-topbar`, `--wm-ancho-nav`, `--wm-ancho-nav-compacta`, `--wm-color-fondo-superficie`, `--wm-color-borde-suave`, `--wm-espacio-4`, `--wm-radio-md`, `--wm-z-fija` y `--wm-z-nav`.
 
@@ -817,7 +817,7 @@ Las 21 combinaciones esenciales de interfaz superan 3:1; la mínima es **3.10:1*
 - **Movimiento:** respetar sección 15; nada parpadea más de tres veces por segundo.
 - **Contenido:** idioma `lang="es"`, nombres accesibles que coinciden con la etiqueta visible, instrucciones sin depender de posición, forma o sonido.
 - **Privacidad:** lectores de pantalla reciben los mismos datos visibles necesarios, pero el rastro no expone secretos ni información personal oculta. Botones `Copiar` anuncian el resultado sin leer datos sensibles completos.
-- **Verificación obligatoria al implementar:** teclado, lector de pantalla, zoom, reflujo, contraste real del navegador y objetivos táctiles. Los cálculos de esta guía no sustituyen esas pruebas.
+- **Verificación obligatoria al implementar:** teclado, zoom, reflujo, contraste real del navegador y objetivos táctiles. Los cálculos de esta guía no sustituyen esas pruebas.
 
 ## 17. Variables CSS
 

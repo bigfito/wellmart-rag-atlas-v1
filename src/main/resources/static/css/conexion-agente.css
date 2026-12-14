@@ -12,18 +12,18 @@
   gap: 0.4rem;
   margin: 0;
   font-size: 0.85rem;
-  color: var(--color-texto-suave, #5b6b63);
+  color: var(--wm-color-texto-secundario);
 }
 
 .conexion-punto {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  background: var(--color-borde, #9aa8a0);
+  background: var(--wm-color-borde);
 }
 
 .conexion-agente[data-conexion="conectado"] .conexion-punto {
-  background: var(--color-exito, #4b7d5c);
+  background: var(--wm-color-primario-500);
 }
 
 .conexion-form {

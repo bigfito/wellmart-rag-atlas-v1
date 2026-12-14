@@ -102,7 +102,7 @@ Las marcas indican comprobaciones locales con modelo simulado. El [seguimiento d
 
 - [x] El indicador aparece al enviar, antes de que responda el servidor.
 - [x] Cada actividad corresponde a una operación ejecutada. No hay actividades simuladas ni con tiempos inventados.
-- [ ] Verificar en el recorrido con el modelo real que las actividades comunes coinciden con el rastro de RF-10. La redacción solo se muestra en vivo.
+- [x] Se cotejaron los pasos comunes con el rastro de RF-10 en consultas reales de capacidades, políticas y pedidos. La redacción solo se muestra en vivo.
 - [x] Una actividad que falla se muestra como fallida. Si el turno puede seguir, sigue.
 - [x] La respuesta nunca se muestra, ni en parte, antes de pasar la comprobación.
 - [x] El operador puede expandir y contraer la lista con ratón y con teclado.
@@ -134,4 +134,4 @@ RF-10 sigue siendo el único rastro guardado. Quedan fuera HTTPS local (RF-40), 
 - [ActividadAgenteTests](../src/test/java/cloud/bigfito/rag/service/actividad/ActividadAgenteTests.java)
   y [actividad-agente.test.js](../src/test/js/actividad-agente.test.js) cubren el contrato, la
   concurrencia y la recuperación. La [matriz](matriz-trazabilidad.md) recoge las comprobaciones
-  en el navegador y distingue lo que queda por verificar con el modelo real.
+  en el navegador y los resultados con el modelo real.
