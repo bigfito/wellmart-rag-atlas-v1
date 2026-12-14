@@ -440,14 +440,17 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la prepar
 ### Comportamiento funcional y búsqueda en el motor de Atlas
 - [x] `faq` y `policy` cargados con datos sintéticos; los cambios de texto en `content` se reflejan en `$vectorSearch` sin generar vectores en la aplicación (`autoEmbed`).
 - [x] En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) pasaron las búsquedas exactas por texto y los controles de recuperación de las tres modalidades.
-- [ ] Verificar de extremo a extremo la sección exacta `POL-DEVO-002#5`, las paráfrasis y los casos nuevos del umbral de relevancia en la aplicación con el perfil `atlas`.
+- [x] Los [controles de 8E](8E-EVALUACION.md) comprobaron la sección exacta por texto y las paráfrasis sin el servicio local de vectores.
+- [ ] Revisar la sección exacta en búsqueda híbrida y las abstenciones por precio de producto y seguimiento de pedido.
 - [x] Las 42 sondas de documentos no vigentes y las 18 consultas con filtros pasaron en el motor de Atlas en 8C.
-- [ ] Verificar en la aplicación la vigencia por fecha (RF-43) y la visualización de entradas no vigentes en los listados de RF-59 y RF-61.
+- [x] Los catálogos paginaron la lista completa y excluyeron las entradas no vigentes en las búsquedas de 8E.
+- [ ] Verificar los límites de fecha en la interfaz con la zona de Ciudad de México (RF-43).
 - [x] La [opción B de 8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) preservó el aislamiento de dos operadores y dos clientes, el TTL y el borrado transaccional de RF-33. El [control de eventos](../data-models/mongodb-model/06-prueba-memoria.js) comprueba que un turno posterior solo modifica la caducidad de un evento previo.
-- [ ] Simulaciones de fallo controlado (`RF-49`: Claude, PostgreSQL, Vector Search y MongoDB Atlas) mantienen la consulta, las citas/rastros (`RF-08`, `RF-10`) y permiten reintentar o usar búsqueda de texto.
+- [x] Las [simulaciones de RF-49](8E-EVALUACION.md#fallos-y-costos) cubrieron fallos del modelo, PostgreSQL, vectores y MongoDB en servicios y controladores.
+- [ ] Investigar las esperas de red de 8D y confirmar la recuperación en la interfaz durante una interrupción controlada del acceso al M10.
 
 ### Calidad, decisión y reversión
-- [ ] Corrida completa de las 30 preguntas de `RF-41` en Atlas: ≥ 27/30 aciertos, 0 fallos en los últimos 4 grupos, 0 citas no vigentes y ≥ 5 veredictos revisados manualmente.
+- [x] [RF-41 en Atlas](8E-EVALUACION.md) aprobó con 28/30, nueve casos críticos correctos, cero citas no vigentes y cinco dictámenes revisados manualmente.
 - [ ] Reporte comparativo firmado con `Recall@3`, `MRR`, latencias, tiempo de actualización de índice, costos y carga operativa frente a Community Server local.
 - [ ] Ensayo de reversión al entorno local completado mediante rehidratación vectorial sin pérdida de cambios posteriores a la copia.
 - [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.

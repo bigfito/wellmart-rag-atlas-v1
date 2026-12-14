@@ -2,7 +2,7 @@
 
 **14 de diciembre de 2026.** El trabajo de 8A y 8B se inició en `codex/roc8-atlas` a partir de `4b03e76`. La [referencia local v1.0.2](../docs/estabilizacion-v1.0.2/README.md) sigue vigente. La [ficha de RF-64](../docs/rf-64-mongodb-atlas.md) define los criterios de cierre.
 
-**8D · Permisos y pruebas operativas verificados en Atlas.** El 14 de diciembre de 2026 pasaron 92/92 pruebas Java y 122/122 controles de MongoDB en el M10. Las tres cuentas de prueba se retiraron. RF-64 continúa en curso y la aplicación conserva el modo local por omisión.
+**8E · Evaluación en curso.** En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Se registraron dos abstenciones. RF-64 continúa en curso y la aplicación conserva el modo local por omisión.
 
 ## 8A · Destino y límites
 
@@ -168,19 +168,16 @@ El 14 de diciembre de 2026 el responsable creó las tres cuentas de prueba. El p
 - En una copia aislada pasaron 1063 pruebas Java en 88 clases, 58 pruebas de JavaScript y 11 de Python. La ejecución local no requirió credenciales de Atlas ni llamadas a Claude.
 - Las [preguntas](../src/test/resources/evaluacion/preguntas.json) y la [configuración](../src/test/resources/evaluacion/configuracion.json) coinciden con la etiqueta `v1.0.2` al normalizar los saltos de línea. Las 30 preguntas están numeradas de Q01 a Q30, sin dependencias omitidas. Diecinueve requieren fuentes documentales para calcular Recall@3 y MRR.
 - El [estimador de RF-41](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionAplicacion.java) prevé 72 solicitudes. Se cuentan 60 para respuestas y veredictos, 11 por herramientas y una por un turno previo. Con la configuración del proyecto la estimación inicial es de 6,336 USD. El responsable autorizó hasta 100 solicitudes en total y 6,50 USD estimados para RF-41. Se incluyen juez, herramientas y reintentos. La estimación no garantiza el importe facturado.
-- El presupuesto incremental de Atlas es independiente y acumulativo para toda la ola. Antes de la ejecución real, verificar acceso y consumo, repetir la recuperación sin Claude y conservar los resultados de cada modalidad por separado.
+- El presupuesto incremental de Atlas es independiente y acumulativo para toda la ola. La consola no presentó un desglose de cargos atribuibles al piloto.
 
-### Criterios de evaluación
+### Resultado y seguimiento
 
-| Verificación pendiente | Evidencia para el cierre |
-|---|---|
-| Búsquedas y catálogos | Con el vectorizador local apagado, comprobar códigos, paráfrasis, filtros, catálogo, fuentes y vigencia. Encenderlo para historial y memoria. Revisar el paquete marcado como entregado y probar consultas nuevas alrededor del umbral 0,667. |
-| Calidad de la respuesta | Exigir 27/30 o más, cero errores en Q22–Q30 y cero citas no vigentes. Revisar manualmente al menos cinco veredictos del juez. |
-| Red y fallos | Medir p50 y p95 por modalidad, identificar el origen de los tiempos de espera de 8D y ensayar las caídas controladas de RF-49. |
-| Comparación | Contrastar Recall@3, MRR, latencias, propagación, costos y operación con la referencia local. |
+La [evaluación de 8E](8E-EVALUACION.md) compara las modalidades con la referencia local y documenta los [tiempos de recuperación](8e-latencias.csv) y los [30 resultados de RF-41](8e-rf41.csv). Se utilizaron 63 solicitudes y 3,870280 USD estimados para Claude. Se verificaron manualmente cinco dictámenes.
+
+Los controles de catálogo pasaron con el servicio local de vectores apagado. En la búsqueda híbrida se recuperaron todas las fuentes esperadas entre las tres primeras en 18/19 casos. Revisar Q06 y la recuperación por identificador exacto. Los dos fallos de respuesta fueron Q13 y Q19. Los tiempos de espera observados en 8D no se reprodujeron en la evaluación válida.
 
 ## Pendientes para el corte
 
 1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas). Mantener la identidad administrativa fuera de Spring Boot.
 2. Acordar el traslado de operadores, conversaciones y memoria. Repetir el inventario y conciliar identificadores, relaciones, versiones y fechas de caducidad antes del corte.
-3. Completar los recorridos de extremo a extremo, repetir RF-41, revisar latencia y gasto y ensayar la reversión. Acordar el corte antes de cambiar el entorno de uso habitual.
+3. Validar las correcciones, completar los recorridos de interfaz, conciliar costos y ensayar la reversión antes de acordar la fecha de corte.

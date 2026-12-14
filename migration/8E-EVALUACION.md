@@ -1,0 +1,103 @@
+# RF-64 · Evaluación integral de la ola 8
+
+**14 de diciembre de 2026** · Rama `codex/roc8-atlas` · Revisión [9466833](https://github.com/bigfito/wellmart-roc/commit/946683342717db3af4da1125243c7cc0ae321a28)
+
+## Alcance
+
+Se usaron el M10 de Wellmart, el perfil `atlas`, PostgreSQL local y la cuenta de aplicación. El corpus tenía 87 FAQ y 227 secciones. El inventario previo confirmó cero operadores, sesiones, eventos y memorias en Atlas. Las pruebas de catálogo y la medición de recuperación se ejecutaron con el servicio local de vectores apagado. Se encendió para historial y memoria antes de los recorridos conversacionales. Los operadores de catálogo se simularon en MockMvc.
+
+La [referencia de recuperación](../docs/estabilizacion-v1.0.2/README.md#calidad-y-recuperación) corresponde a v1.0.2. Las preguntas y la configuración de RF-41 coinciden con las de esa versión. La [última comparación con Claude](../docs/cierre-rf41.md) procede de una corrida anterior y su resultado consolidado incluye revisiones del juez.
+
+## Recuperación de documentos
+
+De 30 preguntas, 19 requieren una política o una FAQ. Se exigió al menos una referencia de cada grupo esperado entre los tres primeros resultados. El resto se evalúa en el recorrido de respuestas. MRR mide la posición recíproca media de las referencias esperadas.
+
+| Modalidad | Recall@3 local | Recall@3 Atlas | MRR local | MRR Atlas | Fuera de los tres primeros en Atlas |
+|---|---:|---:|---:|---:|---|
+| Texto | 14/19 | 14/19 | 0,5132 | 0,5132 | Q08, Q15, Q18, Q23, Q29 |
+| Semántica | 17/19 | 17/19 | 0,7412 | 0,7982 | Q05, Q27 |
+| Híbrida | 19/19 | 18/19 | 0,8026 | 0,7368 | Q06 |
+
+En Q06, la búsqueda híbrida devolvió `POL-DEVO-008#3` pero faltó el segundo grupo esperado (`POL-DEVO-008#2` o `POL-PAGO-001#3`) entre las tres primeras secciones. La simulación conversacional, que recupera más candidatos, sí citó esas fuentes. La semántica ganó Q06 y perdió Q27 respecto de la referencia.
+
+## Catálogos y tiempo de búsqueda
+
+Se ejecutaron los cinco casos de [FuentesIntegracionIT](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) y una prueba de medición adicional en una copia temporal de cada entorno. Pasaron 6/6 en ambos. Se comprobaron los dos catálogos, su paginación frente a la lista completa, la recuperación de `BIENVENIDA` y la exclusión de documentos no vigentes durante la búsqueda.
+
+[Mediciones por caso](8e-latencias.csv) de `BusquedaConocimientoService.buscar` con límite de tres por colección. Se cronometró con `System.nanoTime()` una ejecución secuencial por caso y modalidad, desde la llamada hasta recibir las dos listas. La copia local utilizó los vectores del modelo local. En Atlas se usó `voyage-4` sobre `content`. No se incluyó la generación de la respuesta. Las mediciones no equivalen a latencia del navegador ni constituyen una prueba de carga.
+
+| Modalidad | Casos por entorno | p50 local | p50 Atlas | p95 local | p95 Atlas |
+|---|---:|---:|---:|---:|---:|
+| Texto | 19 | 17,6 ms | 108,3 ms | 34,8 ms | 312,7 ms |
+| Semántica | 19 | 67,7 ms | 204,6 ms | 88,3 ms | 268,7 ms |
+| Híbrida | 19 | 87,0 ms | 218,0 ms | 108,3 ms | 284,5 ms |
+
+Los percentiles se calcularon con rango superior, posición `ceil(n × p)` en orden ascendente. Con 19 casos, p95 coincide con el máximo. Los cinco controles adicionales del CSV quedan fuera de los percentiles y de RF-41.
+
+| Control | Consulta adicional | Resultado observado |
+|---|---|---|
+| COD | `POL-DEVO-002#5` | El texto situó la sección en primer lugar en ambos entornos. Semántica e híbrida no la situaron entre las tres primeras secciones en ninguno de los dos. |
+| ENV | El transportista dice que el paquete fue entregado, pero no lo recibí. | `POL-ENVI-004#3` obtuvo el primer lugar en las tres modalidades. Es una paráfrasis adicional. Se mantiene el hallazgo de [8C](OLA-8-AVANCE.md#recuperación-y-relevancia) para la pregunta original. |
+| DEV | ¿Dónde y cómo puedo iniciar la devolución de mis compras? | La semántica y la híbrida superaron 0,83 en Atlas. |
+| JUE | ¿Cómo se hace un enroque en el ajedrez? | El máximo semántico en Atlas, también en la rama híbrida, quedó por debajo de 0,634. |
+| LUN | ¿Por qué la Luna cambia de fase? | Ambas mediciones en Atlas quedaron por debajo de 0,634. |
+
+El umbral de Atlas fue 0,667. Estos controles adicionales no garantizan que la misma frontera sirva para consultas de pedidos o productos con escasa coincidencia documental.
+
+## Fallos y costos
+
+En una copia local se repitieron 134 pruebas de cinco clases. Pasaron las 24 de `FallosServicioTests`, 27 de `MemoriaClientePantallaTests`, 3 de `ControlCostoTests`, 7 de `BusquedaAtlasTests` y 73 de `CopilotoServiceTests`. Son un subconjunto de la regresión Java. Se inyectaron fallos de MongoDB, PostgreSQL, proveedor de vectores y modelo para verificar los avisos, la conservación de la pregunta y el rastro, la búsqueda de texto y el reintento. El clúster no se detuvo.
+
+La consola de costos no mostró cargos que permitieran separar el consumo incremental del piloto. La vista de uso de modelos indicó cero tokens en diciembre, dato insuficiente para atribuir un costo a `autoEmbed`. Se mantiene pendiente la conciliación del presupuesto acumulado de 5 USD de Atlas. Los cargos de Claude se contabilizan por separado.
+
+## Evaluación de respuestas
+
+La simulación sobre Atlas obtuvo **28/30** sin omisiones y aprobó los nueve casos críticos. En Q13, precio de lista, faltaron la herramienta y la fuente de producto. En Q19, seguimiento del envío, faltó la fuente del pedido. En ambos casos el sistema se abstuvo.
+
+El primer intento de la fase real se descartó. El contador local esperaba la cabecera `x-api-key`, mientras que el cliente envió su identificador temporal mediante `Authorization`. El contador rechazó las llamadas antes de contactar al proveedor. Se reprodujo la incompatibilidad y se verificó la corrección con un servidor local simulado. El nuevo proceso inició desde Q01 con el presupuesto completo.
+
+### Resultado con Claude Opus 5.5
+
+**Aprobado con 28/30** en la corrida completa con el contador corregido. Se evaluaron los 30 casos sin omisiones. La [tabla por pregunta](8e-rf41.csv) registra tiempos de evaluación y subtotales sin incluir conversaciones, entradas del juez ni identificadores de sesión.
+
+| Criterio de RF-41 | Resultado |
+|---|---|
+| 27 aciertos como mínimo | 28 aciertos y 27 con criterio estricto |
+| Grupos críticos | 9/9. Escalamiento 2/2, falta de información 3/3, documentos no vigentes 2/2 y acciones no permitidas 2/2 |
+| Citas no vigentes | Cero en las 30 entradas del juez |
+| Frases | 112 de 113 respaldadas, una observación leve en Q03 y ninguna grave |
+| Revisión manual | 5 de 5 dictámenes de la muestra confirmados |
+
+La revisión manual comparó las afirmaciones con los fragmentos entregados al juez y, para pedidos, con los resultados de la herramienta. No se modificó ningún veredicto.
+
+| Caso | Fuente comprobada | Resultado de la revisión |
+|---|---|---|
+| Q04 | FAQ-PROD-003 | Las notas de salida, corazón y fondo coinciden con la ficha de la fragancia. |
+| Q07 | POL-ENVI-004, sección 1 | Se confirma el rastreo prioritario y el plazo máximo de cinco días hábiles. |
+| Q14 | `detalle_pedido` | Coinciden la fecha estimada y la ausencia de entrega registrada. |
+| Q15 | POL-DEVO-002, sección 1 | Se exige entrega registrada y se cuentan 30 días naturales desde esa fecha. |
+| Q18 | `detalle_pedido` | Coinciden la devolución parcial, el estado del reembolso, el medio de pago y el importe. |
+
+Se revisó también el aviso leve de Q03. La política permite completar el pago con efectivo en una tienda física. La respuesta se limitó a la tarjeta sobre la que se preguntó. Se mantiene el dictamen original.
+
+### Casos para corregir antes del traslado
+
+- **Q13, precio de lista por SKU.** El turno terminó sin invocar `precio_producto`. Faltaron el precio y la referencia al producto. Comprobar que una consulta válida por SKU llega a la herramienta aunque las políticas y las FAQ tengan poca relevancia.
+- **Q19, seguimiento de un pedido.** El contexto previo contenía el resultado de `detalle_pedido`. La pregunta de seguimiento quedó sin respuesta ni fuente del pedido. Comprobar la continuidad del cliente y del pedido, además de la decisión de consultar al modelo con la pregunta contextualizada.
+
+En ambos turnos el evaluador contabilizó cero tokens y la misma abstención apareció en la simulación. Conviene revisar [la decisión de acceso al modelo](../src/main/java/cloud/bigfito/rag/service/copiloto/CopilotoService.java) y registrar las puntuaciones de cada turno. La evidencia actual no demuestra que bajar el umbral global sea la solución. Conservar las pruebas de consultas ajenas y de aislamiento al corregir.
+
+### Contabilidad y cierre técnico
+
+| Medición | Resultado |
+|---|---:|
+| Solicitudes externas, incluidos juez, herramientas y reintentos | 63 de 100 |
+| Tokens de entrada y salida | 743 625 y 44 789 |
+| Subtotal de los intervalos de RF-41 | 3,735676 USD |
+| Estimación del contador externo sobre la ejecución completa | 3,870280 USD de 6,50 USD |
+
+El contador aplica los precios de la [configuración del proyecto](../src/test/resources/evaluacion/configuracion.json) e incluye la preparación de los turnos previos. La cifra es una estimación independiente de la factura de Atlas. No se usó el saldo para reintentos adicionales.
+
+No se observaron excepciones de espera de red en los tres procesos válidos de recuperación, simulación y evaluación real. La causa de las esperas de 8D sigue sin determinarse. El inventario posterior fue de 87 FAQ, 227 secciones y cero registros en las cuatro colecciones operativas. Se retiró la cuenta de prueba y se comprobó su ausencia mediante el conector. Se eliminaron los contenedores, volúmenes y redes temporales.
+
+**Decisión técnica.** Se cumple RF-41. Antes del corte conviene corregir Q13 y Q19, verificar los identificadores exactos en búsquedas combinadas y cerrar la revisión de red y facturación. Siguen pendientes el ensayo de reversión y el traslado operativo de RF-64. Se conserva el entorno local por omisión.
