@@ -88,7 +88,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.48. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.49. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -98,7 +98,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 |---|---:|
 | Cerrado | 63 |
 | Aprobado, opcional en pausa (RF-64) | 1 |
-| Propuesto (RF-40, fuera del alcance local) | 1 |
+| Aprobado como opcional, sin implementación prevista (RF-40) | 1 |
 | Unido a otro requerimiento | 2 |
 | **Total** | **67** |
 
@@ -145,7 +145,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-37 | Cerrar la sesión | [`SeguridadConfig`](../src/main/java/cloud/bigfito/rag/config/acceso/SeguridadConfig.java) | [`AccesoIntegracionIT`](../src/test/java/cloud/bigfito/rag/AccesoIntegracionIT.java) | Probado | Cerrado | — |
 | RF-38 | Dar de alta a los operadores | [`AltaOperadoresService`](../src/main/java/cloud/bigfito/rag/service/acceso/AltaOperadoresService.java)<br>[`08-operadores-coleccion-e-indices.js`](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) | [`OperadoresYAltaTests`](../src/test/java/cloud/bigfito/rag/service/acceso/OperadoresYAltaTests.java)<br>[`09-prueba-operadores.js`](../data-models/mongodb-model/09-prueba-operadores.js) | Probado | Cerrado | — |
 | RF-39 | Limitar los intentos fallidos de acceso | [`ControlIntentosAccesoService`](../src/main/java/cloud/bigfito/rag/service/acceso/ControlIntentosAccesoService.java)<br>[`FiltroBloqueoIntentosLogin`](../src/main/java/cloud/bigfito/rag/config/acceso/FiltroBloqueoIntentosLogin.java) | [`LimiteIntentosAccesoTests`](../src/test/java/cloud/bigfito/rag/service/acceso/LimiteIntentosAccesoTests.java) | Probado | Cerrado | — |
-| RF-40 | Preparar el acceso para un ambiente que no sea local | — | — | Diseñado | Propuesto | Fuera del alcance de la demostración local. |
+| RF-40 | Preparar el acceso para un ambiente que no sea local. Opcional | — | — | Diseñado | Aprobado | Sin implementación prevista. El acceso remoto queda fuera del alcance académico del laboratorio. |
 | RF-41 | Comprobar con un conjunto de preguntas que el copiloto responde bien | [`EvaluacionAplicacion`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionAplicacion.java)<br>[`JuezEvaluacion`](../src/test/java/cloud/bigfito/rag/evaluacion/JuezEvaluacion.java)<br>[`preguntas.json`](../src/test/resources/evaluacion/preguntas.json) | [`EvaluadorRespuestaTests`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluadorRespuestaTests.java)<br>[`EvaluacionCorpusIT`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionCorpusIT.java) | Probado | Cerrado | [7B](cierre-7b.md) obtuvo 30/30. En [7C](informe-7cd.md) se obtuvo 29/30 y 24/30 con criterio estricto, sin hallazgos graves. |
 | RF-42 | Contar con un guion para presentar la demostración | [`guion-demo.md`](../docs/guion-demo.md) | — | Probado | Cerrado | [Ensayo funcional 7D](informe-7cd.md) y [Compass Web](compass-7d.md). La prueba de borrado y la caída de vectores corresponden a 7B. |
 | RF-43 | Impedir que una fuente no vigente llegue a una respuesta | [`FiltrosBusqueda`](../src/main/java/cloud/bigfito/rag/model/busqueda/FiltrosBusqueda.java)<br>[`BusquedaConocimientoService`](../src/main/java/cloud/bigfito/rag/service/busqueda/BusquedaConocimientoService.java) | [`BusquedaConocimientoServiceTests`](../src/test/java/cloud/bigfito/rag/service/busqueda/BusquedaConocimientoServiceTests.java)<br>[`Fase1IntegracionIT`](../src/test/java/cloud/bigfito/rag/Fase1IntegracionIT.java) | Probado | Cerrado | — |
@@ -230,4 +230,4 @@ mantiene el alcance de las olas 5 y 6.
 
 ## Fuera del cierre local
 
-RF-40 permanece propuesto para otro entorno. RF-64 es opcional y está en pausa.
+El 14 de diciembre de 2026 se aprobó clasificar RF-40 como opcional. Wellmart es una empresa ficticia y el laboratorio tiene fines académicos. El acceso desde otros entornos queda fuera del plan de trabajo y no condiciona el cierre del proyecto. Los controles locales de acceso siguen vigentes. RF-64 permanece como opcional en pausa.

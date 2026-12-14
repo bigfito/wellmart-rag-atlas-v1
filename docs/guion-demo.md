@@ -158,7 +158,7 @@ Muestra el resultado histórico de RF-42 en 7B. La copia de aquel ensayo tenía 
 
 > «Ana puede reportar el retraso. Una pérdida confirmada cambiaría las opciones. La operadora puede comprobar ambas reglas y decidir qué recordar. Un administrador puede retirar las memorias y las conversaciones del cliente en una transacción. El pedido original permanece en PostgreSQL».
 
-Aclara que el despliegue es local, que los turnos con Claude usan un servicio externo y que la preparación para otros ambientes queda fuera de esta demostración (RF-40). En hilos largos, el resumen de turnos anteriores puede omitir detalles.
+Aclara que Wellmart es una empresa ficticia y que el laboratorio académico se ejecuta en local. Los turnos con Claude usan un servicio externo. El acceso remoto (RF-40) es opcional y queda fuera del alcance del proyecto. En hilos largos, el resumen de turnos anteriores puede omitir detalles.
 
 ## Si algo falla
 

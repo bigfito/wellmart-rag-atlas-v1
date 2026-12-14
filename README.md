@@ -24,9 +24,8 @@ lo que un operador aprobó guardar de cada cliente. Cada respuesta cita la fuent
 sale.
 
 > [!NOTE]
-> El proyecto está en construcción. Hoy tiene listos el entorno local, los requerimientos, los
-> modelos de datos de PostgreSQL y de MongoDB, los datos de pedidos, el corpus de documentos y
-> la guía de marca. La aplicación es todavía un esqueleto. El detalle está en
+> Wellmart Care Stores es una empresa ficticia. Este proyecto académico y de laboratorio utiliza datos sintéticos y se ejecuta en local. El acceso desde otros entornos (RF-40) es opcional y no está previsto implementarlo.
+> Consulta el avance en
 > [Estado del proyecto](#-estado-del-proyecto).
 
 ## 📑 Contenido
