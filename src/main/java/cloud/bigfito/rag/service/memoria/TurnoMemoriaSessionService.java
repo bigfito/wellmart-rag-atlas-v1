@@ -106,13 +106,28 @@ public class TurnoMemoriaSessionService implements SessionService {
     public void appendEvent(SessionEvent event) {
         ContextoTurnoActivo ctx = contextoActual.get();
         SessionEvent enriquecido = event;
+        boolean pregunta = false;
         if (ctx != null && ctx.sessionId().equals(event.getSessionId())) {
             enriquecido = enriquecerConTurno(event, ctx);
-            if (enriquecido.hasMessage() && enriquecido.getMessageType() == MessageType.USER) {
-                ctx.preguntaGuardada().set(true);
-            }
+            pregunta = enriquecido.hasMessage() && enriquecido.getMessageType() == MessageType.USER;
         }
-        delegado.appendEvent(enriquecido);
+        if (!pregunta) {
+            delegado.appendEvent(enriquecido);
+            return;
+        }
+        SessionEvent preguntaEvento = enriquecido;
+        ContextoTurnoActivo ambito = ctx;
+        cloud.bigfito.rag.service.actividad.ActividadTurno.actual().enExclusiva(
+                () -> confirmarPregunta(ambito, preguntaEvento));
+    }
+
+    private void confirmarPregunta(ContextoTurnoActivo ctx, SessionEvent evento) {
+        if (cloud.bigfito.rag.service.actividad.ActividadTurno.actual().marcaTomada()) {
+            return;
+        }
+        delegado.appendEvent(evento);
+        ctx.preguntaGuardada().set(true);
+        cloud.bigfito.rag.service.actividad.ActividadTurno.actual().preguntaGuardada(true);
     }
 
     @Override

@@ -30,6 +30,8 @@ import cloud.bigfito.rag.model.memoriacliente.ClaveMemoria;
 import cloud.bigfito.rag.model.memoriacliente.MemoriaReferenciada;
 import cloud.bigfito.rag.model.memoriacliente.PropuestaMemoria;
 import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
+import cloud.bigfito.rag.service.actividad.ActividadTurno;
+import cloud.bigfito.rag.service.actividad.NotificadorActividad;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import cloud.bigfito.rag.service.copiloto.herramientas.EjecutorHerramientas;
 import cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas;
@@ -365,25 +367,53 @@ public class CopilotoService {
         if (consulta == null || consulta.isBlank()) {
             throw new IllegalArgumentException("La consulta del operador no puede estar vacía.");
         }
+        ConversacionMemoriaService.comprobacionRechazada(false);
 
         boolean usarMemoria = conversacionId != null && !conversacionId.isBlank() && memoriaService != null;
-        String turnId = UUID.randomUUID().toString();
+        String turnId = ActividadTurno.identificador() != null
+                ? ActividadTurno.identificador()
+                : UUID.randomUUID().toString();
         Instant inicioTurno = Instant.now(clock);
-        int mensajesPrevios = usarMemoria ? memoriaService.contarMensajesVistaActiva(conversacionId) : 0;
-
+        NotificadorActividad actividad = ActividadTurno.actual();
         TipoBusqueda modalidad = tipoSolicitado != null ? tipoSolicitado : TipoBusqueda.porOmision();
-        String consultaContextualizada = usarMemoria
-                ? memoriaService.obtenerConsultaContextualizada(conversacionId, consulta).orElse(null)
-                : null;
-        EvaluacionBusquedaTurno evaluacion = evaluarBusquedaEnConversacion(
-                consulta, modalidad, consultaContextualizada);
+        actividad.iniciar("short_term_memory", "Leyendo la conversación");
+        int mensajesPrevios;
+        String consultaContextualizada;
+        try {
+            mensajesPrevios = usarMemoria ? memoriaService.contarMensajesVistaActiva(conversacionId) : 0;
+            consultaContextualizada = usarMemoria
+                    ? memoriaService.obtenerConsultaContextualizada(conversacionId, consulta).orElse(null)
+                    : null;
+            actividad.completar("short_term_memory", "Conversación leída");
+        } catch (RuntimeException ex) {
+            actividad.fallar("short_term_memory", "No se pudo leer la conversación");
+            throw ex;
+        }
+        if (clienteId != null) {
+            actividad.iniciar("long_term_memory", "Buscando memorias del cliente");
+        }
+        RecuperacionMemorias memorias = recuperarMemoriasDelCliente(clienteId, consulta);
+        if (clienteId != null) {
+            if (memorias.estado() == RecuperacionMemorias.Estado.ERROR) {
+                actividad.fallar("long_term_memory", "No se pudieron consultar las memorias del cliente");
+            } else {
+                actividad.completar("long_term_memory", "Memorias del cliente consultadas");
+            }
+        }
+        actividad.iniciar("knowledge_search", "Consultando políticas y preguntas frecuentes");
+        EvaluacionBusquedaTurno evaluacion;
+        try {
+            evaluacion = evaluarBusquedaEnConversacion(consulta, modalidad, consultaContextualizada);
+            actividad.completar("knowledge_search", "Políticas y preguntas frecuentes consultadas");
+        } catch (RuntimeException ex) {
+            actividad.fallar("knowledge_search", "No se pudieron consultar las políticas");
+            throw ex;
+        }
 
         ResultadosBusqueda resultados = evaluacion.resultados();
         List<ResultadoFuente> politicasSeleccionadas = evaluacion.politicasSeleccionadas();
         List<ResultadoFuente> faqsSeleccionadas = evaluacion.faqsSeleccionadas();
         List<ResultadoFuente> fuentesEnviadas = evaluacion.fuentesEnviadas();
-        // RF-04: con cliente identificado se buscan sus memorias; una consulta general no las toca.
-        RecuperacionMemorias memorias = recuperarMemoriasDelCliente(clienteId, consulta);
 
         // RF-56: cortesía, capacidades, aclaración y tema ajeno se resuelven antes del corte por
         // relevancia. Un saludo mixto con una pregunta de fondo sigue el flujo normal de fuentes.
@@ -394,7 +424,13 @@ public class CopilotoService {
             log.info("Turno de tema ajeno a Wellmart: se redirige sin llamar al modelo (modalidad={}).", modalidad.codigo());
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, MENSAJE_TEMA_AJENO, fuentesEnviadas, resultados, memorias);
-            if (usarMemoria) {
+            RespuestaCopiloto cortada = cancelacionSiProcede(
+                    consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                    usarMemoria, conversacionId, turnId, false, inicioTurno);
+            if (cortada != null) {
+                return cortada;
+            }
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoSinModelo(
                         conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
             }
@@ -406,7 +442,13 @@ public class CopilotoService {
                 || (intencion == IntencionConversacion.RECUERDO && usarMemoria && mensajesPrevios == 0)) {
             RespuestaCopiloto resp = respuestaConversacionLocal(
                     intencion, consulta, clienteId, modalidad, fuentesEnviadas, resultados, memorias);
-            if (usarMemoria) {
+            RespuestaCopiloto cortada = cancelacionSiProcede(
+                    consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                    usarMemoria, conversacionId, turnId, false, inicioTurno);
+            if (cortada != null) {
+                return cortada;
+            }
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoSinModelo(
                         conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
             }
@@ -419,7 +461,13 @@ public class CopilotoService {
                     modalidad.codigo());
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados, memorias);
-            if (usarMemoria) {
+            RespuestaCopiloto cortada = cancelacionSiProcede(
+                    consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                    usarMemoria, conversacionId, turnId, false, inicioTurno);
+            if (cortada != null) {
+                return cortada;
+            }
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoSinModelo(
                         conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
             }
@@ -439,7 +487,13 @@ public class CopilotoService {
                     modalidad.codigo());
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados, memorias);
-            if (usarMemoria) {
+            RespuestaCopiloto cortada = cancelacionSiProcede(
+                    consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                    usarMemoria, conversacionId, turnId, false, inicioTurno);
+            if (cortada != null) {
+                return cortada;
+            }
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoSinModelo(
                         conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
             }
@@ -450,7 +504,13 @@ public class CopilotoService {
             log.warn("Clave del modelo no configurada: se entregan las {} fuentes vigentes sin llamar a Claude.",
                     fuentesEnviadas.size());
             RespuestaCopiloto resp = falloModelo(consulta, modalidad, fuentesEnviadas, resultados, memorias);
-            if (usarMemoria) {
+            RespuestaCopiloto cortada = cancelacionSiProcede(
+                    consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                    usarMemoria, conversacionId, turnId, false, inicioTurno);
+            if (cortada != null) {
+                return cortada;
+            }
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoSinModelo(
                         conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
             }
@@ -461,7 +521,15 @@ public class CopilotoService {
         boolean preguntaYaGuardada = false;
         SalidaModelo salida;
 
+        RespuestaCopiloto antesDelModelo = cancelacionSiProcede(
+                consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                usarMemoria, conversacionId, turnId, false, inicioTurno);
+        if (antesDelModelo != null) {
+            return antesDelModelo;
+        }
+
         try {
+            ActividadTurno.actual().iniciar("drafting", "Redactando la respuesta");
             ChatResponse chatResponse;
             if (usarMemoria) {
                 String sistemaConContexto = sistemaBase
@@ -487,6 +555,7 @@ public class CopilotoService {
                         chatResponse = solicitud.call().chatResponse();
                     } finally {
                         preguntaYaGuardada = ambito.seGuardoPregunta();
+                        ActividadTurno.actual().preguntaGuardada(preguntaYaGuardada);
                     }
                 }
             } else {
@@ -507,8 +576,12 @@ public class CopilotoService {
                 }
                 chatResponse = solicitud.call().chatResponse();
             }
+            if (ActividadTurno.actual().cancelado()) {
+                throw new CancelacionTurno();
+            }
 
             if (esTopeHerramientas(chatResponse)) {
+                ActividadTurno.actual().completar("drafting", "Respuesta redactada");
                 RespuestaCopiloto resp = sinInformacion(
                         consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados, memorias);
                 if (usarMemoria) {
@@ -521,6 +594,7 @@ public class CopilotoService {
 
             MotivoFalloTurno motivoFallo = clasificarFalloRespuesta(chatResponse);
             if (motivoFallo != null) {
+                ActividadTurno.actual().fallar("drafting", "No se pudo redactar la respuesta");
                 log.warn("Respuesta del modelo no utilizable ({}). Se trata como fallo del modelo.", motivoFallo.codigo());
                 if (usarMemoria) {
                     memoriaService.registrarTurnoFallido(
@@ -530,22 +604,41 @@ public class CopilotoService {
                 return falloModelo(consulta, modalidad, fuentesEnviadas, resultados, memorias);
             }
             salida = convertidor.convert(chatResponse.getResult().getOutput().getText());
+            if (salida != null && salida.informacionSuficiente() != null) {
+                ActividadTurno.actual().completar("drafting", "Respuesta redactada");
+            }
+        } catch (CancelacionTurno ex) {
+            return cancelacionSiProcede(
+                    consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                    usarMemoria, conversacionId, turnId, preguntaYaGuardada, inicioTurno);
         } catch (ToolCallLimitExceededException ex) {
+            if (ActividadTurno.actual().cancelado()) {
+                return cancelacionSiProcede(
+                        consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                        usarMemoria, conversacionId, turnId, preguntaYaGuardada, inicioTurno);
+            }
+            ActividadTurno.actual().fallar("drafting", "No se pudo redactar la respuesta");
             log.info("Tope del ciclo de herramientas alcanzado; se cierra el turno sin inventar una respuesta.");
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, MENSAJE_LIMITE_HERRAMIENTAS, fuentesEnviadas, resultados, memorias);
-            if (usarMemoria) {
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
                         mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
             }
             return resp;
         } catch (RuntimeException ex) {
+            if (ActividadTurno.actual().cancelado()) {
+                return cancelacionSiProcede(
+                        consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                        usarMemoria, conversacionId, turnId, preguntaYaGuardada, inicioTurno);
+            }
+            ActividadTurno.actual().fallar("drafting", "No se pudo redactar la respuesta");
             MotivoFalloTurno motivoExcepcion = esExcepcionDeTimeout(ex)
                     ? MotivoFalloTurno.TIMEOUT
                     : MotivoFalloTurno.MODEL_ERROR;
             log.error("Fallo al invocar al modelo de lenguaje ({}): {}", motivoExcepcion.codigo(), ex.getMessage());
-            if (usarMemoria) {
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoFallido(
                         conversacionId, turnId, preguntaYaGuardada, consulta.trim(), modalidad,
                         motivoExcepcion, fuentesEnviadas, inicioTurno, mensajesPrevios, registroHerramientas.llamadas(), memorias);
@@ -556,8 +649,9 @@ public class CopilotoService {
         }
 
         if (salida == null || salida.informacionSuficiente() == null) {
+            ActividadTurno.actual().fallar("drafting", "No se pudo redactar la respuesta");
             log.warn("El modelo devolvió una estructura vacía o incompleta.");
-            if (usarMemoria) {
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoFallido(
                         conversacionId, turnId, preguntaYaGuardada, consulta.trim(), modalidad,
                         MotivoFalloTurno.MODEL_ERROR, fuentesEnviadas, inicioTurno,
@@ -570,7 +664,7 @@ public class CopilotoService {
             RespuestaCopiloto resp = sinInformacion(
                     consulta, modalidad, explicacionSegura(salida.explicacion()), fuentesEnviadas, resultados, memorias);
             resp = resp.conEscalamiento(decisorEscalamiento.decidir(salida.motivoEscalamiento(), List.of()).orElse(null));
-            if (usarMemoria) {
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
                         mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
@@ -584,15 +678,28 @@ public class CopilotoService {
         List<SessionEvent> eventosConversacion = usarMemoria
                 ? memoriaService.eventosOriginalesDeConversacion(conversacionId, turnId)
                 : List.of();
+        RespuestaCopiloto antesDeComprobar = cancelacionSiProcede(
+                consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                usarMemoria, conversacionId, turnId, preguntaYaGuardada, inicioTurno);
+        if (antesDeComprobar != null) {
+            return antesDeComprobar;
+        }
         VerificadorRespuesta.Resultado verificacion = verificador.verificar(
                 salida, consulta, fuentesEnviadas, registroHerramientas.resultados(), memorias.porFuenteId(),
                 eventosConversacion,
                 fuente -> busquedaService.esFuenteVigente(fuente, hoyCiudadDeMexico)
         );
+        RespuestaCopiloto trasComprobar = cancelacionSiProcede(
+                consulta, modalidad, fuentesEnviadas, resultados, memorias,
+                usarMemoria, conversacionId, turnId, preguntaYaGuardada, inicioTurno);
+        if (trasComprobar != null) {
+            return trasComprobar;
+        }
         verificacion.descartes().forEach(motivo ->
                 log.warn("Comprobación de la respuesta (RF-08): {}.", OfuscadorRastro.limpiar(motivo)));
 
         if (!verificacion.tieneRespaldo()) {
+            ConversacionMemoriaService.comprobacionRechazada(true);
             log.warn("Respuesta descartada: {} (modalidad={}).",
                     verificacion.cifraSinRespaldo() != null
                             ? "tiene una cifra que no está en la pregunta ni en las fuentes citadas"
@@ -603,7 +710,7 @@ public class CopilotoService {
             resp = resp.conDescartes(verificacion.descartes());
             resp = resp.conEscalamiento(
                     decisorEscalamiento.decidir(salida.motivoEscalamiento(), verificacion.citas()).orElse(null));
-            if (usarMemoria) {
+            if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
                         mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
@@ -639,7 +746,9 @@ public class CopilotoService {
                     conversacionId, turnId, preguntaYaGuardada, respuestaVerificada, inicioTurno,
                     mensajesPrevios, registroHerramientas.llamadas(), zonaHoraria);
         }
-        renovarMemoriasUsadas(clienteId, respuestaVerificada);
+        if (!ActividadTurno.actual().cancelado()) {
+            renovarMemoriasUsadas(clienteId, respuestaVerificada);
+        }
         return respuestaVerificada;
     }
 
@@ -828,6 +937,39 @@ public class CopilotoService {
             return MENSAJE_SIN_INFORMACION_POR_OMISION;
         }
         return explicacion.trim();
+    }
+
+    private @Nullable RespuestaCopiloto cancelacionSiProcede(
+            String consulta,
+            TipoBusqueda modalidad,
+            List<ResultadoFuente> fuentesEnviadas,
+            ResultadosBusqueda resultados,
+            RecuperacionMemorias memorias,
+            boolean usarMemoria,
+            @Nullable String conversacionId,
+            String turnId,
+            boolean preguntaYaGuardada,
+            Instant inicioTurno
+    ) {
+        if (!ActividadTurno.actual().cancelado()) {
+            return null;
+        }
+        ActividadTurno.actual().preguntaGuardada(preguntaYaGuardada);
+        ActividadTurno.actual().persistirMarca(() -> {
+            if (usarMemoria) {
+                memoriaService.marcarPreguntaCancelada(
+                        conversacionId, turnId, preguntaYaGuardada, consulta.trim(), modalidad, inicioTurno);
+            }
+        });
+        return sinInformacion(consulta, modalidad, ConversacionMemoriaService.MENSAJE_PREGUNTA_CANCELADA,
+                fuentesEnviadas, resultados, memorias);
+    }
+
+    private static final class CancelacionTurno extends RuntimeException {
+        @Override
+        public synchronized Throwable fillInStackTrace() {
+            return this;
+        }
     }
 
     private RespuestaCopiloto sinInformacion(

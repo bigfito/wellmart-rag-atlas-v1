@@ -30,6 +30,8 @@ import cloud.bigfito.rag.model.memoriacliente.VistaCierreConversacion;
 import cloud.bigfito.rag.model.memoriacliente.VistaPanelMemorias;
 import cloud.bigfito.rag.service.acceso.OperadorAutenticadoService;
 import cloud.bigfito.rag.service.cliente.ClienteService;
+import cloud.bigfito.rag.service.actividad.ServicioEjecucionAgente;
+import cloud.bigfito.rag.service.actividad.ServicioEjecucionAgente.Referencia;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
 import cloud.bigfito.rag.service.memoria.ControlConcurrenciaConversacion;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
@@ -48,13 +50,18 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.WebUtils;
 
@@ -112,6 +119,7 @@ public class ConversacionController {
     private final @Nullable MemoriaClienteService memoriaClienteService;
     private final @Nullable CierreConversacionService cierreService;
     private final @Nullable HistorialService historialService;
+    private final @Nullable ServicioEjecucionAgente ejecuciones;
 
     @Autowired
     public ConversacionController(
@@ -124,12 +132,14 @@ public class ConversacionController {
             ObjectProvider<OperadorAutenticadoService> operadorAutenticadoProvider,
             ObjectProvider<MemoriaClienteService> memoriaClienteProvider,
             ObjectProvider<CierreConversacionService> cierreProvider,
-            ObjectProvider<HistorialService> historialProvider
+            ObjectProvider<HistorialService> historialProvider,
+            ObjectProvider<ServicioEjecucionAgente> ejecucionesProvider
     ) {
         this(copilotoService, clienteService, presentadorEstados, zonaHoraria,
                 memoriaServiceProvider.getIfAvailable(), controlConcurrenciaProvider.getIfAvailable(),
                 operadorAutenticadoProvider.getIfAvailable(), memoriaClienteProvider.getIfAvailable(),
-                cierreProvider.getIfAvailable(), historialProvider.getIfAvailable());
+                cierreProvider.getIfAvailable(), historialProvider.getIfAvailable(),
+                ejecucionesProvider.getIfAvailable());
     }
 
     /** Controlador sin memoria del cliente (pruebas de las olas anteriores). */
@@ -144,7 +154,7 @@ public class ConversacionController {
     ) {
         this(copilotoService, clienteService, presentadorEstados, zonaHoraria,
                 memoriaServiceProvider.getIfAvailable(), controlConcurrenciaProvider.getIfAvailable(),
-                operadorAutenticadoProvider.getIfAvailable(), null, null, null);
+                operadorAutenticadoProvider.getIfAvailable(), null, null, null, null);
     }
 
     private ConversacionController(
@@ -157,7 +167,8 @@ public class ConversacionController {
             @Nullable OperadorAutenticadoService operadorAutenticadoService,
             @Nullable MemoriaClienteService memoriaClienteService,
             @Nullable CierreConversacionService cierreService,
-            @Nullable HistorialService historialService
+            @Nullable HistorialService historialService,
+            @Nullable ServicioEjecucionAgente ejecuciones
     ) {
         this.copilotoService = copilotoService;
         this.clienteService = clienteService;
@@ -169,6 +180,7 @@ public class ConversacionController {
         this.memoriaClienteService = memoriaClienteService;
         this.cierreService = cierreService;
         this.historialService = historialService;
+        this.ejecuciones = ejecuciones;
     }
 
     public ConversacionController(
@@ -187,6 +199,21 @@ public class ConversacionController {
         this.memoriaClienteService = null;
         this.cierreService = null;
         this.historialService = null;
+        this.ejecuciones = null;
+    }
+
+    public ConversacionController(
+            CopilotoService copilotoService,
+            ClienteService clienteService,
+            PresentadorEstados presentadorEstados,
+            ZoneId zonaHoraria,
+            @Nullable ConversacionMemoriaService memoriaService,
+            @Nullable ControlConcurrenciaConversacion controlConcurrencia,
+            @Nullable OperadorAutenticadoService operadorAutenticadoService,
+            @Nullable ServicioEjecucionAgente ejecuciones
+    ) {
+        this(copilotoService, clienteService, presentadorEstados, zonaHoraria,
+                memoriaService, controlConcurrencia, operadorAutenticadoService, null, null, null, ejecuciones);
     }
 
     @GetMapping("/")
@@ -837,19 +864,36 @@ public class ConversacionController {
                 return "home";
             }
 
-            Optional<VistaTurno> envioPrevio;
+            String clave = claveEnvio(conversacionId, envioId, consultaLimpia, modalidad);
+            EnvioReciente reciente;
             synchronized (WebUtils.getSessionMutex(session)) {
                 if (!propia || cerrada || !contextoDeSesionCoincide(session, vistaId, clienteId)) {
                     return responderContextoDesactualizado(consulta, modalidad, vistaId, clienteId, model, response);
                 }
-                envioPrevio = recuperarEnvio(session, conversacionId, envioId, consultaLimpia, modalidad);
-                if (envioPrevio.isEmpty()) {
+                reciente = recuperarEnvio(session, clave);
+                if (reciente == null) {
                     // Nunca retirar una propuesta creada para otra conversación durante las lecturas.
                     retirarPropuestaProcesada(session, conversacionId);
                 }
             }
-            if (envioPrevio.isPresent()) {
-                VistaTurno vistaActual = envioPrevio.get();
+            VistaTurno envioPrevio = reciente == null ? null : reciente.vista();
+            ServicioEjecucionAgente.Ejecucion previa = ejecucionPrevia(clave, reciente);
+            if (previa != null) {
+                if (!operador.equals(previa.operador()) || !Objects.equals(clienteId, previa.clienteId())) {
+                    return responderContextoDesactualizado(consulta, modalidad, vistaId, clienteId, model, response);
+                }
+                if (envioPrevio == null && previa.terminal()) {
+                    envioPrevio = previa.resultado() != null ? previa.resultado() : turnoGuardado(previa);
+                }
+                if (envioPrevio == null) {
+                    response.setStatus(HttpStatus.CONFLICT.value());
+                    model.addAttribute("avisoConcurrencia", ExcepcionTurnoEnCurso.MENSAJE_OPERADOR);
+                    model.addAttribute("formulario", new FormularioConsulta(consulta, modalidad.codigo()));
+                    return "home";
+                }
+            }
+            if (envioPrevio != null) {
+                VistaTurno vistaActual = envioPrevio;
                 List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
                 publicarTurnosEnModelo(model, turnos.isEmpty() ? List.of(vistaActual) : turnos, vistaActual, conversacionId);
                 if (!turnos.isEmpty()) {
@@ -865,11 +909,18 @@ public class ConversacionController {
             var sesionActiva = memoriaService.asegurarConversacionConIdReservado(conversacionId, operador, clienteId);
             memoriaService.asignarTituloSiFalta(sesionActiva.id(), consultaLimpia);
 
-            RespuestaCopiloto respuesta = copilotoService.responder(
-                    consultaLimpia, modalidad, clienteId, sesionActiva.id());
+            String turnId = UUID.randomUUID().toString();
+            java.util.concurrent.atomic.AtomicReference<RespuestaCopiloto> respuestaRef = new java.util.concurrent.atomic.AtomicReference<>();
+            cloud.bigfito.rag.service.actividad.ActividadTurno.ejecutar(
+                    cloud.bigfito.rag.service.actividad.NotificadorActividad.NULO, turnId,
+                    () -> respuestaRef.set(copilotoService.responder(
+                            consultaLimpia, modalidad, clienteId, sesionActiva.id())));
+            RespuestaCopiloto respuesta = respuestaRef.get();
             VistaTurno vistaActual = VistaTurno.desde(respuesta, zonaHoraria);
             // Registrar antes de repintar: un fallo al listar no debe repetir modelo ni escritura al reintentar.
-            guardarEnvio(session, conversacionId, envioId, vistaActual, modalidad);
+            Referencia referencia = ejecuciones == null ? null : ejecuciones.registrarResultado(
+                    clave, vistaActual, conversacionId, operador, clienteId, turnId, modalidad);
+            guardarEnvio(session, clave, new EnvioReciente(vistaActual, referencia));
             List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(sesionActiva.id(), zonaHoraria);
             publicarTurnosEnModelo(model, turnos.isEmpty() ? List.of(vistaActual) : turnos, vistaActual, sesionActiva.id());
             if (!turnos.isEmpty()) {
@@ -889,6 +940,285 @@ public class ConversacionController {
         }
 
         return "home";
+    }
+
+    /**
+     * Inicio del turno en vivo. Comparte con POST /home la titularidad, el contexto, el envioId
+     * y la reserva. Responde antes de que termine el hilo del turno.
+     */
+    @PostMapping("/home/ejecuciones")
+    public ResponseEntity<Map<String, Object>> iniciarEjecucion(
+            @RequestParam(name = "consulta", required = false) String consulta,
+            @RequestParam(name = "modo", required = false) String modo,
+            @RequestParam(name = "conversacionId", required = false) String conversacionVistaId,
+            @RequestParam(name = "envioId", required = false) String envioIdParam,
+            HttpSession session
+    ) {
+        if (consulta == null || consulta.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "consulta_vacia"));
+        }
+        String consultaLimpia = consulta.trim();
+        TipoBusqueda modalidad = resolverModalidadSegura(modo);
+        UUID envioId = normalizarEnvio(envioIdParam);
+        String capturada;
+        Long clienteId;
+        synchronized (WebUtils.getSessionMutex(session)) {
+            capturada = conversacionDeSesion(session);
+            clienteId = clienteDeSesion(session);
+            String vistaId = conversacionVistaId == null || conversacionVistaId.isBlank()
+                    ? capturada : conversacionVistaId.trim();
+            if (capturada == null || !capturada.equals(vistaId) || !contextoDeSesionCoincide(session, capturada, clienteId)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "contexto_desactualizado"));
+            }
+        }
+        ResponseEntity<Map<String, Object>> rechazo = validarCanal(session, capturada, null);
+        if (rechazo != null) {
+            return rechazo;
+        }
+        String operador = resolverOperadorActual();
+        String clave = claveEnvio(capturada, envioId, consultaLimpia, modalidad);
+        ServicioEjecucionAgente.Ejecucion existente = ejecucionPrevia(clave, recuperarEnvio(session, clave));
+        if (existente != null) {
+            if (!operador.equals(existente.operador()) || !Objects.equals(clienteId, existente.clienteId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "ajeno"));
+            }
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of(
+                    "executionId", existente.executionId(),
+                    "conversationId", capturada,
+                    "envioId", envioId.toString(),
+                    "estado", existente.estado(),
+                    "repetido", true));
+        }
+        if (!controlConcurrencia.intentarAdquirir(capturada)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "turno_en_curso",
+                    "mensaje", ExcepcionTurnoEnCurso.MENSAJE_OPERADOR));
+        }
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (!capturada.equals(conversacionDeSesion(session))
+                    || !Objects.equals(clienteId, session.getAttribute(ClienteController.CLIENTE_SESION))) {
+                controlConcurrencia.liberar(capturada);
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "contexto_desactualizado"));
+            }
+        }
+        ServicioEjecucionAgente.Arranque arranque;
+        try {
+            arranque = ejecuciones.iniciar(
+                    operador, clienteId, capturada, envioId.toString(), consultaLimpia, modalidad, true);
+        } catch (RuntimeException ex) {
+            controlConcurrencia.liberar(capturada);
+            log.warn("No se pudo iniciar el turno ({})", ex.getClass().getSimpleName());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "arranque"));
+        }
+        // Tras delegar, solo el trabajador puede liberar la reserva, incluso si caduca la sesión.
+        if (arranque.repetido() || arranque.error() != null) {
+            controlConcurrencia.liberar(capturada);
+        }
+        if ("turno_en_curso".equals(arranque.error())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "turno_en_curso",
+                    "mensaje", ExcepcionTurnoEnCurso.MENSAJE_OPERADOR));
+        }
+        guardarEnvio(session, clave, new EnvioReciente(null, arranque.referencia()));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of(
+                "executionId", arranque.executionId(),
+                "conversationId", capturada,
+                "envioId", envioId.toString(),
+                "estado", arranque.estado(),
+                "repetido", arranque.repetido()));
+    }
+
+    @GetMapping(value = "/home/ejecuciones/{executionId}/eventos", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> eventos(
+            @PathVariable String executionId,
+            @RequestHeader(name = "Last-Event-ID", required = false) String ultimoEvento,
+            @RequestParam(name = "conversacionId", required = false) String conversacionVistaId,
+            HttpSession session
+    ) {
+        ServicioEjecucionAgente.Ejecucion ejecucion = ejecucionPropia(executionId, session);
+        if (ejecucion == null) {
+            return ResponseEntity.notFound().build();
+        }
+        ResponseEntity<Map<String, Object>> rechazo = validarCanal(session, conversacionVistaId, ejecucion);
+        if (rechazo != null) {
+            return ResponseEntity.status(rechazo.getStatusCode()).build();
+        }
+        if (!ejecucion.eventosVigentes() || ejecucion.hayRecorte(ultimo(ultimoEvento))) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        }
+        SseEmitter canal = new SseEmitter(0L);
+        ejecucion.reproducir(canal, ultimo(ultimoEvento));
+        return ResponseEntity.ok(canal);
+    }
+
+    @PostMapping("/home/ejecuciones/{executionId}/cancelacion")
+    public ResponseEntity<Map<String, Object>> cancelarEjecucion(
+            @PathVariable String executionId,
+            @RequestParam(name = "conversacionId", required = false) String conversacionVistaId,
+            HttpSession session
+    ) {
+        ServicioEjecucionAgente.Ejecucion ejecucion = ejecucionPropia(executionId, session);
+        if (ejecucion == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "no_encontrada"));
+        }
+        ResponseEntity<Map<String, Object>> rechazo = validarCanal(session, conversacionVistaId, ejecucion);
+        if (rechazo != null) {
+            return rechazo;
+        }
+        if (ejecucion.cancelacionPendiente()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "pendiente",
+                    "executionId", executionId,
+                    "estado", ejecucion.estado()));
+        }
+        boolean aceptada = ejecuciones.cancelar(ejecucion);
+        if (ejecucion.cancelacionPendiente()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "pendiente",
+                    "executionId", executionId,
+                    "estado", ejecucion.estado()));
+        }
+        if (!aceptada && !"CANCELADA".equals(ejecucion.estado())) {
+            if (!ejecucion.terminal()) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "cancelacion_no_confirmada", "executionId", executionId, "estado", ejecucion.estado()));
+            }
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "ya_terminada",
+                    "executionId", executionId,
+                    "estado", ejecucion.estado()));
+        }
+        return ResponseEntity.accepted().body(Map.of(
+                "executionId", executionId,
+                "estado", "CANCELADA",
+                "marca", ServicioEjecucionAgente.MARCA));
+    }
+
+    @GetMapping("/home/ejecuciones/{executionId}")
+    public ResponseEntity<Map<String, Object>> recuperarEjecucion(
+            @PathVariable String executionId,
+            @RequestParam(name = "conversacionId", required = false) String conversacionVistaId,
+            HttpSession session
+    ) {
+        ServicioEjecucionAgente.Ejecucion ejecucion = ejecucionPropia(executionId, session);
+        if (ejecucion == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "no_encontrada"));
+        }
+        ResponseEntity<Map<String, Object>> rechazo = validarCanal(session, conversacionVistaId, ejecucion);
+        if (rechazo != null) {
+            return rechazo;
+        }
+        if (!ejecucion.terminal()) {
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of(
+                    "executionId", executionId, "estado", "RUNNING"));
+        }
+        Map<String, Object> cuerpo = new LinkedHashMap<>();
+        cuerpo.put("executionId", executionId);
+        cuerpo.put("conversationId", ejecucion.conversationId());
+        cuerpo.put("estado", ejecucion.estado());
+        VistaTurno guardada = turnoGuardado(ejecucion);
+        if ("CANCELADA".equals(ejecucion.estado())) {
+            cuerpo.put("marca", ServicioEjecucionAgente.MARCA);
+            if (guardada != null) {
+                cuerpo.put("consulta", guardada.consulta());
+                cuerpo.put("mensaje", guardada.mensaje());
+            }
+            return ResponseEntity.ok(cuerpo);
+        }
+        if (ejecucion.resultado() != null) {
+            cuerpo.put("turno", ejecucion.resultado());
+        } else if (guardada != null) {
+            cuerpo.put("turno", guardada);
+        }
+        return ResponseEntity.ok(cuerpo);
+    }
+
+    private @Nullable ServicioEjecucionAgente.Ejecucion ejecucionPrevia(String clave, @Nullable EnvioReciente reciente) {
+        if (ejecuciones == null) {
+            return null;
+        }
+        if (reciente != null && reciente.referencia() != null) {
+            return ejecuciones.recuperar(reciente.referencia());
+        }
+        return ejecuciones.buscarPorClave(clave);
+    }
+
+    private @Nullable ServicioEjecucionAgente.Ejecucion ejecucionPropia(String executionId, HttpSession session) {
+        if (ejecuciones == null) {
+            return null;
+        }
+        var existente = ejecuciones.buscar(executionId);
+        if (existente != null) {
+            return existente;
+        }
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (session.getAttribute(ENVIOS_RECIENTES_SESION) instanceof Map<?, ?> envios) {
+                for (Object valor : envios.values()) {
+                    if (valor instanceof EnvioReciente envio && envio.referencia() != null
+                            && executionId.equals(envio.referencia().executionId())) {
+                        return ejecuciones.recuperar(envio.referencia());
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private @Nullable VistaTurno turnoGuardado(ServicioEjecucionAgente.Ejecucion ejecucion) {
+        if (memoriaService == null) {
+            return null;
+        }
+        return memoriaService.vistaDelTurno(ejecucion.conversationId(), ejecucion.turnId(), zonaHoraria).orElse(null);
+    }
+
+    private static long ultimo(@Nullable String ultimoEvento) {
+        if (ultimoEvento == null || ultimoEvento.isBlank()) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(ultimoEvento.trim());
+        } catch (NumberFormatException ex) {
+            return 0L;
+        }
+    }
+
+    /**
+     * Titularidad, cliente y conversación capturados. {@code ejecucion} nulo solo valida el inicio.
+     */
+    private @Nullable ResponseEntity<Map<String, Object>> validarCanal(
+            HttpSession session,
+            @Nullable String conversacionVistaId,
+            @Nullable ServicioEjecucionAgente.Ejecucion ejecucion
+    ) {
+        if (memoriaService == null || controlConcurrencia == null || ejecuciones == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "desconectado"));
+        }
+        Long clienteId = clienteDeSesion(session);
+        String activaId = conversacionDeSesion(session);
+        String vistaId = conversacionVistaId == null || conversacionVistaId.isBlank() ? activaId : conversacionVistaId.trim();
+        if (ejecucion == null && (activaId == null || !activaId.equals(vistaId)
+                || !contextoDeSesionCoincide(session, vistaId, clienteId))) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "contexto_desactualizado"));
+        }
+        if (ejecucion != null) {
+            if (!ejecucion.operador().equals(resolverOperadorActual())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "ajeno"));
+            }
+            if (!Objects.equals(ejecucion.clienteId(), clienteId) || !Objects.equals(ejecucion.conversationId(), activaId)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "contexto_desactualizado"));
+            }
+        }
+        String conversacionId = ejecucion == null ? activaId : ejecucion.conversationId();
+        try {
+            String operador = resolverOperadorActual();
+            boolean propia = memoriaService.obtenerConversacionVigentePropia(conversacionId, operador, clienteId).isPresent();
+            if (!propia || memoriaService.estaCerrada(conversacionId)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "desconectado"));
+            }
+        } catch (DataAccessException | MongoException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "conocimiento"));
+        }
+        return null;
     }
 
     private void ejecutarTurnoSinMemoria(
@@ -1283,42 +1613,33 @@ public class ConversacionController {
 
     private static String claveEnvio(
             String conversacionId, UUID envioId, String consulta, TipoBusqueda modalidad) {
-        try {
-            byte[] huella = MessageDigest.getInstance("SHA-256").digest(
-                    (modalidad.codigo() + "\n" + consulta).getBytes(StandardCharsets.UTF_8));
-            return conversacionId + ":" + envioId + ":" + HexFormat.of().formatHex(huella);
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 no está disponible", ex);
-        }
+        return ServicioEjecucionAgente.claveEnvio(conversacionId, envioId.toString(), consulta, modalidad);
     }
 
-    private static Optional<VistaTurno> recuperarEnvio(
-            HttpSession session, String conversacionId, UUID envioId,
-            String consulta, TipoBusqueda modalidad) {
+    private record EnvioReciente(@Nullable VistaTurno vista, @Nullable Referencia referencia) { }
+
+    private static @Nullable EnvioReciente recuperarEnvio(HttpSession session, String clave) {
         synchronized (WebUtils.getSessionMutex(session)) {
-            String clave = claveEnvio(conversacionId, envioId, consulta, modalidad);
             if (session.getAttribute(ENVIOS_RECIENTES_SESION) instanceof Map<?, ?> envios
-                    && envios.get(clave) instanceof VistaTurno vista) {
-                return Optional.of(vista);
+                    && envios.get(clave) instanceof EnvioReciente envio) {
+                return envio;
             }
-            return Optional.empty();
+            return null;
         }
     }
 
-    private static void guardarEnvio(
-            HttpSession session, String conversacionId, UUID envioId, VistaTurno vista, TipoBusqueda modalidad) {
+    private static void guardarEnvio(HttpSession session, String clave, EnvioReciente envio) {
         synchronized (WebUtils.getSessionMutex(session)) {
-            Map<String, VistaTurno> copia = new LinkedHashMap<>();
+            Map<String, EnvioReciente> copia = new LinkedHashMap<>();
             if (session.getAttribute(ENVIOS_RECIENTES_SESION) instanceof Map<?, ?> anteriores) {
-                anteriores.forEach((clave, valor) -> {
-                    if (clave instanceof String id && valor instanceof VistaTurno turno) {
+                anteriores.forEach((anterior, valor) -> {
+                    if (anterior instanceof String id && valor instanceof EnvioReciente turno) {
                         copia.put(id, turno);
                     }
                 });
             }
-            String clave = claveEnvio(conversacionId, envioId, vista.consulta(), modalidad);
             copia.remove(clave);
-            copia.put(clave, vista);
+            copia.put(clave, envio);
             while (copia.size() > MAX_ENVIOS_RECIENTES) {
                 String primera = copia.keySet().iterator().next();
                 copia.remove(primera);

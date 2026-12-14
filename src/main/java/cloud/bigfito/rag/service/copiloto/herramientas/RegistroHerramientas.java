@@ -21,6 +21,10 @@ public final class RegistroHerramientas {
         llamadas.add(nombre);
     }
 
+    public void registrarFallo(String nombre) {
+        llamadas.add("fallo:" + nombre);
+    }
+
     public Map<String, String> resultados() {
         return Map.copyOf(resultados);
     }

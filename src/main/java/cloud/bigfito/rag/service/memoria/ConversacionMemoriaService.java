@@ -80,6 +80,24 @@ public class ConversacionMemoriaService {
 
     public static final String CONVERSACION_SESION = "wellmart.conversacionId";
     public static final EventType EVENTO_TURN_FAILED = EventType.of("TURN_FAILED");
+    public static final EventType EVENTO_TURN_CANCELLED = EventType.of("TURN_CANCELLED");
+    /** Marca persistida de una pregunta cancelada. No es el flujo de actividades. */
+    public static final String MARCA_PREGUNTA_CANCELADA = "pregunta_cancelada";
+    public static final String MENSAJE_PREGUNTA_CANCELADA = "Pregunta cancelada";
+    private static final ThreadLocal<Boolean> COMPROBACION_RECHAZADA = new ThreadLocal<>();
+
+    /** La comprobación de RF-08 rechazó la respuesta; no se infiere del texto de los descartes. */
+    public static void comprobacionRechazada(boolean rechazada) {
+        if (rechazada) {
+            COMPROBACION_RECHAZADA.set(Boolean.TRUE);
+        } else {
+            COMPROBACION_RECHAZADA.remove();
+        }
+    }
+
+    static boolean comprobacionRechazada() {
+        return Boolean.TRUE.equals(COMPROBACION_RECHAZADA.get());
+    }
     public static final String METADATA_UI_TURN = "ui_turn";
     public static final String METADATA_MEMORY_IDS = "memory_ids";
     public static final String METADATA_MEMORY_PROPOSAL = "memory_proposal";
@@ -486,6 +504,9 @@ public class ConversacionMemoriaService {
             int mensajesPreviosVista,
             ZoneId zonaHoraria
     ) {
+        if (!cloud.bigfito.rag.service.actividad.ActividadTurno.actual().aceptarResultado()) {
+            return;
+        }
         String searchType = codigoSearchType(respuesta.tipoBusqueda());
         Instant fin = respuesta.instante();
 
@@ -524,6 +545,45 @@ public class ConversacionMemoriaService {
     }
 
     /**
+     * Deja la pregunta del operador con la marca de cancelación y sin respuesta del modelo.
+     * Si el advisor ya guardó la pregunta, solo añade el evento de marca.
+     */
+    public void marcarPreguntaCancelada(
+            String conversacionId,
+            String turnId,
+            boolean preguntaYaGuardada,
+            String consulta,
+            TipoBusqueda modalidad,
+            Instant inicioTurno
+    ) {
+        String searchType = codigoSearchType(modalidad);
+        List<SessionEvent> lote = new ArrayList<>(2);
+        if (!preguntaYaGuardada) {
+            lote.add(SessionEvent.builder()
+                    .id(UUID.randomUUID().toString())
+                    .sessionId(conversacionId)
+                    .timestamp(inicioTurno)
+                    .message(new UserMessage(consulta))
+                    .metadata("turn_id", turnId)
+                    .metadata("search_type", searchType)
+                    .metadata("cancelled", true)
+                    .metadata("mark", MARCA_PREGUNTA_CANCELADA)
+                    .build());
+        }
+        lote.add(SessionEvent.builder()
+                .id(UUID.randomUUID().toString())
+                .sessionId(conversacionId)
+                .timestamp(Instant.now(clock))
+                .type(EVENTO_TURN_CANCELLED)
+                .metadata("turn_id", turnId)
+                .metadata("search_type", searchType)
+                .metadata("cancelled", true)
+                .metadata("mark", MARCA_PREGUNTA_CANCELADA)
+                .build());
+        escribirEventosConReintento(conversacionId, lote);
+    }
+
+    /**
      * Registra la respuesta final ya verificada por {@code VerificadorRespuesta} (sin las frases
      * descartadas) cuando {@code SessionMemoryAdvisor} ya guardó la pregunta y las herramientas,
      * y ejecuta la compactación de ventana si corresponde.
@@ -538,6 +598,9 @@ public class ConversacionMemoriaService {
             List<String> llamadasHerramientas,
             ZoneId zonaHoraria
     ) {
+        if (!cloud.bigfito.rag.service.actividad.ActividadTurno.actual().aceptarResultado()) {
+            return;
+        }
         List<SessionEvent> lote = new ArrayList<>(2);
         String searchType = codigoSearchType(respuesta.tipoBusqueda());
         if (!preguntaYaGuardada) {
@@ -614,6 +677,9 @@ public class ConversacionMemoriaService {
             List<String> llamadasHerramientas,
             RecuperacionMemorias memorias
     ) {
+        if (!cloud.bigfito.rag.service.actividad.ActividadTurno.actual().aceptarResultado()) {
+            return;
+        }
         Instant fin = Instant.now(clock);
         String searchType = codigoSearchType(modalidad);
         List<SessionEvent> lote = new ArrayList<>(2);
@@ -680,26 +746,47 @@ public class ConversacionMemoriaService {
      * sin información suficiente y los turnos fallidos ({@code TURN_FAILED}).
      */
     public List<VistaTurno> listarTurnosDeConversacion(String conversacionId, ZoneId zonaHoraria) {
+        return List.copyOf(vistasPorTurno(conversacionId, zonaHoraria).values());
+    }
+
+    /** El turno exacto, no el último de la conversación. */
+    public Optional<VistaTurno> vistaDelTurno(String conversacionId, String turnId, ZoneId zonaHoraria) {
+        if (turnId == null || turnId.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(vistasPorTurno(conversacionId, zonaHoraria).get(turnId));
+    }
+
+    private Map<String, VistaTurno> vistasPorTurno(String conversacionId, ZoneId zonaHoraria) {
         if (conversacionId == null || conversacionId.isBlank()) {
-            return List.of();
+            return Map.of();
         }
         List<SessionEvent> bitacora = sessionService.getEvents(conversacionId, EventFilter.all());
         if (bitacora.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
-
-        Map<String, AcumuladorTurno> porTurnId = new LinkedHashMap<>();
+        Map<String, AcumuladorTurno> porTurnId = agruparTurnos(bitacora);
         Map<String, DecisionMemoria> decisionesPorTurno = decisionesDeMemoria(bitacora);
+        Map<String, VistaTurno> vistas = new LinkedHashMap<>();
+        for (AcumuladorTurno acum : porTurnId.values()) {
+            VistaTurno vista = construirVistaTurnoDesdeEventos(acum, zonaHoraria);
+            if (vista != null) {
+                vistas.put(acum.turnId, agregarAvisoGuardado(agregarPropuestaGuardada(vista, acum, decisionesPorTurno), acum));
+            }
+        }
+        return vistas;
+    }
+
+    private static Map<String, AcumuladorTurno> agruparTurnos(List<SessionEvent> bitacora) {
+        Map<String, AcumuladorTurno> porTurnId = new LinkedHashMap<>();
         int indiceSinTurnId = 0;
         String ultimoTurnIdAbierto = null;
-
         for (SessionEvent ev : bitacora) {
             if (EventType.COMPACTION.equals(ev.getType()) || ev.isSynthetic()) {
                 continue;
             }
             Object rawTurnId = ev.getMetadata().get("turn_id");
             String turnId = rawTurnId != null ? String.valueOf(rawTurnId) : null;
-
             if (ev.hasMessage() && ev.getMessageType() == MessageType.USER) {
                 String clave = (turnId != null && !turnId.isBlank()) ? turnId : ("sin-turno-" + (++indiceSinTurnId));
                 AcumuladorTurno acum = porTurnId.computeIfAbsent(clave, AcumuladorTurno::new);
@@ -709,25 +796,20 @@ public class ConversacionMemoriaService {
                 String clave = (turnId != null && !turnId.isBlank())
                         ? turnId
                         : (ultimoTurnIdAbierto != null ? ultimoTurnIdAbierto : ("sin-turno-" + (++indiceSinTurnId)));
-                AcumuladorTurno acum = porTurnId.computeIfAbsent(clave, AcumuladorTurno::new);
-                acum.respuesta = ev;
+                porTurnId.computeIfAbsent(clave, AcumuladorTurno::new).respuesta = ev;
+            } else if (EVENTO_TURN_CANCELLED.equals(ev.getType())) {
+                String clave = (turnId != null && !turnId.isBlank())
+                        ? turnId
+                        : (ultimoTurnIdAbierto != null ? ultimoTurnIdAbierto : ("sin-turno-" + (++indiceSinTurnId)));
+                porTurnId.computeIfAbsent(clave, AcumuladorTurno::new).cancelacion = ev;
             } else if (EVENTO_TURN_FAILED.equals(ev.getType())) {
                 String clave = (turnId != null && !turnId.isBlank())
                         ? turnId
                         : (ultimoTurnIdAbierto != null ? ultimoTurnIdAbierto : ("sin-turno-" + (++indiceSinTurnId)));
-                AcumuladorTurno acum = porTurnId.computeIfAbsent(clave, AcumuladorTurno::new);
-                acum.fallo = ev;
+                porTurnId.computeIfAbsent(clave, AcumuladorTurno::new).fallo = ev;
             }
         }
-
-        List<VistaTurno> vistas = new ArrayList<>(porTurnId.size());
-        for (AcumuladorTurno acum : porTurnId.values()) {
-            VistaTurno vista = construirVistaTurnoDesdeEventos(acum, zonaHoraria);
-            if (vista != null) {
-                vistas.add(agregarAvisoGuardado(agregarPropuestaGuardada(vista, acum, decisionesPorTurno), acum));
-            }
-        }
-        return List.copyOf(vistas);
+        return porTurnId;
     }
 
     /**
@@ -1191,11 +1273,16 @@ public class ConversacionMemoriaService {
         pasos.add(paso("knowledge_search", inicio, totalFuentes > 0 ? "ok" : "empty",
                 totalFuentes, null));
         if (llamadasHerramientas != null && !llamadasHerramientas.isEmpty()) {
-            pasos.add(paso("order_tool", fin, "ok", llamadasHerramientas.size(),
-                    ofuscarFolios("Herramientas consultadas: " + String.join(", ", llamadasHerramientas))));
+            boolean herramientaFallo = llamadasHerramientas.stream().anyMatch(nombre -> nombre.startsWith("fallo:"));
+            String nombres = llamadasHerramientas.stream().map(nombre -> nombre.startsWith("fallo:") ? nombre.substring(6) : nombre)
+                    .collect(java.util.stream.Collectors.joining(", "));
+            pasos.add(paso("order_tool", fin, herramientaFallo ? "error" : "ok", llamadasHerramientas.size(),
+                    ofuscarFolios("Herramientas consultadas: " + nombres)));
         }
         if (totalFuentes > 0) {
-            pasos.add(paso("validity_check", fin, "ok", totalFuentes, "Fuentes vigentes comprobadas"));
+            boolean comprobacionFallo = comprobacionRechazada();
+            pasos.add(paso("validity_check", fin, comprobacionFallo ? "error" : "ok", totalFuentes,
+                    comprobacionFallo ? "La comprobación rechazó la respuesta" : "Fuentes vigentes comprobadas"));
         }
         String estadoRespuesta = switch (respuesta.estado()) {
             case CON_FUENTES -> "ok";
@@ -1240,8 +1327,11 @@ public class ConversacionMemoriaService {
         pasos.add(paso("knowledge_search", inicio, totalFuentes > 0 ? "ok" : "empty",
                 totalFuentes, null));
         if (llamadasHerramientas != null && !llamadasHerramientas.isEmpty()) {
-            pasos.add(paso("order_tool", fin, "ok", llamadasHerramientas.size(),
-                    ofuscarFolios("Herramientas consultadas: " + String.join(", ", llamadasHerramientas))));
+            boolean herramientaFallo = llamadasHerramientas.stream().anyMatch(nombre -> nombre.startsWith("fallo:"));
+            String nombres = llamadasHerramientas.stream().map(nombre -> nombre.startsWith("fallo:") ? nombre.substring(6) : nombre)
+                    .collect(java.util.stream.Collectors.joining(", "));
+            pasos.add(paso("order_tool", fin, herramientaFallo ? "error" : "ok", llamadasHerramientas.size(),
+                    ofuscarFolios("Herramientas consultadas: " + nombres)));
         }
         pasos.add(paso("answer", fin, "error", null, motivo.detalleOperador()));
         return pasos;
@@ -1380,8 +1470,22 @@ public class ConversacionMemoriaService {
         String consulta = acum.pregunta != null && acum.pregunta.hasMessage() && acum.pregunta.getMessage().getText() != null
                 ? acum.pregunta.getMessage().getText()
                 : "";
-        if (consulta.isBlank() && acum.respuesta == null && acum.fallo == null) {
+        if (consulta.isBlank() && acum.respuesta == null && acum.fallo == null && acum.cancelacion == null) {
             return null;
+        }
+        boolean cancelada = acum.cancelacion != null
+                || (acum.pregunta != null && Boolean.TRUE.equals(acum.pregunta.getMetadata().get("cancelled")));
+        if (cancelada && acum.respuesta == null) {
+            Instant instante = acum.pregunta != null ? acum.pregunta.getTimestamp() : acum.cancelacion.getTimestamp();
+            return new VistaTurno(
+                    EstadoRespuestaCopiloto.SIN_INFORMACION,
+                    consulta,
+                    etiquetaModalidadDesdeMetadata(acum.pregunta != null ? acum.pregunta.getMetadata() : acum.cancelacion.getMetadata()),
+                    instante.toString(),
+                    FormateadorMarcaWellmart.formatearInstante(instante, zonaHoraria),
+                    List.of(), List.of(), List.of(),
+                    MENSAJE_PREGUNTA_CANCELADA,
+                    null, "", List.of(), List.of(), List.of(), List.of());
         }
 
         if (acum.respuesta != null) {
@@ -1514,6 +1618,7 @@ public class ConversacionMemoriaService {
         @Nullable SessionEvent pregunta;
         @Nullable SessionEvent respuesta;
         @Nullable SessionEvent fallo;
+        @Nullable SessionEvent cancelacion;
 
         AcumuladorTurno(String turnId) {
             this.turnId = turnId;

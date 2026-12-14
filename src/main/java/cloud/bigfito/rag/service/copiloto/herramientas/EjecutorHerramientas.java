@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import cloud.bigfito.rag.service.actividad.ActividadTurno;
+import cloud.bigfito.rag.service.actividad.NotificadorActividad;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ToolContext;
@@ -50,14 +52,28 @@ public class EjecutorHerramientas {
             String nombre,
             Supplier<ResultadoHerramienta> consulta
     ) {
+        if (ActividadTurno.actual().cancelado()) {
+            return ResultadoHerramienta.error();
+        }
         ContadorHerramientas contador = (ContadorHerramientas) contexto.getContext().get(CONTADOR);
         if (contador == null || !contador.intentar()) {
             return ResultadoHerramienta.limite(maximo);
         }
-        registro(contexto).registrarLlamada(nombre);
+        NotificadorActividad actividad = ActividadTurno.actual();
+        actividad.iniciar("order_tool", "Consultando pedidos o productos");
         try {
-            return consulta.get();
+            ResultadoHerramienta resultado = consulta.get();
+            if ("ERROR".equals(resultado.estado())) {
+                registro(contexto).registrarFallo(nombre);
+                actividad.fallar("order_tool", "No se pudo consultar pedidos o productos");
+            } else {
+                registro(contexto).registrarLlamada(nombre);
+                actividad.completar("order_tool", "Pedidos o productos consultados");
+            }
+            return resultado;
         } catch (DataAccessException ex) {
+            registro(contexto).registrarFallo(nombre);
+            actividad.fallar("order_tool", "No se pudo consultar pedidos o productos");
             log.error("Fallo controlado en herramienta {}: {}", nombre, ex.getMessage());
             return ResultadoHerramienta.error();
         }
