@@ -419,11 +419,38 @@
     fijarOcupado(false);
     texto.focus({ preventScroll: true });
   }
-  function falloEjecucion(e) {
+  function ofrecerTexto(e, mensaje) {
+    // El fallo quedó confirmado. Tanto reintentar en híbrida como elegir texto son envíos nuevos.
+    document.getElementById("envio-id").value = nuevoEnvioId();
+    huellaEnvio = null;
+    quitarAvisoRed();
+    quitarAvisosServicioObsoletos();
+    var aviso = crear("li", "alert alert-warning");
+    aviso.id = "thread-vector-alert";
+    aviso.setAttribute("role", "status");
+    var contenido = crear("div", "chat-burbuja");
+    contenido.appendChild(crear("p", "", mensaje || "No pude usar la búsqueda de vectores."));
+    contenido.appendChild(crear("p", "", "Consulta original: " + e.consulta));
+    var buscar = crear("button", "btn btn-secondary", "Buscar en texto");
+    buscar.type = "button";
+    buscar.addEventListener("click", function () {
+      if (ocupado || e.solicitud !== solicitud || firma() !== e.firmaInicial) { return; }
+      enviarEjecucion(e);
+    });
+    contenido.appendChild(buscar);
+    aviso.appendChild(contenido);
+    lista.appendChild(aviso);
+    irAbajo();
+  }
+  function falloEjecucion(e, datos) {
     if (descartarSiObsoleta(e)) { return; }
     quitarPendientes();
     terminarEjecucion(e);
     nuevoAviso.hidden = true;
+    if (datos && datos.motivo === "VECTORES_NO_DISPONIBLES" && e.modo !== "texto") {
+      ofrecerTexto(e, datos.mensaje);
+      return;
+    }
     mostrarErrorRed();
   }
   function urlEjecucion(e, sufijo) {
@@ -473,9 +500,10 @@
     var resultado = operador.nextElementSibling;
     if (!resultado) { return false; }
     if (turno.estado === "CON_FUENTES") {
-      var copia = resultado.querySelector(".plain-copy");
-      return resultado.dataset.turnoRespuesta === operador.dataset.turnoNumero && copia
-        && textoNormalizado(copia.value) === textoNormalizado(turno.textoParaCopiar);
+      // El resumen de escalamiento tiene su propia copia dentro de la misma tarjeta.
+      var copias = resultado.querySelectorAll("[data-copia-respuesta]");
+      return resultado.dataset.turnoRespuesta === operador.dataset.turnoNumero && copias.length === 1
+        && textoNormalizado(copias[0].value) === textoNormalizado(turno.textoParaCopiar);
     }
     var mensaje = resultado.querySelector("p");
     var esperado = turno.estado === "FALLO_MODELO" ? turno.avisoFalloModelo : turno.mensaje;
@@ -641,6 +669,10 @@
         e.estadoFinal = datos.estado;
         e.turno = datos.turno || null;
         cerrarCanal(e);
+        if (datos.estado === "FALLIDA" && !e.turno) {
+          falloEjecucion(e, datos);
+          return;
+        }
         return recuperarHome(e, datos.estado);
       }
       throw new Error("Estado de ejecución desconocido");
@@ -826,22 +858,29 @@
       actualizarResumenActividad(e);
     });
   }
-  function enviarEjecucion() {
-    var consulta = texto.value.trim();
+  function enviarEjecucion(alternativa) {
+    var consulta = alternativa ? alternativa.consulta : texto.value.trim();
     if (ocupado || !consulta || !panel.dataset.conversacionId) { return; }
     var selectorModo = formulario.querySelector("[name=\"modo\"]");
-    var huella = consulta + "\n" + (selectorModo ? selectorModo.value : "hibrida");
+    var modo = alternativa ? "texto" : (selectorModo ? selectorModo.value : "hibrida");
+    var huella = consulta + "\n" + modo;
     if (huellaEnvio !== null && huellaEnvio !== huella) {
       document.getElementById("envio-id").value = nuevoEnvioId();
     }
     huellaEnvio = huella;
     var datos = new FormData(formulario);
+    if (alternativa) {
+      datos.set("consulta", consulta);
+      datos.set("modo", modo);
+    }
     var e = {
       solicitud: ++solicitud,
       firmaInicial: firma(),
       conversacionId: panel.dataset.conversacionId,
       envioId: document.getElementById("envio-id").value,
       consulta: consulta,
+      modo: modo,
+      editado: alternativa && borradorEditado(alternativa),
       borrador: texto.value,
       eventos: {}, actividades: [], reintentos: 0, id: null
     };
@@ -849,6 +888,8 @@
     var seguir = estaAbajo();
     var posicion = historial.scrollTop;
     quitarPendientes();
+    quitarAvisoRed();
+    quitarAvisosServicioObsoletos();
     e.pregunta = mostrarOperador(consulta, e.solicitud);
     iniciarActividad(e);
     if (seguir) { irAbajo(); }

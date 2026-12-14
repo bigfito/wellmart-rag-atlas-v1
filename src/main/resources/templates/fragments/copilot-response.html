@@ -67,7 +67,7 @@
       </th:block>
       <div class="copilot-actions">
         <label class="sr-only" th:for="${idCopia}">Texto completo de la respuesta para copiar</label>
-        <textarea th:id="${idCopia}" class="plain-copy" readonly tabindex="-1" th:text="${vista.textoParaCopiar}"></textarea>
+        <textarea th:id="${idCopia}" class="plain-copy" data-copia-respuesta readonly tabindex="-1" th:text="${vista.textoParaCopiar}"></textarea>
         <button class="btn btn-secondary"
                 type="button"
                 data-copy="respuesta"

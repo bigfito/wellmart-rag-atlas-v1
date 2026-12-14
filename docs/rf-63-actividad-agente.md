@@ -47,7 +47,7 @@ Se usan los identificadores del [rastro de RF-10](../src/main/java/cloud/bigfito
 | Consultando pedidos o productos | `order_tool` | Solo si el modelo pide una herramienta |
 | Comprobando la respuesta | `validity_check` | Cuando hay respuesta del modelo |
 
-Los estados son `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `SKIPPED` y `CANCELLED`. Solo los pasos fijos pueden anunciarse como pendientes. Una herramienta se muestra cuando el modelo la solicita. Las llamadas sucesivas se distinguen por actividad.
+Los estados son `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `SKIPPED` y `CANCELLED`. Solo los pasos fijos pueden anunciarse como pendientes. La búsqueda de conocimiento se anuncia al comenzar. Si el agente responde localmente sin buscar, se omite también en el rastro guardado. Una búsqueda ejecutada sin coincidencias conserva «Sin resultados». Una herramienta se muestra cuando el modelo la solicita. Las llamadas sucesivas se distinguen por actividad.
 
 ## Eventos del servidor
 
@@ -84,6 +84,17 @@ conserva el turno. Al agotar los reintentos automáticos, **Reintentar recuperac
 la misma ejecución. Al repintar, el chat verifica la conversación y compara pregunta, instante
 y resultado. Si hay varias coincidencias indistinguibles, ofrece recuperar el turno y evita
 atribuirle otra respuesta.
+
+Si hay escalamiento, la tarjeta incluye dos textos copiables. Para recuperar el turno se
+comprueba que exista un único texto marcado con `data-copia-respuesta` y que coincida con
+el resultado de la ejecución. El resumen para el equipo de destino se copia por separado.
+
+Cuando la búsqueda requiere vectores y el servicio falla, el GET de estado devuelve
+`estado=FALLIDA`, `motivo=VECTORES_NO_DISPONIBLES` y un mensaje para el operador.
+El chat ofrece **Buscar en texto**. Al elegirlo se envía la consulta original en el mismo
+contexto con `modo=texto` y un `envioId` nuevo. Un borrador editado se conserva y la
+siguiente consulta mantiene su modalidad habitual. Los fallos de red, del modelo y de una
+búsqueda por texto no activan esta alternativa.
 
 ## Criterios de aceptación
 

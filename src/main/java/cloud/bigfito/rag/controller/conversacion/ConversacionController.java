@@ -1116,6 +1116,11 @@ public class ConversacionController {
         cuerpo.put("executionId", executionId);
         cuerpo.put("conversationId", ejecucion.conversationId());
         cuerpo.put("estado", ejecucion.estado());
+        if (ejecucion.falloDeVectores()) {
+            cuerpo.put("motivo", "VECTORES_NO_DISPONIBLES");
+            cuerpo.put("mensaje", FuentesController.AVISO_VECTORES);
+            return ResponseEntity.ok(cuerpo);
+        }
         VistaTurno guardada = turnoGuardado(ejecucion);
         if ("CANCELADA".equals(ejecucion.estado())) {
             cuerpo.put("marca", ServicioEjecucionAgente.MARCA);

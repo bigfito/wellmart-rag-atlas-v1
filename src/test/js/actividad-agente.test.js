@@ -90,6 +90,7 @@ class Elemento {
 }
 
 function coincide(nodo, selector) {
+  if (selector === "[data-copy='respuesta']") return nodo.dataset.copy === "respuesta";
   if (selector.startsWith("#")) return nodo.id === selector.slice(1);
   if (selector.startsWith(".")) return nodo.className.split(" ").includes(selector.slice(1));
   const nombre = selector.match(/^\[name="([^"]+)"\]$/);
@@ -321,6 +322,18 @@ async function iniciar(env) {
   return canal;
 }
 
+function campoDeCopia(tarjeta, id, valor) {
+  const acciones = tarjeta.appendChild(new Elemento("div"));
+  acciones.className = "copilot-actions";
+  const campo = acciones.appendChild(new Elemento("textarea", id));
+  campo.className = "plain-copy";
+  campo.value = valor;
+  const boton = acciones.appendChild(new Elemento("button"));
+  boton.dataset.copy = "respuesta";
+  boton.setAttribute("data-copy-target", id);
+  return campo;
+}
+
 function documentoHome(conversacion = "conv-A", opciones = {}) {
   const panel = new Elemento("section", "chat-panel");
   panel.dataset.conversacionId = conversacion;
@@ -343,9 +356,11 @@ function documentoHome(conversacion = "conv-A", opciones = {}) {
       const copiloto = lista.appendChild(new Elemento("li"));
       copiloto.className = "thread-item-copilot";
       copiloto.dataset.turnoRespuesta = String(i);
-      const copia = copiloto.appendChild(new Elemento("textarea"));
-      copia.className = "plain-copy";
-      copia.value = opciones.copias?.[i - 1] ?? respuestaVerificada;
+      const resumen = opciones.resumenes?.[i - 1];
+      if (resumen) campoDeCopia(copiloto, "resumen-escalamiento-" + i, resumen);
+      const id = i === 1 ? "texto-copiable-respuesta" : "texto-copiable-respuesta-" + i;
+      const copia = campoDeCopia(copiloto, id, opciones.copias?.[i - 1] ?? respuestaVerificada);
+      copia.dataset.copiaRespuesta = "";
       copiloto.appendChild(new Elemento("a")).dataset.cite = politica.claveDom;
     } else if (opciones.mensaje) {
       const estado = lista.appendChild(new Elemento("li"));
@@ -770,6 +785,72 @@ test("el resultado de A recrea las dos listas, citas y rastro aunque GET /home o
   assert.equal(env.texto.value, "");
 });
 
+test("INC-005 recupera el turno escalado y copia por separado el resumen y la respuesta", async () => {
+  const env = entorno();
+  const resumen = "Escalar a Seguridad por cargo desconocido.";
+  const respuesta = "No puedo anular el cargo. Avisa a tu banco.";
+  const turno = { ...turnoEjecutado(), textoParaCopiar: respuesta };
+  const doc = env.contexto.document;
+  const copias = [];
+  const eventos = {};
+  doc.addEventListener = (tipo, fn) => { (eventos[tipo] ||= []).push(fn); };
+  env.contexto.navigator = { clipboard: { async writeText(texto) { copias.push(texto); } } };
+  vm.runInContext(fs.readFileSync("src/main/resources/static/js/interfaz.js", "utf8"), env.contexto);
+  eventos.DOMContentLoaded.forEach(fn => fn());
+
+  const canal = await iniciar(env);
+  canal.emitir(evento("AGENT_COMPLETED", 1));
+  await asentar();
+  respuestaJson(env, 2, 200, estadoEjecucion("COMPLETADA", { turno }));
+  await asentar();
+  await entregarHome(env, { turnos: 2, consultas: ["Anterior", turno.consulta],
+    resumenes: [null, resumen], copias: ["Respuesta previa", respuesta] });
+
+  assert.equal(env.recuperar.hidden, true);
+  const tarjetas = doc.querySelectorAll("[data-turno-respuesta]");
+  assert.equal(tarjetas.length, 2);
+  for (const boton of tarjetas[1].querySelectorAll("[data-copy]")) {
+    eventos.click.forEach(fn => fn({ target: boton }));
+  }
+  assert.deepEqual(copias, [resumen, respuesta]);
+  assert.equal(env.peticiones.filter(p => p.opciones.method === "POST").length, 1);
+});
+
+test("INC-005 rechaza una respuesta distinta aunque coincida el resumen y permite recuperar sin reenviar", async () => {
+  const env = entorno();
+  const turno = turnoEjecutado();
+  await iniciarRepetido(env, "COMPLETADA", { turno });
+  await entregarHome(env, { resumenes: [turno.textoParaCopiar], copias: ["Respuesta incorrecta"] });
+  assert.equal(env.recuperar.hidden, false);
+  assert.equal(env.contexto.document.getElementById("chat-historial"), env.historial);
+  assert.equal(env.texto.value, turno.consulta);
+  env.recuperar.click();
+  await asentar();
+  assert.equal(env.peticiones[3].url, "/home/ejecuciones/exec-1?conversacionId=conv-A");
+  respuestaJson(env, 3, 200, estadoEjecucion("COMPLETADA", { turno }));
+  await asentar();
+  await entregarHome(env, { resumenes: ["Resumen del caso"] });
+  assert.equal(env.contexto.document.querySelectorAll("[data-turno-respuesta]").length, 1);
+  assert.equal(env.texto.value, "");
+  assert.equal(env.peticiones.filter(p => p.opciones.method === "POST").length, 1);
+});
+
+test("INC-005 rechaza una tarjeta sin marca de respuesta o con dos marcas", async () => {
+  for (const duplicada of [false, true]) {
+    const env = entorno();
+    await iniciarRepetido(env, "COMPLETADA", { turno: turnoEjecutado() });
+    const html = documentoHome("conv-A", { resumenes: [respuestaVerificada] });
+    const [resumen, respuesta] = html.querySelectorAll(".plain-copy");
+    if (duplicada) resumen.dataset.copiaRespuesta = "";
+    else delete respuesta.dataset.copiaRespuesta;
+    env.contexto.siguienteHtml = html;
+    env.peticiones.at(-1).resolve({ ok: true, status: 200, text: () => Promise.resolve("html") });
+    await asentar();
+    assert.equal(env.recuperar.hidden, false);
+    assert.equal(env.contexto.document.getElementById("chat-historial"), env.historial);
+  }
+});
+
 test("preguntas repetidas solo se recuperan con una respuesta o instante inequívocos", async () => {
   for (const [opciones, aceptado] of [
     [{ turnos: 2, copias: ["Otra respuesta", respuestaVerificada] }, true],
@@ -848,4 +929,89 @@ test("SIN_INFORMACION genuina conserva el aviso del servidor sin marcar una canc
   assert.equal(lista.querySelector(".actividad-cancelada"), null);
   assert.equal(env.texto.disabled, false);
   assert.equal(env.boton.disabled, false);
+});
+
+test("INC-006 ofrece texto tras AGENT_FAILED y reenvía una sola vez la consulta original", async () => {
+  for (const editado of [false, true]) {
+    const env = entorno();
+    env.contexto.FormData.prototype.set = function (nombre, valor) { this.datos[nombre] = valor; };
+    const doc = env.contexto.document;
+    const canal = await iniciar(env);
+    canal.emitir(evento("AGENT_FAILED", 1));
+    await asentar();
+    respuestaJson(env, 2, 200, estadoEjecucion("FALLIDA", {
+      motivo: "VECTORES_NO_DISPONIBLES", mensaje: "No pude usar la búsqueda de vectores."
+    }));
+    await asentar();
+    assert.equal(env.peticiones.length, 3);
+    assert.equal(doc.getElementById("chat-error-red"), null);
+    const alerta = doc.getElementById("thread-vector-alert");
+    assert.equal(alerta.getAttribute("role"), "status");
+    assert.equal(env.texto.value, "consulta");
+    assert.equal(env.texto.disabled, false);
+    assert.equal(env.boton.disabled, false);
+    assert.equal(env.actividad.hidden, true);
+    assert.ok(doc.getElementById("fuente-antigua"));
+    if (editado) env.texto.value = "borrador nuevo";
+    const buscar = alerta.querySelector("button");
+    assert.equal(buscar.textContent, "Buscar en texto");
+    buscar.click();
+    buscar.click();
+    assert.equal(env.peticiones.length, 4);
+    assert.equal(doc.getElementById("thread-vector-alert"), null);
+    const datos = env.peticiones[3].opciones.body.datos;
+    assert.notEqual(datos.envioId, "envio-1");
+    assert.equal(datos.consulta, "consulta");
+    assert.equal(datos.modo, "texto");
+    assert.equal(datos.conversacionId, "conv-A");
+    assert.equal(env.panel.dataset.clienteId, "7");
+    assert.equal(env.panel.querySelector('[name="modo"]').value, "hibrida");
+    respuestaJson(env, 3, 202, { ...ejecucion("COMPLETADA"), envioId: datos.envioId, executionId: "exec-2" });
+    await asentar();
+    const turno = { ...turnoEjecutado(), modalidadEtiqueta: "Texto completo" };
+    respuestaJson(env, 4, 200, estadoEjecucion("COMPLETADA", { turno, executionId: "exec-2" }));
+    await asentar();
+    await entregarHome(env);
+    assert.equal(doc.querySelectorAll("[data-turno-respuesta]").length, 1);
+    assert.equal(env.texto.value, editado ? "borrador nuevo" : "");
+    assert.equal(env.texto.disabled, false);
+    assert.equal(env.boton.disabled, false);
+  }
+});
+
+test("INC-006 descarta una opción anterior al cambiar de contexto o reintentar en híbrida", async () => {
+  for (const campo of ["clienteId", "conversacionId", null]) {
+    const env = entorno();
+    await iniciarRepetido(env, "FALLIDA", { motivo: "VECTORES_NO_DISPONIBLES" });
+    const buscar = env.contexto.document.getElementById("thread-vector-alert").querySelector("button");
+    if (campo) env.panel.dataset[campo] = "otro";
+    else {
+      env.enviar();
+      const datos = env.peticiones[2].opciones.body.datos;
+      assert.equal(datos.modo, "hibrida");
+      assert.notEqual(datos.envioId, "envio-1");
+    }
+    buscar.click();
+    assert.equal(env.peticiones.length, campo ? 2 : 3);
+  }
+});
+
+test("INC-006 la red, una ejecución fallida genérica y el fallo de modelo no ofrecen texto", async () => {
+  for (const tipo of ["red", "generico", "modelo"]) {
+    const env = entorno();
+    if (tipo === "red") {
+      env.enviar();
+      env.peticiones[0].reject(new Error("red"));
+      await asentar();
+    } else if (tipo === "modelo") {
+      const turno = turnoFallido();
+      await iniciarRepetido(env, "FALLIDA", { turno });
+      await entregarHome(env, { respuestas: 0, mensaje: turno.avisoFalloModelo });
+    } else {
+      await iniciarRepetido(env, "FALLIDA", {});
+    }
+    assert.equal(env.contexto.document.getElementById("thread-vector-alert"), null);
+    assert.equal(env.texto.value, "consulta");
+    assert.equal(env.boton.disabled, false);
+  }
 });

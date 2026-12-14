@@ -425,7 +425,8 @@ public class CopilotoService {
             }
             if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarTurnoSinModelo(
-                        conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria);
+                        conversacionId, turnId, resp, inicioTurno, mensajesPrevios, zonaHoraria,
+                        ConversacionMemoriaService.BusquedaConocimiento.OMITIDA);
             }
             return resp;
         }

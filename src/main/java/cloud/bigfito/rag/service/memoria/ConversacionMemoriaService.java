@@ -493,6 +493,9 @@ public class ConversacionMemoriaService {
         return List.copyOf(originales);
     }
 
+    /** Una búsqueda ejecutada puede devolver cero coincidencias. */
+    public enum BusquedaConocimiento { REALIZADA, OMITIDA }
+
     /**
      * Registra un turno completo que no invocó al modelo de lenguaje (sin fuentes, bajo el umbral o
      * sin clave configurada): guarda la pregunta y el mensaje mostrado al operador con el mismo
@@ -505,6 +508,20 @@ public class ConversacionMemoriaService {
             Instant inicioTurno,
             int mensajesPreviosVista,
             ZoneId zonaHoraria
+    ) {
+        registrarTurnoSinModelo(conversacionId, turnId, respuesta, inicioTurno, mensajesPreviosVista,
+                zonaHoraria, BusquedaConocimiento.REALIZADA);
+    }
+
+    /** Registra si el turno llegó a consultar conocimiento antes de responder localmente. */
+    public void registrarTurnoSinModelo(
+            String conversacionId,
+            String turnId,
+            RespuestaCopiloto respuesta,
+            Instant inicioTurno,
+            int mensajesPreviosVista,
+            ZoneId zonaHoraria,
+            BusquedaConocimiento busqueda
     ) {
         if (!cloud.bigfito.rag.service.actividad.ActividadTurno.actual().aceptarResultado()) {
             return;
@@ -529,7 +546,8 @@ public class ConversacionMemoriaService {
                 fin,
                 mensajesPreviosVista,
                 List.of(),
-                zonaHoraria
+                zonaHoraria,
+                busqueda
         );
         SessionEvent eventoRespuesta = SessionEvent.builder()
                 .id(UUID.randomUUID().toString())
@@ -624,7 +642,8 @@ public class ConversacionMemoriaService {
                 respuesta.instante(),
                 mensajesPreviosVista,
                 llamadasHerramientas,
-                zonaHoraria
+                zonaHoraria,
+                BusquedaConocimiento.REALIZADA
         );
         lote.add(SessionEvent.builder()
                 .id(UUID.randomUUID().toString())
@@ -1145,7 +1164,8 @@ public class ConversacionMemoriaService {
             Instant finTurno,
             int mensajesPreviosVista,
             List<String> llamadasHerramientas,
-            ZoneId zonaHoraria
+            ZoneId zonaHoraria,
+            BusquedaConocimiento busqueda
     ) {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("turn_id", turnId);
@@ -1170,7 +1190,8 @@ public class ConversacionMemoriaService {
         }
 
         meta.put("steps", construirPasosRespuesta(
-                inicioTurno, finTurno, mensajesPreviosVista, baseConsultadas.size(), llamadasHerramientas, respuesta));
+                inicioTurno, finTurno, mensajesPreviosVista, baseConsultadas.size(), llamadasHerramientas,
+                respuesta, busqueda));
 
         List<String> memoriasUsadas = respuesta.memoriasUsadas();
         if (!memoriasUsadas.isEmpty()) {
@@ -1272,14 +1293,17 @@ public class ConversacionMemoriaService {
             int mensajesPreviosVista,
             int totalFuentes,
             List<String> llamadasHerramientas,
-            RespuestaCopiloto respuesta
+            RespuestaCopiloto respuesta,
+            BusquedaConocimiento busqueda
     ) {
         List<Map<String, Object>> pasos = new ArrayList<>(6);
         pasos.add(paso("short_term_memory", inicio, mensajesPreviosVista > 0 ? "ok" : "empty",
                 mensajesPreviosVista, null));
         agregarPasoMemoriaCliente(pasos, inicio, respuesta.memoriasDelTurno());
-        pasos.add(paso("knowledge_search", inicio, totalFuentes > 0 ? "ok" : "empty",
-                totalFuentes, null));
+        if (busqueda == BusquedaConocimiento.REALIZADA) {
+            pasos.add(paso("knowledge_search", inicio, totalFuentes > 0 ? "ok" : "empty",
+                    totalFuentes, null));
+        }
         if (llamadasHerramientas != null && !llamadasHerramientas.isEmpty()) {
             boolean herramientaFallo = llamadasHerramientas.stream().anyMatch(nombre -> nombre.startsWith("fallo:"));
             String nombres = llamadasHerramientas.stream().map(nombre -> nombre.startsWith("fallo:") ? nombre.substring(6) : nombre)

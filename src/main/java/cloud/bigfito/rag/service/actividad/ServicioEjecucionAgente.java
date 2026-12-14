@@ -24,6 +24,7 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
 import cloud.bigfito.rag.service.memoria.ControlConcurrenciaConversacion;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
@@ -294,7 +295,7 @@ public class ServicioEjecucionAgente {
             if (ejecucion.clienteId != null) {
                 ejecucion.pendiente("long_term_memory", "Buscando memorias del cliente");
             }
-            ejecucion.pendiente("knowledge_search", "Consultando políticas y preguntas frecuentes");
+            // El copiloto anuncia la búsqueda solo si la intención del turno la requiere.
             ActividadTurno.ejecutar(ejecucion, ejecucion.turnId(), () -> {
                 if (ejecucion.cancelado()) {
                     return;
@@ -308,7 +309,7 @@ public class ServicioEjecucionAgente {
         } catch (RuntimeException ex) {
             if (ejecucion.aceptarResultado()) {
                 log.warn("Falló la ejecución del turno {} ({})", ejecucion.turnId(), ex.getClass().getSimpleName());
-                publicarFallo(ejecucion);
+                publicarFallo(ejecucion, falloDeVectores(ejecucion.modalidad, ex));
             }
         } finally {
             if (!ejecucion.cancelado()) {
@@ -319,7 +320,7 @@ public class ServicioEjecucionAgente {
 
     private void publicarDesenlace(Ejecucion ejecucion, RespuestaCopiloto respuesta) {
         if (respuesta.estado() == EstadoRespuestaCopiloto.FALLO_MODELO) {
-            publicarFallo(ejecucion);
+            publicarFallo(ejecucion, false);
             return;
         }
         ejecucion.resultado = VistaTurno.desde(respuesta, zona);
@@ -336,8 +337,20 @@ public class ServicioEjecucionAgente {
         ejecucion.terminadaEn = clock.instant();
     }
 
-    private void publicarFallo(Ejecucion ejecucion) {
-        if (!ejecucion.reclamar(Estado.FALLIDA)) {
+    private static boolean falloDeVectores(TipoBusqueda modalidad, RuntimeException fallo) {
+        if (modalidad == TipoBusqueda.TEXTO) {
+            return false;
+        }
+        for (Throwable causa = fallo; causa != null; causa = causa.getCause()) {
+            if (causa instanceof ExcepcionEmbeddings vectores) {
+                return vectores.codigo() != ExcepcionEmbeddings.Codigo.TEXTO_VACIO;
+            }
+        }
+        return false;
+    }
+
+    private void publicarFallo(Ejecucion ejecucion, boolean sinVectores) {
+        if (!ejecucion.reclamar(sinVectores ? Estado.FALLIDA_VECTORES : Estado.FALLIDA)) {
             return;
         }
         if (despuesDeReclamar != null) {
@@ -356,7 +369,7 @@ public class ServicioEjecucionAgente {
         }
     }
 
-    public enum Estado { EN_CURSO, COMPLETADA, FALLIDA, CANCELADA }
+    public enum Estado { EN_CURSO, COMPLETADA, FALLIDA, FALLIDA_VECTORES, CANCELADA }
 
     public record Arranque(String executionId, String estado, boolean repetido, String error,
                            @Nullable Referencia referencia) { }
@@ -451,7 +464,12 @@ public class ServicioEjecucionAgente {
         public String operador() { return operador; }
         public String turnId() { return turnId; }
         public @Nullable Long clienteId() { return clienteId; }
-        public String estado() { return estado.get().name(); }
+        /** El motivo viaja con el estado atómico, incluso al recuperar un envío reciente. */
+        public boolean falloDeVectores() { return estado.get() == Estado.FALLIDA_VECTORES; }
+        public String estado() {
+            Estado actual = estado.get();
+            return actual == Estado.FALLIDA_VECTORES ? Estado.FALLIDA.name() : actual.name();
+        }
         public @Nullable VistaTurno resultado() { return resultado; }
         public boolean cancelado() { return cancelada.get(); }
         public boolean terminal() { return estado.get() != Estado.EN_CURSO; }

@@ -300,10 +300,14 @@ class Fase1IntegracionIT {
                         .param("consulta", "Hey. En qué me puedes ayudar?").param("modo", "hibrida"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Puedo consultar políticas y preguntas frecuentes")));
-        mockMvc.perform(get("/home").session(sesion))
+        String recarga = mockMvc.perform(get("/home").session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-cite=\"POL-DEVO-001-1\"")))
-                .andExpect(content().string(not(containsString("id=\"retrieved-sources\""))));
+                .andExpect(content().string(not(containsString("id=\"retrieved-sources\""))))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(recarga).containsOnlyOnce("Búsqueda de conocimiento");
+        assertThat(recarga.substring(recarga.indexOf("Hey. En qué me puedes ayudar?")))
+                .contains("Cómo se obtuvo la respuesta").doesNotContain("Búsqueda de conocimiento");
         verify(chatModel).call(any(Prompt.class));
     }
 

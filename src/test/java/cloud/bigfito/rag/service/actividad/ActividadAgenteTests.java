@@ -548,8 +548,10 @@ class ActividadAgenteTests {
         java.util.concurrent.CountDownLatch seguir = new java.util.concurrent.CountDownLatch(1);
         CopilotoService copiloto = mock(CopilotoService.class);
         when(copiloto.responder(anyString(), any(), any(), anyString())).thenAnswer(inv -> {
+            ActividadTurno.actual().iniciar("short_term_memory", "Leyendo la conversación");
             dentro.countDown();
             assertThat(seguir.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            ActividadTurno.actual().completar("short_term_memory", "Conversación leída");
             return respuestaLocal("hola");
         });
         ServicioEjecucionAgente servicio = new ServicioEjecucionAgente(
@@ -568,39 +570,45 @@ class ActividadAgenteTests {
                 new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(0L);
         java.util.List<String> idsLento = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         java.util.List<String> idsRapido = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.concurrent.CountDownLatch enDos = new java.util.concurrent.CountDownLatch(1);
+        long ultimoVisto = Long.parseLong(ejecucion.desde(0).getFirst().eventId());
+        String pausa = ejecucion.desde(ultimoVisto).getLast().eventId();
+        var lentoEnPausa = new java.util.concurrent.CountDownLatch(1);
+        var finRapido = new java.util.concurrent.CountDownLatch(1);
+        var finLento = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch soltar = new java.util.concurrent.CountDownLatch(1);
         ServicioEjecucionAgente.pausaEnvio = (emisor, evento) -> {
             (emisor == lento ? idsLento : idsRapido).add(evento.eventId());
-            if (emisor == lento && "2".equals(evento.eventId())) {
-                enDos.countDown();
+            if ("AGENT_COMPLETED".equals(evento.eventType())) {
+                (emisor == lento ? finLento : finRapido).countDown();
+            }
+            if (emisor == lento && pausa.equals(evento.eventId())) {
+                lentoEnPausa.countDown();
                 try {
-                    soltar.await(2, java.util.concurrent.TimeUnit.SECONDS);
+                    soltar.await(5, java.util.concurrent.TimeUnit.SECONDS);
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 }
             }
         };
         try {
-            ejecucion.reproducir(lento, 1);
-            ejecucion.reproducir(rapido, 1);
-            assertThat(enDos.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            ejecucion.reproducir(lento, ultimoVisto);
+            ejecucion.reproducir(rapido, ultimoVisto);
+            assertThat(lentoEnPausa.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
             seguir.countDown();
-            for (int i = 0; i < 50 && !idsRapido.contains("5"); i++) {
-                Thread.sleep(20);
-            }
-            assertThat(idsRapido).contains("2", "3", "4", "5");
+            assertThat(finRapido.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(idsLento).endsWith(pausa);
+            var esperados = ejecucion.desde(ultimoVisto).stream().map(EventoAgente::eventId).toList();
+            assertThat(idsRapido).containsExactlyElementsOf(esperados).doesNotHaveDuplicates();
             soltar.countDown();
-            for (int i = 0; i < 50 && idsLento.size() < idsRapido.size(); i++) {
-                Thread.sleep(20);
-            }
-            assertThat(idsLento).startsWith("2");
-            assertThat(idsLento).doesNotHaveDuplicates();
+            assertThat(finLento.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(idsLento).containsExactlyElementsOf(esperados).doesNotHaveDuplicates();
+            assertThat(Long.parseLong(idsLento.getFirst())).isEqualTo(ultimoVisto + 1);
             for (int i = 1; i < idsLento.size(); i++) {
                 assertThat(Integer.parseInt(idsLento.get(i))).isEqualTo(Integer.parseInt(idsLento.get(i - 1)) + 1);
             }
         } finally {
             ServicioEjecucionAgente.pausaEnvio = null;
+            seguir.countDown();
             soltar.countDown();
         }
     }
@@ -702,10 +710,16 @@ class ActividadAgenteTests {
     void elHistorialSeEncolaAntesDeLosEventosEnVivo() throws Exception {
         java.util.concurrent.CountDownLatch listo = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch seguir = new java.util.concurrent.CountDownLatch(1);
+        var completadoEnRegistro = new java.util.concurrent.CountDownLatch(1);
+        var finalizar = new java.util.concurrent.CountDownLatch(1);
         CopilotoService copiloto = mock(CopilotoService.class);
         when(copiloto.responder(anyString(), any(), any(), anyString())).thenAnswer(inv -> {
+            ActividadTurno.actual().iniciar("short_term_memory", "Leyendo la conversación");
             listo.countDown();
             assertThat(seguir.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            ActividadTurno.actual().completar("short_term_memory", "Conversación leída");
+            completadoEnRegistro.countDown();
+            assertThat(finalizar.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
             return respuestaLocal("hola");
         });
         ServicioEjecucionAgente servicio = new ServicioEjecucionAgente(
@@ -729,27 +743,39 @@ class ActividadAgenteTests {
             }
         };
         java.util.List<String> ids = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        ServicioEjecucionAgente.pausaEnvio = (emisor, evento) -> ids.add(evento.eventId());
-        java.util.concurrent.Future<?> suscripcion = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-            Thread hilo = new Thread(r, "suscriptor");
-            hilo.setDaemon(true);
-            return hilo;
-        }).submit(() -> ejecucion.reproducir(new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(0L), 1));
-        assertThat(enPausa.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-        seguir.countDown();
-        for (int i = 0; i < 50 && !ejecucion.terminal(); i++) {
-            Thread.sleep(20);
+        var entregado = new java.util.concurrent.CountDownLatch(1);
+        ServicioEjecucionAgente.pausaEnvio = (emisor, evento) -> {
+            ids.add(evento.eventId());
+            if ("AGENT_COMPLETED".equals(evento.eventType())) {
+                entregado.countDown();
+            }
+        };
+        long ultimoVisto = Long.parseLong(ejecucion.desde(0).getFirst().eventId());
+        try (var suscriptor = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var canal = new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(0L);
+            var suscripcion = suscriptor.submit(() -> ejecucion.reproducir(canal, ultimoVisto));
+            assertThat(enPausa.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            seguir.countDown();
+            assertThat(completadoEnRegistro.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            soltar.countDown();
+            suscripcion.get(2, java.util.concurrent.TimeUnit.SECONDS);
+            finalizar.countDown();
+            assertThat(entregado.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var eventos = ejecucion.desde(ultimoVisto);
+            assertThat(eventos).extracting(EventoAgente::eventType)
+                    .endsWith("AGENT_ACTIVITY", "AGENT_ACTIVITY", "RESPONSE_COMPLETED", "AGENT_COMPLETED");
+            assertThat(ids).containsExactlyElementsOf(eventos.stream().map(EventoAgente::eventId).toList())
+                    .doesNotHaveDuplicates();
+            for (int i = 0; i < ids.size(); i++) {
+                assertThat(Long.parseLong(ids.get(i))).isEqualTo(ultimoVisto + i + 1);
+            }
+        } finally {
+            ServicioEjecucionAgente.antesDeRegistrar = null;
+            ServicioEjecucionAgente.pausaEnvio = null;
+            seguir.countDown();
+            soltar.countDown();
+            finalizar.countDown();
         }
-        soltar.countDown();
-        suscripcion.get(2, java.util.concurrent.TimeUnit.SECONDS);
-        for (int i = 0; i < 50 && ids.size() < 4; i++) {
-            Thread.sleep(20);
-        }
-        assertThat(ids).startsWith("2");
-        assertThat(ids).contains("3", "4", "5");
-        assertThat(ids).doesNotHaveDuplicates();
-        ServicioEjecucionAgente.antesDeRegistrar = null;
-        ServicioEjecucionAgente.pausaEnvio = null;
     }
 
     @Test
@@ -1592,6 +1618,58 @@ class ActividadAgenteTests {
         @Override
         public Instant instant() {
             return ahora;
+        }
+    }
+
+    @Test
+    void soloUnFalloDeVectoresEnBusquedaHibridaOfreceTextoYConservaElHilo() {
+        var copiloto = mock(CopilotoService.class);
+        var memoria = mock(ConversacionMemoriaService.class);
+        var operador = mock(OperadorAutenticadoService.class);
+        when(operador.obtenerUsernameActual()).thenReturn(Optional.of("ana"));
+        when(memoria.obtenerConversacionVigentePropia("conv-1", "ana", 7L))
+                .thenReturn(Optional.of(mock(Session.class)));
+        var causa = new cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings(
+                cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE,
+                "detalle interno de prueba");
+        when(copiloto.responder("plazo", TipoBusqueda.HIBRIDA, 7L, "conv-1"))
+                .thenThrow(new IllegalStateException(causa));
+        when(copiloto.responder("plazo", TipoBusqueda.TEXTO, 7L, "conv-1"))
+                .thenReturn(respuestaLocal("plazo"));
+        when(copiloto.responder("otra", TipoBusqueda.HIBRIDA, 7L, "conv-1"))
+                .thenThrow(new IllegalStateException("fallo ajeno"));
+        when(copiloto.responder("otra", TipoBusqueda.TEXTO, 7L, "conv-1")).thenThrow(causa);
+        var clientes = mock(ClienteService.class);
+        var perfil = mock(cloud.bigfito.rag.model.cliente.ClientePerfil.class);
+        when(perfil.clienteId()).thenReturn(7L);
+        when(clientes.revalidar(7L)).thenReturn(Optional.of(perfil));
+        var control = new ControlConcurrenciaConversacion();
+        var servicio = new ServicioEjecucionAgente(copiloto, control, RELOJ, ZONA, Runnable::run);
+        var controlador = new ConversacionController(copiloto, clientes,
+                new PresentadorEstados(), ZONA, memoria, control, operador, servicio);
+        var http = sesion("conv-1", 7L);
+        var inicio = servicio.iniciar("ana", 7L, "conv-1", "envio-1", "plazo", TipoBusqueda.HIBRIDA);
+        var sinCliente = sesion("conv-1", 7L);
+        sinCliente.removeAttribute(ClienteController.CLIENTE_SESION);
+        var rechazo = controlador.recuperarEjecucion(inicio.executionId(), "conv-1", sinCliente);
+        assertThat(rechazo.getStatusCode().value()).isEqualTo(409);
+        assertThat(rechazo.getBody()).containsEntry("error", "contexto_desactualizado")
+                .doesNotContainKeys("motivo", "mensaje");
+
+        var recuperada = controlador.recuperarEjecucion(inicio.executionId(), "conv-1", http);
+        assertThat(recuperada.getStatusCode().value()).isEqualTo(200);
+        assertThat(recuperada.getBody()).containsEntry("estado", "FALLIDA")
+                .containsEntry("motivo", "VECTORES_NO_DISPONIBLES").doesNotContainKeys("error", "turno");
+        assertThat(recuperada.getBody().toString()).doesNotContain("detalle interno");
+        assertThat(servicio.buscar(inicio.executionId()).desde(0)).extracting(EventoAgente::eventType)
+                .endsWith("AGENT_FAILED");
+
+        var texto = servicio.iniciar("ana", 7L, "conv-1", "envio-2", "plazo", TipoBusqueda.TEXTO);
+        assertThat(servicio.buscar(texto.executionId()).estado()).isEqualTo("COMPLETADA");
+        for (TipoBusqueda modo : List.of(TipoBusqueda.HIBRIDA, TipoBusqueda.TEXTO)) {
+            var fallo = servicio.iniciar("ana", 7L, "conv-1", UUID.randomUUID().toString(), "otra", modo);
+            assertThat(controlador.recuperarEjecucion(fallo.executionId(), "conv-1", http).getBody())
+                    .containsEntry("estado", "FALLIDA").doesNotContainKey("motivo");
         }
     }
 }

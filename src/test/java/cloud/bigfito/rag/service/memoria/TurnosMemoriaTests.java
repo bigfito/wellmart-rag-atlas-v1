@@ -139,6 +139,26 @@ class TurnosMemoriaTests {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void rastroDistingueUnaRespuestaLocalDeUnaBusquedaSinCoincidencias() {
+        when(busquedaService.buscar(anyString(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of()));
+        var copiloto = crearCopiloto(mock(ChatModel.class), false, copilotoProperties);
+        var sesion = memoriaService.asegurarConversacionActiva(null, "maria.lopez", null);
+        copiloto.responder("Hey. En qué me puedes ayudar?", TipoBusqueda.HIBRIDA, null, sesion.id());
+        copiloto.responder("Hola. Leí que solo tengo 15 días para devolver, ¿ese es el plazo actual?",
+                TipoBusqueda.HIBRIDA, null, sesion.id());
+
+        var eventos = sessionService.getEvents(sesion.id(), EventFilter.all());
+        assertThat(eventos).hasSize(4);
+        var local = (List<Map<String, Object>>) eventos.get(1).getMetadata().get("steps");
+        var comercial = (List<Map<String, Object>>) eventos.get(3).getMetadata().get("steps");
+        assertThat(local).extracting(paso -> paso.get("step")).containsExactly("short_term_memory", "answer");
+        assertThat(comercial).filteredOn(paso -> "knowledge_search".equals(paso.get("step")))
+                .singleElement().satisfies(paso -> assertThat(paso).containsEntry("status", "empty"));
+    }
+
+    @Test
     void preguntaDeSeguimientoRecibeLaPrimeraEnSuContexto() {
         ResultadoFuente polPlazo = crearPolitica("POL-DEVO-001#2", TEXTO_POL_PLAZO);
         ResultadoFuente polCondicion = crearPolitica("POL-DEVO-001#4", TEXTO_POL_CONDICION);
