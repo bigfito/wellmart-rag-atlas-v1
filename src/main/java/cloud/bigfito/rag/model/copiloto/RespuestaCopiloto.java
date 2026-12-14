@@ -53,6 +53,12 @@ public record RespuestaCopiloto(
         List<String> descartes
 ) {
 
+    public static final String AVISO_PRIVACIDAD_PEDIDOS =
+            "Solo puedo mostrar pedidos del cliente identificado. El chat no permite cambiar de cliente. "
+            + "Verifica el folio y el cliente seleccionado.";
+    public static final String AVISO_FALLO_CONSULTA_PEDIDO =
+            "No se pudo consultar el pedido en este momento. Inténtalo de nuevo más tarde.";
+
     public RespuestaCopiloto {
         respuestaDirecta = respuestaDirecta == null ? List.of() : List.copyOf(respuestaDirecta);
         detalles = detalles == null ? List.of() : List.copyOf(detalles);

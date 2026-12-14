@@ -63,7 +63,19 @@
             </div>
           </li>
         </th:block>
-        <th:block th:unless="${turno.esFalloModelo()}">
+        <li class="thread-item thread-item-status" th:if="${turno.esSinInformacion()}">
+          <div class="alert alert-warning" role="status">
+            <span data-icon="info-circle"></span>
+            <div>
+              <strong class="alert-title" th:text="${turno.tituloSinInformacion()}">No tengo información suficiente</strong>
+              <p th:text="${turno.mensaje}"></p>
+              <th:block th:if="${turno.tieneAvisoEscalamiento()}">
+                <div th:replace="~{fragments/escalation-notice :: aviso(${turno.avisoEscalamiento}, ${stat.count})}"></div>
+              </th:block>
+            </div>
+          </div>
+        </li>
+        <th:block th:if="${turno.esConFuentes()}">
           <li th:replace="~{fragments/copilot-response :: respuesta-copiloto-turno(${turno}, ${stat.count})}"></li>
         </th:block>
         <li class="thread-item">

@@ -67,7 +67,7 @@ public class EjecutorHerramientas {
                 registro(contexto).registrarFallo(nombre);
                 actividad.fallar("order_tool", "No se pudo consultar pedidos o productos");
             } else {
-                registro(contexto).registrarLlamada(nombre);
+                registro(contexto).registrarLlamada(nombre, resultado);
                 actividad.completar("order_tool", "Pedidos o productos consultados");
             }
             return resultado;

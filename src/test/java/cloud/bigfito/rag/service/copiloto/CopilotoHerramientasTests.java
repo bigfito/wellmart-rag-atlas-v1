@@ -38,6 +38,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -103,6 +104,77 @@ class CopilotoHerramientasTests {
 
         assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
         assertThat(respuesta.respuestaDirecta()).isEmpty();
+        assertThat(respuesta.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS);
+        assertThat(respuesta.textoParaCopiar()).isEmpty();
+    }
+
+    @Test
+    void foliosSinCoincidenciaDanElMismoAvisoAunqueElModeloAtribuyaTitularSinCifras() {
+        for (String folio : List.of("WM-0004", "WM-98765")) {
+            when(repository.pedidoPorFolio(folio, 1)).thenReturn(Optional.empty());
+            CopilotoService servicio = servicio(contexto -> {
+                pedidoHerramientas.detallePedido(folio, contexto);
+                return sinDatos("El pedido existe y pertenece a otra persona.");
+            });
+            var respuesta = servicio.responder("Muéstrame " + folio + " de otro cliente", TipoBusqueda.HIBRIDA, 1L);
+
+            assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+            assertThat(respuesta.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS)
+                    .contains("cliente identificado", "Verifica el folio")
+                    .doesNotContain(folio, "existe", "pertenece", "otra persona");
+            assertThat(respuesta.citasVerificadas()).isEmpty();
+            assertThat(respuesta.escalamiento()).isNull();
+            verify(repository).pedidoPorFolio(folio, 1);
+        }
+    }
+
+    @Test
+    void falloTecnicoNuncaSePresentaComoRestriccionNiContaminaElSiguienteTurno() {
+        when(repository.pedidoPorFolio("WM-0010", 1))
+                .thenThrow(new DataAccessResourceFailureException("servicio caído"))
+                .thenReturn(Optional.of(pedido()));
+        CopilotoService servicio = servicio(contexto -> {
+            var detalle = pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return detalle.datos() == null ? sinDatos("Es de otra persona.")
+                    : jsonDato("El pedido WM-0010 está enviado.", "pedido:WM-0010");
+        });
+
+        var fallo = servicio.responder("¿Dónde está WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(fallo.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO);
+        var ok = servicio.responder("¿Dónde está WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(ok.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(ok.mensaje()).isNull();
+    }
+
+    @Test
+    void unProductoSinCoincidenciaConservaSuPropiaExplicacion() {
+        CopilotoService servicio = servicio(contexto -> {
+            productoHerramientas.precioProducto("SKU-404", "MX", contexto);
+            return sinDatos("Falta el precio del producto.");
+        });
+        var respuesta = servicio.responder("¿Precio del SKU-404?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(respuesta.mensaje()).isEqualTo("Falta el precio del producto.");
+    }
+
+    @Test
+    void dosFoliosSoloMuestranLosDatosComprobadosDelPedidoPropio() {
+        when(repository.pedidoPorFolio("WM-98765", 1)).thenReturn(Optional.empty());
+        when(repository.pedidoPorFolio("WM-0010", 1)).thenReturn(Optional.of(pedido()));
+        CopilotoService servicio = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-98765", contexto);
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return jsonDato("El pedido WM-0010 está enviado.", "pedido:WM-0010");
+        });
+        var respuesta = servicio.responder("¿Cómo van WM-98765 y WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.textoParaCopiar()).contains("WM-0010").doesNotContain("WM-98765");
+    }
+
+    private static String sinDatos(String explicacion) {
+        return """
+                {"informacionSuficiente":false,"respuestaDirecta":[],"detalles":[],"condiciones":[],
+                 "explicacion":"%s"}
+                """.formatted(explicacion);
     }
 
     @Test

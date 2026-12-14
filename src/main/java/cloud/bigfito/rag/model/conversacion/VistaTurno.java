@@ -112,6 +112,21 @@ public record VistaTurno(
         return estado == EstadoRespuestaCopiloto.SIN_INFORMACION;
     }
 
+    /** Conserva el título genérico para avisos anteriores y consultas sin respaldo documental. */
+    public String tituloSinInformacion() {
+        return switch (mensaje) {
+            case RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS -> "Acceso a pedidos";
+            case RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO -> "Consulta de pedido no disponible";
+            case null, default -> "No tengo información suficiente";
+        };
+    }
+
+    /** Los avisos de pedido ya incluyen el siguiente paso para el operador. */
+    public boolean esAvisoPedido() {
+        return esSinInformacion() && (RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS.equals(mensaje)
+                || RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO.equals(mensaje));
+    }
+
     public boolean esFalloModelo() {
         return estado == EstadoRespuestaCopiloto.FALLO_MODELO;
     }

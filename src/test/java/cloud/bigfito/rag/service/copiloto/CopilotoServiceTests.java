@@ -143,6 +143,19 @@ class CopilotoServiceTests {
     }
 
     @Test
+    void lasConsultasExigenAlcanceDelPlazoSupuestosCompletosYCondicionesSinExclusividadInventada() {
+        buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of());
+        crearServicio(modeloOk(SOLO_PREGUNTA), true)
+                .responder("¿Qué documentos necesito para devolver?", TipoBusqueda.HIBRIDA);
+
+        assertThat(ultimoPromptEnviado.get().getSystemMessage().getText())
+                .contains("ventana de cancelación", "medios de pago cubiertos", "el hecho que lo activa")
+                .contains("supuesto futuro", "plazo de resolución y todas las opciones", "sus límites")
+                .contains("requisitos conjuntos o alternativos", "No añadas «solo si»")
+                .contains("detalle_pedido", "NO_ENCONTRADO", "sin inferir existencia");
+    }
+
+    @Test
     void rechazaInstruccionesSinSeparacionEntreReglasComunesYFormatoDeConsultas() {
         var cliente = ChatClient.builder(modeloQueFallaSiSeLlama()).build();
         var recurso = new org.springframework.core.io.ByteArrayResource(
