@@ -111,6 +111,9 @@ class MongoConocimientoBusquedaRepositoryTests {
         Document ramas = hibrida.getFirst().get("$rankFusion", Document.class)
                 .get("input", Document.class).get("pipelines", Document.class);
         assertThat(ramas.getList("texto", Document.class).getFirst()).isEqualTo(texto.getFirst());
+        Document vector = repository.construirPipelineSemantica(
+                ColeccionConocimiento.POLICY, List.of(1.0d), FiltrosBusqueda.VACIO, 20).getFirst();
+        assertThat(ramas.getList("semantica", Document.class)).containsExactly(vector);
 
         Document compuesto = texto.getFirst().get("$search", Document.class).get("compound", Document.class);
         assertThat(compuesto.getInteger("minimumShouldMatch")).isOne();
@@ -128,6 +131,18 @@ class MongoConocimientoBusquedaRepositoryTests {
     }
 
     @Test
+    void omiteParesConPalabrasFuncionalesSinPerderElConceptoDeLaPregunta() {
+        String consulta = "Envío normal y envío urgente para productos. ¿Como hacer un reembolso parcial? "
+                + "¿A dónde vuelve el dinero?";
+        Document busqueda = repository.construirPipelineTexto(
+                ColeccionConocimiento.POLICY, consulta, FiltrosBusqueda.VACIO, 3)
+                .getFirst().get("$search", Document.class);
+        Document pares = busqueda.get("compound", Document.class).getList("should", Document.class)
+                .getLast().get("phrase", Document.class);
+        assertThat(pares.getList("query", String.class)).containsExactly("reembolso parcial");
+    }
+
+    @Test
     void laComparacionPorSiSolaNoGeneraUnaFraseVacia() {
         Document busqueda = repository.construirPipelineTexto(
                 ColeccionConocimiento.POLICY, "Envío normal o envío urgente", FiltrosBusqueda.VACIO, 3)
@@ -140,15 +155,16 @@ class MongoConocimientoBusquedaRepositoryTests {
     @Test
     void limitaLosParesSinCruzarLaComparacionNiRepetirlos() {
         String consulta = "Entrega nacional. ¿Puedo combinar envío normal y envío urgente durante eventos especiales "
-                + "con entrega nacional para productos frágiles muy pesados?";
+                + "con entrega nacional para productos frágiles? Embalaje seguro, transporte aéreo, "
+                + "cobertura adicional, entrega programada.";
         Document busqueda = repository.construirPipelineTexto(
                 ColeccionConocimiento.POLICY, consulta, FiltrosBusqueda.VACIO, 3)
                 .getFirst().get("$search", Document.class);
         Document pares = busqueda.get("compound", Document.class).getList("should", Document.class)
                 .getLast().get("phrase", Document.class);
         assertThat(pares.getList("query", String.class)).containsExactly(
-                "entrega nacional", "puedo combinar", "durante eventos", "eventos especiales",
-                "nacional para", "para productos");
+                "entrega nacional", "eventos especiales", "productos frágiles", "embalaje seguro",
+                "transporte aéreo", "cobertura adicional");
     }
 
     @Test

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,7 +37,14 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
     private static final Pattern VARIANTES = Pattern.compile(
             "(?U)\\b(" + PALABRA + ") (" + MODIFICADOR + ") [yeou] \\1 (" + MODIFICADOR + ")\\b");
     private static final Pattern PAR_DE_PALABRAS = Pattern.compile(
-            "(?U)\\b(?=(\\p{L}{4,32} \\p{L}{4,32})\\b)");
+            "(?U)\\b(?=(\\p{L}{4,32}) (\\p{L}{4,32})\\b)");
+    // Evita que al analizar un par quede un único término genérico con el refuerzo de frase.
+    private static final Set<String> PALABRAS_FUNCIONALES = Set.of(
+            "algunos", "algunas", "ante", "antes", "bajo", "cada", "como", "cómo", "contra",
+            "cual", "cuál", "cuando", "cuándo", "desde", "donde", "dónde", "durante", "entre",
+            "esta", "estas", "este", "estos", "esto", "hacer", "hacia", "hasta", "otra", "otro",
+            "para", "pero", "porque", "puedo", "puede", "quien", "quién", "según", "sobre",
+            "también", "tiene", "todo", "todos", "todas", "unas", "unos");
     private static final int LONGITUD_MAXIMA_REFUERZO = 512;
     private static final int MAXIMO_PARES = 6;
     private static final int REFUERZO_FRASE = 2;
@@ -349,7 +357,9 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
         // No formar un par artificial entre las palabras anteriores y posteriores a la comparación.
         String resto = variantes.replaceFirst(",");
         List<String> pares = PAR_DE_PALABRAS.matcher(resto).results()
-                .map(par -> par.group(1))
+                .filter(par -> !PALABRAS_FUNCIONALES.contains(par.group(1))
+                        && !PALABRAS_FUNCIONALES.contains(par.group(2)))
+                .map(par -> par.group(1) + " " + par.group(2))
                 .distinct()
                 .limit(MAXIMO_PARES)
                 .toList();
