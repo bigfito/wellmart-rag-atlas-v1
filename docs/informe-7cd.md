@@ -91,4 +91,6 @@ Las 86 solicitudes de RF-41 suman **5,190696 USD estimados** frente al límite d
 
 ## Dictamen
 
+**Actualización posterior.** La [evaluación completa de cierre](cierre-rf41.md) se ejecutó con las instrucciones definitivas y las referencias revisadas. Los resultados siguientes describen la decisión tomada en 7C y 7D.
+
 Se recomienda revisar el resultado integrado antes de incorporarlo a `main`. La recuperación híbrida mejoró en esta muestra y el aviso de privacidad se verificó en la interfaz. Las repeticiones dirigidas no permiten afirmar una mejora global de la precisión. Para medirla hace falta otra corrida completa autorizada con las instrucciones finales. La [lista de comprobación](guion-demo.md#lista-de-ensayo-y-cierre) queda disponible para repetir el recorrido funcional.
