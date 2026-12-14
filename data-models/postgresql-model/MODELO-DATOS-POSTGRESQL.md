@@ -31,7 +31,7 @@ Reejecutar `01-esquema.sql` borra el esquema `retail`, incluidas las vistas y lo
 
 ## Diagrama
 
-El [diagrama entidad-relación](modelo-relacional.html) y su [fuente editable](modelo-relacional.erd.json)
+El [diagrama entidad-relación](modelo-relacional.html) y su [fuente editable](../../docs/diagramas/modelo-relacional.erd.json)
 muestran las 11 tablas de negocio, sus columnas, claves y cardinalidades. El esquema físico
 incluye además `control_fechas`, tabla interna sin claves foráneas que se describe más abajo.
 El [DDL](01-esquema.sql) define las 12 tablas, 15 claves foráneas y 6 vistas.

@@ -54,7 +54,7 @@ El [diagrama de arquitectura](wellmart-roc-architecture.html) representa un turn
 | Arquitectura | [wellmart-roc.architecture.json](diagramas/wellmart-roc.architecture.json) | [Flujo de un turno](wellmart-roc-architecture.html) |
 | MongoDB | [modelo-documental.erd.json](diagramas/modelo-documental.erd.json) | [Políticas y preguntas frecuentes](../data-models/mongodb-model/modelo-documental.html) |
 | MongoDB | [modelo-memoria.erd.json](diagramas/modelo-memoria.erd.json) | [Memoria y operadores](../data-models/mongodb-model/modelo-memoria.html) |
-| PostgreSQL | [modelo-relacional.erd.json](../data-models/postgresql-model/modelo-relacional.erd.json) | [Pedidos](../data-models/postgresql-model/modelo-relacional.html) |
+| PostgreSQL | [modelo-relacional.erd.json](diagramas/modelo-relacional.erd.json) | [Pedidos](../data-models/postgresql-model/modelo-relacional.html) |
 
 Edita el JSON correspondiente y regenera la vista desde la raíz del repositorio. El campo `meta.output` identifica el HTML de destino. Git ignora el directorio de trabajo `.archify/` y los recibos de generación, que pueden contener rutas locales. Comprueba los archivos preparados con `git diff --cached --name-only` antes de publicar.
 
