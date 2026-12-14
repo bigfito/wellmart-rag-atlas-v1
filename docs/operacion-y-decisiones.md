@@ -45,11 +45,18 @@ El siguiente registro resume decisiones acreditadas en el repositorio. Las refer
 | D3. Separación de datos | Separar las vistas de pantalla de los resultados que reciben las herramientas del modelo. | El texto libre del operador se conserva y puede enviarse al modelo. La regla de [RF-28](matriz-trazabilidad.md) no equivale a anonimización automática del texto. |
 | D4. Migraciones independientes | Partir de la misma versión local y variar un motor por vez para atribuir los cambios observados. | [RF-64](rf-64-mongodb-atlas.md) mantiene PostgreSQL local y [RF-68](rf-68-postgresql-cloud-sql.md) mantiene MongoDB local. Cada piloto requiere su propio presupuesto, pruebas y reversión. |
 
-El [diagrama de arquitectura](wellmart-roc-architecture.html) representa un turno que consulta al modelo. El saludo, los turnos resueltos en local y el canal de actividad tienen recorridos diferentes. En los diagramas de datos, los campos y las relaciones dibujados son una selección. Para los validadores y restricciones completos consulta los scripts enlazados en cada modelo. Las fuentes de los tres diagramas de arquitectura y MongoDB están en `.archify/`. La [fuente relacional](../data-models/postgresql-model/modelo-relacional.erd.json) acompaña a su HTML.
+El [diagrama de arquitectura](wellmart-roc-architecture.html) representa un turno que consulta al modelo. El saludo, los turnos resueltos en local y el canal de actividad tienen recorridos diferentes. En los diagramas de datos, los campos y las relaciones dibujados son una selección. Para los validadores y restricciones completos consulta los scripts enlazados en cada modelo.
 
-### Qué se conserva de Archify
+### Fuentes editables de los diagramas
 
-En `.archify/` se versionan únicamente los tres archivos `candidate.json` que permiten regenerar los diagramas. El repositorio incluye las fuentes de [arquitectura](../.archify/architecture-wellmart-roc-20261210-134025/candidate.json), [conocimiento](../.archify/erd-mongodb-wellmart-20261210-184428/candidate.json) y [memoria](../.archify/erd-memoria-wellmart-20261210-190509/candidate.json). Sus HTML son las vistas para el lector. Las capturas y los recibos de trabajo de la herramienta permanecen fuera del repositorio. Los recibos pueden contener rutas locales. Comprueba el conjunto de cambios con `git diff --cached --name-only` antes de publicar.
+| Diagrama | Fuente editable | Vista interactiva |
+|---|---|---|
+| Arquitectura | [wellmart-roc.architecture.json](diagramas/wellmart-roc.architecture.json) | [Flujo de un turno](wellmart-roc-architecture.html) |
+| MongoDB | [modelo-documental.erd.json](diagramas/modelo-documental.erd.json) | [Políticas y preguntas frecuentes](../data-models/mongodb-model/modelo-documental.html) |
+| MongoDB | [modelo-memoria.erd.json](diagramas/modelo-memoria.erd.json) | [Memoria y operadores](../data-models/mongodb-model/modelo-memoria.html) |
+| PostgreSQL | [modelo-relacional.erd.json](../data-models/postgresql-model/modelo-relacional.erd.json) | [Pedidos](../data-models/postgresql-model/modelo-relacional.html) |
+
+Edita el JSON correspondiente y regenera la vista desde la raíz del repositorio. El campo `meta.output` identifica el HTML de destino. Git ignora el directorio de trabajo `.archify/` y los recibos de generación, que pueden contener rutas locales. Comprueba los archivos preparados con `git diff --cached --name-only` antes de publicar.
 
 ## Mantener las evidencias
 

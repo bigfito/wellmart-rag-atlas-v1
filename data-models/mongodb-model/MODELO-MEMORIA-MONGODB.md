@@ -464,7 +464,7 @@ Usar el rol restringido `wellmart_pruebas` y evitar ejecuciones concurrentes.
 | [05-consultas-memoria.js](05-consultas-memoria.js) | Define las operaciones de memoria como funciones. No ejecuta nada |
 | [06-prueba-memoria.js](06-prueba-memoria.js) | Prueba todo en la base desechable `wellmart_prueba` y la borra. Tarda cerca de un minuto |
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
-| [modelo-memoria.html](modelo-memoria.html) | Diagrama interactivo de las tres colecciones y de `USUARIO`. Su fuente es `.archify/erd-memoria-wellmart-20261210-190509/candidate.json` |
+| [modelo-memoria.html](modelo-memoria.html) | Diagrama interactivo de las tres colecciones y de `USUARIO`. [Fuente editable](../../docs/diagramas/modelo-memoria.erd.json) |
 
 ```text
 mongosh "<uri>" 04-memoria-colecciones-e-indices.js

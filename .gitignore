@@ -23,9 +23,8 @@ data/*/*
 ~$*
 ~WRL*.tmp
 
-# Archify: solo se versiona la fuente del diagrama (candidate.json)
-.archify/**
-!.archify/*/
-!.archify/*/candidate.json
-# Recibos de entrega de archify: guardan rutas locales
+# Archify guarda los archivos de trabajo en local. Las fuentes editables están en docs/diagramas/ y data-models/.
+.archify/
+# Los recibos y resúmenes de generación pueden contener rutas locales.
 *.delivery.json
+*.finalize-summary.json

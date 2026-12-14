@@ -50,9 +50,10 @@ sale.
   <img src="docs/img/arquitectura.png" alt="Diagrama de arquitectura de Wellmart ROC" width="100%">
 </p>
 
-El servidor ejecuta las consultas y controla qué resultados recibe el modelo. La versión
-interactiva del diagrama está en
-[docs/wellmart-roc-architecture.html](docs/wellmart-roc-architecture.html).
+El servidor ejecuta las consultas y controla qué resultados recibe el modelo. Consulta el
+[diagrama interactivo](docs/wellmart-roc-architecture.html), su
+[fuente editable](docs/diagramas/wellmart-roc.architecture.json) y el
+[índice de diagramas](docs/operacion-y-decisiones.md#fuentes-editables-de-los-diagramas).
 
 ### 🧭 El flujo de un turno
 

@@ -366,7 +366,7 @@ repetibilidad requiere una copia aislada.
 | [02-consultas-busqueda.js](02-consultas-busqueda.js) | Define las tres búsquedas como funciones. No ejecuta nada |
 | [03-prueba-indices.js](03-prueba-indices.js) | Prueba validadores, índices, filtros y las tres búsquedas en la base desechable `wellmart_prueba`, y la borra |
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
-| [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. Su fuente es `.archify/erd-mongodb-wellmart-20261210-184428/candidate.json` |
+| [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. [Fuente editable](../../docs/diagramas/modelo-documental.erd.json) |
 
 ```text
 mongosh "<uri>" 01-colecciones-e-indices.js
