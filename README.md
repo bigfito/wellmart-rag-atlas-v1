@@ -134,7 +134,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 
 | Carpeta | Contenido principal |
 |---|---|
-| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-67, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura. Además, el [guion de la demostración](docs/guion-demo.md) y la [matriz de trazabilidad](docs/matriz-trazabilidad.md) |
+| 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-68, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura. Además, el [guion de la demostración](docs/guion-demo.md) y la [matriz de trazabilidad](docs/matriz-trazabilidad.md) |
 | 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto, verificación y actualización automática de fechas; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
 | 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) , de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
@@ -1143,7 +1143,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-67 (46 cerrados, 2 en construcción, 16 aprobados, 1 propuesto y 2 unidos). La ola 6 integra la [alineación horizontal de los criterios de búsqueda del cliente](docs/rf-65-criterios-horizontales.md) (RF-65). La ola 7 incluye [Fuentes de la consulta](docs/rf-66-fuentes-consulta.md) (RF-66) y la [barra compacta de cliente identificado](docs/rf-67-cliente-identificado.md) (RF-67). Los dos opcionales aprobados son [RF-63](docs/rf-63-actividad-agente.md) para la ola 6 y [RF-64](docs/rf-64-mongodb-atlas.md) para la ola 7. Este último evalúa la migración a MongoDB Atlas tras validar el sistema local de extremo a extremo. | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-68 (63 cerrados, 3 aprobados y 2 unidos). La ola 6 incluye [RF-63](docs/rf-63-actividad-agente.md) y [RF-65](docs/rf-65-criterios-horizontales.md). La ola 7 incluye [RF-66](docs/rf-66-fuentes-consulta.md) y [RF-67](docs/rf-67-cliente-identificado.md). La [matriz](docs/matriz-trazabilidad.md) registra las dos migraciones obligatorias aprobadas, [RF-64 a MongoDB Atlas](docs/rf-64-mongodb-atlas.md) en la ola 8 y [RF-68 a Cloud SQL para PostgreSQL 18](docs/rf-68-postgresql-cloud-sql.md) en la ola 9. Ambas pueden ejecutarse en paralelo. RF-40 sigue como opcional sin implementación prevista. | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |

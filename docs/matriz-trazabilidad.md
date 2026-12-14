@@ -30,7 +30,7 @@ Los tres frentes se unieron sin conflictos en `codex/roc6-integracion`, con base
   cortes, conflictos, reconexiones y reenvíos. Se verificaron la recuperación de fuentes,
   el borrador, las cancelaciones, la precisión de las marcas de tiempo y el envío sin JavaScript.
 - **Alcance.** RF-63 mantiene su carácter opcional. El [seguimiento de 7A](pruebas-7a/progreso/INDICE.md)
-  recoge los recorridos con el modelo real. RF-64 se mantiene en la ola 7.
+  recoge los recorridos con el modelo real.
 
 ## Integración de la ola 5 · 13 de diciembre de 2026
 
@@ -90,7 +90,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.51. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.52. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -99,10 +99,10 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | Estado | Requerimientos |
 |---|---:|
 | Cerrado | 63 |
-| Aprobado, opcional en pausa (RF-64) | 1 |
+| Aprobado, obligatorio (RF-64 y RF-68) | 2 |
 | Aprobado como opcional, sin implementación prevista (RF-40) | 1 |
 | Unido a otro requerimiento | 2 |
-| **Total** | **67** |
+| **Total** | **68** |
 
 ## 🗂️ Tabla
 
@@ -171,10 +171,11 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-61 | Listar, ordenar y buscar todas las políticas | [`PoliticasController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/PoliticasController.java)<br>[`CatalogoPoliticaService`](../src/main/java/cloud/bigfito/rag/service/catalogo/CatalogoPoliticaService.java)<br>[`MongoCatalogoPoliticaRepository`](../src/main/java/cloud/bigfito/rag/repository/catalogo/MongoCatalogoPoliticaRepository.java)<br>[`politicas.html`](../src/main/resources/templates/politicas.html) | [`MongoCatalogoPoliticaRepositoryTests`](../src/test/java/cloud/bigfito/rag/repository/catalogo/MongoCatalogoPoliticaRepositoryTests.java)<br>[`CatalogoPoliticaBusquedaTests`](../src/test/java/cloud/bigfito/rag/service/catalogo/CatalogoPoliticaBusquedaTests.java)<br>[`FuentesIntegracionIT`](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) | Probado | Cerrado | Se comprobó la agrupación por política, la paginación completa y la búsqueda por texto, semántica e híbrida con filtro de vigencia. |
 | RF-62 | Ver el documento completo de una política | [`PoliticasController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/PoliticasController.java)<br>[`politica-detalle.html`](../src/main/resources/templates/politica-detalle.html) | [`PoliticasControllerTests`](../src/test/java/cloud/bigfito/rag/controller/catalogo/PoliticasControllerTests.java)<br>[`TextosPoliticaTests`](../src/test/java/cloud/bigfito/rag/model/catalogo/TextosPoliticaTests.java)<br>[`FuentesIntegracionIT`](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) | Probado | Cerrado | Se verificaron el detalle, el índice de secciones y el enlace desde la ficha de una FAQ. |
 | RF-63 | Actividad del agente en tiempo real. Opcional | [`ServicioEjecucionAgente`](../src/main/java/cloud/bigfito/rag/service/actividad/ServicioEjecucionAgente.java)<br>[`ConversacionController`](../src/main/java/cloud/bigfito/rag/controller/conversacion/ConversacionController.java)<br>[`chat.js`](../src/main/resources/static/js/chat.js) | [`ActividadAgenteTests`](../src/test/java/cloud/bigfito/rag/service/actividad/ActividadAgenteTests.java)<br>[`actividad-agente.test.js`](../src/test/js/actividad-agente.test.js) | Probado | Cerrado | [Contrato SSE y criterios](rf-63-actividad-agente.md). Se verificaron el aislamiento de los turnos, la cancelación y la recuperación con el servidor y la interfaz de la ola 6. |
-| RF-64 | Evaluar la migración de MongoDB Community Server a MongoDB Atlas y realizarla si se aprueba. Opcional | — | — | Diseñado | Aprobado | [Ficha técnica](rf-64-mongodb-atlas.md). Opcional en pausa. |
+| RF-64 | Migrar los datos y las búsquedas de MongoDB Community Server a MongoDB Atlas | — | — | Diseñado | Aprobado | Ola 8. Obligatorio. [Ficha técnica](rf-64-mongodb-atlas.md) y [plan de migración](../migration/MIGRATION-TO-ATLAS.md). PostgreSQL local. |
 | RF-65 | Alinear en horizontal los criterios de búsqueda para identificar al cliente | [`identificar-cliente.css`](../src/main/resources/static/css/identificar-cliente.css) | [`ClienteControllerTests`](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java)<br>[`ClienteServiceTests`](../src/test/java/cloud/bigfito/rag/service/cliente/ClienteServiceTests.java) | Probado | Cerrado | [Verificación en Chromium](rf-65-criterios-horizontales.md). Se comprobó la distribución en nueve anchos con y sin JavaScript, la selección única, el teclado y el foco. |
 | RF-66 | Explicar las fuentes de la consulta y explorar las políticas y preguntas frecuentes por separado | [Panel de fuentes](../src/main/resources/templates/fragments/fuentes-consulta.html)<br>[ConversacionController](../src/main/java/cloud/bigfito/rag/controller/conversacion/ConversacionController.java)<br>[chat.js](../src/main/resources/static/js/chat.js) | [ConversacionControllerTests](../src/test/java/cloud/bigfito/rag/controller/conversacion/ConversacionControllerTests.java)<br>[Fase1IntegracionIT](../src/test/java/cloud/bigfito/rag/Fase1IntegracionIT.java)<br>[Actividad del agente](../src/test/js/actividad-agente.test.js) | Probado | Cerrado | Ola 7. [Fuentes de la consulta](rf-66-fuentes-consulta.md). El operador distingue las citas de las demás coincidencias. |
 | RF-67 | Mostrar la barra compacta del cliente identificado, propuesta B | [Perfil del cliente](../src/main/resources/templates/fragments/customer-profile.html)<br>[identificar-cliente.css](../src/main/resources/static/css/identificar-cliente.css)<br>[identificar-cliente.js](../src/main/resources/static/js/identificar-cliente.js) | [ClienteControllerTests](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java) | Probado | Cerrado | Ola 7. [Barra compacta](rf-67-cliente-identificado.md). Nombre completo de hasta 100 caracteres y contacto desplegable. |
+| RF-68 | Migrar PostgreSQL 18 local a Cloud SQL para PostgreSQL 18 en Google Cloud | — | — | Diseñado | Aprobado | Ola 9. Obligatorio. [Ficha técnica](rf-68-postgresql-cloud-sql.md) y [plan de migración](../migration/MIGRATION-TO-CLOUDSQL.md). MongoDB Community Server local. |
 
 ## 🌊 Olas de desarrollo de RF-51 a RF-62
 
@@ -214,7 +215,7 @@ y la diferencia entre el canal temporal y el rastro guardado de RF-10.
 
 [Trabajando](../frontend-mockups/chat.html?estado=trabajando) · [Vista expandida](../frontend-mockups/chat.html?estado=expandido) · [Actividad fallida](../frontend-mockups/chat.html?estado=actividad-fallida) · [Turno cancelado](../frontend-mockups/chat.html?estado=cancelado) · [Reconectando](../frontend-mockups/chat.html?estado=reconectando)
 
-## Ola 7 · Fuentes, cliente identificado y evaluación opcional de Atlas
+## Ola 7 · Fuentes y cliente identificado
 
 El 13 de diciembre de 2026 se aprobaron dos rediseños funcionales para `/home`.
 [RF-66](rf-66-fuentes-consulta.md) explica la recuperación de fuentes, distingue las citadas
@@ -222,14 +223,15 @@ y permite recorrer cada colección por separado. [RF-67](rf-67-cliente-identific
 adopta la propuesta B con nombre completo, acceso a pedidos y contacto desplegable.
 Ambos se verificaron en la aplicación local.
 
-### RF-64 · Evaluación de MongoDB Atlas (opcional)
+## Olas 8 y 9 · Migraciones independientes
 
-RF-64 se aprobó el 13 de diciembre de 2026. Su evaluación está en pausa por decisión del responsable del proyecto. El análisis cubrirá `autoEmbed` para
-los campos de texto y las búsquedas de texto completo, semántica e híbrida dentro de Atlas.
-Se compararán la recuperación, los resultados de RF-41, los tiempos y los costos con los del
-entorno local. La decisión de migrar queda pendiente. RF-64 es independiente de RF-63 y
-mantiene el alcance de las olas 5 y 6.
+El 14 de diciembre de 2026 se aprobaron ambas migraciones como requerimientos funcionales obligatorios.
+Cada ola parte de la versión local `v1.0.1` (`188fec0`) y conserva la aplicación y el otro motor en local.
+Pueden ejecutarse en paralelo. Cada una requiere pruebas y reversión propias.
+
+- **Ola 8 · [RF-64](rf-64-mongodb-atlas.md)**. Migrar las seis colecciones a Atlas, generar embeddings de texto con `autoEmbed` para FAQ y políticas y verificar las búsquedas de texto completo, semántica e híbrida.
+- **Ola 9 · [RF-68](rf-68-postgresql-cloud-sql.md)**. Migrar PostgreSQL 18 a Cloud SQL y comprobar la integridad del esquema `retail`, los permisos y las consultas de clientes y pedidos.
 
 ## Fuera del cierre local
 
-El 14 de diciembre de 2026 se aprobó clasificar RF-40 como opcional. Wellmart es una empresa ficticia y el laboratorio tiene fines académicos. El acceso desde otros entornos queda fuera del plan de trabajo y no condiciona el cierre del proyecto. Los controles locales de acceso siguen vigentes. RF-64 permanece como opcional en pausa.
+El 14 de diciembre de 2026 se aprobó clasificar RF-40 como opcional. Wellmart es una empresa ficticia y el laboratorio tiene fines académicos. El acceso desde otros entornos queda fuera del plan de trabajo y no condiciona el cierre del proyecto. Los controles locales de acceso siguen vigentes.

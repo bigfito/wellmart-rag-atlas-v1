@@ -1,5 +1,9 @@
 # Plan de migración de PostgreSQL 18 local a Cloud SQL para PostgreSQL 18
 
+**RF-68 · Ola 9 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
+
+La [ficha de RF-68](../docs/rf-68-postgresql-cloud-sql.md) define los criterios de cierre. La referencia es el laboratorio local `v1.0.1` (`188fec0`). La aplicación y MongoDB Community Server permanecen en local. La ola 9 puede ejecutarse en paralelo con [RF-64](../docs/rf-64-mongodb-atlas.md). El despliegue de la aplicación en Cloud Run y los escenarios de producción se documentan como posibles ampliaciones fuera de esta ola.
+
 **Proyecto GCP** definido en `GOOGLE_CLOUD_PROJECT` · **Motor origen:** PostgreSQL `18.7` (Docker Compose) · **Motor destino:** Cloud SQL para PostgreSQL 18 (`POSTGRES_18`) · **Región recomendada:** `us-central1` · **Alcance:** Piloto / Demo controlado con ruta explícita de endurecimiento hacia producción.
 
 **Documentos y artefactos de referencia:**
@@ -10,7 +14,7 @@
 - [04-consultas-copiloto.sql](../data-models/postgresql-model/04-consultas-copiloto.sql) — separación estricta `pan_*` (pantalla con datos personales) vs `cop_*` (herramientas del modelo sin datos personales).
 - [05-verificar-datos.sql](../data-models/postgresql-model/05-verificar-datos.sql) — suite de 50 reglas de coherencia (`0` violaciones exigidas).
 - [06-actualizar-fechas.sql](../data-models/postgresql-model/06-actualizar-fechas.sql) — actualización horaria de fechas recientes en `America/Mexico_City`.
-- [application.yml](../src/main/resources/application.yml), [pom.xml](../pom.xml), [docker-compose.yml](../docker-compose.yml) y [MIGRATION-TO-ATLAS.md](MIGRATION-TO-ATLAS.md) — integración Spring Boot, HikariCP y co-ubicación con MongoDB Atlas.
+- [application.yml](../src/main/resources/application.yml), [pom.xml](../pom.xml) y [docker-compose.yml](../docker-compose.yml) — integración local de Spring Boot y HikariCP.
 
 ---
 
@@ -90,14 +94,14 @@ flowchart LR
     end
 
     subgraph External["Otros servicios de Wellmart ROC"]
-        ATLAS["MongoDB Atlas\n(GCP CENTRAL_US | 52-54 ms RTT)"]
+        MONGO["MongoDB Community Server local"]
         CLAUDE["Anthropic API\n(Claude Opus 5.5)"]
     end
 
     PROXY -->|"Túnel TLS cifrado (Puerto 3307)"| CSQL
     CRUN -.->|"Producción: IP Privada / PSC"| CSQL
     CRUN -.-> SM
-    APP -->|"Conocimiento, memoria e historial"| ATLAS
+    APP -->|"Conocimiento, memoria e historial"| MONGO
     APP -->|"Orquestación RAG"| CLAUDE
 ```
 
@@ -107,7 +111,7 @@ Siguiendo el **Google Cloud Architecture Framework**, se documenta qué pilar se
 
 | Decisión | Opción recomendada | Alternativa descartada | Compensación explícita (Pilares) |
 |---|---|---|---|
-| **1. Región** | **`us-central1` (Iowa)** | `us-east1` o `southamerica-east1` | Prioriza **Rendimiento**: co-ubica Cloud SQL con el clúster MongoDB Atlas en `GCP · CENTRAL_US` (latencia ya medida en 52–54 ms desde CDMX) y evita saltos entre regiones si la app migra a Cloud Run. |
+| **1. Región** | **`us-central1` (Iowa)** | `us-east1` o `southamerica-east1` | Comparar el costo y la latencia de Cloud SQL desde la aplicación local antes de elegir la región. |
 | **2. Edición y dimensionamiento** | **Piloto:** `ENTERPRISE`, `db-g1-small` (1 vCPU compartido, 1.7 GiB RAM, zonal). **Producción:** `ENTERPRISE`, `db-custom-1-3840` (1 vCPU dedicado, 3.75 GiB RAM, Regional HA) | **Enterprise Plus** (`db-perf-optimized-N-2`+) y **`db-f1-micro`** (0.6 GiB RAM) | En Piloto se prioriza **Optimización de costos** sobre Confiabilidad (sin HA ni SLA financiero). Se descarta `db-f1-micro` por riesgo de presión de memoria con `pg_cron` + CTEs de `05-verificar-datos.sql`. Nota crítica: en Cloud SQL **`POSTGRES_18` usa `ENTERPRISE_PLUS` por defecto**, por lo que debe indicarse explícitamente `--edition=ENTERPRISE` para evitar ~30 % de sobrecosto y mínimo de 2 vCPU. |
 | **3. Conectividad** | **Piloto local:** **Cloud SQL Auth Proxy v2** en Docker (`127.0.0.1:5433`). **Producción:** **Cloud SQL JDBC Socket Factory** (`1.31.2`) + **IP Privada / PSC** | Redes autorizadas abiertas (`0.0.0.0/0`) o SSL desactivado | Prioriza **Seguridad (*Zero Trust*)** y **Excelencia operativa**: el Auth Proxy autentica por IAM/OAuth y cifra con mTLS efímero sin abrir puertos de firewall ni modificar código Java durante el piloto. |
 | **4. Reemplazo del servicio `fechas`** | **`pg_cron` nativo** en Cloud SQL (`cloudsql.enable_pg_cron=on`) ejecutando `retail.sp_actualizar_fechas()` cada hora | Cloud Scheduler + Cloud Run Job con `psql` | Prioriza **Optimización de costos** ($0 adicional) y **Diseño simple**: la actualización transaccional ocurre dentro del mismo motor en `America/Mexico_City`. Se sacrifica trazabilidad externa en Cloud Workflows (mitigado leyendo `cron.job_run_details`). |
@@ -374,7 +378,7 @@ variable "project_id" {
 
 variable "region" {
   type        = string
-  description = "Región GCP co-ubicada con MongoDB Atlas (CENTRAL_US)."
+  description = "Región de Google Cloud para el piloto de Cloud SQL."
   default     = "us-central1"
 }
 
@@ -512,7 +516,7 @@ Elegir **Ruta A** (recomendada para datos sintéticos deterministas) o **Ruta B*
    - `SHOW search_path;` = `retail`, `SHOW default_transaction_read_only;` = `on`, `SHOW statement_timeout;` = `10s`, `pg_has_role('wellmart_copilot', 'cloudsqlsuperuser', 'member')` = `false`.
    - Aislamiento `PG-03`: consultar `WM-0002` con `cliente_id = 1` devuelve `0` filas.
 4. **Planes `EXPLAIN (COSTS OFF)` de `04-consultas-copiloto.sql`:** Confirmar uso de `orden_numero_uk`, `orden_cliente_fecha_idx`, `detalle_orden_producto_uk`, `pago_orden_idx`, `devolucion_detalle_idx` y `producto_sku_uk`.
-5. **Validación desde Spring Boot:** Levantar la app con `--spring.profiles.active=cloudsql` (o combinada `atlas,cloudsql`), verificar `SET TIME ZONE 'America/Mexico_City'` en HikariCP, correr las pruebas de integración (`RF-45`, `RF-28`), las preguntas de pedidos/productos de `RF-41` (`Q10`–`Q19`, `Q29`–`Q30`) y la prueba de fallo `RF-49` deteniendo temporalmente `wellmart-cloudsql-proxy` (aviso claro en <= 10 s sin perder el chat ni afectar consultas de políticas en MongoDB).
+5. **Validación desde Spring Boot:** Levantar la app con `--spring.profiles.active=cloudsql` y MongoDB Community Server local, verificar `SET TIME ZONE 'America/Mexico_City'` en HikariCP, correr las pruebas de integración (`RF-45`, `RF-28`), las preguntas de pedidos/productos de `RF-41` (`Q10`–`Q19`, `Q29`–`Q30`) y la prueba de fallo `RF-49` deteniendo temporalmente `wellmart-cloudsql-proxy` (aviso claro en <= 10 s sin perder el chat ni afectar consultas de políticas en MongoDB).
 
 ### Fase 4 — Corte operativo y plan de reversión a PostgreSQL local
 - **Corte:** Detener la aplicación Spring Boot, apuntar `.env` al puerto `5433` del Auth Proxy con perfil `cloudsql`, iniciar la aplicación y mantener apagado pero **intacto** el volumen local `./data/postgres` durante la ventana de observación.

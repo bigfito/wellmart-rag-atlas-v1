@@ -1,6 +1,6 @@
 # Plan de evaluación y migración a MongoDB Atlas (RF-64)
 
-**Requerimiento:** `RF-64` · **Ola:** 7 · **Carácter:** Opcional · **Estado:** Aprobado el 13 de diciembre de 2026 para planificación; la autorización del piloto y la decisión final de migrar quedan sujetas a compuerta de aprobación · **Independiente de:** `RF-63`.
+**RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
@@ -13,7 +13,7 @@
 
 ## Resumen ejecutivo
 
-Este documento presenta la propuesta técnica y el plan por fases para implementar el requerimiento opcional **RF-64**: evaluar la migración de la capa de datos NoSQL de **Wellmart ROC** desde **MongoDB Community Server 9.0.8 + `mongot` 1.79.1** hacia **MongoDB Atlas**, y ejecutar el traslado únicamente si los resultados de calidad, tiempos, seguridad, costo y reversión superan la compuerta de decisión.
+RF-64 traslada la capa documental de **Wellmart ROC** desde **MongoDB Community Server 9.0.8 + `mongot` 1.79.1** a **MongoDB Atlas**. La aplicación y PostgreSQL permanecen en local. La ola 8 puede ejecutarse en paralelo con [RF-68](../docs/rf-68-postgresql-cloud-sql.md). Antes del corte deben verificarse la calidad, los tiempos, la seguridad, el costo y la reversión.
 
 Principios rectores de la propuesta:
 
@@ -28,7 +28,7 @@ Principios rectores de la propuesta:
 
 ## 1. Línea base local y precondiciones de entrada
 
-La evaluación de `RF-64` **no inicia** hasta que Wellmart ROC esté validado de extremo a extremo en el entorno local (`RF-64`, Ola 7). Antes de aprovisionar recursos en Atlas, se congela una **versión de referencia identificada por su commit de Git** y se archiva su línea base completa.
+La ola 8 toma como referencia el laboratorio local validado en [`v1.0.1`](../docs/cierre-rf41.md) (commit `188fec0`). Antes de aprovisionar recursos, conservar la configuración, el corpus y las mediciones para poder repetir la comparación.
 
 ### 1.1 Evidencia requerida en la línea base local
 
@@ -365,14 +365,14 @@ En el perfil `atlas` (`src/main/resources/application-atlas.yml`):
   4. Construir la tabla comparativa **Community Server Local vs. MongoDB Atlas** con `Recall@3`, `MRR`, posición por modalidad (`texto`, `semántica`, `híbrida`), latencia p50/p95 por consulta, tiempo de propagación tras edición, costos reales del piloto y carga operativa.
   5. Ejecutar el **ensayo completo de reversión al entorno local sin pérdida de cambios** (Sección 5).
 
-### Fase 5 — Compuerta de decisión (`Go / No-Go`) y migración definitiva condicional
-El equipo evaluador elegirá una de tres resoluciones documentadas:
+### Fase 5 — Verificación previa y traslado a Atlas
+El equipo registrará qué campos usarán embeddings automáticos y si se cumplen los criterios de corte. Si debe aplazar el traslado, RF-64 permanecerá abierto.
 
 | Opción | Cuándo elegirla | Acción siguiente |
 |---|---|---|
 | **Opción A — Migración total a Atlas (`autoEmbed` completo)** | Subfases A y B cumplen `RF-41` (≥ 27/30, 0 fallos críticos), latencia, costo y validación de privacidad sobre `session`/`customer_memory`. | Ejecutar ventana de corte, migrar las 6 colecciones, activar perfil `atlas` y repetir el paquete de verificación post-migración. |
-| **Opción B — Migración parcial a Atlas (`autoEmbed` solo en conocimiento)** | Subfase A cumple todos los criterios, pero privacidad o calibración de Subfase B desaconsejan `autoEmbed` en `session`/`customer_memory`. | Migrar las 6 colecciones a Atlas manteniendo `autoEmbed` en `faq` y `policy`, y conservando vectores locales (`RF-34`) o búsqueda léxica en `session`/`customer_memory`. |
-| **Opción C — Mantener Community Server 9.0.8 + `mongot` 1.79.1** | El costo, latencia WAN, dependencia externa o resultados comparativos no justifican salir del entorno local. | Documentar los motivos técnicos y económicos, dar de baja el clúster piloto de Atlas y conservar el entorno local (`RF-27`). |
+| **Opción B — Migración a Atlas (`autoEmbed` solo en conocimiento)** | Subfase A cumple todos los criterios, pero privacidad o calibración de Subfase B desaconsejan `autoEmbed` en `session`/`customer_memory`. | Migrar las 6 colecciones a Atlas manteniendo `autoEmbed` en `faq` y `policy`, y conservando vectores locales (`RF-34`) o búsqueda léxica en `session`/`customer_memory`. |
+| **Opción C — Aplazar el corte** | Hay incumplimientos de calidad, latencia, privacidad, costo o reversión. | Mantener el servicio local, registrar el bloqueo y corregirlo antes de repetir la verificación. Esta opción no cierra RF-64. |
 
 **Procedimiento de corte definitivo (solo si se aprueba Opción A o B):**
 1. Detener temporalmente la instancia única de Spring Boot (`RF-36`) para congelar escrituras.
@@ -436,4 +436,4 @@ Para cumplir el requisito de `RF-64` (*"ensayar el regreso al entorno local mant
 - [ ] Corrida completa de las 30 preguntas de `RF-41` en Atlas: ≥ 27/30 aciertos, 0 fallos en los últimos 4 grupos, 0 citas no vigentes y ≥ 5 veredictos revisados manualmente.
 - [ ] Reporte comparativo firmado con `Recall@3`, `MRR`, latencias, tiempo de actualización de índice, costos y carga operativa frente a Community Server local.
 - [ ] Ensayo de reversión al entorno local completado mediante rehidratación vectorial sin pérdida de cambios posteriores a la copia.
-- [ ] Decisión formal registrada (migrar —Opción A o B— o mantener Community Server —Opción C—); si se aprueba migrar, todas las comprobaciones repetidas tras el corte definitivo.
+- [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.

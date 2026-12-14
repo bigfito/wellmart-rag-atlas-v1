@@ -1,18 +1,18 @@
-# RF-64 · Evaluar la migración de Wellmart ROC a MongoDB Atlas
+# RF-64 · Migrar los datos y las búsquedas de Wellmart ROC a MongoDB Atlas
 
-**Aprobado el 13 de diciembre de 2026 · Opcional · Ola 7 · Prioridad por definir**
+**Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026 · Prioridad por definir**
 
-[Documento base, sección 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md)
+[Documento base, sección 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md) · [Plan de migración](../migration/MIGRATION-TO-ATLAS.md)
 
-## Cuándo iniciar la evaluación
+## Objetivo y punto de partida
 
-En la ola 7, una vez validado el funcionamiento de Wellmart ROC de extremo a extremo en local, comparar MongoDB Community Server con MongoDB Atlas. La evaluación debe determinar si conviene trasladar a Atlas la persistencia y las búsquedas que hoy presta MongoDB, y si los embeddings automáticos de texto simplifican la operación sin perder calidad. RF-64 es independiente de RF-63.
+Migrar las seis colecciones de MongoDB Community Server a Atlas y resolver allí las búsquedas de texto completo, semántica e híbrida. Mantener PostgreSQL 18 y la aplicación en local. La ola 8 puede ejecutarse en paralelo con [RF-68](rf-68-postgresql-cloud-sql.md) y no depende de RF-63.
 
-La referencia será una versión identificada por su commit, con pruebas unitarias y de integración satisfactorias (RF-45), recorrido de la demostración verificado (RF-42) y resultados de las 30 preguntas de RF-41. Conservar el corpus, las consultas y las métricas de esa versión para repetir la comparación.
+La referencia es la versión local `v1.0.1` (`188fec0`), con pruebas unitarias y de integración satisfactorias (RF-45), recorrido de la demostración verificado (RF-42) y resultados de las 30 preguntas de RF-41. Conservar el corpus, las consultas y las métricas de esa versión para repetir la comparación.
 
 ## Alcance del piloto
 
-Usar datos ficticios y comparar los mismos recorridos en ambos entornos. Antes de contratar recursos o transferir datos, documentar la región, el nivel de servicio, los modelos compatibles, el tratamiento de los textos y el costo previsto. La aprobación de RF-64 cubre su planificación. La autorización del piloto y la decisión de migrar quedan pendientes.
+Usar datos ficticios y comparar los mismos recorridos en ambos entornos. Antes de contratar recursos o transferir datos, documentar la región, el nivel de servicio, los modelos compatibles, el tratamiento de los textos y el costo previsto. Acordar el presupuesto antes del piloto y la ventana de corte antes del traslado.
 
 | Área | Qué se debe comprobar |
 |---|---|
@@ -33,12 +33,12 @@ Comprobar que las consultas de recuperación solo devuelvan documentos vigentes 
 
 Para los campos gestionados por Atlas, separar el flujo automático de la generación local de RF-34. Validar el modelo, el idioma, las dimensiones y la métrica de similitud. Si cambia el espacio vectorial, regenerar el índice correspondiente. Evitar mezclar vectores incompatibles o enviar a la vez `query.text` y `queryVector`. Quedan fuera imágenes, audio y video.
 
-## Cómo decidir
+## Criterios de aceptación
 
 1. **Comprobar los datos.** Comparar recuentos, identificadores y contenido de origen. Probar acceso, conversación, pedidos, memoria e historial con dos operadores y dos clientes. Verificar caducidad, eliminación y recuperación tras un fallo. Ensayar el regreso al entorno local manteniendo los cambios posteriores a la copia.
 2. **Medir la calidad.** Repetir RF-41 en las mismas condiciones. Se exigen al menos 27 aciertos de 30 y cero fallos en los grupos de escalamiento, falta de información, documentos no vigentes y acciones no permitidas. Ninguna cita puede proceder de una fuente no vigente. Comparar también la presencia de la fuente correcta entre las tres primeras, su posición y las diferencias por modalidad.
 3. **Comparar tiempos y costos.** Registrar latencia por consulta y tiempo de actualización del índice. Comparar almacenamiento, cómputo de búsqueda, generación de embeddings y transferencia para el mismo volumen de uso. Documentar el costo y el trabajo operativo de cada alternativa.
-4. **Resolver la migración.** Presentar resultados, diferencias, riesgos y recomendación. Si se aprueba el cambio, definir el corte de escrituras, la sincronización final y la reversión. Repetir los controles después del traslado. Si se decide conservar Community Server, registrar los motivos y mantener el entorno local.
+4. **Verificar el traslado.** Definir el corte de escrituras, sincronizar los cambios finales y repetir los controles en Atlas. Si falla un criterio, mantener o recuperar el servicio local y corregir el problema. RF-64 sigue abierto hasta verificar la migración y la reversión.
 
 ## Referencias para la evaluación
 
