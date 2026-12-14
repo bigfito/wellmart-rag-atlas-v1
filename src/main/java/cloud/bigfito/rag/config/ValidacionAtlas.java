@@ -20,20 +20,67 @@ class ValidacionAtlas {
     @Bean
     static BeanFactoryPostProcessor validarDestinoAtlas(Environment entorno) {
         return fabrica -> {
-            validarUri(entorno, "spring.mongodb.uri", "MONGODB_URI");
-            if (!"wellmart".equals(entorno.getProperty("spring.mongodb.database", "wellmart"))) {
+            String host = propiedad(entorno, "WELLMART_ATLAS_HOST");
+            if (host != null) {
+                validarCorte(entorno, host);
+            }
+            validarUri(entorno, "spring.mongodb.uri", "MONGODB_URI", host, "wellmart_app");
+            String base = propiedad(entorno, "spring.mongodb.database");
+            if ((host != null || base != null) && !"wellmart".equals(base)) {
                 throw new IllegalStateException("El perfil atlas requiere la base wellmart.");
             }
             if (entorno.matchesProfiles("seed")) {
-                validarUri(entorno, "wellmart.acceso.alta.uri", "MONGODB_ALTA_URI");
+                validarUri(entorno, "wellmart.acceso.alta.uri", "MONGODB_ALTA_URI", host, "wellmart_alta");
             }
         };
     }
 
-    private static void validarUri(Environment entorno, String propiedad, String variable) {
+    private static String propiedad(Environment entorno, String nombre) {
+        try {
+            return entorno.getProperty(nombre);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("No se pudo resolver " + nombre + " para el perfil atlas.");
+        }
+    }
+
+    // La ausencia permite el piloto. Si se define el host, incluso vacío, se comprueba todo el corte.
+    private static void validarCorte(Environment entorno, String host) {
+        try {
+            URI destino = URI.create("mongodb+srv://" + host);
+            if (!host.equals(destino.getHost()) || !esDestinoAtlas(destino)) {
+                throw new IllegalArgumentException();
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("Revisa WELLMART_ATLAS_HOST. Se requiere el nombre DNS del M10.");
+        }
+        if (!"true".equalsIgnoreCase(propiedad(entorno, "spring.mongodb.ssl.enabled"))) {
+            throw new IllegalStateException("El traslado requiere spring.mongodb.ssl.enabled=true.");
+        }
+        if (!"atlas-auto-embed".equalsIgnoreCase(propiedad(entorno, "wellmart.busqueda.modo-vector"))) {
+            throw new IllegalStateException("El traslado requiere wellmart.busqueda.modo-vector=atlas-auto-embed.");
+        }
+        String usuario = propiedad(entorno, "spring.mongodb.username");
+        if (usuario != null && !"wellmart_app".equals(usuario)) {
+            throw new IllegalStateException("Revisa spring.mongodb.username. El traslado requiere wellmart_app.");
+        }
+        if (!entorno.matchesProfiles("seed")) {
+            String alta = propiedad(entorno, "wellmart.acceso.alta.uri");
+            if (alta != null && !alta.isBlank()) {
+                throw new IllegalStateException("Reserva MONGODB_ALTA_URI para el perfil atlas,seed.");
+            }
+        }
+    }
+
+    private static void validarUri(Environment entorno, String propiedad, String variable,
+                                   String host, String usuario) {
         try {
             // ConnectionString con SRV resolvería registros TXT durante la validación.
             URI uri = URI.create(entorno.getProperty(propiedad, ""));
+            if (host != null && (!host.equalsIgnoreCase(uri.getHost())
+                    || !usuarioCorrecto(uri.getRawUserInfo(), usuario))) {
+                throw new IllegalStateException("Revisa " + variable + ". Debe usar " + usuario
+                        + " en WELLMART_ATLAS_HOST.");
+            }
             if (esDestinoAtlas(uri) && opcionesSeguras(uri.getRawQuery())) {
                 return;
             }
@@ -42,6 +89,10 @@ class ValidacionAtlas {
             throw errorConfiguracion(variable);
         }
         throw errorConfiguracion(variable);
+    }
+
+    private static boolean usuarioCorrecto(String datos, String usuario) {
+        return datos != null && (datos.equals(usuario) || datos.startsWith(usuario + ":"));
     }
 
     private static boolean esDestinoAtlas(URI uri) {

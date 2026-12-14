@@ -2,7 +2,7 @@
 
 **RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
-**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y [8F](8F-REVERSION.md). La [preparación de 8G](8G-PREPARACION.md) se ensayó en una réplica local aislada. El seguimiento de costos continúa por separado. El traslado operativo está pendiente. La microprueba en M0 de la sección 1.4 es histórica.
+**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y [8F](8F-REVERSION.md). La [preparación de 8G](8G-PREPARACION.md) se ensayó en una réplica local aislada. El [procedimiento de operación](8G-OPERACION.md) se comprobó entre dos réplicas desechables. El seguimiento de costos continúa por separado. El traslado operativo está pendiente. La microprueba en M0 de la sección 1.4 es histórica.
 
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
@@ -273,6 +273,7 @@ La equivalencia exacta de privilegios mínimos (`RF-09`, `RF-27`, `RF-38`) queda
 | `wellmart_app` | `find` en `wellmart.faq`, `wellmart.policy`, `wellmart.USUARIO`; `find`, `insert`, `update`, `remove` en `wellmart.session`, `wellmart.session_event`, `wellmart.customer_memory`. | Cadena `MONGODB_URI` de la aplicación Spring Boot. No puede escribir en `faq`/`policy`, ni modificar `USUARIO`, ni alterar colecciones, validadores o índices. |
 | `wellmart_alta` | `find`, `insert`, `update` únicamente en `wellmart.USUARIO`. | Cadena `MONGODB_ALTA_URI` usada solo en el perfil `seed` (`AltaOperadoresSeedConfig`, `RF-38`). |
 | `wellmart_pruebas` | Roles integrados `readWrite` y `dbAdmin` restringidos únicamente a la base `wellmart_prueba`. | Scripts de humo `03`, `06` y `09` sobre base desechable (sin acceso a `wellmart`). |
+| `wellmart_migracion` temporal | `find`, `listIndexes` y `listSearchIndexes` en las seis colecciones de `wellmart`. Añadir `insert` exclusivamente a `USUARIO`, `session`, `session_event` y `customer_memory`. | Solo durante la [operación de 8G](8G-OPERACION.md) y su comprobación. Revocar al finalizar. Nunca se usa en Spring Boot. |
 | Usuario administrador de aprovisionamiento | `dbAdminAnyDatabase` / `atlasAdmin` temporal (credenciales gestionadas en un gestor de secretos fuera del repositorio). | Solo para ejecutar `01`, `04`, `08` y `cargar_base_conocimiento.py` vía `CARGA_MONGODB_URI`. Nunca usado por la aplicación. |
 
 Los roles `wellmart_app` y `wellmart_alta` ya se crearon en el M10 del piloto. El ejemplo de Atlas CLI sirve para reproducir la configuración en otro proyecto.
@@ -384,7 +385,9 @@ El equipo registrará qué campos usarán embeddings automáticos y si se cumple
 | **Opción B — Migración a Atlas (`autoEmbed` solo en conocimiento)** | Subfase A cumple todos los criterios, pero privacidad o calibración de Subfase B desaconsejan `autoEmbed` en `session`/`customer_memory`. | Migrar las 6 colecciones a Atlas manteniendo `autoEmbed` en `faq` y `policy`, y conservando vectores locales (`RF-34`) o búsqueda léxica en `session`/`customer_memory`. |
 | **Opción C — Aplazar el corte** | Hay incumplimientos de calidad, latencia, privacidad, costo o reversión. | Mantener el servicio local, registrar el bloqueo y corregirlo antes de repetir la verificación. Esta opción no cierra RF-64. |
 
-**Procedimiento de corte definitivo (solo si se aprueba Opción A o B):**
+La opción B tiene un [procedimiento de operación](8G-OPERACION.md) separado del ensayo local y una [guía de aceptación para 8H](8H-VERIFICACION.md). Ambas requieren la confirmación de la identidad del clúster y los permisos efectivos. La aprobación de la preparación no autoriza el corte.
+
+**Procedimiento de corte definitivo con autorización expresa**
 1. Detener temporalmente la instancia única de Spring Boot (`RF-36`) para congelar escrituras.
 2. Tomar respaldo completo local (`mongodump`) de la base `wellmart` y exportar `USUARIO`, `session`, `session_event` y `customer_memory`.
 3. Comparar la instantánea local con las seis colecciones de `wellmart` del M10 utilizadas en el piloto. Conciliar las diferencias y sincronizar en esa misma base con los validadores e índices previstos. Conservar una copia previa y evitar el borrado general del destino. Conservar identificadores, tipos BSON, vigencias y contenido actual de origen. Para la opción A excluir los vectores manuales de los campos automatizados. Para la B conservar los vectores locales requeridos en memoria e historial. Usar la carga canónica en el destino vacío solo si se ha demostrado que los textos y metadatos de origen coinciden exactamente con los PDF. Detener el corte si hay diferencias sin conciliar.
@@ -455,4 +458,5 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 - [ ] Registrar la conciliación administrativa del incremento atribuible al piloto en cuanto haya partidas de facturación. Límite acumulado de 5 USD en Atlas.
 - [x] [Ensayo de reversión local](8F-REVERSION.md) con el corpus del M10 y cambios posteriores simulados en una réplica desechable. Se conciliaron las seis colecciones y se comprobó la reversión de una transacción rechazada.
 - [x] [Preparación de 8G](8G-PREPARACION.md) verificada en laboratorio con recuperación de archivos cifrados y conciliación de 353 documentos.
+- [x] Se ensayó la transacción de altas con dos réplicas locales y se prepararon los controles de configuración, índices y evidencia de RF-41.
 - [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.

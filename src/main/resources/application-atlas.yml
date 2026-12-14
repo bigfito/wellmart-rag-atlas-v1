@@ -1,4 +1,5 @@
-# RF-64, subfase A. Activar con SPRING_PROFILES_ACTIVE=atlas e inyectar la URI del M10.
+# RF-64. Para el corte autorizado, inyectar WELLMART_ATLAS_HOST (solo DNS) además de MONGODB_URI.
+# Su ausencia conserva el piloto. ValidacionAtlas lee la variable sin un valor por omisión.
 spring:
   mongodb:
     uri: ${MONGODB_URI}

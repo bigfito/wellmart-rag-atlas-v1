@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** RF-64, opción B. Carga los dos YAML sin importar .env, crear clientes o resolver DNS. */
 class PreparacionTrasladoAtlasTests {
 
+    private static final String HOST = "WELLMART_ATLAS_HOST=ejemplo.mongodb.net";
     private static final String APLICACION = "mongodb+srv://wellmart_app@ejemplo.mongodb.net/wellmart";
     private static final String ALTA = "mongodb+srv://wellmart_alta@ejemplo.mongodb.net/wellmart?tls=true";
 
@@ -109,5 +110,65 @@ class PreparacionTrasladoAtlasTests {
         contexto("atlas", "").withPropertyValues("spring.mongodb.uri=" + APLICACION + "?tls=false")
                 .run(ctx -> assertThat(ctx.getStartupFailure())
                         .hasMessageContaining("MONGODB_URI").hasNoCause());
+    }
+
+    @Test
+    void conHostFijadoPermiteAplicacionYAltaSeparadasEnElMismoDestino() {
+        contexto("atlas", "").withPropertyValues(HOST).run(ctx -> assertThat(ctx).hasNotFailed());
+        contexto("atlas,seed", ALTA).withPropertyValues("WELLMART_ATLAS_HOST=EJEMPLO.MONGODB.NET")
+                .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void rechazaHostPresenteVacioOMalFormado() {
+        for (String host : new String[]{"", " ", "ejemplo.mongodb.net/", "ejemplo.mongodb.net:27017",
+                "ejemplo.mongodb.net.ejemplo.org", "marcador-privado@ejemplo.mongodb.net", APLICACION}) {
+            rechazo(contexto("atlas", "").withPropertyValues("WELLMART_ATLAS_HOST=" + host), "WELLMART_ATLAS_HOST");
+        }
+    }
+
+    @Test
+    void rechazaOtroClusterOCuentaInclusoSiEsSrvConTls() {
+        for (String uri : new String[]{ALTA, APLICACION.replace("ejemplo.", "otro.ejemplo."),
+                APLICACION.replace("app@", "app_extra@"), APLICACION.replace("wellmart_app@", ""),
+                APLICACION.replace("app@", "alta:marcador-privado@"), APLICACION + "?tls=false"}) {
+            rechazo(contexto("atlas", "").withPropertyValues(HOST, "spring.mongodb.uri=" + uri), "MONGODB_URI");
+        }
+        for (String uri : new String[]{APLICACION, ALTA.replace("ejemplo.", "otro."),
+                ALTA.replace("alta@", "app:marcador-privado@"), ALTA + "&tlsInsecure=true"}) {
+            rechazo(contexto("atlas,seed", uri).withPropertyValues(HOST), "MONGODB_ALTA_URI");
+        }
+    }
+
+    @Test
+    void rechazaAltaHeredadaDeDotenvEnProcesoNormalYEnSeedSiEsLocal() {
+        String local = "mongodb://wellmart_alta@localhost:27017/wellmart";
+        rechazo(contexto("atlas", local).withPropertyValues(HOST), "MONGODB_ALTA_URI");
+        rechazo(contexto("atlas,seed", local).withPropertyValues(HOST), "MONGODB_ALTA_URI");
+        rechazo(contexto("atlas", ALTA).withPropertyValues(HOST), "MONGODB_ALTA_URI");
+        contexto("atlas", local).withPropertyValues(HOST, "MONGODB_ALTA_URI=")
+                .run(ctx -> assertThat(ctx).hasNotFailed());
+        contexto("atlas,seed", local).withPropertyValues(HOST, "MONGODB_ALTA_URI=" + ALTA)
+                .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void rechazaSobrescriturasDeLasPropiedadesDelCorte() {
+        rechazo(contexto("atlas", "").withPropertyValues(HOST, "spring.mongodb.database=otra"), "base wellmart");
+        rechazo(contexto("atlas", "").withPropertyValues(HOST, "spring.mongodb.username=administrador"),
+                "spring.mongodb.username");
+        rechazo(contexto("atlas", "").withPropertyValues(HOST, "spring.mongodb.ssl.enabled=false"), "ssl.enabled");
+        rechazo(contexto("atlas", "").withPropertyValues(HOST, "wellmart.busqueda.modo-vector=local"), "modo-vector");
+        rechazo(contexto("atlas", "").withPropertyValues(HOST, "wellmart.busqueda.modoVector=local"), "modo-vector");
+    }
+
+    private static void rechazo(ApplicationContextRunner prueba, String propiedad) {
+        prueba.run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(ctx.getStartupFailure()).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(propiedad).hasNoCause();
+            assertThat(ctx.getStartupFailure().getMessage()).doesNotContain("marcador-privado", "mongodb+srv://",
+                    "mongodb://", "ejemplo.mongodb.net");
+        });
     }
 }

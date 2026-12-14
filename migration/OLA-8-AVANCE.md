@@ -199,6 +199,10 @@ La [preparación de 8G](8G-PREPARACION.md) incluyó dos archivos cifrados tempor
 
 Pasaron 56/56 pruebas de migración en Python y 1089/1089 pruebas Java. La [prevalidación de Spring Boot](8G-CONFIGURACION.md) no sustituye la comprobación de identidades y privilegios con las cuentas definitivas.
 
+### Preparación operativa de 8G
+
+El [ensayo entre réplicas](8G-OPERACION.md) comprobó la transacción, el rechazo de identidades y archivos incorrectos, el fallo sin escrituras parciales y una segunda planificación sin altas. Se preparó la [verificación de 8H](8H-VERIFICACION.md). Pasaron 90 pruebas de migración y 1094 Java, incluidas las 33 de configuración. No se activó el perfil de corte ni se transfirieron registros operativos al M10.
+
 ## Pendientes para el corte
 
 1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Mantener la identidad administrativa fuera de Spring Boot.

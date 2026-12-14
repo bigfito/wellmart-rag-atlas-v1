@@ -4,6 +4,8 @@
 
 El responsable aprobó el cierre del [ensayo de reversión de 8F](8F-REVERSION.md) y autorizó preparar 8G. La aplicación habitual conserva su perfil y sus conexiones. El M10 se consultó en modo de lectura. Todo el ensayo de escritura se realizó en una réplica local desechable.
 
+La [guía operativa de 8G](8G-OPERACION.md) documenta el segundo ensayo entre réplicas independientes y los controles para el corte futuro. La [aceptación de 8H](8H-VERIFICACION.md) está preparada y pendiente de ejecución.
+
 ## Inventario y decisión
 
 | Colección | Origen local | M10 antes y después | Altas en el laboratorio | Resultado en el laboratorio |
@@ -25,7 +27,7 @@ Se mantiene la opción B. Atlas usa `voyage-4` y `autoEmbed` para el contenido d
 | Responsable | Resultado comprobado |
 |---|---|
 | Frente 1 · Respaldo | [Archivos BSON cifrados](archivo_cifrado.py) con AES-256-GCM. Las pruebas cubren claves incorrectas, intercambio de procedencia, alteración, truncado y rechazo de sobrescritura. |
-| Frente 2 · Configuración | [Pruebas y guía de Spring Boot](8G-CONFIGURACION.md). Pasaron los cinco casos nuevos y los 28 del conjunto dirigido. La cuenta de alta solo corresponde al proceso separado de alta. |
+| Frente 2 · Configuración | [Pruebas y guía de Spring Boot](8G-CONFIGURACION.md). En el primer ensayo pasaron cinco casos nuevos y 28 del conjunto dirigido. La preparación operativa amplió el conjunto a 33. La cuenta de alta solo corresponde al proceso separado de alta. |
 | Frente 3 · Aceptación | [Comparación independiente](aceptacion_traslado.py) por identificador y tipo BSON. Mantiene el orden de las listas y admite diferencias de orden de claves. Comprueba integridad, fechas, relaciones y vectores operativos. |
 | Coordinación · Ensayo | [Planificación y transacción](preparacion_traslado.py) en `wellmart_prueba` de una réplica aislada. El código de ensayo rechaza `wellmart`, servidores remotos, el puerto habitual y conexiones sin destino directo. |
 
@@ -61,7 +63,7 @@ uv pip install --python target/venv8f/Scripts/python.exe -r migration/requiremen
 target/venv8f/Scripts/python.exe -B -m unittest discover -s migration/tests
 ```
 
-Pasaron **56/56** pruebas de migración, incluidas las 30 de 8F. La regresión aislada pasó **1089/1089** pruebas Java en 92 clases, **58/58** pruebas JavaScript y **11/11** de carga en Python. El conjunto de 28 de configuración forma parte de la regresión Java.
+En la primera preparación pasaron 56 pruebas de migración y 1089 Java. La regresión de la [preparación operativa](8G-OPERACION.md) pasó **90/90** pruebas de migración, incluidas las 30 de 8F, **1094/1094** pruebas Java en 92 clases, **58/58** pruebas JavaScript y **11/11** de carga en Python. Las 33 pruebas dirigidas de configuración forman parte de la regresión Java.
 
 Para repetir la integración, preparar una réplica local desechable `rs0` con conexión directa a `127.0.0.1`, puerto alternativo y fechas UTC conscientes. En `wellmart_prueba` crear las seis colecciones con los validadores de la opción B y cargar la instantánea del piloto. El laboratorio debe estar aislado y sin otros escritores. El directorio de respaldo debe ser privado, externo a cualquier repositorio y admitir enlaces duros. El siguiente ejemplo recibe los datos, la base y las claves en memoria. Los nombres de archivo deben ser nuevos.
 
@@ -87,7 +89,7 @@ def probar(laboratorio, carpeta, local, atlas, clave_local, clave_atlas):
 - [ ] Verificar el M10, los permisos mínimos y la identidad temporal de migración. Durante esta preparación no había usuarios `wellmart_*` en Atlas. La cuenta normal `wellmart_app` no tiene permiso de inserción en `USUARIO`. Separar el trabajo de migración del servicio de la aplicación y del alta de operadores.
 - [ ] Revisar los valores efectivos de [configuración](8G-CONFIGURACION.md) con las cuentas elegidas. No introducir credenciales de administración en Spring Boot. Las pruebas de configuración usan destinos ficticios.
 - [ ] Acordar el presupuesto de RF-41 posterior al traslado. No se usó Claude en 8G. La conciliación de cargos del piloto continúa como seguimiento administrativo con límite acumulado de 5 USD en Atlas.
-- [ ] Obtener autorización expresa para el corte. La utilidad de laboratorio no admite escrituras en Atlas. Mantener separado el procedimiento de ejecución en el M10.
+- [ ] Obtener autorización expresa para el corte. El [ensayo local](preparacion_traslado.py) sigue restringido al laboratorio. La [herramienta de operación](traslado.py) se probó en réplicas aisladas y solo calcula altas por omisión.
 
 Solo después de la autorización se suspenden las escrituras, se capturan los respaldos definitivos y se comprueba que sigan siendo recuperables. Repetir el plan sobre datos actuales. Ante diferencias de contenido, bajas, datos caducados o identidades sin conciliar, detenerse antes de modificar el destino. No borrar ni sustituir registros del M10 automáticamente.
 
