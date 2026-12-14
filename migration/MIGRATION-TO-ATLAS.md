@@ -2,7 +2,7 @@
 
 **RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
-**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. Siguen pendientes la evaluación integral, el traslado de los datos operativos y la reversión. La microprueba en M0 de la sección 1.4 es histórica.
+**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. En [8E](8E-EVALUACION.md) se validaron las correcciones. Siguen pendientes la conciliación de costos, la aprobación del informe, el traslado de los datos operativos y la reversión. La microprueba en M0 de la sección 1.4 es histórica.
 
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
@@ -429,7 +429,7 @@ Para cumplir el requisito de `RF-64` (*"ensayar el regreso al entorno local mant
 
 ## 7. Lista de comprobación de aceptación (`RF-64`)
 
-El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la preparación de 8E. Las comprobaciones en el motor y los recorridos en la aplicación se registran por separado.
+El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecución de 8E. Las comprobaciones en el motor y los recorridos en la aplicación se registran por separado.
 
 ### Pre-piloto y arquitectura
 - [x] Referencia [v1.0.2](../docs/estabilizacion-v1.0.2/README.md) fijada en `cbe104e`, con RF-45, RF-09, verificación del corpus y RF-41 en simulación. Se conserva el [ensayo técnico de RF-42](../docs/informe-7cd.md) y la [referencia con Claude](../docs/cierre-rf41.md).
@@ -441,16 +441,17 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la prepar
 - [x] `faq` y `policy` cargados con datos sintéticos; los cambios de texto en `content` se reflejan en `$vectorSearch` sin generar vectores en la aplicación (`autoEmbed`).
 - [x] En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) pasaron las búsquedas exactas por texto y los controles de recuperación de las tres modalidades.
 - [x] Los [controles de 8E](8E-EVALUACION.md) comprobaron la sección exacta por texto y las paráfrasis sin el servicio local de vectores.
-- [ ] Revisar la sección exacta en búsqueda híbrida y las abstenciones por precio de producto y seguimiento de pedido.
+- [x] En Atlas se comprobó la sección exacta en híbrida y se [verificaron con Claude](8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) el precio de producto, el seguimiento del pedido y la respuesta sobre reembolsos.
 - [x] Las 42 sondas de documentos no vigentes y las 18 consultas con filtros pasaron en el motor de Atlas en 8C.
 - [x] Los catálogos paginaron la lista completa y excluyeron las entradas no vigentes en las búsquedas de 8E.
-- [ ] Verificar los límites de fecha en la interfaz con la zona de Ciudad de México (RF-43).
+- [x] Se comprobaron los [límites de fecha de RF-43](8E-EVALUACION.md#recuperación-y-vigencia) en la pantalla de políticas con la zona de Ciudad de México.
 - [x] La [opción B de 8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) preservó el aislamiento de dos operadores y dos clientes, el TTL y el borrado transaccional de RF-33. El [control de eventos](../data-models/mongodb-model/06-prueba-memoria.js) comprueba que un turno posterior solo modifica la caducidad de un evento previo.
 - [x] Las [simulaciones de RF-49](8E-EVALUACION.md#fallos-y-costos) cubrieron fallos del modelo, PostgreSQL, vectores y MongoDB en servicios y controladores.
-- [ ] Investigar las esperas de red de 8D y confirmar la recuperación en la interfaz durante una interrupción controlada del acceso al M10.
+- [x] Se añadió [diagnóstico de esperas de RF-49](8E-EVALUACION.md#recuperación-ante-fallos) y se comprobó el reintento semántico con una interrupción simulada. Se desconoce la causa original de 8D.
+- [x] El [reintento en el M10](8E-EVALUACION.md#recuperación-ante-fallos) recuperó la misma FAQ tras impedir al cliente de prueba seleccionar un servidor.
 
 ### Calidad, decisión y reversión
 - [x] [RF-41 en Atlas](8E-EVALUACION.md) aprobó con 28/30, nueve casos críticos correctos, cero citas no vigentes y cinco dictámenes revisados manualmente.
-- [ ] Reporte comparativo firmado con `Recall@3`, `MRR`, latencias, tiempo de actualización de índice, costos y carga operativa frente a Community Server local.
+- [ ] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) firmado con `Recall@3`, `MRR`, latencias, tiempo de actualización de índice, costos y carga operativa frente a Community Server local.
 - [ ] Ensayo de reversión al entorno local completado mediante rehidratación vectorial sin pérdida de cambios posteriores a la copia.
 - [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.

@@ -13,6 +13,8 @@ import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
 import cloud.bigfito.rag.model.busqueda.FiltrosBusqueda;
 import cloud.bigfito.rag.model.busqueda.OrigenHibrido;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
+import cloud.bigfito.rag.model.catalogo.IdentificadorFaq;
+import cloud.bigfito.rag.model.catalogo.IdentificadorPolitica;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import com.mongodb.MongoCommandException;
 import org.bson.Document;
@@ -24,14 +26,14 @@ import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.stereotype.Repository;
 
 /**
- * Traducción directa a Java de las tres agregaciones de
- * {@code data-models/mongodb-model/02-consultas-busqueda.js} mediante {@link MongoTemplate}.
+ * Consultas de conocimiento mediante {@link MongoTemplate}. Para un identificador explícito,
+ * la búsqueda híbrida da prioridad a su coincidencia entre los candidatos de la fusión.
  */
 @Repository
 public class MongoConocimientoBusquedaRepository implements ConocimientoBusquedaRepository {
 
     private static final Pattern PATRON_SECCION_POLITICA =
-            Pattern.compile("^(POL-[A-Z]{3,4}-[0-9]{3})#([0-9]+)$");
+            Pattern.compile("^(POL-[A-Z]{3,4}-[0-9]{3})#0*([1-9][0-9]{0,9})$");
 
     // Por ejemplo, «entrega de mostrador y entrega exprés».
     private static final Pattern ESPACIOS = Pattern.compile("\\h+");
@@ -237,6 +239,21 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
 
         Document proyeccion = new Document("detalle", 0).append(coleccion.rutaVector(), 0);
 
+        // RRF combina posiciones y pierde la magnitud del refuerzo textual. Ordenar antes
+        // del límite para no descartar el código solicitado, sin cambiar el puntaje ni los rangos.
+        Optional<Document> coincidencia = coincidenciaExacta(coleccion, consulta);
+        if (coincidencia.isPresent()) {
+            setScoreYDetalle.get("$set", Document.class).append("codigoExacto", coincidencia.get());
+            return List.of(
+                    rankFusion,
+                    setScoreYDetalle,
+                    new Document("$sort", new Document("codigoExacto", -1).append("score", -1).append("_id", 1)),
+                    new Document("$limit", limite),
+                    setOrigen,
+                    new Document("$project", proyeccion.append("codigoExacto", 0))
+            );
+        }
+
         return List.of(
                 rankFusion,
                 new Document("$limit", limite),
@@ -244,6 +261,28 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
                 setOrigen,
                 new Document("$project", proyeccion)
         );
+    }
+
+    private static Optional<Document> coincidenciaExacta(ColeccionConocimiento coleccion, String consulta) {
+        String codigo = consulta.strip().toUpperCase(Locale.ROOT);
+        if (coleccion == ColeccionConocimiento.POLICY) {
+            Matcher seccion = PATRON_SECCION_POLITICA.matcher(codigo);
+            if (esSeccionValida(seccion)) {
+                String id = seccion.group(1) + "#" + seccion.group(2);
+                return Optional.of(new Document("$eq", List.of("$_id", id)));
+            }
+            if (!IdentificadorPolitica.esValido(codigo)) {
+                return Optional.empty();
+            }
+        } else if (!IdentificadorFaq.esValido(codigo)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Document("$eq", List.of("$" + coleccion.campoIdentificador(), codigo)));
+    }
+
+    // El validador de policy exige un entero BSON de 32 bits positivo.
+    private static boolean esSeccionValida(Matcher seccion) {
+        return seccion.matches() && Long.parseLong(seccion.group(2)) <= Integer.MAX_VALUE;
     }
 
     Document filtroVectorial(ColeccionConocimiento coleccion, FiltrosBusqueda filtros) {
@@ -328,11 +367,9 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
     }
 
     private Document etapaTexto(ColeccionConocimiento coleccion, String consulta, FiltrosBusqueda filtros) {
-        String escrito = consulta.trim().toUpperCase(Locale.ROOT);
-        Matcher seccion = coleccion == ColeccionConocimiento.POLICY
-                ? PATRON_SECCION_POLITICA.matcher(escrito)
-                : null;
-        boolean esSeccion = seccion != null && seccion.matches();
+        String escrito = consulta.strip().toUpperCase(Locale.ROOT);
+        Matcher seccion = PATRON_SECCION_POLITICA.matcher(escrito);
+        boolean esSeccion = coleccion == ColeccionConocimiento.POLICY && esSeccionValida(seccion);
 
         List<Document> should = new ArrayList<>();
         should.add(new Document("text",

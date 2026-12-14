@@ -2,6 +2,7 @@ package cloud.bigfito.rag.controller.catalogo;
 
 import java.util.List;
 
+import cloud.bigfito.rag.config.WellmartConfig;
 import cloud.bigfito.rag.model.catalogo.CriteriosPolitica;
 import cloud.bigfito.rag.model.catalogo.DocumentoPolitica;
 import cloud.bigfito.rag.model.catalogo.FilaPolitica;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WithMockUser
 @WebMvcTest(PoliticasController.class)
+@Import(WellmartConfig.class)
 class PoliticasControllerTests {
 
     @Autowired

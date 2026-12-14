@@ -1,6 +1,8 @@
 package cloud.bigfito.rag.controller.catalogo;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,9 +44,11 @@ public class PoliticasController {
                           List<Dato> relacionadas, List<Dato> faqs, List<Dato> ficha, boolean reintentar) {}
 
     private final CatalogoPoliticaService catalogo;
+    private final Clock reloj;
 
-    public PoliticasController(CatalogoPoliticaService catalogo) {
+    public PoliticasController(CatalogoPoliticaService catalogo, Clock reloj) {
         this.catalogo = catalogo;
+        this.reloj = reloj;
     }
 
     @GetMapping("/politicas")
@@ -141,7 +145,7 @@ public class PoliticasController {
         String href = url("/politicas/" + id, criterios, criterios.tipo(), pagina);
         String seccionHref = seccion == null ? null : href + "#seccion-" + seccion;
         String estado = ficha == null ? "" : TextosPolitica.etiquetaVigencia(
-                ficha.estado(), ficha.desde(), ficha.hasta(), java.time.LocalDate.now(java.time.ZoneId.of("America/Mexico_City")));
+                ficha.estado(), ficha.desde(), ficha.hasta(), LocalDate.now(reloj));
         String clase = TextosPolitica.claseEtiqueta(estado);
         return new Fila(id, ficha == null ? "" : ficha.nombre(), href, seccionHref,
                 TextosPolitica.CATEGORIAS.getOrDefault(ficha == null ? "" : ficha.categoria(), ficha == null ? "" : ficha.categoria()),
@@ -184,7 +188,7 @@ public class PoliticasController {
             agregar(datos, "Secciones", String.valueOf(doc.secciones().size()), null);
             agregar(datos, "Tamaño", TextosFaq.caracteres(ficha.tamano()) + " caracteres", null);
             String etiqueta = TextosPolitica.etiquetaVigencia(ficha.estado(), ficha.desde(), ficha.hasta(),
-                    java.time.LocalDate.now(java.time.ZoneId.of("America/Mexico_City")));
+                    LocalDate.now(reloj));
             return new Detalle(criterios, volver, true, ficha.nombre(), doc.motivoNoVigente(), ficha.id(),
                     etiqueta, TextosPolitica.claseEtiqueta(etiqueta),
                     doc.secciones(), enlaces(doc.politicasRelacionadas(), "/politicas/"),

@@ -2,7 +2,7 @@
 
 **14 de diciembre de 2026.** El trabajo de 8A y 8B se inició en `codex/roc8-atlas` a partir de `4b03e76`. La [referencia local v1.0.2](../docs/estabilizacion-v1.0.2/README.md) sigue vigente. La [ficha de RF-64](../docs/rf-64-mongodb-atlas.md) define los criterios de cierre.
 
-**8E · Evaluación en curso.** En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Se registraron dos abstenciones. RF-64 continúa en curso y la aplicación conserva el modo local por omisión.
+**8E · Correcciones verificadas, conciliación pendiente.** En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Tras corregir las dos abstenciones, la simulación pasó 30/30 tanto en local como en Atlas. La [repetición dirigida con Claude](8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) aprobó Q06, Q13 y Q19. RF-64 sigue en curso con modo local por omisión.
 
 ## 8A · Destino y límites
 
@@ -174,10 +174,17 @@ El 14 de diciembre de 2026 el responsable creó las tres cuentas de prueba. El p
 
 La [evaluación de 8E](8E-EVALUACION.md) compara las modalidades con la referencia local y documenta los [tiempos de recuperación](8e-latencias.csv) y los [30 resultados de RF-41](8e-rf41.csv). Se utilizaron 63 solicitudes y 3,870280 USD estimados para Claude. Se verificaron manualmente cinco dictámenes.
 
-Los controles de catálogo pasaron con el servicio local de vectores apagado. En la búsqueda híbrida se recuperaron todas las fuentes esperadas entre las tres primeras en 18/19 casos. Revisar Q06 y la recuperación por identificador exacto. Los dos fallos de respuesta fueron Q13 y Q19. Los tiempos de espera observados en 8D no se reprodujeron en la evaluación válida.
+Los controles de catálogo pasaron con el servicio local de vectores apagado. En la búsqueda híbrida se recuperaron todas las fuentes esperadas entre las tres primeras en 18/19 casos. El [análisis de Q06](8E-EVALUACION.md#recuperación-y-vigencia) explica la diferencia entre las tres primeras secciones y el conjunto que recibe el copiloto. Los dos fallos de respuesta fueron Q13 y Q19. Los tiempos de espera observados en 8D no se reprodujeron en la primera corrida completa de RF-41.
+
+### Comprobación posterior a los ajustes
+
+- En la copia local aislada pasaron **1084/1084** pruebas Java en 91 clases, **58/58** de JavaScript y **11/11** de Python. Se conserva el [resultado inicial](8E-EVALUACION.md#resultado-con-claude-opus-55) para comparar las ejecuciones.
+- Se corrigió el acceso a herramientas con evidencia documental débil, se priorizaron identificadores exactos en híbrida y se unificó la fecha del catálogo con la del filtro. Se añadieron controles de recuperación y diagnóstico de esperas, sin alterar los umbrales ni los permisos.
+- Los [siete controles de integración](8E-EVALUACION.md#recuperación-ante-fallos) pasaron en ambos entornos. En Atlas se observaron dos esperas del monitor de conexión. Se comprobó el reintento desde la pantalla de FAQ tras una interrupción controlada del cliente.
+- La repetición dirigida obtuvo 3/3 con ocho afirmaciones respaldadas de ocho. El consumo acumulado de Claude fue de **73 solicitudes y 4,456952 USD estimados**. En esta repetición se detectó una espera adicional del monitor. No se registraron esperas agotadas de comandos. Se retiró la cuenta de prueba.
 
 ## Pendientes para el corte
 
 1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas). Mantener la identidad administrativa fuera de Spring Boot.
 2. Acordar el traslado de operadores, conversaciones y memoria. Repetir el inventario y conciliar identificadores, relaciones, versiones y fechas de caducidad antes del corte.
-3. Validar las correcciones, completar los recorridos de interfaz, conciliar costos y ensayar la reversión antes de acordar la fecha de corte.
+3. Conciliar el consumo incremental de Atlas cuando haya partidas disponibles y obtener la aprobación del [informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto). Quedan pendientes el ensayo de reversión y la fecha de corte. 8F no se ha iniciado.

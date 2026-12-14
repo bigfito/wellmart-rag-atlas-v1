@@ -6,6 +6,7 @@ import java.util.List;
 import cloud.bigfito.rag.config.busqueda.BusquedaProperties;
 import cloud.bigfito.rag.config.busqueda.BusquedaProperties.ModoVector;
 import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
+import cloud.bigfito.rag.model.busqueda.FiltrosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
@@ -15,6 +16,7 @@ import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -109,6 +111,63 @@ class BusquedaAtlasTests {
         } else {
             assertThat(vectorial).containsEntry("path", coleccion.rutaVector())
                     .containsEntry("queryVector", VECTOR).doesNotContainKey("query");
+        }
+    }
+
+    @Test
+    void laHibridaSinCodigoCompletoConservaRrfSinReordenarNiDesbordarSecciones() {
+        var repo = new MongoConocimientoBusquedaRepository(mongo, new BusquedaProperties(200, 20, 5, 50));
+        for (String consulta : List.of("FAQ-DEVO-001", "consulta POL-DEVO-002#5", "POL-DEVO-002#0",
+                "POL-DEVO-002#2147483648", "POL-DEVO-002#9999999999999999999999",
+                "tarjeta de regalo y tarjeta bancaria con reembolso parcial")) {
+            List<Document> etapas = repo.construirPipelineHibrida(
+                    ColeccionConocimiento.POLICY, consulta, VECTOR, FiltrosBusqueda.VACIO, 3);
+            assertThat(etapas.getFirst()).containsOnlyKeys("$rankFusion");
+            assertThat(etapas.get(1)).isEqualTo(new Document("$limit", 3));
+            assertThat(etapas.toString()).doesNotContain("codigoExacto", "$sort");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "POLICY,pol-devo-002#5,$_id,POL-DEVO-002#5",
+            "POLICY,pol-abc-123#008,$_id,POL-ABC-123#8",
+            "POLICY,pol-abc-123,$metadata.policy_id,POL-ABC-123",
+            "FAQ,faq-devo-007,$metadata.faq_id,FAQ-DEVO-007"
+    })
+    void antesDelLimitePriorizaSoloElCodigoFiltradoConservandoPuntajeYRangos(
+            ColeccionConocimiento coleccion, String codigo, String campo, String esperado) {
+        var filtros = new FiltrosBusqueda("returns", null, null, null, null);
+        var consulta = "  " + codigo + "  ";
+        var repo = new MongoConocimientoBusquedaRepository(mongo, new BusquedaProperties(200, 20, 5, 50));
+        when(mongo.aggregate(any(Aggregation.class), eq(coleccion.nombreColeccion()), eq(Document.class)))
+                .thenReturn(new AggregationResults<>(List.of(), new Document()));
+        repo.buscarHibridaTexto(coleccion, consulta, filtros, 1, 20);
+        var captor = ArgumentCaptor.forClass(Aggregation.class);
+        verify(mongo).aggregate(captor.capture(), eq(coleccion.nombreColeccion()), eq(Document.class));
+        var atlas = captor.getValue().toPipeline(Aggregation.DEFAULT_CONTEXT);
+        var local = repo.construirPipelineHibrida(coleccion, consulta, VECTOR, filtros, 1);
+        for (List<Document> etapas : List.of(atlas, local)) {
+            Document fusion = etapas.getFirst().get("$rankFusion", Document.class);
+            assertThat(fusion.get("combination", Document.class).get("weights"))
+                    .isEqualTo(new Document("semantica", 1).append("texto", 1));
+            Document ramas = fusion.get("input", Document.class).get("pipelines", Document.class);
+            for (String rama : List.of("semantica", "texto")) {
+                assertThat(ramas.getList(rama, Document.class).getFirst().toJson())
+                        .contains("metadata.status", coleccion.estadoVigente(), "metadata.category", "returns");
+            }
+            assertThat(etapas.get(1).get("$set", Document.class))
+                    .containsEntry("codigoExacto", new Document("$eq", List.of(campo, esperado)))
+                    .containsEntry("score", new Document("$meta", "score"))
+                    .containsEntry("detalle", new Document("$meta", "scoreDetails"));
+            Document orden = etapas.get(2).get("$sort", Document.class);
+            assertThat(orden.keySet()).containsExactly("codigoExacto", "score", "_id");
+            assertThat(orden.values()).containsExactly(-1, -1, 1);
+            assertThat(etapas.get(3)).isEqualTo(new Document("$limit", 1));
+            assertThat(etapas.get(4).get("$set", Document.class)).containsKeys("origen", "puntajeSemantico");
+            assertThat(etapas.getLast().get("$project", Document.class))
+                    .containsEntry("codigoExacto", 0).containsEntry("detalle", 0)
+                    .containsEntry(coleccion.rutaVector(), 0);
         }
     }
 
