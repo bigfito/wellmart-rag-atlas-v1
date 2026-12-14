@@ -17,16 +17,15 @@
 # 🌿 Wellmart ROC
 
 **Wellmart ROC** (*Retail Operations Copilot*) es un copiloto de IA para los operadores de
-atención a clientes de Wellmart. Responde preguntas en lenguaje natural con dos fuentes: las
-**políticas y preguntas frecuentes** de la empresa, recuperadas por significado en MongoDB, y
-los **pedidos** del cliente, consultados en PostgreSQL. Recuerda la conversación en curso y
-lo que un operador aprobó guardar de cada cliente. Cada respuesta cita la fuente de la que
-sale.
+atención a clientes de Wellmart. Busca **políticas y preguntas frecuentes** en MongoDB
+por texto, por significado o con ambos métodos. Consulta **pedidos y productos** en
+PostgreSQL. Recuerda la conversación en curso y lo que un operador aprobó guardar de
+cada cliente. Cuando explica una política o una FAQ, cita la fuente vigente.
 
 > [!NOTE]
 > Wellmart Care Stores es una empresa ficticia. Este proyecto académico y de laboratorio utiliza datos sintéticos y se ejecuta en local. El acceso desde otros entornos (RF-40) es opcional y no está previsto implementarlo.
-> Consulta el avance en
-> [Estado del proyecto](#-estado-del-proyecto).
+> Consulta los [resultados de pruebas](#-resultados-de-pruebas) y el
+> [estado del proyecto](#-estado-del-proyecto).
 
 ## 📑 Contenido
 
@@ -41,8 +40,9 @@ sale.
 9. [Imagen de marca](#-imagen-de-marca)
 10. [Aplicación wellmart-rag](#-aplicación-wellmart-rag)
 11. [Probar MongoDB Search](#-probar-mongodb-search)
-12. [Estado del proyecto](#-estado-del-proyecto)
-13. [Notas y limitaciones](#️-notas-y-limitaciones)
+12. [Resultados de pruebas](#-resultados-de-pruebas)
+13. [Estado del proyecto](#-estado-del-proyecto)
+14. [Notas y limitaciones](#️-notas-y-limitaciones)
 
 ## 🏗️ Arquitectura
 
@@ -75,7 +75,7 @@ la conversación y puede enviarse al modelo. Evita incluir información personal
 | — | 🧑‍💼 Recibir la pregunta del operador | Código | El operador ya inició sesión. El cliente ya está identificado, o es una consulta general |
 | 1 | 💬 Cargar la conversación | Código | Lee `session` y la vista activa de `session_event` |
 | 2 | 🧠 Recuperar la memoria del cliente | Código | `$vectorSearch` en `customer_memory`, filtrado por el cliente. Solo si hay cliente |
-| 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según el tipo que eligió el operador. Cuando procede, combina la consulta sola con otra contextualizada. En el primer turno o ante un código documental exacto basta una búsqueda |
+| 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según la modalidad del turno. El chat usa búsqueda híbrida por defecto. Cuando procede, combina la consulta sola con otra contextualizada. En el primer turno o ante un código documental exacto basta una búsqueda |
 | 4 | ✍️ Llamar al modelo | Código | Claude recibe la pregunta, la memoria y los pasajes. Responde, o pide datos de un pedido o de un producto |
 | 5 | 🛒 Ejecutar la herramienta | Código | Solo si el modelo la pide. Es una consulta fija y parametrizada en PostgreSQL, sobre pedidos o productos, con el rol de solo lectura. Vuelve al paso 4 |
 | 6 | ✅ Comprobar la respuesta | Código | Cada dato de política lleva una fuente vigente; sin respaldo, la respuesta es «no tengo información suficiente». Marca si el caso se escala |
@@ -129,7 +129,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 
 ```text
 .
-├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web, PostgreSQL y embeddings
+├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web, PostgreSQL, fechas y embeddings
 ├── 🔑 .env.example            plantilla de variables; cópiala a .env
 ├── 📦 pom.xml · mvnw          proyecto Maven con wrapper
 ├── ⚙️ config/                 mongod.conf y mongot.conf
@@ -290,40 +290,55 @@ bien, incluso si no había nada que borrar, y 1 si falla.
 
 ### 🧪 Evaluación
 
-Las 30 preguntas de RF-41 viven únicamente en `src/test/resources/evaluacion/preguntas.json`.
+El conjunto de RF-41 se define en [`preguntas.json`](src/test/resources/evaluacion/preguntas.json).
+Los [resultados de pruebas](#-resultados-de-pruebas) separan la recuperación de fuentes,
+la simulación y la evaluación con Claude.
+
 `fuentesEsperadas` contiene grupos: basta citar una fuente de cada grupo, y cuando hay datos o reglas
 de distinto tipo se exige una fuente de cada grupo correspondiente. Una integración comprueba que
 cada grupo documental tenga al menos una fuente enviada al modelo. Recall@3 es la proporción de
 preguntas donde cada grupo tiene alguna fuente entre las tres primeras. MRR es el promedio, por
 pregunta y grupo, de `1 / mejor_posición_del_grupo`; un grupo ausente pone la pregunta a cero.
 Las preguntas sin fuente documental quedan fuera de esos promedios y se marcan «No aplica».
-`docs/preguntas-de-prueba.md` se genera de ese archivo y una prueba falla si deja de coincidir.
+
+La [lista de preguntas](docs/preguntas-de-prueba.md) se genera a partir del JSON. Una prueba falla si ambos dejan de coincidir.
 Para regenerarlo después de cambiar el JSON:
 
 ```powershell
 .\mvnw.cmd test-compile exec:java "-Dexec.mainClass=cloud.bigfito.rag.evaluacion.DocumentoPreguntas" "-Dexec.classpathScope=test"
 ```
 
-La herramienta está solo en pruebas y tiene cuatro modos. `recuperacion` mide Recall@3 y MRR sin
-llamar a Claude; `simulado` recorre copiloto, herramientas y juez sin costo; `real` exige IDs o la
-confirmación de corrida completa, informa llamadas y costo estimado antes de empezar y se detiene
-al superar el límite configurable; `rejuzgar` vuelve a juzgar las respuestas guardadas de la
-última corrida real.
+El perfil `evaluacion` ofrece cuatro modos. Ejecuta solo el que necesites.
+
+- `recuperacion` mide Recall@3 y MRR sin llamar a Claude. Es el modo predeterminado.
+- `simulado` recorre el flujo del copiloto, las herramientas y el juez con respuestas simuladas.
+- `real` requiere identificar los casos o confirmar la corrida completa. Antes de empezar,
+  muestra las solicitudes previstas y el costo estimado.
+- `rejuzgar` pide al juez que evalúe de nuevo las respuestas guardadas de la última corrida real.
+
+Para repetir la evaluación local sin llamadas de pago, ejecuta los dos modos siguientes.
 
 ```powershell
 .\mvnw.cmd -Pevaluacion verify
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=simulado" verify
+```
+
+> [!WARNING]
+> Los modos `real` y `rejuzgar` generan cargos. El límite se aplica al costo estimado.
+> Cada ejemplo es independiente. Ejecuta solo el que corresponda al presupuesto autorizado.
+
+```powershell
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.ids=Q01" "-Devaluacion.limiteCosto=0.50" verify
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=6.50" verify
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=rejuzgar" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=2.00" verify
 ```
 
-El modo `real` guarda las entradas del juez en `target/evaluacion/real-entradas-juez.json`. El modo
-`rejuzgar` las reutiliza sin llamar al copiloto ni operar MongoDB; también acepta `-Devaluacion.ids=…`
-y exige el límite de costo. Solo los hallazgos graves hacen fallar una pregunta: los leves quedan como
-avisos y el informe separa graves, leves y aciertos con criterio estricto. Una corrida completa
-aprueba con 27 aciertos de 30 y ningún fallo en los grupos de escalamiento, sin respuesta en las
-fuentes, documentos no vigentes y acciones no permitidas.
+El modo `real` guarda las entradas del juez en `target/evaluacion/real-entradas-juez.json`.
+El modo `rejuzgar` las reutiliza sin llamar al copiloto ni operar MongoDB. También acepta
+`-Devaluacion.ids=…` y exige el límite de costo. Solo los hallazgos graves hacen fallar una
+pregunta. El criterio estricto descuenta también los aciertos con observaciones leves.
+Una corrida completa requiere **al menos 27 aciertos de 30** y ningún fallo en los grupos
+de escalamiento, sin respuesta en las fuentes, documentos no vigentes y acciones no permitidas.
 
 Los informes quedan en `target/evaluacion/`, en JSON y Markdown, con citas, herramientas, posición,
 duración, tokens, costo y cinco veredictos para revisión manual. Ambos formatos incluyen el total de
@@ -402,9 +417,9 @@ Tres cosas que la aplicación debe hacer al usarlo:
 3. 🔤 **Normalizar el texto a Unicode NFC** antes de enviarlo.
 
 > [!NOTE]
-> En una prueba con las 85 FAQs y las 215 secciones vigentes, y diez preguntas escritas con
-> otras palabras que las del corpus, el documento esperado quedó primero en 9 y entre los
-> tres primeros en las 10. En CPU tardó unos 200 ms por documento y 40 ms por pregunta.
+> El [verificador de MongoDB](knowledge-base/carga/verificar_mongodb.py) usa un conjunto
+> propio de búsquedas sobre las FAQ y las secciones vigentes. Consulta sus
+> [resultados y los de RF-41](#-resultados-de-pruebas) por separado.
 
 ## 🛒 Datos de pedidos en PostgreSQL
 
@@ -531,7 +546,9 @@ Su relación con la memoria aparece en el diagrama de arriba. El detalle está e
 
 ### ▶️ Crear las colecciones y probarlas
 
-Con `mongod` y `mongot` levantados:
+Con `mongod` y `mongot` levantados, reserva `wellmart_prueba` para los pasos 5 a 7.
+Cada script informa su propio total. Continúa solo si termina con el mensaje
+`Todas las comprobaciones pasaron`.
 
 1. Copia los scripts al contenedor:
 
@@ -557,19 +574,19 @@ Con `mongod` y `mongot` levantados:
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 08-operadores-coleccion-e-indices.js'
    ```
 
-5. Prueba la base de conocimiento. Deben pasar las 36 comprobaciones:
+5. Prueba los índices y las búsquedas de la base de conocimiento.
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 03-prueba-indices.js'
    ```
 
-6. Prueba la memoria. Deben pasar las 66 comprobaciones; tarda cerca de un minuto:
+6. Prueba la memoria de conversación y del cliente.
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 06-prueba-memoria.js'
    ```
 
-7. Prueba la colección de los operadores. Deben pasar las 20 comprobaciones:
+7. Prueba la colección de operadores.
 
    ```powershell
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 09-prueba-operadores.js'
@@ -706,9 +723,9 @@ estos archivos hay que reiniciar la aplicación con los recursos actualizados.
   - **Umbral de relevancia.** En consultas documentales, el servidor evalúa la pregunta
     y, si procede, el contexto. Una memoria útil o una petición de recordar con historial
     pueden justificar la llamada. Sin fuentes, también cuenta la disponibilidad de herramientas.
-    En semántica e híbrida se aplica `0.66` al puntaje semántico. Texto carece de umbral porque su puntaje no separa las
-    preguntas buenas de las ajenas. Con las diez preguntas de `verificar_mongodb.py` y diez
-    preguntas ajenas a Wellmart pasan las diez buenas y se detienen nueve ajenas.
+    En semántica e híbrida se aplica el umbral `0.66` al puntaje semántico. La búsqueda
+    por texto usa otra escala y carece de este umbral. La [calibración del umbral](src/main/resources/application.yml#L89-L96)
+    del 11 de diciembre de 2026 documenta cómo se eligió el valor.
   - **Cita textual por frase.** Claude entrega la respuesta frase por frase. Cada frase de
     política o de FAQ trae su fuente y una frase copiada de ella, de al menos tres palabras;
     si la frase copiada no está en la fuente, la frase se quita. Las frases de enlace no
@@ -907,44 +924,10 @@ La fase 2B/3 añade identificación y consulta transaccional de solo lectura:
   entregan las fechas ya formateadas y las pruebas por reflexión y JSON comprueban que no haya
   componentes personales ni anidados.
 
-Al cerrar la fase 2B/3 pasaron 132 pruebas unitarias y 18 de integración. Para RF-57 pasaron
-**643 pruebas unitarias y 125 de integración** en la segunda ejecución. La
-[matriz de trazabilidad](docs/matriz-trazabilidad.md) detalla la prueba excluida y el primer
-resultado de integración. El volumen real cargado difiere del guion de ejemplos.
-«Camila» produce 9 coincidencias («Camila Benítez», 2), Bruno tiene 4 pedidos y no hay clientes
-sin pedidos. El estado vacío se comprueba con pruebas unitarias; no se modifican los datos para
-forzar esos escenarios.
-
-La [matriz de trazabilidad](docs/matriz-trazabilidad.md) recoge las pruebas de las olas 5 y 6,
-la exclusión del alta que escribe contraseñas temporales y la evaluación RF-41.
-
-### 🧪 Cómo ejecutar las suites de pruebas
-
-1. **Suite normal (pruebas unitarias y de capa web, sin Docker ni llamadas a Claude):**
-
-   ```powershell
-   .\mvnw.cmd verify
-   ```
-
-2. **JavaScript.** Maven no ejecuta estas pruebas. Desde la raíz, usa Node.js para
-   comprobar el chat y la actividad del agente.
-
-   ```powershell
-   node --test src/test/js/chat.test.js src/test/js/actividad-agente.test.js
-   ```
-
-3. **Integración.** El perfil `integracion` ejecuta también las pruebas de Java del punto 1.
-   Usa una copia aislada y preparada con las dos bases de datos, el corpus, los roles,
-   los operadores y las fechas al día. Se requieren los cinco servicios del verificador.
-   Ejecuta una sola integración a la vez. La suite completa incluye un caso que da de
-   alta operadores de prueba y deja esos documentos en `USUARIO` (ver [Acceso](#-acceso)).
-   El [protocolo de 7A](docs/pruebas-7a/PLAN.md) documenta cómo se excluyó ese caso
-   de la validación histórica. El comando siguiente lo incluye.
-
-   ```powershell
-   docker compose up -d --wait mongod mongot postgres fechas embeddings
-   .\mvnw.cmd verify -Pintegracion
-   ```
+En los datos de demostración, «Camila» devuelve varias coincidencias y «Camila Benítez»
+devuelve dos. La [prueba de integración de clientes y pedidos](src/test/java/cloud/bigfito/rag/ClientesPedidosIntegracionIT.java)
+contrasta los pedidos de Bruno con la vista de PostgreSQL. Las pruebas unitarias cubren
+también el caso de un cliente sin pedidos.
 
 ### ▶️ Cómo arrancar la aplicación
 
@@ -1037,12 +1020,9 @@ Para dar de alta o actualizar los operadores de ejemplo:
    ```
 
 > [!NOTE]
-> La suite de integración (`-Pintegracion`) prueba el alta y el acceso contra MongoDB usando
-> exclusivamente cuatro operadores propios de prueba (`prueba.it.uno`, `prueba.it.dos`,
-> `prueba.it.tres` y `prueba.it.cuatro`), con contraseñas aleatorias temporales, y comprueba que
-> los `passwordHash` de `maria.lopez`, `teresa.aguilar`, `raul.ceballos` e `ines.molinari` no
-> cambian. Como `wellmart_alta` solo tiene permisos para leer, insertar y actualizar (no para
-> borrar), esos cuatro documentos de prueba permanecen en `USUARIO` con ese propósito.
+> El perfil completo de integración crea operadores propios en `USUARIO` y comprueba
+> que se conserven las credenciales de los operadores de demostración. Los registros
+> de prueba permanecen en la base porque `wellmart_alta` carece de permisos de borrado.
 
 ### 🧠 Memoria
 
@@ -1114,10 +1094,9 @@ Una consulta general nunca lee ni escribe esa colección.
 - 🔍 **Recuperar.** Cada turno con cliente busca sus memorias vigentes más cercanas a la pregunta
   con `$vectorSearch` exacta (`exact: true`, máximo `wellmart.memoria-cliente.maximo-resultados: 5`),
   filtrada por `customer_id` y `expires_at` dentro de la búsqueda y otra vez con `$match`. Solo se
-  usan las que alcanzan `puntaje-minimo: 0.66`, medido con vectores reales y las frases fijas en
-  `MemoriaClienteMedicionIT`: las 10 preguntas del mismo sentido con otras palabras sacan de
-  `0.6789` a `0.8231` y las 10 ajenas, de `0.5245` a `0.6229`. Si la búsqueda falla, el turno sigue
-  sin memorias. El paso `long_term_memory` queda en `metadata.steps` con su estado (`ok`, `empty` o
+  usan las que alcanzan `puntaje-minimo: 0.66`. La [calibración del umbral](src/main/resources/application.yml#L124-L129)
+  se hizo con vectores reales. Si la búsqueda falla, el turno sigue sin memorias.
+  El paso `long_term_memory` queda en `metadata.steps` con su estado (`ok`, `empty` o
   `error`) y su cuenta.
 - 🧾 **Usar.** Las memorias van al modelo como datos, nunca como instrucciones, con referencias
   cortas `[M1]`, `[M2]`… y sin su identificador real. Una frase de tipo `MEMORIA`
@@ -1131,8 +1110,10 @@ Una consulta general nunca lee ni escribe esa colección.
   pantalla se distingue con «Memoria del cliente». `metadata.memory_ids` guarda las memorias citadas
   por frases verificadas y solo esas se renuevan a 12 meses: recuperar una memoria no la renueva.
   Una memoria que pasa su puntaje permite llamar al modelo aunque las fuentes no lleguen al umbral
-  de `RF-08`. Con memorias presentes, 10 de las 100 preguntas ajenas llaman al modelo, y ninguna lo
-  hace por una memoria.
+  de `RF-08`. La prueba [`MemoriaClienteMedicionIT`](src/test/java/cloud/bigfito/rag/MemoriaClienteMedicionIT.java)
+  exige que las 10 consultas relacionadas recuperen su memoria y que ninguna de las 10 ajenas
+  supere el umbral. En otra serie de 100 preguntas ajenas, admite como máximo 10 llamadas
+  al modelo y ninguna motivada solo por la memoria.
 - 💡 **Proponer.** Cuando el cliente expresa una preferencia duradera, el modelo solo devuelve la
   `clave` y la `opcion` cerrada (`propuestaMemoria`), nunca texto libre. La aplicación la acepta
   únicamente con cliente identificado, si la opción pertenece a esa clave y su política salió
@@ -1203,11 +1184,86 @@ db.movies.createSearchIndex("default", { mappings: { dynamic: true } })
 db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 ```
 
+## 🧪 Resultados de pruebas
+
+La [estabilización local de **v1.0.2**](docs/estabilizacion-v1.0.2/README.md) del **14 de diciembre de 2026**
+es la referencia previa a las olas 8 y 9. Cada fila indica cuántas pruebas o controles
+pasaron de los ejecutados en ese entorno.
+
+| Pruebas | Resultado | Alcance |
+|---|---:|---|
+| Java · unitarias y de capa web | **1037/1037** | 86 clases en Surefire |
+| Java · integración local | **131/131** | 17 clases en Failsafe con MongoDB, PostgreSQL y el servicio de vectores |
+| JavaScript | **42/42** | [Chat y actividad del agente](src/test/js/) con Node.js |
+| [Interfaz en Chromium](docs/estabilizacion-v1.0.2/interfaz.md) | **84/84** | 21 casos a 320 y 1440 px, con y sin JavaScript. Sin desbordamiento horizontal |
+| [Corpus](docs/estabilizacion-v1.0.2/datos.md) | **60/60 PDF** | 55 políticas y 5 documentos de preguntas frecuentes |
+| [Reglas de PostgreSQL](docs/estabilizacion-v1.0.2/datos.md) | **50/50** | Cero infracciones en los datos de referencia |
+
+El verificador de entorno (RF-47) conservó los datos, índices y permisos de la aplicación.
+Al repetir la carga se obtuvieron las mismas 87 FAQ y 227 secciones de políticas.
+La [referencia de rendimiento](docs/estabilizacion-v1.0.2/README.md#rendimiento-local) reúne
+[270 mediciones HTTP](docs/estabilizacion-v1.0.2/tiempos.csv) y [15 planes SQL](docs/estabilizacion-v1.0.2/planes.json).
+
+### Calidad de la búsqueda y de las respuestas
+
+**RF-41 en v1.0.2.** Se completaron **30/30 preguntas en simulación** con recuperación
+real de fuentes y sin llamadas a Claude. De esas preguntas, 19 tienen referencias
+documentales que permiten medir la búsqueda. Recall@3 exige que aparezca una fuente
+de cada grupo esperado entre los tres primeros resultados. MRR da más peso a las
+fuentes que aparecen primero.
+
+| Modalidad | [Recall@3 de RF-41](docs/estabilizacion-v1.0.2/README.md#calidad-y-recuperación) | MRR |
+|---|---:|---:|
+| Texto | 14/19 (73,68 %) | 0,5132 |
+| Semántica | 17/19 (89,47 %) | 0,7412 |
+| Híbrida | 19/19 (100 %) | 0,8026 |
+
+El [verificador de MongoDB](knowledge-base/carga/verificar_mongodb.py) usa otras diez
+preguntas y acepta cualquier identificador con uno de los prefijos esperados. Obtuvo
+**8/10** por texto, **10/10** en semántica y **9/10** en híbrida. Las dos últimas
+modalidades exigen al menos nueve aciertos. Texto se informa sin umbral.
+
+**Evaluación anterior con Claude.** El [cierre de RF-41](docs/cierre-rf41.md) sobre
+`b9b36be` consolidó **30/30 aciertos** tras completar dos dictámenes sobre las respuestas
+originales. Hubo **28/30 aciertos estrictos** y [dos casos con observaciones leves](docs/resultados-rf41-final.csv),
+Q06 y Q22.
+
+### 🧪 Cómo ejecutar las suites de pruebas
+
+1. **Java.** Las pruebas unitarias y de capa web se ejecutan sin Docker ni llamadas a Claude.
+
+   ```powershell
+   .\mvnw.cmd verify
+   ```
+
+2. **JavaScript.** Maven no ejecuta estas pruebas. Desde la raíz, usa Node.js para
+   comprobar el chat y la actividad del agente.
+
+   ```powershell
+   node --test src/test/js/chat.test.js src/test/js/actividad-agente.test.js
+   ```
+
+3. **Integración.** Usa una copia aislada con las dos bases de datos, el corpus, los roles,
+   los operadores y las fechas al día. Ejecuta una sola integración a la vez. El perfil
+   `integracion` también ejecuta las pruebas de Java del punto 1. Al actualizar la tabla,
+   usa los totales de pruebas ejecutadas que informan Surefire y Failsafe en la misma
+   corrida. Conserva la fecha, la versión y el enlace a sus evidencias.
+
+   Para reproducir la selección de pruebas de integración de la tabla, sigue el [protocolo de v1.0.2](docs/estabilizacion-v1.0.2/README.md#repetición-en-una-copia-desechable).
+   Para ejecutar el perfil completo en un entorno desechable, usa estos comandos.
+
+   ```powershell
+   docker compose up -d --wait mongod mongot postgres fechas embeddings
+   .\mvnw.cmd verify -Pintegracion
+   ```
+
 ## 📋 Estado del proyecto
 
-La [estabilización local v1.0.2](docs/estabilizacion-v1.0.2/README.md) documenta la
-integridad de los datos, la regresión y las mediciones de referencia para Atlas y Cloud SQL.
-El [cierre anterior de RF-41](docs/cierre-rf41.md) conserva la evaluación con Claude real.
+La [matriz de trazabilidad](docs/matriz-trazabilidad.md) registra **68 requerimientos**
+(63 cerrados, 2 unidos y 3 aprobados). De los aprobados, RF-40 es opcional y queda
+fuera de la implementación prevista. RF-64 y RF-68 son obligatorios y pueden ejecutarse
+en paralelo. Los [resultados de pruebas](#-resultados-de-pruebas) sirven de referencia
+para ambas migraciones.
 
 $\color{#4B7D5C}{\textsf{Listo}}$ ·
 $\color{#C26337}{\textsf{En curso}}$ ·
@@ -1216,7 +1272,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Requerimientos funcionales documentados, RF-01 a RF-68 (63 cerrados, 3 aprobados y 2 unidos). La ola 6 incluye [RF-63](docs/rf-63-actividad-agente.md) y [RF-65](docs/rf-65-criterios-horizontales.md). La ola 7 incluye [RF-66](docs/rf-66-fuentes-consulta.md) y [RF-67](docs/rf-67-cliente-identificado.md). La [matriz](docs/matriz-trazabilidad.md) registra las dos migraciones obligatorias aprobadas, [RF-64 a MongoDB Atlas](docs/rf-64-mongodb-atlas.md) en la ola 8 y [RF-68 a Cloud SQL para PostgreSQL 18](docs/rf-68-postgresql-cloud-sql.md) en la ola 9. Ambas pueden ejecutarse en paralelo. RF-40 sigue como opcional sin implementación prevista. | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | [Documento base](docs/wellmart-mongodb-rag-v1.docx) y requerimientos RF-01 a RF-68 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |
@@ -1229,9 +1285,13 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Conversación, conexión, cierre, identidad, memoria e identificación del cliente (RF-51 a RF-57). [Verificación de 7A](docs/pruebas-7a/progreso/INDICE.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Menú, catálogos y enlaces entre fichas (RF-58 a RF-62). [Matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | [Cierre de RF-41 con Claude](docs/cierre-rf41.md) con 30 de 30 tras completar dos dictámenes y 28 de 30 con criterio estricto. [Resultados por caso](docs/resultados-rf41-final.csv) | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | [Cierre de RF-41 con Claude](docs/cierre-rf41.md) y [resultados por caso](docs/resultados-rf41-final.csv) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Ensayo funcional de 7D](docs/informe-7cd.md) y [ocho consultas de Compass Web](docs/compass-7d.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Ola 6 · [Actividad del agente (RF-63)](docs/rf-63-actividad-agente.md) y [criterios de identificación (RF-65)](docs/rf-65-criterios-horizontales.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Ola 7 · [Fuentes de la consulta (RF-66)](docs/rf-66-fuentes-consulta.md) y [cliente identificado (RF-67)](docs/rf-67-cliente-identificado.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| ⚪ | Ola 8 · [Migración a MongoDB Atlas (RF-64)](docs/rf-64-mongodb-atlas.md) | $\color{#7B6F60}{\textsf{Pendiente}}$ |
+| ⚪ | Ola 9 · [Migración a Cloud SQL para PostgreSQL 18 (RF-68)](docs/rf-68-postgresql-cloud-sql.md) | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 
 ## ⚠️ Notas y limitaciones
 
