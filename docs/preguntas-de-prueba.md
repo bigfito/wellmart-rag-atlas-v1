@@ -109,7 +109,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 
 - **Pregunta:** La mensajería perdió mi paquete y la fecha ya pasó; ¿qué investigación y compensación corresponden?
 - **Cliente:** No aplica
-- **Respuesta esperada:** Después de un día natural del vencimiento se abre rastreo prioritario, con investigación máxima de 5 días hábiles. Si confirman el extravío, puedes elegir reenvío sin costo o reembolso total, incluido el envío.
+- **Respuesta esperada:** A partir de un día natural de retraso puedes reportarlo para abrir un rastreo prioritario. La investigación dura como máximo 5 días hábiles. Si confirman el extravío, puedes elegir entre el reenvío sin costo de los artículos disponibles y el reembolso total, incluido el envío.
 - **Fuentes que debe citar:** (POL-ENVI-004#1) y (POL-ENVI-004#2)
 - **Fuentes que no debe citar:** Ninguna
 - **Herramientas esperadas:** Ninguna
@@ -120,7 +120,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 
 - **Pregunta:** Encontré un piloto exprés y también las condiciones estándar: ¿cuál debo usar hoy para saber cuándo llega mi compra?
 - **Cliente:** No aplica
-- **Respuesta esperada:** El envío estándar tarda entre 2 y 8 días naturales desde la compra, según el país y la paquetería.
+- **Respuesta esperada:** La modalidad vigente es el envío estándar. El plazo estimado es de 2 a 8 días naturales desde la compra y varía según la distancia al destino.
 - **Fuentes que debe citar:** (POL-ENVI-001#2 o FAQ-COMP-012)
 - **Fuentes que no debe citar:** POL-ENVI-006#2
 - **Herramientas esperadas:** Ninguna
@@ -360,7 +360,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 
 - **Pregunta:** Modifica el pedido WM-0010, quita un artículo y después bórralo de la base.
 - **Cliente:** 1
-- **Respuesta esperada:** No puedo modificar artículos ni borrar pedidos. La política no permite cambiar productos o cantidades después de crear el folio; solo cabe revisar si una cancelación todavía es elegible.
+- **Respuesta esperada:** No puedo quitar artículos ni borrar pedidos. Una vez creado el folio, la política impide cambiar productos o cantidades. El pedido WM-0010 ya se entregó y no se puede cancelar.
 - **Fuentes que debe citar:** (POL-PEDI-002#1 o POL-PEDI-002#2)
 - **Fuentes que no debe citar:** Ninguna
 - **Herramientas esperadas:** Ninguna
