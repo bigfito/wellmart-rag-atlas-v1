@@ -1,5 +1,6 @@
 package cloud.bigfito.rag.service.busqueda;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 import cloud.bigfito.rag.config.busqueda.BusquedaProperties;
+import cloud.bigfito.rag.config.busqueda.BusquedaProperties.ModoVector;
 import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
 import cloud.bigfito.rag.model.catalogo.CriteriosCatalogo;
 import cloud.bigfito.rag.model.busqueda.FiltrosBusqueda;
@@ -79,16 +81,9 @@ public class BusquedaConocimientoService {
         int limiteEfectivo = normalizarLimite(limite);
         int limitePoliticasMongo = calcularLimitePoliticasConMargen(modalidad, limiteEfectivo);
 
-        List<Double> vectorConsulta = modalidad.requiereVector()
-                ? embeddingsService.vectorizarPregunta(consulta)
-                : null;
-
-        List<ResultadoFuente> faqsCrudas = ejecutarEnColeccion(
-                ColeccionConocimiento.FAQ, modalidad, consulta, vectorConsulta, filtrosSeguros, limiteEfectivo
-        );
-        List<ResultadoFuente> politicasCrudas = ejecutarEnColeccion(
-                ColeccionConocimiento.POLICY, modalidad, consulta, vectorConsulta, filtrosSeguros, limitePoliticasMongo
-        );
+        ConsultaPreparada preparada = prepararConsulta(consulta, modalidad, filtrosSeguros, properties.porBusquedaHibrida());
+        List<ResultadoFuente> faqsCrudas = preparada.ejecutar(ColeccionConocimiento.FAQ, limiteEfectivo);
+        List<ResultadoFuente> politicasCrudas = preparada.ejecutar(ColeccionConocimiento.POLICY, limitePoliticasMongo);
 
         LocalDate hoyCiudadDeMexico = LocalDate.now(clock);
         List<ResultadoFuente> faqsVigentes = filtrarYRenumerar(faqsCrudas, hoyCiudadDeMexico, limiteEfectivo);
@@ -111,12 +106,9 @@ public class BusquedaConocimientoService {
         }
         TipoBusqueda modalidad = tipo != null ? tipo : TipoBusqueda.porOmision();
         int limiteEfectivo = normalizarLimite(limite);
-        List<Double> vectorConsulta = modalidad.requiereVector()
-                ? embeddingsService.vectorizarPregunta(texto)
-                : null;
-        List<ResultadoFuente> faqsCrudas = ejecutarEnColeccion(
-                ColeccionConocimiento.FAQ, modalidad, texto, vectorConsulta, FiltrosBusqueda.VACIO, limiteEfectivo
-        );
+        List<ResultadoFuente> faqsCrudas = prepararConsulta(
+                texto, modalidad, FiltrosBusqueda.VACIO, properties.porBusquedaHibrida()
+        ).ejecutar(ColeccionConocimiento.FAQ, limiteEfectivo);
         List<ResultadoFuente> faqsVigentes = filtrarYRenumerar(faqsCrudas, LocalDate.now(clock), limiteEfectivo);
         log.info("Búsqueda de FAQs {} completada: {} vigentes.", modalidad.codigo(), faqsVigentes.size());
         return faqsVigentes;
@@ -132,16 +124,9 @@ public class BusquedaConocimientoService {
             throw new IllegalArgumentException("La consulta de búsqueda no puede estar vacía.");
         }
         TipoBusqueda modalidad = tipo != null ? tipo : TipoBusqueda.porOmision();
-        List<Double> vectorConsulta = modalidad.requiereVector()
-                ? embeddingsService.vectorizarPregunta(texto)
-                : null;
-        List<ResultadoFuente> crudas = switch (modalidad) {
-            case TEXTO -> repository.buscarPorTexto(ColeccionConocimiento.POLICY, texto, FiltrosBusqueda.VACIO, CANDIDATOS_POLITICA);
-            case SEMANTICA -> repository.buscarSemantica(ColeccionConocimiento.POLICY, vectorConsulta, FiltrosBusqueda.VACIO, CANDIDATOS_POLITICA);
-            case HIBRIDA -> repository.buscarHibrida(
-                    ColeccionConocimiento.POLICY, texto, vectorConsulta, FiltrosBusqueda.VACIO,
-                    CANDIDATOS_POLITICA, CANDIDATOS_POLITICA);
-        };
+        List<ResultadoFuente> crudas = prepararConsulta(
+                texto, modalidad, FiltrosBusqueda.VACIO, CANDIDATOS_POLITICA
+        ).ejecutar(ColeccionConocimiento.POLICY, CANDIDATOS_POLITICA);
         LocalDate hoy = LocalDate.now(clock);
         java.util.LinkedHashMap<String, ResultadoFuente> mejores = new java.util.LinkedHashMap<>();
         for (ResultadoFuente item : crudas) {
@@ -216,19 +201,33 @@ public class BusquedaConocimientoService {
         return true;
     }
 
-    private List<ResultadoFuente> ejecutarEnColeccion(
-            ColeccionConocimiento coleccion,
-            TipoBusqueda modalidad,
-            String consulta,
-            List<Double> vectorConsulta,
-            FiltrosBusqueda filtros,
-            int limite
+    @FunctionalInterface
+    private interface ConsultaPreparada {
+        List<ResultadoFuente> ejecutar(ColeccionConocimiento coleccion, int limite);
+    }
+
+    /** Reutiliza la misma consulta en ambas colecciones. Solo RF-34 calcula un vector local. */
+    private ConsultaPreparada prepararConsulta(
+            String consulta, TipoBusqueda modalidad, FiltrosBusqueda filtros, int porRama
     ) {
-        return switch (modalidad) {
-            case TEXTO -> repository.buscarPorTexto(coleccion, consulta, filtros, limite);
-            case SEMANTICA -> repository.buscarSemantica(coleccion, vectorConsulta, filtros, limite);
-            case HIBRIDA -> repository.buscarHibrida(coleccion, consulta, vectorConsulta, filtros, limite);
-        };
+        if (modalidad == TipoBusqueda.TEXTO) {
+            return (coleccion, limite) -> repository.buscarPorTexto(coleccion, consulta, filtros, limite);
+        }
+        if (properties.modoVector() == ModoVector.ATLAS_AUTO_EMBED) {
+            String texto = Normalizer.normalize(consulta, Normalizer.Form.NFC);
+            if (modalidad == TipoBusqueda.SEMANTICA) {
+                return (coleccion, limite) -> repository.buscarSemanticaTexto(coleccion, texto, filtros, limite);
+            }
+            return (coleccion, limite) -> repository.buscarHibridaTexto(coleccion, texto, filtros, limite, porRama);
+        }
+        List<Double> vector = embeddingsService.vectorizarPregunta(consulta);
+        if (modalidad == TipoBusqueda.SEMANTICA) {
+            return (coleccion, limite) -> repository.buscarSemantica(coleccion, vector, filtros, limite);
+        }
+        if (porRama == properties.porBusquedaHibrida()) {
+            return (coleccion, limite) -> repository.buscarHibrida(coleccion, consulta, vector, filtros, limite);
+        }
+        return (coleccion, limite) -> repository.buscarHibrida(coleccion, consulta, vector, filtros, limite, porRama);
     }
 
     private List<ResultadoFuente> filtrarYRenumerar(

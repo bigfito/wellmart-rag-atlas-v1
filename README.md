@@ -1186,6 +1186,17 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 
 ## 🧪 Resultados de pruebas
 
+### Ola 8 · 14 de diciembre de 2026
+
+| Entorno | Pruebas aprobadas | Evidencia |
+|---|---|---|
+| Copia local aislada | **1063/1063** Java en 88 clases, **58/58** JavaScript y **11/11** Python | [Preparación de 8E](migration/OLA-8-AVANCE.md#8e-evaluación-integral) |
+| MongoDB Atlas M10 | **92/92** casos Java seleccionados y **122/122** comprobaciones de MongoDB | [Permisos, historial y memoria en 8D](migration/OLA-8-AVANCE.md#8d-roles-y-datos-operativos) |
+
+Los recuentos de distintos entornos se solapan. La evaluación integral con Claude en Atlas sigue pendiente.
+
+### Referencia local v1.0.2
+
 La [estabilización local de **v1.0.2**](docs/estabilizacion-v1.0.2/README.md) del **14 de diciembre de 2026**
 es la referencia para la migración a MongoDB Atlas. Cada fila indica cuántas pruebas o controles
 pasaron de los ejecutados en ese entorno.
@@ -1236,11 +1247,12 @@ Q06 y Q22.
    .\mvnw.cmd verify
    ```
 
-2. **JavaScript.** Maven no ejecuta estas pruebas. Desde la raíz, usa Node.js para
-   comprobar el chat y la actividad del agente.
+2. **JavaScript y Python.** Desde la raíz, ejecuta los controles del chat, la actividad del agente, los índices y la carga del corpus.
 
    ```powershell
    node --test src/test/js/chat.test.js src/test/js/actividad-agente.test.js
+   node --test data-models/mongodb-model/tests/conocimiento.test.cjs knowledge-base/carga/tests/carga.test.js
+   python -B -m unittest discover -s knowledge-base/carga/tests
    ```
 
 3. **Integración.** Usa una copia aislada con las dos bases de datos, el corpus, los roles,
@@ -1261,13 +1273,13 @@ Q06 y Q22.
 
 La [matriz de trazabilidad](docs/matriz-trazabilidad.md) registra **68 requerimientos**
 (63 cerrados, 2 unidos y 3 aprobados). De los aprobados, **RF-64 es el único obligatorio
-pendiente**. La ola 8 se centra en MongoDB Atlas y conserva PostgreSQL 18 en local.
+pendiente de cierre**. La [ola 8](migration/OLA-8-AVANCE.md) está en curso y conserva PostgreSQL 18 en local.
 
 RF-40 (acceso remoto) y [RF-68](docs/matriz-trazabilidad.md#rf-68-migración-opcional-a-cloud-sql)
 (Cloud SQL) son opcionales y quedan fuera del plan de trabajo.
 
 $\color{#4B7D5C}{\textsf{Listo}}$ ·
-$\color{#7B6F60}{\textsf{Pendiente}}$
+$\color{#C26337}{\textsf{En curso}}$
 
 | | Entregable | Estado |
 |:-:|---|---|
@@ -1290,7 +1302,7 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | [Ensayo funcional de 7D](docs/informe-7cd.md) y [ocho consultas de Compass Web](docs/compass-7d.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ola 6 · [Actividad del agente (RF-63)](docs/rf-63-actividad-agente.md) y [criterios de identificación (RF-65)](docs/rf-65-criterios-horizontales.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ola 7 · [Fuentes de la consulta (RF-66)](docs/rf-66-fuentes-consulta.md) y [cliente identificado (RF-67)](docs/rf-67-cliente-identificado.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| ⚪ | Ola 8 · [Migración a MongoDB Atlas (RF-64)](docs/rf-64-mongodb-atlas.md) | $\color{#7B6F60}{\textsf{Pendiente}}$ |
+| 🟠 | Ola 8 · [Migración a MongoDB Atlas (RF-64)](docs/rf-64-mongodb-atlas.md) | $\color{#C26337}{\textsf{En curso}}$ |
 
 ## ⚠️ Notas y limitaciones
 

@@ -54,10 +54,9 @@ El script termina con código de salida `0` únicamente cuando los **55 PDF de p
 
 ## Carga y verificación en MongoDB (`wellmart`)
 
-Los scripts de `knowledge-base/carga/` leen directamente los 60 PDF de `src/main/resources/{faqs,policies}/` con Apache PDFBox, calculan vectores de 1024 dimensiones (`double`, norma unitaria) mediante el contenedor local `embeddings` (`voyage-4-nano` en `http://127.0.0.1:8082/v1/embeddings`), aseguran los validadores e índices con `data-models/mongodb-model/01-colecciones-e-indices.js` y sincronizan de forma atómica y repetible las colecciones `faq` (87 documentos) y `policy` (227 secciones) en la base `wellmart` sin leer `.env`.
+En el modo local, los scripts de `knowledge-base/carga/` leen directamente los 60 PDF de `src/main/resources/{faqs,policies}/` con Apache PDFBox, calculan vectores de 1024 dimensiones (`double`, norma unitaria) mediante el contenedor local `embeddings` (`voyage-4-nano` en `http://127.0.0.1:8082/v1/embeddings`), aseguran los validadores e índices con `data-models/mongodb-model/01-colecciones-e-indices.js` y sincronizan de forma atómica y repetible las colecciones `faq` (87 documentos) y `policy` (227 secciones) en la base `wellmart` sin leer `.env`.
 
-> **La carga reemplaza datos.** Los scripts operan sobre la base `wellmart`, incluso si
-> la URI selecciona otra. [El cargador](carga/cargar_mongodb.js) sustituye documentos por
+> **La sincronización local reemplaza datos.** `WELLMART_DB` elige la base y toma `wellmart` por omisión. [El cargador](carga/cargar_mongodb.js) sustituye documentos por
 > identificador y elimina de `faq` y `policy` los que faltan en el corpus. La transacción
 > cubre los documentos. La preparación de índices y validadores ocurre antes. Confirma el
 > servidor y conserva una copia recuperable si hay cambios que deban sobrevivir.
@@ -87,6 +86,19 @@ Para comprobar además la repetibilidad en un destino preparado para sobrescritu
 `--skip-repeat`. El [verificador](carga/verificar_mongodb.py) ejecutará de nuevo la carga
 completa, incluidas las eliminaciones, y comparará los resultados.
 
+### Preparar el corpus para Atlas sin subir datos
+
+El [registro de RF-64](../migration/OLA-8-AVANCE.md) indica el estado del piloto. La carga inicial en Atlas ya se ejecutó. Evita repetirla sobre `wellmart`.
+Para comprobar la extracción en un proceso independiente, desde la raíz del repositorio:
+
+```powershell
+python -B -c "import os, runpy, sys; os.environ['CARGA_EMBEDDINGS']='atlas_autoembed'; sys.path.insert(0, 'knowledge-base/carga'); runpy.run_module('preparar_documentos', run_name='__main__')"
+```
+
+La preparación regenera los archivos intermedios de `knowledge-base/.carga/` sin vectores manuales. Espera 87 FAQ y 227 secciones. Este paso no crea índices ni ejecuta consultas. Los índices de `content` en Atlas serán los responsables de generar los embeddings con `voyage-4`.
+
+En modo `atlas_autoembed`, la carga inicial solo admite `faq` y `policy` vacías en `wellmart`. La verificación de esa base exige `--skip-repeat`. Reservar la repetición y los cambios de prueba para `wellmart_prueba` con permisos limitados a esa base.
+
 ### Cargar otro servidor de MongoDB
 
 Para otro servidor, configura las variables en el entorno del proceso mediante un gestor
@@ -94,8 +106,9 @@ de secretos. Evita escribir la URI con credenciales en el historial de comandos.
 
 | Variable | Para qué |
 |---|---|
-| `CARGA_MONGODB_URI` | URI del servidor de destino. La carga requiere permisos para configurar colecciones, validadores e índices, escribir y eliminar en `wellmart`. Sin esta variable se usa el contenedor local `mongod`. |
-| `CARGA_EMBEDDINGS` | Por omisión, `local` usa `voyage-4-nano`. La alternativa experimental `voyage` usa `voyage-4-large`, requiere `VOYAGE_API_KEY` y envía textos a un servicio externo que puede generar cargos. |
+| `CARGA_MONGODB_URI` | URI del destino, obligatoria para Atlas. Usar una identidad autorizada para las colecciones e índices en la base prevista. El modo local sin URI usa el contenedor `mongod`. |
+| `CARGA_EMBEDDINGS` | `local` por omisión, `atlas_autoembed` para los índices administrados de Atlas. El modo experimental `voyage` llama a un servicio externo y no se usa en RF-64. |
+| `WELLMART_DB` | `wellmart` por omisión. Usar `wellmart_prueba` exclusivamente para pruebas desechables. |
 | `CARGA_EMBEDDINGS_URL` | Solo si el servicio local no está en el puerto 8082: `http://127.0.0.1:<puerto>/v1/embeddings` |
 
 ```powershell

@@ -16,15 +16,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 from cargar_base_conocimiento import ejecutar_carga_completa
 from extractor_pdf import CARGA_DIR, PROJECT_ROOT, extract_all_corpus_from_pdfs
-from mongosh_runner import ejecutar_mongosh
-from preparar_documentos import embed_queries
+from mongosh_runner import ejecutar_mongosh, validar_destino
+from preparar_documentos import embed_queries, proveedor_de_vectores
 
 SCRIPT_BUSQUEDAS_JS = PROJECT_ROOT / "data-models" / "mongodb-model" / "02-consultas-busqueda.js"
 SCRIPT_VERIF_JS = CARGA_DIR / "verificar_mongodb.js"
@@ -79,22 +79,6 @@ NO_VIGENTES_POLICIES_ESPERADAS = {
 }
 
 
-def _run_cmd(cmd: list[str], desc: str) -> str:
-    res = subprocess.run(
-        cmd,
-        cwd=str(PROJECT_ROOT),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if res.returncode != 0:
-        raise RuntimeError(
-            f"Fallo en '{desc}' (código {res.returncode}).\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
-        )
-    return res.stdout.strip()
-
-
 def consultar_estado_mongodb(entrada_payload: dict) -> dict:
     """Ejecuta verificar_mongodb.js dentro del contenedor mongod y devuelve su JSON de salida."""
     temp_dir = Path(tempfile.mkdtemp(prefix="wellmart_verif_host_"))
@@ -112,7 +96,11 @@ def consultar_estado_mongodb(entrada_payload: dict) -> dict:
         )
         if "OK_VERIFICACION_MONGOSH" not in out:
             raise RuntimeError(f"verificar_mongodb.js no finalizó correctamente:\n{out}")
-        return json.loads(salida_local.read_text(encoding="utf-8"))
+        estado = json.loads(salida_local.read_text(encoding="utf-8"))
+        modo = "atlas_autoembed" if proveedor_de_vectores() == "atlas_autoembed" else "local"
+        if estado["database"] != validar_destino() or estado["vector_mode"] != modo:
+            raise RuntimeError("La verificación devolvió otra base o modo vectorial.")
+        return estado
     finally:
         entrada_local.unlink(missing_ok=True)
         salida_local.unlink(missing_ok=True)
@@ -129,6 +117,71 @@ def _es_acierto(resultados_col: dict[str, list[dict]], prefijos_esperados: list[
     return any(any(doc_id.startswith(pref) for pref in prefijos_esperados) for doc_id in ids)
 
 
+def preparar_sondas(pdf_faq_by_id: dict, pdf_policies: list[dict], atlas: bool) -> tuple[dict, float]:
+    """Prepara consultas sin prefijos ni vectores locales cuando Atlas gestiona el índice."""
+    sondas_def: list[tuple[str, str, str]] = []
+    for fid in sorted(NO_VIGENTES_FAQS_ESPERADAS):
+        sondas_def.append((fid, "faq", str(pdf_faq_by_id[fid]["content"])))
+    for pid in sorted(NO_VIGENTES_POLICIES_ESPERADAS):
+        secciones_pol = [d for d in pdf_policies if d["metadata"]["policy_id"] == pid]
+        for sdoc in secciones_pol:
+            sondas_def.append((str(sdoc["_id"]), "policy", str(sdoc["content"])))
+
+    preguntas = [
+        {"numero": num, "pregunta": unicodedata.normalize("NFC", preg), "esperados": esp}
+        for num, preg, esp in PREGUNTAS_PRUEBA
+    ]
+    sondas = [
+        {"objetivo": obj, "coleccion": col, "consulta": unicodedata.normalize("NFC", cons)}
+        for obj, col, cons in sondas_def
+    ]
+    segundos = 0.0
+    if not atlas:
+        textos = [p["pregunta"] for p in preguntas] + [s["consulta"] for s in sondas]
+        vectores, segundos = embed_queries(textos)
+        for item, vector in zip(preguntas + sondas, vectores, strict=True):
+            item["vector"] = vector
+    return {"preguntas": preguntas, "sondas_no_vigentes": sondas}, segundos
+
+
+def auditar_vectores(estado1: dict, atlas: bool) -> list[str]:
+    """Comprueba el contrato vectorial manual o administrado de ambas colecciones."""
+    errores = []
+    if atlas:
+        for col in ("faq", "policy"):
+            if estado1["vectores"][col]["vectores_manuales"] != 0:
+                errores.append(f"[b] Hay vectores manuales en {col}.")
+            nombre = f"{col}_vector_index"
+            if not any(
+                i["collection"] == col and i["name"] == nombre and i["type"] == "vectorSearch"
+                and i["status"] == "READY" and i["queryable"] is True
+                and any(
+                    campo.get("type") == "autoEmbed" and campo.get("path") == "content"
+                    and campo.get("model") == "voyage-4" and campo.get("modality") == "text"
+                    for campo in i.get("fields", [])
+                )
+                for i in estado1["indices"]
+            ):
+                errores.append(f"[b] {nombre} requiere autoEmbed de texto sobre content con voyage-4 y estado consultable.")
+        print(f"[b] Sin vectores manuales e índices autoEmbed de Atlas -> {'FALLO' if errores else 'OK'}")
+        return errores
+
+    vf = estado1["vectores"]["faq"]
+    vp = estado1["vectores"]["policy"]
+    if vf["errores_tipo_o_tamano"] or vf["fuera_de_norma"]:
+        errores.append(f"[b] Vectores inválidos en faq: {vf}")
+    if vp["errores_tipo_o_tamano"] or vp["fuera_de_norma"]:
+        errores.append(f"[b] Vectores inválidos en policy: {vp}")
+
+    print(
+        f"[b] Vectores (1024 BSON double): "
+        f"faq norma=[{vf['min_norma']:.6f}, {vf['max_norma']:.6f}], "
+        f"policy norma=[{vp['min_norma']:.6f}, {vp['max_norma']:.6f}] -> "
+        f"{'OK' if not (vf['errores_tipo_o_tamano'] or vf['fuera_de_norma'] or vp['errores_tipo_o_tamano'] or vp['fuera_de_norma']) else 'FALLO'}"
+    )
+    return errores
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verifica la carga de Wellmart ROC en MongoDB.")
     parser.add_argument(
@@ -143,6 +196,13 @@ def main() -> int:
         help="Ruta opcional donde guardar el reporte detallado en JSON.",
     )
     args = parser.parse_args()
+    try:
+        base = validar_destino()
+    except ValueError as exc:
+        parser.error(str(exc))
+    atlas = proveedor_de_vectores() == "atlas_autoembed"
+    if atlas and base != "wellmart_prueba" and not args.skip_repeat:
+        parser.error("Usa --skip-repeat en wellmart. Atlas solo permite [j] en wellmart_prueba.")
 
     errores: list[str] = []
 
@@ -151,49 +211,14 @@ def main() -> int:
     pdf_faq_by_id = {str(d["_id"]): d for d in pdf_faqs}
     pdf_pol_by_id = {str(d["_id"]): d for d in pdf_policies}
 
-    # 2. Vectorizar las 10 preguntas de prueba y las sondas de contenido de documentos no vigentes
-    textos_preguntas = [q for _, q, _ in PREGUNTAS_PRUEBA]
-
-    sondas_def: list[tuple[str, str, str]] = []
-    for fid in sorted(NO_VIGENTES_FAQS_ESPERADAS):
-        sondas_def.append((fid, "faq", str(pdf_faq_by_id[fid]["content"])))
-    for pid in sorted(NO_VIGENTES_POLICIES_ESPERADAS):
-        secciones_pol = [d for d in pdf_policies if d["metadata"]["policy_id"] == pid]
-        for sdoc in secciones_pol:
-            sondas_def.append((str(sdoc["_id"]), "policy", str(sdoc["content"])))
-
-    vectores_todo, t_vec_queries = embed_queries(
-        textos_preguntas + [consulta for _, _, consulta in sondas_def]
-    )
-    vec_preguntas = vectores_todo[: len(PREGUNTAS_PRUEBA)]
-    vec_sondas = vectores_todo[len(PREGUNTAS_PRUEBA) :]
-
-    entrada_payload = {
-        "preguntas": [
-            {
-                "numero": num,
-                "pregunta": preg,
-                "esperados": esp,
-                "vector": vec,
-            }
-            for (num, preg, esp), vec in zip(PREGUNTAS_PRUEBA, vec_preguntas, strict=True)
-        ],
-        "sondas_no_vigentes": [
-            {
-                "objetivo": obj,
-                "coleccion": col,
-                "consulta": cons,
-                "vector": vec,
-            }
-            for (obj, col, cons), vec in zip(sondas_def, vec_sondas, strict=True)
-        ],
-    }
+    # 2. Preparar las preguntas y las sondas de documentos no vigentes.
+    entrada_payload, t_vec_queries = preparar_sondas(pdf_faq_by_id, pdf_policies, atlas)
 
     # 3. Consultar MongoDB
     estado1 = consultar_estado_mongodb(entrada_payload)
 
     print("======================================================================")
-    print("VERIFICACIÓN DE LA BASE DE CONOCIMIENTO EN MONGODB (base: wellmart)")
+    print(f"VERIFICACIÓN DE LA BASE DE CONOCIMIENTO EN MONGODB (base: {base})")
     print("======================================================================")
 
     # ------------------------------------------------------------------
@@ -237,19 +262,7 @@ def main() -> int:
     # ------------------------------------------------------------------
     # b) Vectores
     # ------------------------------------------------------------------
-    vf = estado1["vectores"]["faq"]
-    vp = estado1["vectores"]["policy"]
-    if vf["errores_tipo_o_tamano"] or vf["fuera_de_norma"]:
-        errores.append(f"[b] Vectores inválidos en faq: {vf}")
-    if vp["errores_tipo_o_tamano"] or vp["fuera_de_norma"]:
-        errores.append(f"[b] Vectores inválidos en policy: {vp}")
-
-    print(
-        f"[b] Vectores (1024 BSON double): "
-        f"faq norma=[{vf['min_norma']:.6f}, {vf['max_norma']:.6f}], "
-        f"policy norma=[{vp['min_norma']:.6f}, {vp['max_norma']:.6f}] -> "
-        f"{'OK' if not (vf['errores_tipo_o_tamano'] or vf['fuera_de_norma'] or vp['errores_tipo_o_tamano'] or vp['fuera_de_norma']) else 'FALLO'}"
-    )
+    errores.extend(auditar_vectores(estado1, atlas))
 
     # ------------------------------------------------------------------
     # c) Tipos y ausencia de opcionales vacíos o null
@@ -578,9 +591,15 @@ def main() -> int:
     # j) Repetibilidad (segunda carga completa y comparación íntegra)
     # ------------------------------------------------------------------
     info_repetibilidad: dict[str, object] = {"ejecutada": not args.skip_repeat}
-    if not args.skip_repeat:
+    if not args.skip_repeat and atlas and errores:
+        info_repetibilidad["ejecutada"] = False
+        errores.append("[j] Repetición cancelada por fallos en la verificación inicial de wellmart_prueba.")
+    elif not args.skip_repeat:
         res_segunda_carga = ejecutar_carga_completa(verbose=False)
         estado2 = consultar_estado_mongodb(entrada_payload)
+
+        errores_segunda = auditar_vectores(estado2, atlas) if atlas else []
+        errores.extend(errores_segunda)
 
         faqs_antes = estado1["documentos"]["faq"]
         faqs_despues = estado2["documentos"]["faq"]
@@ -596,7 +615,8 @@ def main() -> int:
         mismo_contenido_y_meta_pol = pols_antes == pols_despues
 
         ok_j = (
-            mismos_conteos
+            not errores_segunda
+            and mismos_conteos
             and mismos_ids_faq
             and mismos_ids_pol
             and mismo_contenido_y_meta_faq
@@ -628,6 +648,8 @@ def main() -> int:
     if args.json_report:
         args.json_report.parent.mkdir(parents=True, exist_ok=True)
         reporte = {
+            "database": base,
+            "vector_mode": estado1["vector_mode"],
             "conteos": estado1["conteos"],
             "vectores": estado1["vectores"],
             "indices": estado1["indices"],
@@ -641,6 +663,7 @@ def main() -> int:
             "pruebas_filtros_reales": estado1["pruebas_filtros_reales"],
             "busqueda_exacta": estado1["busqueda_exacta"],
             "vigencia_secciones_cargadas": conteo_secciones_no_vig,
+            "sondas_no_vigentes": estado1["sondas_no_vigentes"],
             "repetibilidad": info_repetibilidad,
             "query_embedding_seconds": round(t_vec_queries, 3),
             "errores": errores,

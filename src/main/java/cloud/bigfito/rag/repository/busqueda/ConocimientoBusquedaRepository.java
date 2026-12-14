@@ -44,6 +44,16 @@ public interface ConocimientoBusquedaRepository {
             int porRama
     );
 
+    /** Consulta el índice autoEmbed de Atlas con texto NFC, sin vector local (RF-64). */
+    List<ResultadoFuente> buscarSemanticaTexto(
+            ColeccionConocimiento coleccion, String consulta, FiltrosBusqueda filtros, int limite
+    );
+
+    /** Fusiona la consulta autoEmbed y la textual en Atlas con el mismo texto NFC. */
+    List<ResultadoFuente> buscarHibridaTexto(
+            ColeccionConocimiento coleccion, String consulta, FiltrosBusqueda filtros, int limite, int porRama
+    );
+
     /** Lee una sección de política por su {@code _id} exacto (por ejemplo, {@code POL-ATEN-002#2}). */
     Optional<ResultadoFuente> buscarPoliticaPorId(String id);
 }

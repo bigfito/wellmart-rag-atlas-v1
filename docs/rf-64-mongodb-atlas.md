@@ -1,14 +1,20 @@
 # RF-64 · Migrar los datos y las búsquedas de Wellmart ROC a MongoDB Atlas
 
-**Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026 · Prioridad por definir**
+**Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026 · En curso**
 
 [Documento base, sección 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md) · [Plan de migración](../migration/MIGRATION-TO-ATLAS.md)
 
 ## Objetivo y punto de partida
 
-Migrar las seis colecciones de MongoDB Community Server a Atlas y resolver allí las búsquedas de texto completo, semántica e híbrida. Mantener PostgreSQL 18 y la aplicación en local. La ola 8 sigue pendiente y es independiente de RF-63.
+Migrar las seis colecciones de MongoDB Community Server a Atlas y resolver allí las búsquedas de texto completo, semántica e híbrida. Mantener PostgreSQL 18 y la aplicación en local. La ola 8 es independiente de RF-63.
 
 La referencia técnica es la [estabilización local v1.0.2](estabilizacion-v1.0.2/README.md). El [cierre de RF-41 con Claude](cierre-rf41.md) y el [ensayo de RF-42](informe-7cd.md) se conservan como evidencia histórica de la versión anterior. Conservar el corpus, las consultas y las métricas de esa versión para repetir la comparación.
+
+## Destino confirmado
+
+El 14 de diciembre de 2026 se confirmó el uso exclusivo del clúster M10 de Google Cloud (`CENTRAL_US`) para Wellmart ROC. La base `wellmart` de Atlas será el destino directo del piloto y del corte definitivo. La base local del mismo nombre se conserva para comparación y reversión. Las pruebas que borran o recrean datos utilizarán únicamente `wellmart_prueba`.
+
+El responsable confirmó *Storage Scaling* activo y *Cluster Tier Scaling* desactivado. Autorizó `voyage-4` y un máximo de **5 USD de consumo incremental en Atlas** para toda la ola. El [registro de 8C](../migration/OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) documenta la carga de 314 documentos y las pruebas de recuperación. El [registro de 8D](../migration/OLA-8-AVANCE.md#8d-roles-y-datos-operativos) documenta la validación de permisos, aislamiento, caducidad y borrado con datos sintéticos. Se retiraron las tres cuentas tras el ensayo. El traslado operativo, la evaluación integral, la reversión y el corte siguen pendientes.
 
 ## Alcance del piloto
 
