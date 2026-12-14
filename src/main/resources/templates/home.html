@@ -116,7 +116,8 @@
       <!-- Lista completa de turnos de la conversación activa en orden cronológico (RF-01 y RF-03) -->
       <ol class="thread-list chat-mensajes" id="thread-list" role="log" aria-relevant="additions" aria-label="Conversación activa"
           th:attr="data-conversacion-id=${conversacionActivaId}">
-        <th:block th:each="turno, turnoStat : ${turnos}">
+        <th:block th:each="turno, turnoStat : ${turnos}"
+                  th:with="cancelada=${turno.estado.name() == 'CANCELADA' or (turno.esSinInformacion() and (turno.mensaje == 'Pregunta cancelada' or turno.mensaje == 'pregunta_cancelada'))}">
           <li th:replace="~{fragments/chat-message :: mensaje-operador-turno(${turno.consulta}, ${turno.instanteIso}, ${turno.instanteFormateado}, ${turnoStat.count})}"></li>
 
           <!-- Respuesta fundamentada con citas vigentes -->
@@ -124,8 +125,21 @@
             <li th:replace="~{fragments/copilot-response :: respuesta-copiloto-turno(${turno}, ${turnoStat.count})}"></li>
           </th:block>
 
+          <!-- RF-63: una cancelación confirmada no es una respuesta sin información. -->
+          <li class="thread-item thread-item-status"
+              th:if="${cancelada}">
+            <div class="alert alert-warning" role="status">
+              <span data-icon="circle-x"></span>
+              <div>
+                <strong class="alert-title">Pregunta cancelada</strong>
+                <p>Tu pregunta se conservó. Puedes escribir una nueva.</p>
+              </div>
+            </div>
+          </li>
+
           <!-- Información insuficiente (BRANDING.md, sección 13.5) -->
-          <li class="thread-item thread-item-status" th:if="${turno.esSinInformacion()}">
+          <li class="thread-item thread-item-status"
+              th:if="${turno.esSinInformacion() and !cancelada}">
             <div class="alert alert-warning" role="status">
               <span data-icon="info-circle"></span>
               <div class="stack">
@@ -180,6 +194,25 @@
         </th:block>
       </ol>
 
+      <!-- RF-63: actividad real del turno; se rellena solo con eventos SSE verificados. -->
+      <section class="actividad" id="actividad" aria-label="Actividad del agente" hidden>
+        <div class="actividad-actual">
+          <span class="actividad-indicador" aria-hidden="true" data-icon="loader-2"></span>
+          <strong id="actividad-titulo"></strong>
+        </div>
+        <p id="actividad-nota" hidden></p>
+        <ol id="actividad-pasos" aria-label="Pasos del turno" hidden></ol>
+        <div class="actividad-acciones">
+          <button class="btn btn-secondary" type="button" id="actividad-vista"
+                  aria-controls="actividad-pasos" aria-expanded="false">
+            <span data-icon="chevron-down"></span><span id="actividad-vista-texto">Ver actividades</span>
+          </button>
+          <button class="btn btn-secondary" type="button" id="actividad-recuperar" hidden>Reintentar recuperación</button>
+          <button class="btn btn-secondary" type="button" id="actividad-cancelar">Cancelar turno</button>
+        </div>
+      </section>
+      <p id="actividad-anuncio" class="sr-only" role="status" aria-atomic="true"></p>
+
       <!-- RF-53: despedida del agente, repintada desde el evento AGENT_DISCONNECTED -->
       <div class="thread-item thread-item-agente chat-mensaje chat-mensaje-agente" id="despedida-agente" th:if="${despedidaAgente != null}">
         <span class="chat-avatar chat-avatar-agente" data-icon="sparkles" aria-hidden="true"></span>
@@ -229,7 +262,9 @@
       </div>
 
       <!-- Envío clásico por POST; chat.js añade la mejora progresiva sin recargar. -->
-      <form class="composer chat-redactar" id="query-form" method="post" th:action="@{/home}" novalidate>
+      <!-- Sin JavaScript se conserva POST /home; chat.js usa el contrato RF-63. -->
+      <form class="composer chat-redactar" id="query-form" method="post" th:action="@{/home}"
+            th:attr="data-ejecuciones-url=@{/home/ejecuciones}" novalidate>
         <input type="hidden" name="conversacionId" th:value="${conversacionActivaId}">
         <input type="hidden" id="envio-id" name="envioId"
                th:value="${envioId != null ? envioId : T(java.util.UUID).randomUUID().toString()}">
