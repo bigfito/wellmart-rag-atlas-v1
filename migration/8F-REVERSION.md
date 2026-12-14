@@ -1,8 +1,10 @@
 # RF-64 · Ensayo de reversión de 8F
 
-**14 de diciembre de 2026 · Opción B · Entorno aislado**
+**14 de diciembre de 2026 · Opción B · Etapa cerrada**
 
 El responsable aprobó el [cierre de 8E](8E-EVALUACION.md) y el inicio de esta etapa. El objetivo es demostrar que el estado posterior a la primera copia puede volver a MongoDB Community con los vectores locales necesarios. La aplicación habitual conserva su configuración. No se ha autorizado el corte.
+
+**Cierre de 8F aprobado el 14 de diciembre de 2026.** El responsable aceptó los resultados y autorizó la [preparación de 8G](8G-PREPARACION.md). El traslado definitivo permanece sujeto a autorización expresa.
 
 ## Trabajo en paralelo
 

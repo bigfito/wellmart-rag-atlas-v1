@@ -1,0 +1,113 @@
+package cloud.bigfito.rag.config;
+
+import java.io.IOException;
+import java.net.URI;
+
+import cloud.bigfito.rag.config.acceso.AccesoProperties;
+import cloud.bigfito.rag.config.acceso.AltaOperadoresSeedConfig;
+import cloud.bigfito.rag.config.busqueda.BusquedaProperties;
+import cloud.bigfito.rag.config.embeddings.EmbeddingsProperties;
+import cloud.bigfito.rag.repository.acceso.MongoOperadorAltaRepository;
+import cloud.bigfito.rag.service.acceso.AltaOperadoresService;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ClassPathResource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** RF-64, opción B. Carga los dos YAML sin importar .env, crear clientes o resolver DNS. */
+class PreparacionTrasladoAtlasTests {
+
+    private static final String APLICACION = "mongodb+srv://wellmart_app@ejemplo.mongodb.net/wellmart";
+    private static final String ALTA = "mongodb+srv://wellmart_alta@ejemplo.mongodb.net/wellmart?tls=true";
+
+    @TestConfiguration
+    @EnableConfigurationProperties(AccesoProperties.class)
+    static class PropiedadesAcceso {
+    }
+
+    private ApplicationContextRunner contexto(String perfiles, String alta) {
+        return new ApplicationContextRunner()
+                .withUserConfiguration(WellmartConfig.class, ValidacionAtlas.class,
+                        ValidationAutoConfiguration.class, PropiedadesAcceso.class)
+                .withPropertyValues("spring.profiles.active=" + perfiles,
+                        "MONGODB_URI=" + APLICACION, "MONGODB_ALTA_URI=" + alta,
+                        "WELLMART_ALTA_ARCHIVO=", "MONGODB_DATABASE=otra",
+                        "POSTGRES_COPILOT_USER=wellmart_copilot", "POSTGRES_PORT=5432", "POSTGRES_DB=wellmart")
+                .withInitializer(ctx -> {
+                    var fuentes = ctx.getEnvironment().getPropertySources();
+                    fuentes.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+                    fuentes.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+                    var loader = new YamlPropertySourceLoader();
+                    try {
+                        for (String archivo : new String[]{"application-atlas.yml", "application.yml"}) {
+                            fuentes.addLast(loader.load(archivo, new ClassPathResource(archivo)).getFirst());
+                        }
+                    } catch (IOException ex) {
+                        throw new IllegalStateException("No se pudieron cargar las propiedades del ensayo.", ex);
+                    }
+                });
+    }
+
+    @Test
+    void conocimientoEnAtlasConPostgresYVectoresOperativosLocales() {
+        contexto("atlas", "").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            var entorno = ctx.getEnvironment();
+            assertThat(entorno.getProperty("spring.mongodb.database")).isEqualTo("wellmart");
+            assertThat(entorno.getProperty("spring.mongodb.uri")).isEqualTo(APLICACION);
+            assertThat(entorno.getProperty("spring.mongodb.ssl.enabled", Boolean.class)).isTrue();
+            assertThat(ctx.getBean(BusquedaProperties.class).modoVector())
+                    .isEqualTo(BusquedaProperties.ModoVector.ATLAS_AUTO_EMBED);
+            var operativo = ctx.getBean(EmbeddingsProperties.class);
+            assertThat(operativo.modelo()).isEqualTo("voyage-4-nano");
+            assertThat(operativo.dimension()).isEqualTo(1024);
+            assertThat(operativo.url()).isEqualTo(URI.create("http://127.0.0.1:8082/v1/embeddings"));
+            assertThat(entorno.getProperty("spring.datasource.url")).isEqualTo("jdbc:postgresql://localhost:5432/wellmart");
+            assertThat(entorno.getProperty("spring.datasource.username")).isEqualTo("wellmart_copilot");
+            assertThat(ctx.getBean(AccesoProperties.class).alta().uri()).isEmpty();
+        });
+    }
+
+    @Test
+    void atlasSoloNoInstalaNingunComponenteDeAltaAunqueSeProporcioneSuUri() {
+        contexto("atlas", ALTA)
+                .withUserConfiguration(AltaOperadoresSeedConfig.class, AltaOperadoresService.class,
+                        MongoOperadorAltaRepository.class)
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed()
+                            .doesNotHaveBean(AltaOperadoresSeedConfig.class)
+                            .doesNotHaveBean(AltaOperadoresService.class)
+                            .doesNotHaveBean(MongoOperadorAltaRepository.class);
+                    assertThat(ctx.getEnvironment().getProperty("spring.mongodb.uri")).isEqualTo(APLICACION);
+                });
+    }
+
+    @Test
+    void seedRecibeLaUriSeparadaSinSustituirLaDeAplicacion() {
+        contexto("atlas,seed", ALTA).withUserConfiguration(MongoOperadorAltaRepository.class)
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed().hasSingleBean(MongoOperadorAltaRepository.class);
+                    assertThat(ctx.getBean(AccesoProperties.class).alta().uri()).isEqualTo(ALTA);
+                    assertThat(ctx.getEnvironment().getProperty("spring.mongodb.uri")).isEqualTo(APLICACION);
+                });
+    }
+
+    @Test
+    void rechazaAltaAusenteCuandoSeSolicitaSeed() {
+        contexto("atlas,seed", "").run(ctx -> assertThat(ctx.getStartupFailure())
+                .hasMessageContaining("MONGODB_ALTA_URI").hasNoCause());
+    }
+
+    @Test
+    void rechazaUriEfectivaInseguraAunqueElYamlActiveTls() {
+        contexto("atlas", "").withPropertyValues("spring.mongodb.uri=" + APLICACION + "?tls=false")
+                .run(ctx -> assertThat(ctx.getStartupFailure())
+                        .hasMessageContaining("MONGODB_URI").hasNoCause());
+    }
+}

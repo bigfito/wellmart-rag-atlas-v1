@@ -2,7 +2,7 @@
 
 **14 de diciembre de 2026.** El trabajo de 8A y 8B se inició en `codex/roc8-atlas` a partir de `4b03e76`. La [referencia local v1.0.2](../docs/estabilizacion-v1.0.2/README.md) sigue vigente. La [ficha de RF-64](../docs/rf-64-mongodb-atlas.md) define los criterios de cierre.
 
-**8E cerrada y 8F en curso.** El responsable aprobó el informe de 8E el 14 de diciembre de 2026. La conciliación de cargos queda como seguimiento administrativo con un límite de 5 USD para Atlas. En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Tras corregir las dos abstenciones, la simulación pasó 30/30 tanto en local como en Atlas. La [repetición dirigida con Claude](8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) aprobó Q06, Q13 y Q19. RF-64 sigue en curso con modo local por omisión.
+**8F cerrada y 8G en preparación.** El responsable aprobó el informe de 8E el 14 de diciembre de 2026. La conciliación de cargos queda como seguimiento administrativo con un límite de 5 USD para Atlas. En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Tras corregir las dos abstenciones, la simulación pasó 30/30 tanto en local como en Atlas. La [repetición dirigida con Claude](8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) aprobó Q06, Q13 y Q19. RF-64 sigue en curso con modo local por omisión.
 
 ## 8A · Destino y límites
 
@@ -191,8 +191,16 @@ El ensayo con cambios reconcilió **319 documentos** en seis colecciones. Se con
 
 La [segunda restauración](8F-REVERSION.md#segunda-restauración-del-corpus-original) verificó los 314 documentos sin cambios de control frente a los PDF. Cero errores del verificador. Texto 8/10, semántica 10/10 e híbrida 9/10, igual que la referencia local.
 
+El responsable aprobó el cierre de 8F el 14 de diciembre de 2026 y autorizó exclusivamente la preparación del traslado.
+
+## 8G Preparación del traslado
+
+La [preparación de 8G](8G-PREPARACION.md) incluyó dos archivos cifrados temporales y un ensayo transaccional en una réplica local en memoria. El inventario mostró 314 documentos de conocimiento coincidentes y 39 altas operativas previstas. Se conciliaron 353 documentos en el laboratorio. No hubo escrituras en Atlas ni cambios de perfil. Se requiere autorización posterior para el corte.
+
+Pasaron 56/56 pruebas de migración en Python y 1089/1089 pruebas Java. La [prevalidación de Spring Boot](8G-CONFIGURACION.md) no sustituye la comprobación de identidades y privilegios con las cuentas definitivas.
+
 ## Pendientes para el corte
 
 1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Mantener la identidad administrativa fuera de Spring Boot.
-2. Acordar el traslado de operadores, conversaciones y memoria. Repetir el inventario y conciliar identificadores, relaciones, versiones y fechas de caducidad antes del corte.
+2. Acordar la custodia de las claves y las copias finales, repetir inventarios y conciliar identificadores, relaciones, versiones y fechas de caducidad. Obtener autorización expresa antes de detener escrituras.
 3. Registrar el costo incremental cuando Atlas publique las partidas. La conciliación se mantiene como tarea administrativa y no bloquea 8F. Acordar la ventana de corte y el presupuesto de la verificación posterior antes de migrar.

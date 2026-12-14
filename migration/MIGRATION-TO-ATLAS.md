@@ -2,7 +2,7 @@
 
 **RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
-**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y el inicio de [8F](8F-REVERSION.md). El seguimiento de costos continúa por separado. El traslado operativo está pendiente. La microprueba en M0 de la sección 1.4 es histórica.
+**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y [8F](8F-REVERSION.md). La [preparación de 8G](8G-PREPARACION.md) se ensayó en una réplica local aislada. El seguimiento de costos continúa por separado. El traslado operativo está pendiente. La microprueba en M0 de la sección 1.4 es histórica.
 
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
@@ -388,7 +388,7 @@ El equipo registrará qué campos usarán embeddings automáticos y si se cumple
 1. Detener temporalmente la instancia única de Spring Boot (`RF-36`) para congelar escrituras.
 2. Tomar respaldo completo local (`mongodump`) de la base `wellmart` y exportar `USUARIO`, `session`, `session_event` y `customer_memory`.
 3. Comparar la instantánea local con las seis colecciones de `wellmart` del M10 utilizadas en el piloto. Conciliar las diferencias y sincronizar en esa misma base con los validadores e índices previstos. Conservar una copia previa y evitar el borrado general del destino. Conservar identificadores, tipos BSON, vigencias y contenido actual de origen. Para la opción A excluir los vectores manuales de los campos automatizados. Para la B conservar los vectores locales requeridos en memoria e historial. Usar la carga canónica en el destino vacío solo si se ha demostrado que los textos y metadatos de origen coinciden exactamente con los PDF. Detener el corte si hay diferencias sin conciliar.
-4. Inyectar las URI de Atlas (`MONGODB_URI` y `MONGODB_ALTA_URI`) desde el gestor de secretos y activar `SPRING_PROFILES_ACTIVE=atlas`.
+4. Verificar la [configuración efectiva](8G-CONFIGURACION.md) y suministrar la URI de aplicación (`MONGODB_URI`) al activar `SPRING_PROFILES_ACTIVE=atlas`. Reservar `MONGODB_ALTA_URI` para un proceso separado de alta con `atlas,seed` solo cuando proceda. La migración de los operadores existentes no requiere ejecutar el alta.
 5. **Controles tras el corte.** Con el verificador adaptado y el destino confirmado, ejecutar `python knowledge-base/carga/verificar_mongodb.py --skip-repeat`. Cotejar el inventario, los permisos, la vigencia, la interfaz y `10-eliminar-datos-cliente.js` en modo conteo. Ejecutar las pruebas de escritura y las 30 preguntas de RF-41 sobre una copia aislada del estado migrado con presupuesto autorizado. Conservar intactos los volúmenes locales para la reversión.
 
 ---
@@ -454,4 +454,5 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 - [x] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) aprobado por el responsable el 14 de diciembre de 2026, con la conciliación de cargos diferida a seguimiento administrativo.
 - [ ] Registrar la conciliación administrativa del incremento atribuible al piloto en cuanto haya partidas de facturación. Límite acumulado de 5 USD en Atlas.
 - [x] [Ensayo de reversión local](8F-REVERSION.md) con el corpus del M10 y cambios posteriores simulados en una réplica desechable. Se conciliaron las seis colecciones y se comprobó la reversión de una transacción rechazada.
+- [x] [Preparación de 8G](8G-PREPARACION.md) verificada en laboratorio con recuperación de archivos cifrados y conciliación de 353 documentos.
 - [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.
