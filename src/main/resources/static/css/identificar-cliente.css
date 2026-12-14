@@ -17,10 +17,13 @@
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--wm-espacio-5);
+  row-gap: var(--wm-espacio-2);
 }
 #cliente .opcion {
   display: inline-flex;
   align-items: center;
+  flex: none;
+  white-space: nowrap;
   gap: var(--wm-espacio-2);
   min-width: 0;
   min-height: var(--wm-toque-min);
@@ -71,9 +74,4 @@
 }
 #cliente .field-error {
   color: var(--wm-color-error-700, var(--wm-color-error));
-}
-@media (min-width: 1280px) {
-  #cliente .opciones-lista {
-    flex-direction: column;
-  }
 }
