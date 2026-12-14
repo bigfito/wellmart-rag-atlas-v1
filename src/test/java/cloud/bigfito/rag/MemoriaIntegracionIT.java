@@ -65,6 +65,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -129,7 +130,7 @@ class MemoriaIntegracionIT {
     @Autowired
     private ZoneId zonaHoraria;
 
-    @Autowired
+    @MockitoSpyBean
     private Clock clock;
 
     @Autowired
@@ -443,6 +444,11 @@ class MemoriaIntegracionIT {
 
     @Test
     void resultadoDeHerramientaEnSessionEventNoContieneDatosPersonalesDelCliente() {
+        // La comprobación recorre el JSON completo. Evitamos que los nanosegundos aleatorios
+        // de la hora de ejecución contengan por coincidencia el código postal sintético.
+        Instant inicio = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        when(clock.instant()).thenReturn(inicio);
+
         // Obtenemos de PostgreSQL los datos personales reales de Ana Solís (cliente_id = 1, pedido WM-0010)
         PedidoPantalla pedidoPantalla = pedidoService.detalleDeCliente("WM-0010", 1L).orElseThrow();
         PedidoResumen resumenReal = pedidoPantalla.resumen();
