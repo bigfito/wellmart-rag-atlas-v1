@@ -1193,6 +1193,8 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 | Copia local aislada | **1084/1084** Java en 91 clases, **58/58** JavaScript y **11/11** Python | [Regresión de 8E](migration/OLA-8-AVANCE.md#8e-evaluación-integral) |
 | MongoDB Atlas M10 | **92/92** casos Java seleccionados y **122/122** comprobaciones de MongoDB | [Permisos, historial y memoria en 8D](migration/OLA-8-AVANCE.md#8d-roles-y-datos-operativos) |
 
+El [ensayo de reversión de 8F](migration/8F-REVERSION.md) añadió una batería independiente de **30/30** pruebas de migración en Python y verificó **13/13** casos Java de integración en la réplica restaurada.
+
 Los recuentos de distintos entornos se solapan. La [evaluación de RF-41 en Atlas con Claude](migration/8E-EVALUACION.md) aprobó 28/30 preguntas, incluidas las nueve críticas, sin citas no vigentes. Tras corregir Q13 y Q19, la simulación pasó 30/30 en local y en Atlas. La [prueba dirigida con Claude](migration/8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) pasó 3/3 (Q06, Q13 y Q19).
 
 ### Referencia local v1.0.2

@@ -2,7 +2,7 @@
 
 **14 de diciembre de 2026.** El trabajo de 8A y 8B se inició en `codex/roc8-atlas` a partir de `4b03e76`. La [referencia local v1.0.2](../docs/estabilizacion-v1.0.2/README.md) sigue vigente. La [ficha de RF-64](../docs/rf-64-mongodb-atlas.md) define los criterios de cierre.
 
-**8E · Correcciones verificadas, conciliación pendiente.** En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Tras corregir las dos abstenciones, la simulación pasó 30/30 tanto en local como en Atlas. La [repetición dirigida con Claude](8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) aprobó Q06, Q13 y Q19. RF-64 sigue en curso con modo local por omisión.
+**8E cerrada y 8F en curso.** El responsable aprobó el informe de 8E el 14 de diciembre de 2026. La conciliación de cargos queda como seguimiento administrativo con un límite de 5 USD para Atlas. En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Tras corregir las dos abstenciones, la simulación pasó 30/30 tanto en local como en Atlas. La [repetición dirigida con Claude](8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) aprobó Q06, Q13 y Q19. RF-64 sigue en curso con modo local por omisión.
 
 ## 8A · Destino y límites
 
@@ -183,8 +183,16 @@ Los controles de catálogo pasaron con el servicio local de vectores apagado. En
 - Los [siete controles de integración](8E-EVALUACION.md#recuperación-ante-fallos) pasaron en ambos entornos. En Atlas se observaron dos esperas del monitor de conexión. Se comprobó el reintento desde la pantalla de FAQ tras una interrupción controlada del cliente.
 - La repetición dirigida obtuvo 3/3 con ocho afirmaciones respaldadas de ocho. El consumo acumulado de Claude fue de **73 solicitudes y 4,456952 USD estimados**. En esta repetición se detectó una espera adicional del monitor. No se registraron esperas agotadas de comandos. Se retiró la cuenta de prueba.
 
+## 8F Ensayo de reversión
+
+El [informe de reversión](8F-REVERSION.md) recoge los tres frentes de trabajo en paralelo, el ensayo en una réplica desechable y los controles previos al traslado. Se mantiene la opción B. Atlas genera los vectores del conocimiento y el servicio local conserva los de historial y memoria.
+
+El ensayo con cambios reconcilió **319 documentos** en seis colecciones. Se conservaron las altas, las ediciones y la baja del escenario. Una inserción inválida abortó la transacción completa. Pasaron 30 pruebas Python, 13 de integración Java y cuatro consultas de control vectorial. Se comprobaron los siete índices de búsqueda. Las modificaciones ocurrieron solo en el laboratorio. El inventario del M10 antes y después siguió en 87 FAQ, 227 secciones y cero documentos operativos.
+
+La [segunda restauración](8F-REVERSION.md#segunda-restauración-del-corpus-original) verificó los 314 documentos sin cambios de control frente a los PDF. Cero errores del verificador. Texto 8/10, semántica 10/10 e híbrida 9/10, igual que la referencia local.
+
 ## Pendientes para el corte
 
-1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas). Mantener la identidad administrativa fuera de Spring Boot.
+1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Mantener la identidad administrativa fuera de Spring Boot.
 2. Acordar el traslado de operadores, conversaciones y memoria. Repetir el inventario y conciliar identificadores, relaciones, versiones y fechas de caducidad antes del corte.
-3. Conciliar el consumo incremental de Atlas cuando haya partidas disponibles y obtener la aprobación del [informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto). Quedan pendientes el ensayo de reversión y la fecha de corte. 8F no se ha iniciado.
+3. Registrar el costo incremental cuando Atlas publique las partidas. La conciliación se mantiene como tarea administrativa y no bloquea 8F. Acordar la ventana de corte y el presupuesto de la verificación posterior antes de migrar.

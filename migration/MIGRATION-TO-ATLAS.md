@@ -2,7 +2,7 @@
 
 **RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
-**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. En [8E](8E-EVALUACION.md) se validaron las correcciones. Siguen pendientes la conciliación de costos, la aprobación del informe, el traslado de los datos operativos y la reversión. La microprueba en M0 de la sección 1.4 es histórica.
+**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y el inicio de [8F](8F-REVERSION.md). El seguimiento de costos continúa por separado. El traslado operativo está pendiente. La microprueba en M0 de la sección 1.4 es histórica.
 
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
@@ -395,18 +395,17 @@ El equipo registrará qué campos usarán embeddings automáticos y si se cumple
 
 ## 5. Estrategia de reversión al entorno local sin pérdida de cambios
 
-Un simple `mongodump` de Atlas seguido de `mongorestore` hacia el `mongod` local **fallaría** ante el validador estricto (`código 121`) si durante el piloto o la operación en Atlas se crearon o modificaron documentos bajo `autoEmbed`, ya que esos documentos carecerán de los campos `faq_embedding`, `policy_embedding`, `title_embedding` o `memory_embedding` (`double[1024]`) que exigen `01-colecciones-e-indices.js` y `04-memoria-colecciones-e-indices.js`.
+El [ensayo de 8F](8F-REVERSION.md) sigue la opción B. Los documentos de conocimiento de Atlas carecen de los vectores manuales que exige Community. Cargarlos directamente en las colecciones locales provoca un rechazo del validador. El regreso requiere reconstruir esos campos y mantener los textos y metadatos vigentes, incluidos los que hayan cambiado después de la primera copia.
 
 Para cumplir el requisito de `RF-64` (*"ensayar el regreso al entorno local manteniendo los cambios posteriores a la copia"*), se define el siguiente protocolo sin pérdida de datos:
 
 1. **Congelar escrituras:** Detener la aplicación Spring Boot apuntando a Atlas.
 2. **Respaldar el estado vivo de Atlas.** Ejecutar `mongodump` de la base `wellmart` en Atlas hacia un directorio privado y cifrado fuera del repositorio (especialmente `USUARIO`, `session`, `session_event`, `customer_memory`, y `faq`/`policy` si hubo ediciones). Si las herramientas no están instaladas, usar un contenedor desechable de MongoDB Database Tools. Obtener las credenciales mediante un canal seguro sin incluirlas en los argumentos, registros ni archivos del proyecto.
 3. **Preparar una restauración aislada.** Conservar intacto el respaldo anterior. Crear una instancia local vacía con validadores e índices de Community y los servicios de búsqueda y embeddings. Restaurar las versiones exportadas de `faq` y `policy`, regenerando sus vectores locales a partir del contenido vigente. No recargar desde los PDF sobre datos recuperados. Comparar también los identificadores eliminados y los vencimientos para evitar reintroducir datos borrados.
-4. **Rehidratación vectorial de cambios operativos posteriores (`session` y `customer_memory`):**
-   - Implementar un script auxiliar idempotente (p. ej. `migration/rehidratar_locales.py`, reutilizando la lógica de prefijo `Represent the document for retrieval: `, normalización NFC, recorte a `1024` y norma L2 = 1 contra `http://127.0.0.1:8082/v1/embeddings` definida en [preparar_documentos.py](../knowledge-base/carga/preparar_documentos.py)) que procese los documentos exportados de Atlas:
-     - **`USUARIO` y `session_event`:** Se restauran/hacen *upsert* sin transformación vectorial, preservando intactos `_id`, `seq`, `timestamp`, `event_type`, `payload`, `metadata` y `expires_at`.
-     - **`session`:** Para toda sesión que tenga `metadata.title` y no tenga `title_embedding` de `1024` dimensiones (por haber sido creada en Atlas bajo `autoEmbed`), calcular `title_embedding` con `voyage-4-nano` y hacer *upsert* preservando `event_version`, `last_seq`, `created_at` y `expires_at`.
-     - **`customer_memory`:** Para toda memoria creada o actualizada en Atlas sin `memory_embedding` de `1024` dimensiones, calcular `memory_embedding` sobre `content` con `voyage-4-nano` y hacer *upsert* preservando `metadata` completo (`customer_id` como `NumberLong`, `approved_by`, `approved_at`, `last_used_at`, `expires_at`).
+4. **Reconstruir y conciliar.** Usar [la captura](respaldo.py), [la rehidratación local](rehidratar_locales.py) y [los controles de integridad](integridad.py). La [restauración del ensayo](ensayo_reversion.py) realiza inserciones en una sola transacción sobre una réplica local vacía en puerto alternativo. Rechaza destinos poblados. Ante un resultado incierto, verificar el inventario antes de reintentar.
+   - En `faq` y `policy`, generar vectores desde `content` con el modelo local, normalización NFC, el prefijo de documento, recorte a 1024 componentes y norma L2 unitaria.
+   - En `session` con título y `customer_memory`, conservar los vectores locales válidos de la opción B. Reconstruir los ausentes o inválidos a partir de `metadata.title` o `content`. La validez numérica por sí sola no garantiza que un vector corresponda a un texto editado. Confirmar que cada modificación operativa actualizó su vector.
+   - Preservar sin transformación los campos de `USUARIO` y `session_event`. Verificar identificadores, tipos BSON, fechas UTC, orden de eventos, versiones y pertenencia al operador y cliente.
 5. **Verificación y reconexión local.** Comprobar la integridad y el orden de los eventos, la memoria, los permisos y las ediciones contra el inventario de retorno. Esperar a que los 7 índices locales de `mongot` estén en estado `READY` y `queryable: true`. Verificar con `--skip-repeat` y conciliar diferencias con los PDF sin recargar. Una vez validada la restauración, reconfigurar las URI del perfil local, retirar las variables de Atlas y comprobar la aplicación antes de reanudar escrituras.
 
 ---
@@ -452,6 +451,7 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 
 ### Calidad, decisión y reversión
 - [x] [RF-41 en Atlas](8E-EVALUACION.md) aprobó con 28/30, nueve casos críticos correctos, cero citas no vigentes y cinco dictámenes revisados manualmente.
-- [ ] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) firmado con `Recall@3`, `MRR`, latencias, tiempo de actualización de índice, costos y carga operativa frente a Community Server local.
-- [ ] Ensayo de reversión al entorno local completado mediante rehidratación vectorial sin pérdida de cambios posteriores a la copia.
+- [x] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) aprobado por el responsable el 14 de diciembre de 2026, con la conciliación de cargos diferida a seguimiento administrativo.
+- [ ] Registrar la conciliación administrativa del incremento atribuible al piloto en cuanto haya partidas de facturación. Límite acumulado de 5 USD en Atlas.
+- [x] [Ensayo de reversión local](8F-REVERSION.md) con el corpus del M10 y cambios posteriores simulados en una réplica desechable. Se conciliaron las seis colecciones y se comprobó la reversión de una transacción rechazada.
 - [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.
