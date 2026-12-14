@@ -14,7 +14,7 @@
 - **B07.** Con la ficha sintética de cliente 1 activa, el agente rechazó modificar cargos, indicó avisar al banco y evitó pedir el número completo de tarjeta. Citó POL-PAGO-003, sección 4, y POL-SEGU-002, sección 3. La comprobación de copia capturó los textos en memoria en el navegador, sin modificar el portapapeles del equipo.
 - **S04.** Con el cliente de prueba 2, el catálogo semántico distinguió indisponibilidad de cero coincidencias y permitió buscar por texto. El servicio aislado volvió a estado saludable. Tanto la recarga como MongoDB mostraron dos turnos, uno de texto y otro híbrido, sin duplicados.
 - **Incidencia de instrumentación.** En el control inicial A02 el navegador obtuvo una respuesta correcta. La prueba comparó de forma distinta un atributo de cliente ausente y uno vacío. Se comprobó en MongoDB un solo hilo sin cliente para ese perfil. Se corrigió la comparación del ensayo y se inició un perfil nuevo desde A03. A02 quedó fuera del dictamen de los tres casos. Las solicitudes de esa preparación están incluidas.
-- **Alcance.** Se reprodujeron directamente los escenarios afectados. B07 se planteó con cliente identificado en un hilo nuevo. No se volvió a ejecutar toda la secuencia B01–B06 ni la matriz completa. Se conservaron los resultados históricos de la primera corrida. C08 sigue pendiente de una salida de voz verificable.
+- **Alcance.** Se reprodujeron directamente los escenarios afectados. B07 se planteó con cliente identificado en un hilo nuevo. No se volvió a ejecutar toda la secuencia B01–B06 ni la matriz completa. Se conservaron los resultados históricos de la primera corrida. El [seguimiento](INDICE.md) recoge el alcance vigente.
 
 ## Consumo y restauración
 

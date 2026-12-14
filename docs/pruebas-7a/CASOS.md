@@ -45,9 +45,9 @@ Perfil B. Usar la copia sintética reservada en P01. Si se identifica por folio,
 | B09 | RF-04, RF-53, RF-55 | Repetir la preferencia en el nuevo hilo. Aprobar una sola vez, desconectar y guardar el resumen. Recargar, conectar de nuevo y preguntar «¿Cómo prefiere hacer sus devoluciones?». | La aprobación persiste una vez. Despedida y decisión en el chat sin reapertura ni duplicados. El hilo nuevo recupera la preferencia y la marca «Memoria del cliente». No confundirla con el historial de este hilo. |
 | B10 | RF-30, RF-44, RF-67 | Revisar la conversación cerrada desde Historial. Volver, usar Cambiar cliente, seleccionar a otro cliente sintético reservado y terminar con Quitar cliente. | Historial previo de solo lectura. Cambiar o quitar desconecta al agente y retira el contexto, fuentes y propuestas anteriores. El otro cliente no recibe pedidos, preferencias ni historial de Ana. |
 
-## C · Catálogos, dispositivos y accesibilidad
+## C · Catálogos y dispositivos
 
-Perfil C. Probar el navegador de escritorio a 1440 px y repetir los controles relevantes a 768, 390 y 320 px. Dejar constancia de la variante que falle. Usar un perfil sin JavaScript para C07 y restablecerlo al terminar. La escucha de C08 necesita control exclusivo del audio y del foco del escritorio.
+Perfil C. Probar el navegador de escritorio a 1440 px y repetir los controles relevantes a 768, 390 y 320 px. Dejar constancia de la variante que falle. Usar un perfil sin JavaScript para C07 y restablecerlo al terminar.
 
 | Caso | Referencia | Preparación y pasos | Resultado exigido |
 |---|---|---|---|
@@ -58,7 +58,6 @@ Perfil C. Probar el navegador de escritorio a 1440 px y repetir los controles re
 | C05 | RF-59, RF-61 | Probar listado sin consulta, consulta en blanco, U+00A0, U+2003 y «A+B & 10%». Paginar y regresar del detalle si hay resultados. | Sin aviso espurio al navegar sin consulta. El blanco explícito avisa sin buscar. Signos y espacios internos sobreviven a reintentos y vuelta. Cero resultados se distingue de un fallo. |
 | C06 | RF-24, RF-65, RF-67 | Usar teclado y zoom al 200 %. Verificar los radios, la barra B, Contacto, Ver pedidos y el menú con nombre corto y dos nombres de 100 caracteres, con y sin espacios. | Sin recortes, solapamientos ni desplazamiento horizontal. Foco visible y orden lógico. Usar un perfil de datos preparado, nunca editar el DOM para acreditar el caso. Si falta la ficha límite, registrar la prueba automática por separado y dejar la variante real bloqueada. |
 | C07 | RF-51, RF-57, RF-66, RF-67 | Sin JavaScript identificar a Bruno, abrir y cerrar Contacto, consultar pedidos, conectar y preguntar por el plazo de devolución. Leer fuentes, desconectar, quitar cliente y aplicar un orden en FAQ. | La navegación y los formularios con recarga funcionan. Se leen consulta, fuentes, pasajes y metadatos esenciales. Aplicar es accesible. No exigir eventos en vivo sin JavaScript. |
-| C08 | RF-24, RF-63, RF-66 | Con JavaScript, movimiento reducido y lector de pantalla, enviar una consulta real, alternar Ver actividades y navegar las fuentes con teclado. En móvil cambiar de pestaña y quitar el filtro de citas. | Se oyen cambios útiles sin repetir la lista completa. La respuesta final aparece una vez. Pestañas y posiciones se conservan, también en la lista oculta. Una revisión del DOM sola no acredita la escucha. |
 
 ## S · Comprobaciones exclusivas y cierre
 

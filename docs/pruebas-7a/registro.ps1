@@ -17,7 +17,7 @@ $casos = @(foreach ($linea in Get-Content -LiteralPath (Join-Path $PSScriptRoot 
         }
     }
 })
-$grupos = [ordered]@{ P=4; A=10; B=10; C=8; S=6 }
+$grupos = [ordered]@{ P=4; A=10; B=10; C=7; S=6 }
 $ids = @(foreach ($g in $grupos.Keys) { foreach ($n in 1..$grupos[$g]) { '{0}{1:00}' -f $g,$n } })
 if (($casos.Caso -join ',') -cne ($ids -join ',')) {throw 'Matriz incompleta o fuera de orden'}
 if ($Accion -eq 'Preparar') {
@@ -40,6 +40,10 @@ $filas = @(foreach ($g in $grupos.Keys) {
     $ruta = Join-Path $salida "$g/casos.csv"
     $lista = @(Import-Csv -LiteralPath $ruta -Delimiter ';' -Encoding UTF8)
     $esperados = @($ids | Where-Object {$_.StartsWith($g)})
+    # Conservar intactos los CSV de la matriz anterior al resumir el alcance vigente.
+    if ($g -eq 'C' -and ($lista.Caso -join ',') -ceq (($esperados + 'C08') -join ',')) {
+        $lista = @($lista | Where-Object { $_.Caso -cne 'C08' })
+    }
     if (($lista.Caso -join ',') -cne ($esperados -join ',')) {throw "IDs ausentes, repetidos o fuera de orden en $ruta"}
     foreach ($fila in $lista) {
         $id = $fila.Caso

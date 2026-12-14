@@ -1,7 +1,7 @@
 # Informe de la corrida
 
 - ID, SHA probado, fecha, responsable y estado de la copia
-- Entorno, perfiles, datos de preparación, navegador, anchos y lector de pantalla
+- Entorno, perfiles, datos de preparación, navegador y anchos
 - Configuración del modelo sin secretos, llamadas, duración y costo observado si se dispone
 
 | Bloque | Pasan | Fallan | Bloqueadas | Pendientes | Evidencia |

@@ -21,8 +21,8 @@ Los tres frentes se unieron sin conflictos en `codex/roc6-integracion`, con base
   de Thymeleaf y respuestas de MockMvc con modelo simulado. Las pruebas de red reprodujeron
   cortes, conflictos, reconexiones y reenvíos. Se verificaron la recuperación de fuentes,
   el borrador, las cancelaciones, la precisión de las marcas de tiempo y el envío sin JavaScript.
-- **Alcance.** RF-63 mantiene su carácter opcional. Falta comprobar la experiencia con un
-  lector de pantalla y el recorrido con el modelo real. RF-64 se mantiene en la ola 7.
+- **Alcance.** RF-63 mantiene su carácter opcional. El [seguimiento de 7A](pruebas-7a/progreso/INDICE.md)
+  recoge los recorridos con el modelo real. RF-64 se mantiene en la ola 7.
 
 ## Integración de la ola 5 · 13 de diciembre de 2026
 
@@ -233,7 +233,7 @@ mantiene el alcance de las olas 5 y 6.
 | RF-52 a RF-54 | Tras reiniciar, verificar [INC-001](incidencias.md) con el modelo real, incluido el saludo, la despedida y la identidad |
 | RF-51, RF-55 y RF-56 | Comprobar el recorrido completo del chat con el modelo real, incluidos recuerdos, reintentos y las consultas de [INC-002 e INC-003](incidencias.md), y repetir RF-41 en modo real |
 | RF-58 a RF-62 | El recorrido entre los catálogos y las secciones de políticas ya se verificó. Queda registrar el cierre en el documento base al aceptar la integración |
-| RF-63 | Comprobar los anuncios con un lector de pantalla y el recorrido del chat con el modelo real |
+| RF-63 | Cotejar la actividad del chat con el rastro de RF-10 en la versión de cierre |
 | RF-65 | Registrar el cierre en el documento base al aceptar la integración |
 | RF-66 y RF-67 | Verificar los rediseños en el flujo completo y registrar el cierre después de la aceptación de la entrega |
 

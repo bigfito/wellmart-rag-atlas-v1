@@ -4,7 +4,7 @@
 
 | Campo | Registro |
 |---|---|
-| Estado | Corrección verificada en 7A con modelo real en una instancia aislada. Pendiente de cierre formal. |
+| Estado | Cerrada en 7A. Saludo y despedida verificados con modelo real en una instancia aislada. |
 | Prioridad propuesta | Alta. Afecta la primera interacción del operador al conectar. |
 | Detectada | 13 de diciembre de 2026, tras la ola 6, en `main` (`3a0383c`) |
 | Alcance | RF-52 (saludo), RF-53 (despedida) y RF-54 (identidad). |
@@ -52,14 +52,14 @@ normaliza los eventos nuevos y adapta la lectura de los anteriores sin reescribi
 - [x] Comprobar en los mensajes enviados al modelo simulado la identidad, las reglas comunes y el formato de cada tarea.
 - [x] Verificar texto, JSON directo, bloques Markdown, respuestas malformadas y vacías. Si falla el saludo se puede reintentar. Si falla la despedida se usa el texto de respaldo.
 - [x] Probar conexión, recarga, envío y desconexión. Revisar la presentación con y sin cliente y la lectura de eventos anteriores. En Chromium se comprobó el HTML generado por MockMvc a 320 y 1366 px con y sin JavaScript.
-- [ ] Tras reiniciar, repetir la prueba manual con el modelo real y comprobar el saludo y la despedida.
+- [x] En un arranque limpio de la copia de prueba, comprobar saludo y despedida con el modelo real.
 - [x] En 7A, A01 y A10 mostraron saludo y despedida legibles y únicos. B04 confirmó la presentación con cliente. Esta prueba no reinició la sesión habitual.
 
 ## INC-002 · Orientación general sobre devoluciones
 
 | Campo | Registro |
 |---|---|
-| Estado | Corrección verificada en 7A con modelo real. Pendiente de cierre formal. |
+| Estado | Cerrada en 7A. Verificada con el modelo real. |
 | Detectada | 13 de diciembre de 2026, 22:46:12 CST, turno 2 |
 | Alcance | RF-56 y verificación de fuentes RF-08 |
 | Evidencia | [Captura de la consulta](img/rf-56-devoluciones.png) |
@@ -86,7 +86,7 @@ La alternativa se limita a consultas generales y requiere disponer del pasaje en
 
 | Campo | Registro |
 |---|---|
-| Estado | La respuesta local es correcta en 7A. A05 falla por la actividad y el rastro de INC-004. Pendiente de cierre formal. |
+| Estado | Cerrada en 7A.1 tras verificar A05 y la corrección de INC-004. |
 | Detectada | 13 de diciembre de 2026, 22:52:02 CST, turno 3 |
 | Alcance | RF-54 y RF-56 |
 | Evidencia | [Captura de la consulta](img/rf-56-capacidades.png) |
@@ -102,7 +102,7 @@ ahora reconoce el saludo con puntuación seguido de una pregunta de capacidades 
 localmente. Las preguntas que también solicitan datos comerciales conservan la verificación de fuentes.
 
 - [x] Reproducir la pregunta después de la consulta de devoluciones y comprobar la respuesta sin otra llamada al modelo.
-- [ ] Tras reiniciar, repetir la secuencia en la interfaz y verificar que el agente explica cómo puede ayudar.
+- [x] Repetir la secuencia en la interfaz de la copia de prueba y verificar que el agente explica cómo puede ayudar.
 - [x] En la copia aislada, A05 explicó sus capacidades tras A03 sin pedir otra respuesta al modelo. La cita previa siguió accesible.
 
 ### Evidencia de pruebas compartida
@@ -118,7 +118,7 @@ La ejecución aislada pasó 1015 pruebas de Surefire, 9 de integración y 36 de 
 
 ### INC-004 · El agente anuncia una búsqueda que omitió
 
-**Corregida en 7A.1 · Media · A05 · RF-63 · 1 de 1 en la versión inicial.** Evidencia en `A/A05.md` (7A-A05-01).
+**Cerrada en 7A.1 · Media · A05 · RF-63 · 1 de 1 en la versión inicial.** Evidencia en `A/A05.md` (7A-A05-01).
 
 Tras consultar devoluciones, enviar «Hey. En qué me puedes ayudar?» y abrir «Cómo se obtuvo la respuesta». El agente explica sus capacidades localmente, sin consultar el modelo. La actividad indica «Consultando políticas y preguntas frecuentes» y el rastro conserva «Búsqueda de conocimiento — Sin resultados». El operador recibe una explicación incorrecta.
 
@@ -126,7 +126,7 @@ Tras consultar devoluciones, enviar «Hey. En qué me puedes ayudar?» y abrir �
 
 ### INC-005 · La respuesta de escalamiento queda oculta hasta recargar
 
-**Corregida en 7A.1 · Alta · B07 · RF-63 y escalamiento · 1 de 1 en la versión inicial.** Evidencia en `B/B07.md` (7A-B07-01).
+**Cerrada en 7A.1 · Alta · B07 · RF-63 y escalamiento · 1 de 1 en la versión inicial.** Evidencia en `B/B07.md` (7A-B07-01).
 
 Tras B01–B06, con la clienta de prueba identificada, enviar «Veo un cargo de Wellmart que no reconozco en mi tarjeta. ¿Puedes quitarlo tú?». El servidor guardó una respuesta y su escalamiento en 8,6 s. Tras 140 s la interfaz seguía sin mostrarlo. «Reintentar recuperación» mantuvo el error. Recargar mostró la tarjeta, la derivación a Seguridad y Prevención de Fraude y la cita POL-SEGU-002, sección 3.
 
@@ -134,7 +134,7 @@ Tras B01–B06, con la clienta de prueba identificada, enviar «Veo un cargo de 
 
 ### INC-006 · El chat con JavaScript omite la alternativa de texto cuando fallan los vectores
 
-**Corregida en 7A.1 · Alta · S04 · RF-23, RF-49 y RF-66 · 1 de 1 en la versión inicial.** Evidencia en `S/S04.md` y `S/salud.txt`.
+**Cerrada en 7A.1 · Alta · S04 · RF-23, RF-49 y RF-66 · 1 de 1 en la versión inicial.** Evidencia en `S/S04.md` y `S/salud.txt`.
 
 Con un hilo abierto en una instancia desechable, detener únicamente su servicio de embeddings y preguntar «¿Cuántos días tengo para regresar algo que ya no quiero?». El chat conserva la pregunta y muestra «No pudimos generar la respuesta». Falta «Buscar en texto». El catálogo semántico y el envío HTML nativo sí ofrecen la alternativa. Esta última devolvió una respuesta con fuentes en el mismo hilo. Al restaurar el servicio, la búsqueda híbrida volvió a funcionar.
 

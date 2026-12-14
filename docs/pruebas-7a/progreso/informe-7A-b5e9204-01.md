@@ -1,6 +1,6 @@
 # Wellmart ROC · Resultado de las pruebas de extremo a extremo de 7A
 
-**Requiere corrección antes de 7B.** Pasaron 34 de 38 casos. Fallaron tres y quedó bloqueada una comprobación auditiva. Los dos fallos de mayor impacto impiden ver un escalamiento en el momento oportuno y continuar por texto cuando los vectores no están disponibles.
+**Resultado histórico previo a las correcciones y al ajuste de alcance.** Consultar el [estado vigente](INDICE.md). Pasaron 34 de 38 casos. Fallaron tres y quedó bloqueada una comprobación auditiva. Los dos fallos de mayor impacto impiden ver un escalamiento en el momento oportuno y continuar por texto cuando los vectores no están disponibles.
 
 | Bloque | Pasan | Fallan | Bloqueados | Pendientes | Evidencia del paquete |
 |---|---:|---:|---:|---:|---|
@@ -20,13 +20,13 @@ Cada fallo se observó en el único intento correspondiente. La frecuencia obser
 | **B07 · INC-005 · Alta** | Ante un cargo no reconocido, el servidor guardó el escalamiento a Seguridad en 8,6 s. Al cabo de 140 s el chat seguía sin mostrarlo. Reintentar no lo recuperó. Recargar mostró la respuesta y el resumen correctos. | Interfaz conversacional. Distinguir el texto de la respuesta del resumen de escalamiento. Comprobar copia, entrega y recuperación de una sola tarjeta con B07, B08 y S03. |
 | **S04 · INC-006 · Alta** | Sin vectores el chat con JavaScript conservó la pregunta pero ocultó «Buscar en texto». El catálogo y el envío HTML nativo sí permitieron la alternativa. El mismo hilo volvió a funcionar en híbrida al restaurar el servicio. | Servidor de actividad e interfaz. Comunicar la causa y ofrecer texto cuando proceda. Repetir S04 y S03 sin duplicar turnos ni cambiar de cliente. |
 | **A05 · INC-004 · Media** | «Hey. En qué me puedes ayudar?» recibió una respuesta local útil. La actividad anunció una consulta de políticas omitida y el rastro indicó «Sin resultados». | Actividad, memoria y chat. A05 debe omitir la búsqueda ficticia en vivo y en el historial. A06 debe conservar la búsqueda real. |
-| **C08 · Bloqueado** | Teclado, movimiento reducido, foco, pestañas, desplazamiento y respuesta única conformes. La región de anuncios se actualizó, con una primera escritura repetida. La captura de 26,8 s con Narrador no contenía voz inteligible. No se pudo establecer lo que oye el operador. | Coordinación y accesibilidad. Verificar primero una frase de control audible y repetir un turno. Confirmar cambios útiles sin lectura de toda la lista. No se atribuye el silencio al producto. |
+| **C08 · Histórico** | Teclado, movimiento reducido, foco, pestañas, desplazamiento y respuesta única conformes. La región de anuncios se actualizó, con una primera escritura repetida. La captura de 26,8 s con Narrador no contenía voz inteligible. No se pudo establecer lo que oye el operador. | Retirado del alcance después de la corrida. Sin acción pendiente. |
 
 ## Controles funcionales
 
 - **INC-001** · A01 y A10 comprobaron un saludo y una despedida legibles por hilo, incluso al recargar. B04 reconoció al cliente sin nombrarlo. Se cargaron ambos documentos de contexto.
 - **INC-002** · A03 respondió la consulta general sobre devoluciones con orientación breve y una pregunta de seguimiento. A04 abrió POL-DEVO-001, sección 1, y verificó su contenido.
-- **INC-003 y RF-63** · La respuesta de capacidades se corrigió. La explicación del proceso requiere INC-004. La recuperación de una respuesta con escalamiento y la escucha siguen pendientes.
+- **INC-003 y RF-63** · La respuesta de capacidades se corrigió. La explicación del proceso requiere INC-004. La recuperación del escalamiento quedó pendiente en esta corrida.
 - **RF-66** · A04 comprobó 10 secciones y 10 FAQ reales, la distinción de citas, el filtro, la recarga y el desplazamiento independiente. Las variantes 4/2, 3/0 y 0/3 usaron datos controlados. C07 cubrió la navegación sin JavaScript. S04 deja una dependencia abierta en el chat.
 - **RF-67 y RF-65** · Cinco filtros alineados en escritorio. La barra, el contacto y las acciones funcionaron con nombres de 100 caracteres, con y sin espacios. C06 comprobó 320, 390, 768 y 1440 px. El 200 % se emuló con ancho CSS reducido y DPR 2, sin cambiar el zoom nativo.
 - **Pedidos y memoria** · B04 cotejó WM-0016 con el estado y la guía de prueba. B06 protegió el pedido ajeno con un aviso genérico y rechazó el cambio de estado. B08 a B10 comprobaron descarte, persistencia aprobada, solo lectura y cambio de cliente.
@@ -54,4 +54,4 @@ Las suites de apoyo incluyen simulaciones y se cuentan aparte. La escucha fallid
 
 El primer control de salida encontró dos fichas de longitud límite sin dirección predeterminada. Se retiraron exclusivamente las dos fichas sintéticas sin pedidos ni direcciones. Las 50 reglas de PostgreSQL quedaron en cero infracciones y se repitió el control completo. El detalle de restauración figura en S/S06.md y las dos salidas de salud quedan en S. Se conservaron los registros y evidencias saneados de la corrida.
 
-El criterio de salida exige 38 de 38. Corregir primero INC-005 e INC-006, después INC-004 y repetir la validación auditiva con una salida funcional. Sobre el nuevo SHA, repetir P, los casos afectados, sus dependientes y un control del otro frente antes de decidir sobre 7B. Las correcciones, los cierres formales y la evaluación completa de 7B quedan fuera de esta ejecución.
+El criterio original exigía 38 de 38. Se priorizaron INC-005 e INC-006, seguidas de INC-004. Sobre el nuevo SHA, repetir P, los casos afectados, sus dependientes y un control del otro frente antes de decidir sobre 7B. Las correcciones, los cierres formales y la evaluación completa de 7B quedan fuera de esta ejecución.

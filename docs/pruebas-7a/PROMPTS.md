@@ -22,13 +22,13 @@ Raíz E:\02 - programming\16 - mongodb-cluster. Corrida [ID], [URL], perfil [B],
 3. Escribe solo en target/pruebas-7a/[ID]/B/ según docs/pruebas-7a/README.md líneas 13–26. Entrega totales, primer fallo y evidencia saneada. Sin alterar código, Git, servicios o credenciales.
 ```
 
-## C · Catálogos, móvil y accesibilidad
+## C · Catálogos y móvil
 
 ```markdown
 Usa la skill java-developer. Prioriza ahorrar tokens, responde pronto y trabaja en un chat nuevo.
 Raíz E:\02 - programming\16 - mongodb-cluster. Corrida [ID], [URL], perfil [C], límite [LÍMITE].
-1. Lee docs/pruebas-7a/AGENTS.md, PLAN.md líneas 50–58 y 81–102 y CASOS.md líneas 48–61 de esa carpeta. Ejecuta solo C01–C08. Usa los catálogos reales, Bruno y las fichas límite reservadas.
-2. Comprueba los tres modos, las anclas de sección, nombres de 100 caracteres y el flujo sin JS. Coordina el foco del lector de pantalla. Registra como bloqueado lo no observado, incluido el audio inaccesible.
+1. Lee docs/pruebas-7a/AGENTS.md, PLAN.md líneas 50–58 y 81–102 y CASOS.md líneas 48–60 de esa carpeta. Ejecuta solo C01–C07. Usa los catálogos reales, Bruno y las fichas límite reservadas.
+2. Comprueba los tres modos, las anclas de sección, nombres de 100 caracteres y el flujo sin JS. Registra como bloqueado lo que no puedas comprobar.
 3. Escribe solo en target/pruebas-7a/[ID]/C/ según docs/pruebas-7a/README.md líneas 13–26. Entrega totales, primer fallo y evidencia saneada. Sin alterar código, Git, servicios o credenciales.
 ```
 
@@ -37,7 +37,7 @@ Raíz E:\02 - programming\16 - mongodb-cluster. Corrida [ID], [URL], perfil [C],
 ```markdown
 Usa la skill java-developer. Prioriza ahorrar tokens, responde pronto y trabaja en un chat nuevo.
 Raíz E:\02 - programming\16 - mongodb-cluster. Corrida [ID], [URL AISLADA], perfiles [ASIGNADOS], límite [LÍMITE].
-1. Lee docs/pruebas-7a/AGENTS.md, PLAN.md líneas 50–58 y 81–102 y CASOS.md líneas 63–74 de esa carpeta. Ejecuta S01–S06 solo después de la liberación de A, B y C.
-2. Coordina la interrupción y restauración con el responsable de la copia exclusiva. Él maneja el servicio. Si faltan aislamiento, lector o acceso restringido, no improvises credenciales ni alteres la base compartida. Conserva evidencia saneada.
+1. Lee docs/pruebas-7a/AGENTS.md, PLAN.md líneas 50–58 y 81–102 y CASOS.md líneas 62–73 de esa carpeta. Ejecuta S01–S06 solo después de la liberación de A, B y C.
+2. Coordina la interrupción y restauración con el responsable de la copia exclusiva. Él maneja el servicio. Si faltan aislamiento o acceso restringido, no improvises credenciales ni alteres la base compartida. Conserva evidencia saneada.
 3. Actualiza solo target/pruebas-7a/[ID]/S/ según docs/pruebas-7a/README.md líneas 13–26. Reporta totales, primer fallo, pendientes y estado final de la copia. Sin cambios de Git ni código.
 ```

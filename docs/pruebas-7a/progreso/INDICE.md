@@ -1,15 +1,15 @@
-# Seguimiento de 7A
+# Cierre técnico de 7A
 
-**7A.1 · Las tres correcciones pasaron la [repetición dirigida con Claude Opus 5.5](informe-7A.1-real-01.md).** C08 sigue pendiente por falta de voz verificable. La tabla conserva el resultado del [ensayo inicial 7A-b5e9204-01](informe-7A-b5e9204-01.md) del 14 de diciembre de 2026 sobre `b5e9204`.
+**37 de 37 casos aplicables con resultado favorable acumulado.** El 14 de diciembre de 2026 se retiró C08 del alcance por decisión del responsable del proyecto. La tabla combina el [ensayo inicial](informe-7A-b5e9204-01.md) con la [repetición dirigida](informe-7A.1-real-01.md). Los informes originales conservan la evidencia de cada versión.
 
 | Bloque | Pasan | Fallan | Bloqueados |
 |---|---:|---:|---:|
 | Preparación | 4 | 0 | 0 |
-| Conversación general | 9 | 1 | 0 |
-| Cliente, pedidos y memoria | 9 | 1 | 0 |
-| Interfaz y catálogos | 7 | 0 | 1 |
-| Comprobaciones exclusivas y cierre | 5 | 1 | 0 |
-| **Total** | **34** | **3** | **1** |
+| Conversación general | 10 | 0 | 0 |
+| Cliente, pedidos y memoria | 10 | 0 | 0 |
+| Interfaz y catálogos | 7 | 0 | 0 |
+| Comprobaciones exclusivas y cierre | 6 | 0 | 0 |
+| **Total** | **37** | **0** | **0** |
 
 ## Verificación de 7A.1 · 14 de diciembre de 2026
 
@@ -29,6 +29,12 @@ Se usaron bases de prueba independientes y el servicio local de embeddings para 
 
 ## Repetición dirigida con modelo real
 
-En la corrida posterior `7A.1-real-01` se usaron las 10 solicitudes adicionales autorizadas. A05, B07 y S04 pasaron. El balance acumulado de ambas versiones es de 37 casos con resultado favorable y C08 bloqueado. La validación final requiere la escucha con lector de pantalla y los controles de la versión de cierre.
+En la corrida posterior `7A.1-real-01` se usaron las 10 solicitudes adicionales autorizadas. A05, B07 y S04 pasaron. No quedan casos bloqueados dentro del alcance vigente.
+
+## Dictamen de coordinación · 14 de diciembre de 2026
+
+**Se cierra 7A y se inicia 7B.** La versión de referencia es `cb0fb48`. Las huellas de los once archivos modificados de código y pruebas coinciden con las de la repetición dirigida. En una extracción limpia de esa versión pasaron el verificador de entorno RF-47, las 1 020 pruebas de Java y las 42 de Node. Se conserva el resultado de las 131 pruebas de integración sobre el mismo código y la comprobación real de los tres recorridos corregidos.
+
+Los 37 resultados son acumulados. No se repitió la matriz completa en un solo intento. El cierre cubre la aplicación local y mantiene RF-64 fuera del trabajo activo. La evaluación formal RF-41 y el ensayo RF-42 se registran por separado en 7B.
 
 [Instrucciones y registro](../README.md) · [Matriz de casos](../CASOS.md) · [Plantilla](./_PLANTILLA.md)

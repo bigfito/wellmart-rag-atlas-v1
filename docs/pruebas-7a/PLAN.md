@@ -33,7 +33,7 @@ flowchart TD
 | P · Preparación y regresión automática | 4 | Coordinación | 15–25 min |
 | A · Recorrido general y respuesta fundamentada | 10 | Subagente A | 35–50 min |
 | B · Identificación, transacciones y continuidad | 10 | Subagente B | 45–65 min |
-| C · Catálogos, responsive y accesibilidad | 8 | Subagente C | 30–45 min |
+| C · Catálogos y dispositivos | 7 | Subagente C | 30–45 min |
 | S · Aislamiento, recuperación y limpieza | 6 | Coordinación con un solo ejecutor | 25–40 min |
 | Informe y decisión | — | Coordinación | 10–15 min |
 
@@ -49,7 +49,7 @@ Estimaciones de una pasada con servicios sanos, cuentas disponibles y pruebas pr
 
 ## Preparación y reparto
 
-1. Leer [los 38 casos](CASOS.md). Crear una corrida con [el registro](README.md). Fijar SHA, URL, zona `America/Mexico_City`, versiones, hora, operador por perfil y datos de referencia. La evidencia de ejecuciones anteriores sirve como antecedente. Cada resultado debe corresponder a esta compilación.
+1. Leer [los 37 casos](CASOS.md). Crear una corrida con [el registro](README.md). Fijar SHA, URL, zona `America/Mexico_City`, versiones, hora, operador por perfil y datos de referencia. La evidencia de ejecuciones anteriores sirve como antecedente. Cada resultado debe corresponder a esta compilación.
 2. Usar un entorno local de prueba con datos sintéticos, separado de la sesión personal. Verificar el origen de la instancia y el puerto antes de usarla. Si hay una instancia de otra persona, dejarla intacta y disponer una copia aislada o reservar una ventana. Cambiar solo el puerto no separa las bases.
 3. Ejecutar P una vez, sin navegación concurrente. Maven escribe en `target` y algunas integraciones cuentan las sesiones antes y después. No arrancar dos suites contra la misma base. Antes del verificador y de S05, confirmar que wellmart_prueba es desechable y exclusiva. La prueba 06 elimina y recrea su base temporal. Usar una copia de compilación aislada si la aplicación ya está ejecutándose.
 4. Reservar perfiles de navegador independientes, incluso si hay un solo ejecutor. Usar cuentas ficticias disponibles o equivalentes. A trabaja en consulta general con `maria.lopez`. B usa `teresa.aguilar` con Ana Solís, cliente 1. C usa `raul.ceballos` con Bruno Keller y una ficha sintética de nombre largo si existe. Cada perfil conserva sus cookies solo durante la corrida. Evitar abrir las mismas sesiones en dos frentes. Si faltan cuentas, serializar y cerrar sesión al cambiar de perfil. S01 requiere dos operadores distintos.
@@ -99,6 +99,6 @@ Abrir `http://127.0.0.1:8081/home` o la URL reservada. La aplicación debe arran
 
 ## Decisión y reanudación
 
-El objetivo propuesto es **38 de 38 casos aprobados** con evidencia, sin bloqueos, defectos críticos o altos abiertos ni cambios pendientes de restauración. Publicar por separado los resultados de las suites y de los casos. Ninguna aprobación documental se deduce del número de pruebas automáticas.
+El objetivo propuesto es **37 de 37 casos aprobados** con evidencia, sin bloqueos, defectos críticos o altos abiertos ni cambios pendientes de restauración. Publicar por separado los resultados de las suites y de los casos. Ninguna aprobación documental se deduce del número de pruebas automáticas.
 
 Si hay diferencias, entregar una lista priorizada, responsables y condiciones de repetición. En una nueva corrida conservar el resultado inicial, repetir el caso, sus dependientes y un recorrido de control del otro frente. Tras cambiar de versión, volver a verificar P y los recorridos esenciales sobre el nuevo SHA. Si una condición sigue bloqueada, el dictamen queda pendiente. Al cumplir el objetivo, proponer el paso a 7B sin cambiar el estado de los RF ni de las incidencias automáticamente.

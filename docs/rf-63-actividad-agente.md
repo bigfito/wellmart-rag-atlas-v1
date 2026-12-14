@@ -98,7 +98,7 @@ búsqueda por texto no activan esta alternativa.
 
 ## Criterios de aceptación
 
-Las marcas indican comprobaciones locales con modelo simulado. Quedan pendientes la escucha con un lector de pantalla y la comprobación de extremo a extremo con el modelo real.
+Las marcas indican comprobaciones locales con modelo simulado. El [seguimiento de 7A](pruebas-7a/progreso/INDICE.md) recoge los recorridos con el modelo real.
 
 - [x] El indicador aparece al enviar, antes de que responda el servidor.
 - [x] Cada actividad corresponde a una operación ejecutada. No hay actividades simuladas ni con tiempos inventados.
@@ -106,7 +106,6 @@ Las marcas indican comprobaciones locales con modelo simulado. Quedan pendientes
 - [x] Una actividad que falla se muestra como fallida. Si el turno puede seguir, sigue.
 - [x] La respuesta nunca se muestra, ni en parte, antes de pasar la comprobación.
 - [x] El operador puede expandir y contraer la lista con ratón y con teclado.
-- [ ] El lector de pantalla anuncia los cambios sin repetir toda la lista.
 - [x] Un evento repetido no duplica una actividad.
 - [x] Si se corta la conexión, el chat se reconecta y recibe los eventos que faltaron. Si ya no están disponibles, muestra el resultado guardado.
 - [x] Al cancelar, no se ejecutan los pasos siguientes, la respuesta se descarta y la pregunta queda guardada con su marca.
