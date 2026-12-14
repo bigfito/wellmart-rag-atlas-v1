@@ -32,26 +32,27 @@ class CatalogoPoliticaBusquedaTests {
     private static final int CANDIDATOS = BusquedaConocimientoService.CANDIDATOS_POLITICA;
 
     @Test
-    void losTresModosExigenPoliticaConsultaVectorYCandidatos() {
+    void losTresModosAgrupanSeccionesDeUnaConsultaCoordinadaYRespetanLosCandidatos() {
+        String consulta = "envío normal y envío urgente para productos frágiles";
         for (TipoBusqueda tipo : TipoBusqueda.values()) {
             ConocimientoBusquedaRepository repositorio = mock(ConocimientoBusquedaRepository.class);
             EmbeddingsService embeddings = mock(EmbeddingsService.class);
-            when(embeddings.vectorizarPregunta("regalo")).thenReturn(VECTOR);
+            when(embeddings.vectorizarPregunta(consulta)).thenReturn(VECTOR);
             List<ResultadoFuente> crudas = List.of(
                     seccion("POL-DEVO-001", 2, "Plazo", "active", "2020-01-01", "2099-01-01"),
                     seccion("POL-DEVO-001", 4, "Otra", "active", "2020-01-01", "2099-01-01"),
                     seccion("POL-DEVO-002", 1, "Vieja", "expired", "2020-01-01", "2020-02-01"),
                     seccion("POL-PROM-001", 1, "Futura", "active", "2099-01-01", null));
-            when(repositorio.buscarPorTexto(eq(ColeccionConocimiento.POLICY), eq("regalo"), any(), eq(CANDIDATOS))).thenReturn(crudas);
+            when(repositorio.buscarPorTexto(eq(ColeccionConocimiento.POLICY), eq(consulta), any(), eq(CANDIDATOS))).thenReturn(crudas);
             when(repositorio.buscarSemantica(eq(ColeccionConocimiento.POLICY), eq(VECTOR), any(), eq(CANDIDATOS))).thenReturn(crudas);
-            when(repositorio.buscarHibrida(eq(ColeccionConocimiento.POLICY), eq("regalo"), eq(VECTOR), any(), eq(CANDIDATOS), eq(CANDIDATOS)))
+            when(repositorio.buscarHibrida(eq(ColeccionConocimiento.POLICY), eq(consulta), eq(VECTOR), any(), eq(CANDIDATOS), eq(CANDIDATOS)))
                     .thenReturn(crudas);
             BusquedaConocimientoService servicio = servicio(repositorio, embeddings);
 
             assertThatThrownBy(() -> servicio.buscarPoliticasCatalogo("\t", tipo)).isInstanceOf(IllegalArgumentException.class);
             verify(embeddings, never()).vectorizarPregunta(any());
 
-            List<ResultadoFuente> politicas = servicio.buscarPoliticasCatalogo("regalo", tipo);
+            List<ResultadoFuente> politicas = servicio.buscarPoliticasCatalogo(consulta, tipo);
             assertThat(politicas).extracting(ResultadoFuente::documentoId).containsExactly("POL-DEVO-001");
             assertThat(politicas.getFirst().numeroSeccion()).isEqualTo(2);
             assertThat(politicas.getFirst().tituloSeccion()).isEqualTo("Plazo");
@@ -60,12 +61,12 @@ class CatalogoPoliticaBusquedaTests {
             verify(repositorio, never()).buscarHibrida(eq(ColeccionConocimiento.FAQ), any(), any(), any(), anyInt());
             switch (tipo) {
                 case TEXTO -> {
-                    verify(repositorio).buscarPorTexto(eq(ColeccionConocimiento.POLICY), eq("regalo"), any(), eq(CANDIDATOS));
+                    verify(repositorio).buscarPorTexto(eq(ColeccionConocimiento.POLICY), eq(consulta), any(), eq(CANDIDATOS));
                     verify(embeddings, never()).vectorizarPregunta(any());
                 }
                 case SEMANTICA -> verify(repositorio).buscarSemantica(eq(ColeccionConocimiento.POLICY), eq(VECTOR), any(), eq(CANDIDATOS));
                 case HIBRIDA -> verify(repositorio).buscarHibrida(
-                        eq(ColeccionConocimiento.POLICY), eq("regalo"), eq(VECTOR), any(), eq(CANDIDATOS), eq(CANDIDATOS));
+                        eq(ColeccionConocimiento.POLICY), eq(consulta), eq(VECTOR), any(), eq(CANDIDATOS), eq(CANDIDATOS));
             }
         }
     }
