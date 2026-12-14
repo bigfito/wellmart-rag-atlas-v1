@@ -1,6 +1,6 @@
 # Wellmart ROC · Compass Web para la demostración 7D
 
-**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion oral](guion-demo.md). El [ensayo de 7B](cierre-7b.md) consultó la base directamente. Quedan por validar el recorrido en Compass Web, las consultas en esa interfaz y su legibilidad al proyectar.
+**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion oral](guion-demo.md). El [ensayo de 7B](cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](informe-7cd.md) verificó C01 a C08 en Compass Web. Antes de una demostración presencial, comprueba su legibilidad al proyectar.
 
 ## Preparación privada
 
@@ -188,7 +188,7 @@ En la copia limpia, ejecuta al terminar el turno de pedido y otra vez al recuper
 ]
 ```
 
-Expande solo `eventos`. En 4b busca el rol `TOOL` y el paso `order_tool` en la respuesta. En 4d comprueba `long_term_memory` y que `memoriasCitadas` sea mayor que cero si se citó la preferencia. La consulta no muestra el texto ni las claves internas de cada evento. Si falla la unión, usa **Historial** y **Cómo se obtuvo la respuesta**.
+Expande solo `eventos`. Revisa el segundo hilo justo después de la pregunta de memoria, antes de que los turnos posteriores desplacen la cita fuera de los ocho eventos visibles. En 4b busca el rol `TOOL` y el paso `order_tool` en la respuesta. En 4d comprueba `long_term_memory` y que `memoriasCitadas` sea mayor que cero si se citó la preferencia. La consulta no muestra el texto ni las claves internas de cada evento. Si falla la unión, usa **Historial** y **Cómo se obtuvo la respuesta**.
 
 ### C08 · customer_memory
 
