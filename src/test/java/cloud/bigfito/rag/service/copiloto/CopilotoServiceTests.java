@@ -149,6 +149,9 @@ class CopilotoServiceTests {
                 .responder("¿Qué documentos necesito para devolver?", TipoBusqueda.HIBRIDA);
 
         assertThat(ultimoPromptEnviado.get().getSystemMessage().getText())
+                .contains("define directamente", "mención incidental", "excepciones aplicables de la regla específica")
+                .contains("alternativas que cambian la respuesta", "desde la compra o desde otra etapa")
+                .contains("canales de reporte documentados", "distingue una obligación de una opción")
                 .contains("ventana de cancelación", "medios de pago cubiertos", "el hecho que lo activa")
                 .contains("supuesto futuro", "plazo de resolución y todas las opciones", "sus límites")
                 .contains("requisitos conjuntos o alternativos", "No añadas «solo si»")
