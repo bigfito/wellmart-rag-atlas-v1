@@ -230,7 +230,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 
 - **Pregunta:** ¿Qué corresponde reembolsar en la devolución parcial por defecto del pedido WM-0008?
 - **Cliente:** 9
-- **Respuesta esperada:** Hay una unidad por 349.00 MXN ya reembolsada. Por cada unidad defectuosa se reembolsa su importe neto; el ajuste del envío inicial se escala solo cuando todas las unidades del pedido con envío resultaron afectadas y se solicita recuperarlo.
+- **Respuesta esperada:** Ya se reembolsaron 349.00 MXN por una unidad. Por cada unidad devuelta por defecto corresponde el importe neto pagado o una reposición idéntica sin costo de envío si hay existencias. Si todas las unidades de un pedido con envío resultaron afectadas y se solicita recuperar el envío inicial, soporte escala el ajuste a Supervisión de Operaciones.
 - **Fuentes que debe citar:** (pedido:WM-0008) y (POL-DEVO-007#4)
 - **Fuentes que no debe citar:** Ninguna
 - **Herramientas esperadas:** detalle_pedido

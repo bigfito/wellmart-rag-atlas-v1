@@ -246,7 +246,7 @@
       "clienteId": 9,
       "turnosPrevios": [],
       "memorias": [],
-      "respuestaEsperada": "Hay una unidad por 349.00 MXN ya reembolsada. Por cada unidad defectuosa se reembolsa su importe neto; el ajuste del envío inicial se escala solo cuando todas las unidades del pedido con envío resultaron afectadas y se solicita recuperarlo.",
+      "respuestaEsperada": "Ya se reembolsaron 349.00 MXN por una unidad. Por cada unidad devuelta por defecto corresponde el importe neto pagado o una reposición idéntica sin costo de envío si hay existencias. Si todas las unidades de un pedido con envío resultaron afectadas y se solicita recuperar el envío inicial, soporte escala el ajuste a Supervisión de Operaciones.",
       "fuentesEsperadas": [["pedido:WM-0008"], ["POL-DEVO-007#4"]],
       "fuentesNoPermitidas": [],
       "herramientasEsperadas": ["detalle_pedido"],
