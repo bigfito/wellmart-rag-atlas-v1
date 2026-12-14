@@ -116,60 +116,67 @@
       estado.textContent = "Listo para consultar";
     }
   }
-  // GET /home solo reconstruye el historial. Las fuentes de esta búsqueda vienen en GET de ejecución.
-  function tarjetaFuente(fuente) {
+  // RF-66. El resultado confirmado por SSE lleva las fuentes del turno exacto.
+  function tarjetaFuente(fuente, citada) {
     var tarjeta = crear("article", "result-card");
     tarjeta.id = "fuente-" + fuente.claveDom;
     var atributos = {
       titulo: fuente.titulo, identificador: fuente.etiquetaCita, fragmento: fuente.fragmento,
       condiciones: fuente.condiciones, tipo: fuente.tipoLegible, version: fuente.version,
       mercado: fuente.mercado, idioma: fuente.idioma, verificacion: fuente.ultimaVerificacion,
-      vigencia: fuente.vigenciaTexto
+      vigencia: fuente.vigenciaTexto, seccion: fuente.subtituloSeccion, categoria: fuente.categoria,
+      puntaje: fuente.resumenPuntaje, origen: fuente.detalleOrigenHibrido
     };
     Object.keys(atributos).forEach(function (clave) {
       if (atributos[clave] != null) { tarjeta.dataset[clave] = atributos[clave]; }
     });
-    var cabecera = crear("div", "between");
-    var estado = crear("span", "source-state");
-    var icono = crear("span");
-    icono.dataset.icon = "circle-check";
-    estado.append(icono, crear("span", "", "Vigente"));
-    cabecera.append(crear("span", "mono", "#" + fuente.posicion + " · " + fuente.etiquetaCita), estado);
+    var codigo = crear("div", "fuentes-codigo");
+    codigo.appendChild(crear("span", "", fuente.etiquetaCita));
+    if (citada) { codigo.appendChild(crear("span", "fuentes-citada", "Citada")); }
     var titulo = crear("h4");
-    var enlace = crear("a", "result-title", fuente.titulo);
+    var enlace = crear("a", "result-title", fuente.subtituloSeccion || fuente.titulo);
     enlace.setAttribute("href", "#" + tarjeta.id);
     enlace.dataset.cite = fuente.claveDom;
     titulo.appendChild(enlace);
-    tarjeta.append(cabecera, titulo);
-    if (fuente.subtituloSeccion) { tarjeta.appendChild(crear("p", "small muted", fuente.subtituloSeccion)); }
-    tarjeta.appendChild(crear("blockquote", "source-fragment", fuente.fragmento));
-    if (fuente.condiciones) { tarjeta.appendChild(crear("p", "small muted", "Condiciones: " + fuente.condiciones)); }
-    var puntaje = crear("div", "relevance");
-    puntaje.appendChild(crear("strong", "", fuente.resumenPuntaje));
-    if (fuente.detalleOrigenHibrido) { puntaje.appendChild(crear("span", "", fuente.detalleOrigenHibrido)); }
-    var pie = crear("div", "result-footer small muted");
-    var categoria = "Categoría: " + fuente.categoria + (fuente.version ? " · Versión: " + fuente.version : "");
-    pie.append(crear("span", "", categoria), crear("span", "", "Verificación: " + fuente.ultimaVerificacion));
-    tarjeta.append(puntaje, pie);
+    var abrir = crear("span", "fuentes-abrir");
+    abrir.dataset.icon = "chevron-right";
+    abrir.setAttribute("aria-hidden", "true");
+    var detalle = crear("div", "fuentes-detalle");
+    if (fuente.subtituloSeccion) { detalle.appendChild(crear("p", "", fuente.titulo)); }
+    if (fuente.condiciones) { detalle.appendChild(crear("p", "", "Condiciones: " + fuente.condiciones)); }
+    detalle.appendChild(crear("strong", "", fuente.resumenPuntaje));
+    if (fuente.detalleOrigenHibrido) { detalle.appendChild(crear("p", "", fuente.detalleOrigenHibrido)); }
+    detalle.appendChild(crear("p", "", fuente.vigenciaTexto + " · Categoría: " + fuente.categoria
+      + " · Versión: " + fuente.version + " · Verificación: " + fuente.ultimaVerificacion));
+    tarjeta.append(crear("span", "fuentes-indice", String(fuente.posicion)), codigo, titulo,
+      crear("p", "fuentes-extracto", fuente.fragmento), abrir, detalle);
     return tarjeta;
   }
-  function listaFuentes(fuentes, modalidad, politicas) {
-    var seccion = crear("section", "results-section");
-    var cabecera = crear("div", "results-section-header");
+  function listaFuentes(fuentes, citas, politicas) {
+    var seccion = crear("section", "fuentes-panel");
+    var cabecera = crear("div", "fuentes-panel-titulo");
     var titulo = crear("h3", "", politicas ? "Políticas" : "Preguntas frecuentes");
     titulo.id = politicas ? "policies-title" : "faqs-title";
     seccion.setAttribute("aria-labelledby", titulo.id);
-    var cantidad = fuentes.length + (politicas ? " secciones vigentes" : " preguntas vigentes");
-    cabecera.append(titulo, crear("p", "muted small", cantidad + " · " + modalidad));
+    var icono = crear("span");
+    icono.dataset.icon = politicas ? "book-2" : "message-circle";
+    icono.setAttribute("aria-hidden", "true");
+    cabecera.append(icono, titulo, crear("span", "fuentes-cuenta", String(fuentes.length)));
     seccion.appendChild(cabecera);
     if (!fuentes.length) {
-      var tipo = politicas ? "secciones de política" : "preguntas frecuentes";
-      seccion.appendChild(crear("p", "muted", "No se encontraron " + tipo + " vigentes para esta consulta."));
+      seccion.appendChild(crear("p", "fuentes-vacio", "Sin coincidencias vigentes para esta consulta."));
       return seccion;
     }
-    var resultados = crear("ol", "result-list");
+    seccion.appendChild(crear("p", "fuentes-no-citadas", "La respuesta no cita fuentes de este tipo."));
+    var resultados = crear("ol", "fuentes-lista");
+    resultados.setAttribute("tabindex", "0");
+    resultados.setAttribute("aria-label", titulo.textContent + " por relevancia");
     fuentes.forEach(function (fuente) {
-      resultados.appendChild(crear("li")).appendChild(tarjetaFuente(fuente));
+      var fila = crear("li");
+      var citada = citas.has(fuente.id);
+      fila.dataset.citada = String(citada);
+      fila.appendChild(tarjetaFuente(fuente, citada));
+      resultados.appendChild(fila);
     });
     seccion.appendChild(resultados);
     return seccion;
@@ -178,29 +185,26 @@
     var politicas = turno.politicasRecuperadas || [];
     var faqs = turno.faqsRecuperadas || [];
     if (!politicas.length && !faqs.length) { return null; }
+    var citas = new Set((turno.citas || []).map(function (f) { return f.id; }).filter(Boolean));
     var seccion = crear("section", "sources-section");
     seccion.id = "retrieved-sources";
-    var cabecera = crear("div", "between");
-    var titulo = crear("h2", "", "Fuentes vigentes recuperadas");
-    titulo.id = "retrieved-sources-title";
-    seccion.setAttribute("aria-labelledby", titulo.id);
-    cabecera.append(titulo, crear("p", "muted small",
-      "Los puntajes de Texto, Semántica e Híbrida usan escalas propias y solo incluyen documentos vigentes."));
-    var columnas = crear("div", "results-grid");
-    columnas.append(listaFuentes(politicas, turno.modalidadEtiqueta, true),
-      listaFuentes(faqs, turno.modalidadEtiqueta, false));
-    seccion.append(cabecera, columnas);
+    seccion.setAttribute("aria-labelledby", "retrieved-sources-title");
+    var columnas = crear("div", "fuentes-columnas");
+    columnas.append(listaFuentes(politicas, citas, true), listaFuentes(faqs, citas, false));
+    seccion.appendChild(columnas);
+    if (window.WellmartFuentes) { window.WellmartFuentes.contexto(seccion, turno); }
     return seccion;
   }
   function actualizarFuentes(documento, turno) {
     var actual = document.getElementById("retrieved-sources");
     var nuevo = turno ? fuentesTurno(turno) : documento.getElementById("retrieved-sources");
     if (actual && nuevo) { actual.replaceWith(nuevo); }
-    else if (actual && turno) { actual.remove(); }
+    else if (actual && (turno || estadoHttp === 200)) { actual.remove(); }
     else if (nuevo) {
       var lateral = document.getElementById("context-panel");
       if (lateral) { lateral.after(nuevo); }
     }
+    if (window.WellmartFuentes) { window.WellmartFuentes.preparar(); }
   }
   function actualizarAvisoContexto(documento) {
     var avisoNuevoContexto = documento.getElementById("conexion-error");
@@ -557,6 +561,10 @@
       delete e.pregunta.dataset.envioPendiente;
     }
     if (!borradorEditado(e)) { texto.value = ""; dimensionar(); }
+    // Una cancelación confirmada no tiene búsqueda propia. Conservar solo las citas del historial.
+    var fuentesAnteriores = document.getElementById("retrieved-sources");
+    if (fuentesAnteriores) { fuentesAnteriores.remove(); }
+    if (window.WellmartFuentes) { window.WellmartFuentes.preparar(); }
     document.getElementById("envio-id").value = nuevoEnvioId();
     huellaEnvio = null;
     anunciarActividad("Turno cancelado. Tu pregunta se ha conservado.");

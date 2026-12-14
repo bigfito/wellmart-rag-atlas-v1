@@ -699,6 +699,8 @@ class MemoriaClientePantallaTests {
     void alVolverARedactarASeConservaLaPropuestaDeB() throws Exception {
         Session a = conversacionConTurno(CLIENTE, false, null);
         MockHttpSession http = sesionHttp(a.id(), CLIENTE);
+        when(copilotoService.generarSaludo(CLIENTE)).thenReturn(
+                "Hola, soy Copiloto ROC, el agente de IA de Wellmart. ¿En qué puedo ayudarte?");
         java.util.concurrent.CountDownLatch redactando = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch liberar = new java.util.concurrent.CountDownLatch(1);
         modelo.respuesta.set(p -> {
@@ -727,6 +729,7 @@ class MemoriaClientePantallaTests {
             assertThat(redactando.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
             mockMvc.perform(post("/home/conectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(status().isOk());
             String idB = (String) http.getAttribute(ConversacionMemoriaService.CONVERSACION_SESION);
+            assertThat(idB).isNotBlank().isNotEqualTo(a.id());
             agregarTurno(idB, "turno-b", null);
             modelo.respuesta.set(p -> "Resumen de B.");
             mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible())).andExpect(redirectedUrl("/home?cierreInline=1"));

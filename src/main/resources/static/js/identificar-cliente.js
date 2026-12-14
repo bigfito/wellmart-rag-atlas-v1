@@ -2,6 +2,21 @@
 (function () {
   "use strict";
 
+  var acciones = document.querySelector(".cliente-acciones");
+  if (acciones) {
+    function cerrarAlSalir(evento) {
+      if (!acciones.contains(evento.target)) { acciones.open = false; }
+    }
+    document.addEventListener("click", cerrarAlSalir);
+    document.addEventListener("focusin", cerrarAlSalir);
+    acciones.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape" && acciones.open) {
+        acciones.open = false;
+        acciones.querySelector("summary").focus();
+      }
+    });
+  }
+
   var formulario = document.getElementById("client-form");
   if (!formulario) { return; }
   var entrada = document.getElementById("client-query");

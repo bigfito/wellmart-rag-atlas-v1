@@ -920,7 +920,7 @@ public class ConversacionController {
             // Registrar antes de repintar: un fallo al listar no debe repetir modelo ni escritura al reintentar.
             Referencia referencia = ejecuciones == null ? null : ejecuciones.registrarResultado(
                     clave, vistaActual, conversacionId, operador, clienteId, turnId, modalidad);
-            guardarEnvio(session, clave, new EnvioReciente(vistaActual, referencia));
+            guardarEnvio(session, clave, new EnvioReciente(vistaActual, referencia, turnId));
             List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(sesionActiva.id(), zonaHoraria);
             publicarTurnosEnModelo(model, turnos.isEmpty() ? List.of(vistaActual) : turnos, vistaActual, sesionActiva.id());
             if (!turnos.isEmpty()) {
@@ -1019,7 +1019,7 @@ public class ConversacionController {
                     "error", "turno_en_curso",
                     "mensaje", ExcepcionTurnoEnCurso.MENSAJE_OPERADOR));
         }
-        guardarEnvio(session, clave, new EnvioReciente(null, arranque.referencia()));
+        guardarEnvio(session, clave, new EnvioReciente(null, arranque.referencia(), null));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of(
                 "executionId", arranque.executionId(),
                 "conversationId", capturada,
@@ -1319,7 +1319,16 @@ public class ConversacionController {
                 publicarConexionAgente(model, conversacionId);
                 return;
             }
-            List<VistaTurno> turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
+            List<VistaTurno> turnos;
+            if (session.getAttribute(ENVIOS_RECIENTES_SESION) instanceof Map<?, ?> envios) {
+                var vistas = memoriaService.vistasPorTurno(conversacionId, zonaHoraria);
+                turnos = List.copyOf(vistas.values());
+                if (!vistas.isEmpty()) {
+                    publicarFuentesRecientes(model, envios, conversacionId, operador, clienteId, vistas.lastEntry().getKey());
+                }
+            } else {
+                turnos = memoriaService.listarTurnosDeConversacion(conversacionId, zonaHoraria);
+            }
             publicarTurnosEnModelo(model, turnos, null, conversacionId);
             publicarRastroGuardado(model, conversacionId, turnos.size());
             publicarConexionAgente(model, conversacionId);
@@ -1616,7 +1625,32 @@ public class ConversacionController {
         return ServicioEjecucionAgente.claveEnvio(conversacionId, envioId.toString(), consulta, modalidad);
     }
 
-    private record EnvioReciente(@Nullable VistaTurno vista, @Nullable Referencia referencia) { }
+    // RF-66. Las listas quedan fuera de la bitácora compacta. Solo reutilizar la vista de
+    // esta sesión si su turno sigue siendo el último de la conversación propia y activa.
+    private void publicarFuentesRecientes(Model model, Map<?, ?> envios, String conversacionId,
+            String operador, @Nullable Long clienteId, String turnId) {
+        for (var entrada : envios.entrySet()) {
+            if (!(entrada.getKey() instanceof String clave) || !clave.startsWith(conversacionId + ":")
+                    || !(entrada.getValue() instanceof EnvioReciente envio)) {
+                continue;
+            }
+            if (turnId.equals(envio.turnId()) && envio.vista() != null) {
+                model.addAttribute("fuentesRecarga", envio.vista());
+                return;
+            }
+            if (envio.referencia() != null && ejecuciones != null && envio.vista() == null) {
+                var ejecucion = ejecuciones.buscar(envio.referencia().executionId());
+                if (ejecucion != null && turnId.equals(ejecucion.turnId())
+                        && conversacionId.equals(ejecucion.conversationId()) && operador.equals(ejecucion.operador())
+                        && Objects.equals(clienteId, ejecucion.clienteId())) {
+                    model.addAttribute("fuentesRecarga", ejecucion.resultado());
+                    return;
+                }
+            }
+        }
+    }
+
+    private record EnvioReciente(@Nullable VistaTurno vista, @Nullable Referencia referencia, @Nullable String turnId) { }
 
     private static @Nullable EnvioReciente recuperarEnvio(HttpSession session, String clave) {
         synchronized (WebUtils.getSessionMutex(session)) {

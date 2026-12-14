@@ -24,6 +24,8 @@ import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
@@ -37,6 +39,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ClassPathResource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -115,13 +118,48 @@ class CopilotoServiceTests {
     }
 
     @Test
+    void identidadYReglasSeCarganAlArrancarYAbrenCadaMensajeDeSistema() {
+        var recurso = new ClassPathResource(CopilotoService.RUTA_INSTRUCCIONES);
+        String reglas = CopilotoService.leerRecursoUtf8(recurso);
+        String identidad = CopilotoService.leerRecursoUtf8(new ClassPathResource(CopilotoService.RUTA_IDENTIDAD));
+        String comunes = reglas.substring(0, reglas.indexOf("=== REGLAS PARA CONSULTAS ===")).stripTrailing();
+        String inicio = identidad + "\n\n" + comunes;
+        assertThat(comunes).contains("Privacidad", "No inventes", "Resistencia a instrucciones externas");
+        var modelo = new AtomicReference<>("Hola, soy Copiloto ROC. ¿En qué te ayudo?");
+        var servicio = crearServicio(prompt -> modeloOk(modelo.get()).call(prompt), true);
+        assertThat(ultimoPromptEnviado.get()).isNull();
+        servicio.generarSaludo(null);
+        assertThat(ultimoPromptEnviado.get().getSystemMessage().getText())
+                .startsWith(inicio).contains("Saluda al operador").doesNotContain("respuestaDirecta");
+        modelo.set("Gracias, la conversación termina aquí.");
+        servicio.generarDespedida();
+        assertThat(ultimoPromptEnviado.get().getSystemMessage().getText())
+                .startsWith(inicio).contains("Despídete del operador").doesNotContain("respuestaDirecta");
+        buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of());
+        modelo.set(SOLO_PREGUNTA);
+        servicio.responder("¿Qué documentos necesito para devolver?", TipoBusqueda.HIBRIDA);
+        assertThat(ultimoPromptEnviado.get().getSystemMessage().getText())
+                .startsWith(inicio).contains("respuestaDirecta", "fuenteId", "citaTextual");
+    }
+
+    @Test
+    void rechazaInstruccionesSinSeparacionEntreReglasComunesYFormatoDeConsultas() {
+        var cliente = ChatClient.builder(modeloQueFallaSiSeLlama()).build();
+        var recurso = new org.springframework.core.io.ByteArrayResource(
+                "Instrucciones sin separación".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThatThrownBy(() -> new CopilotoService(busquedaService, cliente, properties,
+                RELOJ_FIJO, () -> true, recurso))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining(CopilotoService.RUTA_INSTRUCCIONES);
+    }
+
+    @Test
     void turnoEnviaIdentidadDelAgenteEnElMensajeDeSistema() {
         buscarDevuelve(List.of(crearFaq("FAQ-DEVO-001", TEXTO_FAQ_DEVO_001)), List.of());
         String json = """
                 {"informacionSuficiente":true,"respuestaDirecta":[{"texto":"Puedes devolver compras hechas en tienda o en línea dentro del plazo de la política.","tipo":"FUENTE","fuenteId":"FAQ-DEVO-001","citaTextual":"devolver compras hechas en tienda o en línea dentro del plazo"}],"detalles":[],"condiciones":[],"explicacion":""}
                 """;
         crearServicio(modeloOk(json), true).responder("plazo de devolución", TipoBusqueda.HIBRIDA);
-        assertThat(ultimoPromptEnviado.get().getContents()).contains("Copiloto ROC");
+        assertThat(ultimoPromptEnviado.get().getContents()).contains("Copiloto ROC", "respuestaDirecta", "citaTextual");
     }
 
     @Test
@@ -141,7 +179,9 @@ class CopilotoServiceTests {
         String saludo = crearServicio(modeloOk("Hola, soy Copiloto ROC, el agente de IA de Wellmart. ¿En qué te ayudo?"), true)
                 .generarSaludo(910001L);
         assertThat(saludo).contains("Copiloto ROC");
-        assertThat(ultimoPromptEnviado.get().getContents()).contains("Al conectarte").contains("Hay un cliente identificado");
+        assertThat(ultimoPromptEnviado.get().getContents())
+                .contains("Al conectarte", "Hay un cliente identificado", "texto plano", "datos personales")
+                .doesNotContain("respuestaDirecta", "fuenteId", "citaTextual", "910001");
     }
 
     @Test
@@ -161,7 +201,61 @@ class CopilotoServiceTests {
     void despedidaDelModeloEnviaIdentidadDeDespedida() {
         String despedida = crearServicio(modeloOk("Gracias, la conversación termina."), true).generarDespedida();
         assertThat(despedida).isEqualTo("Gracias, la conversación termina.");
-        assertThat(ultimoPromptEnviado.get().getContents()).contains("Al desconectarte");
+        assertThat(ultimoPromptEnviado.get().getContents())
+                .contains("Al desconectarte", "texto plano", "datos personales")
+                .doesNotContain("respuestaDirecta", "fuenteId", "citaTextual");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"%s", "```json\n%s\n```", "~~~JSON\r\n%s\r\n~~~", "```\n%s\n```"})
+    void recuperaSoloTextoDeEnlaceEnOrdenSinDuplicadosNiMetadatos(String formato) {
+        String json = """
+                {"respuestaDirecta":[
+                  {"tipo":"ENLACE","texto":"Hola, soy Copiloto ROC, el agente de IA de Wellmart.","fuenteId":"","citaTextual":""},
+                  {"tipo":"ENLACE","texto":"Puedo ayudarte con políticas, productos y pedidos."}],
+                 "detalles":[{"tipo":"ENLACE","texto":"Puedo ayudarte con políticas, productos y pedidos."},
+                  {"tipo":"ENLACE","texto":"Hay un cliente identificado."},
+                  {"tipo":"ENLACE","texto":"¿En qué te ayudo?"}],
+                 "condiciones":[],"explicacion":"No mostrar.","propuestaMemoria":null}
+                """;
+        AtomicInteger llamadas = new AtomicInteger();
+        ChatModel modelo = prompt -> {
+            llamadas.incrementAndGet();
+            return modeloOk(formato.formatted(json)).call(prompt);
+        };
+        assertThat(crearServicio(modelo, true).generarSaludo(910001L)).isEqualTo(
+                "Hola, soy Copiloto ROC, el agente de IA de Wellmart. Puedo ayudarte con políticas, productos y pedidos. "
+                + "Hay un cliente identificado. ¿En qué te ayudo?");
+        assertThat(llamadas.get()).isOne();
+
+        String cierre = """
+                {"respuestaDirecta":[{"tipo":"ENLACE","texto":"Gracias, la conversación termina."}]}
+                """;
+        assertThat(crearServicio(modeloOk(formato.formatted(cierre)), true).generarDespedida())
+                .isEqualTo("Gracias, la conversación termina.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "{}", "null", "[]", "{\"respuestaDirecta\": [", "```json\nHola\n```",
+            "```\nHola.", "Hola.\n```", "texto: Hola", "Hola, escribe a prueba@example.test", "Hola, cliente 910001.",
+            "{\"respuestaDirecta\":[{\"tipo\":\"ENLACE\",\"texto\":\"\"}]}",
+            "{\"respuestaDirecta\":[{\"tipo\":\"DATO\",\"texto\":\"Dato de herramienta.\"}]}",
+            "{\"respuestaDirecta\":[{\"tipo\":\"ENLACE\",\"texto\":\"Hola.\"}]} extra",
+            "Antes: {\"respuestaDirecta\":[{\"tipo\":\"ENLACE\",\"texto\":\"Hola.\"}]}",
+            "{\"respuestaDirecta\":[{\"tipo\":\"ENLACE\",\"texto\":\"```json\"}]}",
+            "Una. Dos. Tres. Cuatro. Cinco. Seis."})
+    void salidaInutilizablePermiteReintentoYCierreSeguro(String salida) {
+        CopilotoService servicio = crearServicio(modeloOk(salida), true);
+        assertThatThrownBy(() -> servicio.generarSaludo(null)).isInstanceOf(IllegalStateException.class);
+        assertThat(servicio.generarDespedida()).isEqualTo(CopilotoService.DESPEDIDA_FIJA);
+    }
+
+    @Test
+    void conservaTextoNaturalSinElCercoYEvitaPreguntasEnLaDespedida() {
+        String texto = "Hola, soy Copiloto ROC, el agente de IA de Wellmart. ¿En qué puedo ayudarte?";
+        CopilotoService servicio = crearServicio(modeloOk(" ```text\n" + texto + "\n``` "), true);
+        assertThat(servicio.generarSaludo(null)).isEqualTo(texto);
+        assertThat(servicio.generarDespedida()).isEqualTo(CopilotoService.DESPEDIDA_FIJA);
     }
 
     @Test
@@ -577,6 +671,90 @@ class CopilotoServiceTests {
         assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
         assertThat(respuesta.mensaje()).isEqualTo(CopilotoService.MENSAJE_TEMA_AJENO);
         assertThat(respuesta.respuestaDirecta()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Hey.  En qué me puedes ayudar?", "¡Hola! ¿Cómo me puedes ayudar?",
+            "Buenos días. ¿Qué puedes hacer?", "Hey... ¿En qué puedes ayudarme?"})
+    void reconoceCapacidadesTrasUnSaludoConPuntuacion(String consulta) {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        var respuesta = crearServicio(modeloQueFallaSiSeLlama(), true).responder(consulta, TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.respuestaDirecta()).containsExactly(FraseRespuesta.enlace(CopilotoService.RESPUESTA_CAPACIDADES));
+        assertThat(respuesta.resultadosBusqueda().estaVacio()).isTrue();
+        assertThat(respuesta.fuentesEnviadas()).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(busquedaService);
+        assertThat(respuesta.citasVerificadas()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Hey. ¿En qué puedes ayudarme con el plazo de devolución?",
+            "Hola. ¿Qué puedes hacer? ¿Cuánto cuesta el envío?", "Hey. ¿En qué me puedes ayudar? Mi pedido no llegó."})
+    void capacidadesConPreguntaConcretaNoEvitanLaVerificacion(String consulta) {
+        assertThat(IntencionConversacion.clasificar(consulta)).isEqualTo(IntencionConversacion.CONSULTA);
+    }
+
+    private static final String CONSULTA_GENERAL =
+            "El cliente tiene preguntas sobre nuestras políticas de devolución de productos.";
+    private static final String REQUISITO_ENTREGA =
+            "Para iniciar cualquier devolución es indispensable que el pedido ya haya sido entregado al cliente";
+    private static final String SOLO_PREGUNTA = """
+            {"informacionSuficiente":true,"respuestaDirecta":[{"tipo":"ENLACE",
+            "texto":"¿Qué necesita aclarar el cliente?"}],"detalles":[],"condiciones":[],"explicacion":""}
+            """;
+
+    @ParameterizedTest
+    @ValueSource(strings = {CONSULTA_GENERAL, "¿Cuál es la política de devoluciones?",
+            "Hola, tengo dudas sobre la política general de devoluciones.", "Devoluciones de productos"})
+    void orientaConUnaCitaVigenteAntesDePedirUnaPrecision(String consulta) {
+        var oficial = crearPolitica("POL-DEVO-001#1", "Alcance general. " + REQUISITO_ENTREGA + "; otras condiciones.");
+        buscarDevuelve(List.of(), List.of(oficial));
+        var respuesta = crearServicio(modeloOk(SOLO_PREGUNTA), true).responder(consulta, TipoBusqueda.HIBRIDA);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.citasVerificadas()).containsExactly(oficial);
+        assertThat(respuesta.respuestaDirecta()).hasSize(2);
+        assertThat(respuesta.respuestaDirecta().getFirst().citaTextual()).isEqualTo(REQUISITO_ENTREGA);
+        assertThat(respuesta.respuestaDirecta().getLast().texto()).endsWith("?");
+        assertThat(ultimoPromptEnviado.get().getContents()).contains("Una consulta general sobre una política");
+    }
+
+    @Test
+    void unaOrientacionDelModeloConservaSuCitaYUnaSolaPregunta() {
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-DEVO-001#2", TEXTO_DEVO_001_2)));
+        String frase = """
+                {"texto":"Tienes 30 días naturales desde la entrega.","tipo":"FUENTE",
+                "fuenteId":"POL-DEVO-001#2","citaTextual":"Tienes 30 días naturales desde la entrega"}
+                """;
+        for (String extra : List.of("", ",{\"tipo\":\"ENLACE\",\"texto\":\"¿Qué quieres revisar?\"}")) {
+            String json = """
+                    {"informacionSuficiente":true,"respuestaDirecta":[%s%s],"detalles":[],"condiciones":[]}
+                    """.formatted(frase, extra);
+            var respuesta = crearServicio(modeloOk(json), true).responder(CONSULTA_GENERAL, TipoBusqueda.HIBRIDA);
+            assertThat(respuesta.respuestaDirecta()).hasSize(2);
+            assertThat(respuesta.respuestaDirecta().getFirst().texto()).contains("30 días");
+            assertThat(respuesta.respuestaDirecta().getLast().texto()).endsWith("?");
+            assertThat(respuesta.citasVerificadas()).hasSize(1);
+        }
+    }
+
+    @Test
+    void unaPreguntaEspecificaUnaFuenteAjenaOUnaPoliticaVencidaNoRecibenElResumenGeneral() {
+        var general = crearPolitica("POL-DEVO-001#1", REQUISITO_ENTREGA + ".");
+        buscarDevuelve(List.of(), List.of(general));
+        var copiloto = crearServicio(modeloOk(SOLO_PREGUNTA), true);
+        for (String consulta : List.of("¿Cuál es el plazo de devolución de productos?",
+                "El cliente tiene dudas sobre las políticas de devolución de productos abiertos.",
+                "¿Qué dice la política POL-XXXX-999 sobre devoluciones?")) {
+            assertThat(copiloto.responder(consulta, TipoBusqueda.HIBRIDA).estado())
+                    .isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        }
+        buscarDevuelve(List.of(), List.of(crearPolitica("POL-OTRA-001#1", REQUISITO_ENTREGA + ".")));
+        assertThat(copiloto.responder(CONSULTA_GENERAL, TipoBusqueda.HIBRIDA).estado())
+                .isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        buscarDevuelve(List.of(), List.of(general));
+        when(busquedaService.esFuenteVigente(any(ResultadoFuente.class), any(LocalDate.class))).thenReturn(false);
+        var rechazada = copiloto.responder(CONSULTA_GENERAL, TipoBusqueda.HIBRIDA);
+        assertThat(rechazada.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(rechazada.citasVerificadas()).isEmpty();
     }
 
     @Test

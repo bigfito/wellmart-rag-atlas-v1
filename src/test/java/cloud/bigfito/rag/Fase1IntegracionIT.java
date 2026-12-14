@@ -53,6 +53,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -264,6 +265,46 @@ class Fase1IntegracionIT {
         comprobarSimilitudVectorGuardado("faq", "FAQ-DEVO-009", "faq_embedding");
         comprobarSimilitudVectorGuardado("faq", "FAQ-PROD-003", "faq_embedding");
         comprobarSimilitudVectorGuardado("policy", "POL-DEVO-002#5", "policy_embedding");
+    }
+
+    @Test
+    void unaConsultaGeneralDeDevolucionesRecibeOrientacionCitadaYUnaPreguntaDeSeguimiento() throws Exception {
+        when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+            Prompt prompt = invocation.getArgument(0);
+            assertThat(prompt.getContents()).contains("POL-DEVO-001#1");
+            String respuesta = """
+                    {"informacionSuficiente":true,"respuestaDirecta":[
+                      {"tipo":"ENLACE","texto":"¿Qué desea saber el cliente?"}],
+                     "detalles":[],"condiciones":[],"explicacion":""}
+                    """;
+            var meta = ChatGenerationMetadata.builder().finishReason("end_turn")
+                    .finishReasonCategory(FinishReasonCategory.COMPLETED).build();
+            return new ChatResponse(List.of(new Generation(new AssistantMessage(respuesta), meta)));
+        });
+        var sesion = sesionConectada();
+        String id = (String) sesion.getAttribute(
+                cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.CONVERSACION_SESION);
+        mockMvc.perform(post("/home").with(csrf()).session(sesion).param("conversacionId", id)
+                        .param("consulta", "El cliente tiene preguntas sobre nuestras políticas de devolución de productos.")
+                        .param("modo", "hibrida"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("el pedido ya haya sido entregado al cliente")))
+                .andExpect(content().string(containsString("data-cite=\"POL-DEVO-001-1\"")))
+                .andExpect(content().string(containsString("¿Qué necesita aclarar el cliente")));
+        mockMvc.perform(get("/home").session(sesion))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"retrieved-sources\"")))
+                .andExpect(content().string(containsString("id=\"fuente-POL-DEVO-001-1\"")))
+                .andExpect(content().string(containsString("Solo las citadas (1)")));
+        mockMvc.perform(post("/home").with(csrf()).session(sesion).param("conversacionId", id)
+                        .param("consulta", "Hey. En qué me puedes ayudar?").param("modo", "hibrida"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Puedo consultar políticas y preguntas frecuentes")));
+        mockMvc.perform(get("/home").session(sesion))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-cite=\"POL-DEVO-001-1\"")))
+                .andExpect(content().string(not(containsString("id=\"retrieved-sources\""))));
+        verify(chatModel).call(any(Prompt.class));
     }
 
     @Test

@@ -10,6 +10,9 @@
   <link rel="stylesheet" th:href="@{/css/rastro.css}">
   <link rel="stylesheet" th:href="@{/css/conexion-agente.css}">
   <link rel="stylesheet" th:href="@{/css/chat.css}">
+  <link rel="stylesheet" th:href="@{/css/fuentes-consulta.css}">
+  <script id="fuentes-js" th:src="@{/js/fuentes-consulta.js}"
+          th:attr="data-imagen=@{/assets/icons/fuentes-consulta.svg}" defer></script>
   <script th:src="@{/js/iconos.js}" defer></script>
   <script th:src="@{/js/interfaz.js}" defer></script>
 </head>
@@ -309,106 +312,12 @@
       <script th:src="@{/js/historial.js}" defer></script>
     </aside>
 
-    <!-- Listas independientes de fuentes vigentes recuperadas (RF-23 y RF-46) -->
-    <section class="sources-section" id="retrieved-sources" aria-labelledby="retrieved-sources-title" th:if="${vista != null and vista.tieneResultadosBusqueda()}">
-      <div class="between">
-        <h2 id="retrieved-sources-title">Fuentes vigentes recuperadas</h2>
-        <p class="muted small">Los puntajes de Texto, Semántica e Híbrida usan escalas propias y solo incluyen documentos vigentes.</p>
-      </div>
-
-      <div class="results-grid">
-        <!-- Lista 1: Políticas -->
-        <section class="results-section" aria-labelledby="policies-title">
-          <div class="results-section-header">
-            <h3 id="policies-title">Políticas</h3>
-            <p class="muted small" th:text="${#lists.size(vista.politicasRecuperadas) + ' secciones vigentes · ' + vista.modalidadEtiqueta}">0 secciones vigentes</p>
-          </div>
-          <p class="muted" th:if="${#lists.isEmpty(vista.politicasRecuperadas)}">No se encontraron secciones de política vigentes para esta consulta.</p>
-          <ol class="result-list" th:if="${!#lists.isEmpty(vista.politicasRecuperadas)}">
-            <li th:each="p : ${vista.politicasRecuperadas}">
-              <article class="result-card"
-                       th:id="'fuente-' + ${p.claveDom}"
-                       th:attr="data-titulo=${p.titulo},
-                                data-identificador=${p.etiquetaCita},
-                                data-fragmento=${p.fragmento},
-                                data-tipo=${p.tipoLegible},
-                                data-version=${p.version},
-                                data-mercado=${p.mercado},
-                                data-idioma=${p.idioma},
-                                data-verificacion=${p.ultimaVerificacion},
-                                data-vigencia=${p.vigenciaTexto}">
-                <div class="between">
-                  <span class="mono" th:text="'#' + ${p.posicion} + ' · ' + ${p.etiquetaCita}">#1 · POL-DEVO-002, sección 5</span>
-                  <span class="source-state"><span data-icon="circle-check"></span><span>Vigente</span></span>
-                </div>
-                <h4>
-                  <a class="result-title"
-                     th:href="'#fuente-' + ${p.claveDom}"
-                     th:attr="data-cite=${p.claveDom}"
-                     th:text="${p.titulo}">Devolución de compras en línea</a>
-                </h4>
-                <p class="small muted" th:if="${p.subtituloSeccion != null}" th:text="${p.subtituloSeccion}">Sección 5</p>
-                <blockquote class="source-fragment" th:text="${p.fragmento}">Fragmento oficial de la sección.</blockquote>
-                <div class="relevance">
-                  <strong th:text="${p.resumenPuntaje}">Puntaje combinado RRF: 0.0328</strong>
-                  <span th:if="${p.detalleOrigenHibrido != null}" th:text="${p.detalleOrigenHibrido}">Texto: posición 1 · Semántica: posición 1</span>
-                </div>
-                <div class="result-footer small muted">
-                  <span th:text="'Categoría: ' + ${p.categoria} + ' · Versión: ' + ${p.version}">Categoría: returns · Versión: 1</span>
-                  <span th:text="'Verificación: ' + ${p.ultimaVerificacion}">Verificación: 10 dic 2026</span>
-                </div>
-              </article>
-            </li>
-          </ol>
-        </section>
-
-        <!-- Lista 2: Preguntas frecuentes -->
-        <section class="results-section" aria-labelledby="faqs-title">
-          <div class="results-section-header">
-            <h3 id="faqs-title">Preguntas frecuentes</h3>
-            <p class="muted small" th:text="${#lists.size(vista.faqsRecuperadas) + ' preguntas vigentes · ' + vista.modalidadEtiqueta}">0 preguntas vigentes</p>
-          </div>
-          <p class="muted" th:if="${#lists.isEmpty(vista.faqsRecuperadas)}">No se encontraron preguntas frecuentes vigentes para esta consulta.</p>
-          <ol class="result-list" th:if="${!#lists.isEmpty(vista.faqsRecuperadas)}">
-            <li th:each="f : ${vista.faqsRecuperadas}">
-              <article class="result-card"
-                       th:id="'fuente-' + ${f.claveDom}"
-                       th:attr="data-titulo=${f.titulo},
-                                data-identificador=${f.etiquetaCita},
-                                data-fragmento=${f.fragmento},
-                                data-condiciones=${f.condiciones},
-                                data-tipo=${f.tipoLegible},
-                                data-version=${f.version},
-                                data-mercado=${f.mercado},
-                                data-idioma=${f.idioma},
-                                data-verificacion=${f.ultimaVerificacion},
-                                data-vigencia=${f.vigenciaTexto}">
-                <div class="between">
-                  <span class="mono" th:text="'#' + ${f.posicion} + ' · ' + ${f.etiquetaCita}">#1 · FAQ-DEVO-009</span>
-                  <span class="source-state"><span data-icon="circle-check"></span><span>Vigente</span></span>
-                </div>
-                <h4>
-                  <a class="result-title"
-                     th:href="'#fuente-' + ${f.claveDom}"
-                     th:attr="data-cite=${f.claveDom}"
-                     th:text="${f.titulo}">¿Me reembolsan el costo de envío original?</a>
-                </h4>
-                <blockquote class="source-fragment" th:text="${f.fragmento}">Respuesta de la pregunta frecuente.</blockquote>
-                <p class="small muted" th:if="${f.condiciones != null}" th:text="'Condiciones: ' + ${f.condiciones}">Condiciones aplicables.</p>
-                <div class="relevance">
-                  <strong th:text="${f.resumenPuntaje}">Puntaje combinado RRF: 0.0328</strong>
-                  <span th:if="${f.detalleOrigenHibrido != null}" th:text="${f.detalleOrigenHibrido}">Texto: posición 1 · Semántica: posición 1</span>
-                </div>
-                <div class="result-footer small muted">
-                  <span th:text="'Categoría: ' + ${f.categoria}">Categoría: returns</span>
-                  <span th:text="'Verificación: ' + ${f.ultimaVerificacion}">Verificación: 10 dic 2026</span>
-                </div>
-              </article>
-            </li>
-          </ol>
-        </section>
-      </div>
-    </section>
+    <!-- RF-66. Solo los resultados del turno representado, nunca las citas de todo el historial. -->
+    <th:block th:with="resultado=${vista != null ? vista : fuentesRecarga}">
+      <th:block th:if="${resultado != null and resultado.tieneResultadosBusqueda()}">
+        <section th:replace="~{fragments/fuentes-consulta :: fuentes(${resultado})}"></section>
+      </th:block>
+    </th:block>
   </main>
 
   <footer class="home-footer">

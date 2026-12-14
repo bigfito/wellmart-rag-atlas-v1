@@ -200,8 +200,15 @@
       agregarMeta("Idioma:", tarjeta.getAttribute("data-idioma"));
       agregarMeta("Última verificación:", tarjeta.getAttribute("data-verificacion"));
       agregarMeta("Vigencia:", tarjeta.getAttribute("data-vigencia"));
+      // RF-66. Solo la fuente abierta aporta sus propios datos de recuperación.
+      [["Sección:", "seccion"], ["Categoría:", "categoria"], ["Relevancia:", "puntaje"],
+        ["Origen:", "origen"]].forEach(function (campo) {
+        var valor = tarjeta.getAttribute("data-" + campo[1]);
+        if (valor) { agregarMeta(campo[0], valor); }
+      });
 
       dialogo.hidden = false;
+      dialogo.querySelector(".source-dialog-body").scrollTop = 0;
       document.body.classList.add("dialog-open");
       tituloEl.focus();
     }

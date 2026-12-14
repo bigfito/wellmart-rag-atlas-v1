@@ -21,16 +21,26 @@ public enum IntencionConversacion {
     private static final String CORTESIAS =
             "hola|buenas|buenos dias|buen dia|buenas tardes|buenas noches|gracias|muchas gracias|mil gracias"
             + "|adios|hasta luego|hasta pronto|nos vemos|que tal|hey|saludos|ok|okey|de acuerdo|perfecto|entendido|listo";
+    private static final String SEPARADOR_SALUDO = "[\\s,.:;!?…]+";
     private static final Pattern CORTESIA_TOTAL = Pattern.compile(
-            "^(?:" + CORTESIAS + ")(?:[\\s,]+(?:" + CORTESIAS + "))*$");
+            "^(?:" + CORTESIAS + ")(?:" + SEPARADOR_SALUDO + "(?:" + CORTESIAS + "))*$");
     private static final Pattern PREFIJO_CORTESIA = Pattern.compile(
-            "^(?:" + CORTESIAS + ")(?:[\\s,]+(?:" + CORTESIAS + "))*[\\s,]+");
+            "^(?:(?:" + CORTESIAS + ")" + SEPARADOR_SALUDO + ")+");
     private static final Pattern CAPACIDADES_TOTAL = Pattern.compile(
-            "^(?:que puedes hacer(?: por mi)?|en que (?:puedes|me puedes) ayudar(?:me)?|para que sirves"
-            + "|que funciones tienes|como puedes ayudarme|en que me ayudas|que haces)(?: por favor)?$");
+            "^(?:que puedes hacer(?: por mi)?|(?:en que|como) (?:puedes|me puedes) ayudar(?:me)?|para que sirves"
+            + "|que funciones tienes|en que me ayudas|que haces)(?: por favor)?$");
     private static final Pattern ACLARACION_TOTAL = Pattern.compile(
             "^(?:no (?:entendi|comprendo|me queda claro|me quedo claro)|que significa eso|a que te refieres"
             + "|que quieres decir|puedes explicarlo mejor|no me quedo con nada)(?: por favor)?$");
+    // La coincidencia completa evita sustituir solicitudes concretas sobre plazos, productos o excepciones.
+    private static final Pattern DEVOLUCIONES_GENERALES = Pattern.compile(
+            "(?:(?:(?:el cliente |la clienta |un cliente |una clienta )?(?:tiene|tengo|tenemos) "
+            + "(?:algunas? |unas? )?(?:preguntas?|dudas?|consultas?) (?:sobre|acerca de|respecto a)"
+            + "|(?:quiero |necesito )?informacion sobre|cual(?:es)? (?:es|son)|como (?:funciona|funcionan)"
+            + "|que (?:dice|dicen)|explicame) )?"
+            + "(?:(?:las?|nuestras?|sus?|una) )?(?:politicas? (?:general(?:es)? )?de )?devolucion(?:es)?"
+            + "(?: de productos?)?(?: (?:de|en) wellmart)?(?: por favor)?");
+
     // Una interacción anterior se consulta mediante las memorias aprobadas del cliente (RF-04).
     // No es un turno del chat activo ni implica consultar el estado actual de un pedido.
     private static final Pattern INTERACCION_ANTERIOR = Pattern.compile(
@@ -52,6 +62,11 @@ public enum IntencionConversacion {
             "\\b(?:mundial|futbol|capital de|receta|clima|bitcoin|criptomoneda|pelicula|ajedrez|vuelo|relatividad"
             + "|horoscopo|zodiaco|videojuego|minecraft|pokemon|presidente|elecciones|coche|automovil|motocicleta"
             + "|religion|horoscopo|tarea escolar|teoria de la relatividad)\\b");
+
+    static boolean pideOrientacionDevoluciones(String consulta) {
+        String texto = PREFIJO_CORTESIA.matcher(normalizar(consulta)).replaceFirst("");
+        return DEVOLUCIONES_GENERALES.matcher(texto).matches();
+    }
 
     /** Clasifica la consulta completa; ante la duda devuelve {@link #CONSULTA} y sigue el flujo normal. */
     public static IntencionConversacion clasificar(String consulta) {

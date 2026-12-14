@@ -120,6 +120,16 @@ public record VistaTurno(
         return !politicasRecuperadas.isEmpty() || !faqsRecuperadas.isEmpty();
     }
 
+    /** La coincidencia recuperada solo es una cita si este turno verificó el mismo documento y sección. */
+    public boolean citaFuente(VistaFuente fuente) {
+        return citas.stream().anyMatch(cita -> fuente.id().equals(cita.id()));
+    }
+
+    public long cantidadCitadas() {
+        return java.util.stream.Stream.concat(politicasRecuperadas.stream(), faqsRecuperadas.stream())
+                .filter(this::citaFuente).count();
+    }
+
     public static VistaTurno desde(RespuestaCopiloto r, ZoneId zonaHoraria) {
         List<VistaFuente> citas = r.citasVerificadas().stream()
                 .map(f -> VistaFuente.desde(f, r.tipoBusqueda()))

@@ -163,6 +163,11 @@ class ConversacionControllerTests {
                 .andExpect(content().string(containsString("FAQ-DEVO-009")))
                 .andExpect(content().string(containsString("href=\"#fuente-POL-DEVO-002-5\"")))
                 .andExpect(content().string(containsString("id=\"fuente-POL-DEVO-002-5\"")))
+                .andExpect(content().string(containsString("Fuentes de la consulta")))
+                .andExpect(content().string(containsString("La búsqueda híbrida")))
+                .andExpect(content().string(containsString("Solo las citadas (2)")))
+                .andExpect(content().string(containsString("data-citada=\"true\"")))
+                .andExpect(content().string(containsString("data-puntaje=\"Puntaje combinado RRF: 0.0328\"")))
                 .andExpect(content().string(containsString("El costo de envío original no se reembolsa en devoluciones por cambio de opinión.")))
                 .andExpect(content().string(containsString("data-cita-textual=\"el costo de envío original no se reembolsa\"")))
                 .andExpect(content().string(containsString("Confirma con el cliente la fecha de entrega.")))
@@ -206,6 +211,9 @@ class ConversacionControllerTests {
                 .andExpect(content().string(containsString("No pudimos generar la respuesta")))
                 .andExpect(content().string(not(containsString("Respuesta del copiloto"))))
                 .andExpect(content().string(containsString("POL-ENVI-001, sección 3")))
+                .andExpect(content().string(containsString("Sin coincidencias vigentes para esta consulta")))
+                .andExpect(content().string(containsString("data-citada=\"false\"")))
+                .andExpect(content().string(not(containsString("Solo las citadas"))))
                 .andExpect(content().string(containsString(">¿cuánto cuesta el envío en México?</textarea>")));
 
         // 3. Fallo del servicio de embeddings -> conserva la consulta y oculta detalles técnicos

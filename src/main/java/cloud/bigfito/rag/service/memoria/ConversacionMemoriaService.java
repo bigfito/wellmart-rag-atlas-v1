@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.SequencedMap;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +42,7 @@ import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
 import cloud.bigfito.rag.model.memoriacliente.VistaPropuestaMemoria;
 import cloud.bigfito.rag.repository.memoria.MongoSessionRepository;
 import cloud.bigfito.rag.service.cliente.ClienteService;
+import cloud.bigfito.rag.service.copiloto.MensajeConexion;
 import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -757,17 +759,18 @@ public class ConversacionMemoriaService {
         return Optional.ofNullable(vistasPorTurno(conversacionId, zonaHoraria).get(turnId));
     }
 
-    private Map<String, VistaTurno> vistasPorTurno(String conversacionId, ZoneId zonaHoraria) {
+    /** RF-66. Conserva el ID exacto de cada turno al reconstruir una conversación ya autorizada. */
+    public SequencedMap<String, VistaTurno> vistasPorTurno(String conversacionId, ZoneId zonaHoraria) {
         if (conversacionId == null || conversacionId.isBlank()) {
-            return Map.of();
+            return new LinkedHashMap<>();
         }
         List<SessionEvent> bitacora = sessionService.getEvents(conversacionId, EventFilter.all());
         if (bitacora.isEmpty()) {
-            return Map.of();
+            return new LinkedHashMap<>();
         }
         Map<String, AcumuladorTurno> porTurnId = agruparTurnos(bitacora);
         Map<String, DecisionMemoria> decisionesPorTurno = decisionesDeMemoria(bitacora);
-        Map<String, VistaTurno> vistas = new LinkedHashMap<>();
+        SequencedMap<String, VistaTurno> vistas = new LinkedHashMap<>();
         for (AcumuladorTurno acum : porTurnId.values()) {
             VistaTurno vista = construirVistaTurnoDesdeEventos(acum, zonaHoraria);
             if (vista != null) {
@@ -877,7 +880,7 @@ public class ConversacionMemoriaService {
                 .sessionId(conversacionId)
                 .timestamp(Instant.now(clock))
                 .type(tipo)
-                .payload("texto", texto == null ? "" : texto)
+                .payload("texto", mensajeConexion(tipo).validar(texto))
                 .metadata(METADATA_CONEXION_AGENTE, true)
                 .build();
         escribirEventosConReintento(conversacionId, List.of(evento));
@@ -894,9 +897,14 @@ public class ConversacionMemoriaService {
                 continue;
             }
             Object texto = ev.getPayload() != null ? ev.getPayload().get("texto") : null;
-            eventos.add(new EventoConexionAgente(ev.getType(), texto == null ? "" : String.valueOf(texto), ev.getTimestamp()));
+            String legible = mensajeConexion(ev.getType()).leer(texto instanceof String valor ? valor : null);
+            eventos.add(new EventoConexionAgente(ev.getType(), legible, ev.getTimestamp()));
         }
         return List.copyOf(eventos);
+    }
+
+    private static MensajeConexion mensajeConexion(EventType tipo) {
+        return EVENTO_AGENT_CONNECTED.equals(tipo) ? MensajeConexion.SALUDO : MensajeConexion.DESPEDIDA;
     }
 
     /** Un evento de conexión del agente: tipo, texto y marca de tiempo. */

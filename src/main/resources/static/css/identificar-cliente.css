@@ -75,3 +75,116 @@
 #cliente .field-error {
   color: var(--wm-color-error-700, var(--wm-color-error));
 }
+
+/* RF-67. La identidad tiene espacio flexible y las acciones conservan su tamaño. */
+.cliente-activo, .cliente-identidad { min-width: 0; }
+.cliente-banda {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.25rem 1.625rem;
+  border-radius: 14px;
+  background: var(--wm-color-primario-800);
+  color: var(--wm-color-fondo-superficie);
+}
+.cliente-identidad #identify-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+  color: var(--wm-color-primario-100);
+  font: 600 .9375rem/1.3 var(--wm-fuente-texto);
+  letter-spacing: normal;
+}
+.cliente-numero {
+  margin-left: .3rem;
+  padding-left: .75rem;
+  border-left: 1px solid var(--wm-color-primario-300);
+  font: 500 .8125rem/1.2 var(--wm-fuente-mono);
+  overflow-wrap: anywhere;
+}
+.cliente-nombre {
+  display: block;
+  margin-top: .375rem;
+  font: 600 1.375rem/1.25 var(--wm-fuente-texto);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.cliente-herramientas { display: flex; flex: none; gap: .75rem; }
+.cliente-pedidos, .cliente-contacto, .cliente-acciones summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 46px;
+  padding: .625rem 1rem;
+  border: 1px solid var(--wm-color-primario-300);
+  border-radius: 9px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.cliente-pedidos { background: var(--wm-color-fondo-superficie); color: var(--wm-color-primario-700); text-decoration: none; }
+.cliente-pedidos:hover { background: var(--wm-color-primario-50); }
+.cliente-cantidad { background: var(--wm-color-primario-100); padding: .125rem .4rem; border-radius: 6px; font-size: .9375rem; }
+.cliente-contacto { position: relative; }
+.cliente-contacto:focus-within { box-shadow: var(--wm-sombra-foco); }
+.cliente-contacto:hover, .cliente-contacto:has(:checked),
+.cliente-acciones summary:hover, .cliente-acciones[open] summary { background: var(--wm-color-primario-700); }
+.cliente-contacto:has(:checked) .icon { transform: rotate(180deg); }
+.cliente-acciones { position: relative; }
+.cliente-acciones summary { list-style: none; width: 46px; padding: 0; }
+.cliente-acciones summary::-webkit-details-marker { display: none; }
+.cliente-acciones > div {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + .5rem);
+  right: 0;
+  padding: .375rem;
+  width: 12rem;
+  background: var(--wm-color-fondo-superficie);
+  border-radius: var(--wm-radio-lg);
+  border: 1px solid var(--wm-color-borde-suave);
+  box-shadow: var(--wm-sombra-md);
+}
+.cliente-acciones button {
+  width: 100%;
+  min-height: 44px;
+  padding: .625rem;
+  border-radius: var(--wm-radio-md);
+  font-weight: 600;
+  background: var(--wm-color-fondo-superficie);
+  text-align: left;
+  color: var(--wm-color-primario-700);
+}
+.cliente-acciones form:last-child button { color: var(--wm-color-acento-800); }
+.cliente-acciones button:hover { background: var(--wm-color-neutro-50); }
+.cliente-banda:has(:checked) { border-radius: 14px 14px 0 0; }
+.cliente-banda:has(.cliente-contacto input:not(:checked)) + #datos-contacto { display: none; }
+#datos-contacto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 4rem;
+  padding: 1.125rem 1.625rem;
+  background: var(--wm-color-fondo-superficie);
+  border: 1px solid var(--wm-color-borde-suave);
+  border-radius: 0 0 14px 14px;
+}
+#datos-contacto div { min-width: 0; overflow-wrap: anywhere; }
+#datos-contacto dt { display: flex; align-items: center; gap: .5rem; font-size: .875rem; color: var(--wm-color-texto-secundario); }
+#datos-contacto dd { font-size: 1.0625rem; font-weight: 600; }
+@media (max-width: 62.5rem) {
+  .cliente-banda { flex-direction: column; align-items: stretch; gap: 1rem; }
+  .cliente-herramientas { flex-wrap: wrap; }
+}
+@media (max-width: 48rem) {
+  .cliente-banda, #datos-contacto { padding: 1rem; }
+  .cliente-nombre { font-size: 1.25rem; }
+  .cliente-herramientas { gap: .5rem; }
+  .cliente-contacto, .cliente-pedidos { flex: auto; padding-inline: .625rem; }
+}
+@media (max-width: 32rem) {
+  .cliente-pedidos { flex-basis: 100%; }
+  .cliente-identidad #identify-title { font-size: .875rem; }
+}

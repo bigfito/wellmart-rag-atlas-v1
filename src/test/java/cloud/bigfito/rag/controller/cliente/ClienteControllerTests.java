@@ -146,6 +146,26 @@ class ClienteControllerTests {
     }
 
     @Test
+    void barraConservaNombreDeCienCaracteresContactoPedidosYAccionesSinJs() throws Exception {
+        String nombre = "W".repeat(100);
+        when(clienteService.revalidar(1)).thenReturn(Optional.of(
+                new ClientePerfil(1L, nombre, "", "correo@correo.demo", "12345678", 6L)));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(ClienteController.CLIENTE_SESION, 1L);
+        mockMvc.perform(get("/home").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"cliente-nombre\">" + nombre + "</strong>")))
+                .andExpect(content().string(containsString("aria-controls=\"datos-contacto\"")))
+                .andExpect(content().string(containsString("correo@correo.demo")))
+                .andExpect(content().string(containsString("12345678")))
+                .andExpect(content().string(containsString("href=\"/pedidos\"")))
+                .andExpect(content().string(containsString("class=\"cliente-cantidad\">6</span>")))
+                .andExpect(content().string(containsString("<details class=\"cliente-acciones\">")))
+                .andExpect(content().string(containsString("action=\"/clientes/cambiar\"")))
+                .andExpect(content().string(containsString("action=\"/clientes/quitar\"")));
+    }
+
+    @Test
     void homeMuestraFichaRevalidadaOConsultaGeneralSinCliente() throws Exception {
         ClientePerfil ana = cliente(1, "Ana", "Solís");
         when(clienteService.revalidar(1)).thenReturn(Optional.of(ana));

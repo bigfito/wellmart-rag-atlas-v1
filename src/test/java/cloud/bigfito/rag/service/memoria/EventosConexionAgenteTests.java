@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 import cloud.bigfito.rag.config.memoria.MemoriaProperties;
+import cloud.bigfito.rag.service.copiloto.CopilotoService;
 import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,46 @@ class EventosConexionAgenteTests {
                         || ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED.equals(ev.getType()))
                 .hasSize(2)
                 .allSatisfy(ev -> assertThat(ev.hasMessage()).isFalse());
+    }
+
+    @Test
+    void alEscribirSoloSeGuardaTextoLegible() {
+        String id = nuevaConversacion().id();
+        assertThatThrownBy(() -> conversaciones.registrarEventoConexionAgente(id,
+                ConversacionMemoriaService.EVENTO_AGENT_CONNECTED, "```json\n{"))
+                .isInstanceOf(IllegalStateException.class);
+        conversaciones.registrarEventoConexionAgente(id, ConversacionMemoriaService.EVENTO_AGENT_CONNECTED, """
+                ```json
+                {"respuestaDirecta":[{"tipo":"ENLACE","texto":"Hola, soy Copiloto ROC."}]}
+                ```
+                """);
+        conversaciones.registrarEventoConexionAgente(id, ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED, "{}");
+
+        assertThat(sessionService.getEvents(id, EventFilter.all()))
+                .extracting(ev -> ev.getPayload().get("texto"))
+                .containsExactly("Hola, soy Copiloto ROC.", CopilotoService.DESPEDIDA_FIJA);
+    }
+
+    @Test
+    void losEventosAntiguosIlegiblesNoExponenContenidoNiImpidenReconocerElCierre() {
+        String id = nuevaConversacion().id();
+        List<SessionEvent> anteriores = List.of(
+                SessionEvent.builder().id("saludo").sessionId(id).timestamp(RELOJ.instant())
+                        .type(ConversacionMemoriaService.EVENTO_AGENT_CONNECTED)
+                        .payload("texto", "```json\n{\"respuestaDirecta\":[").build(),
+                SessionEvent.builder().id("despedida").sessionId(id).timestamp(RELOJ.instant())
+                        .type(ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED)
+                        .payload("texto", "{\"respuestaDirecta\":[{\"tipo\":\"DATO\",\"texto\":\"Dato privado\"}]}").build());
+        assertThat(sessionService.appendEvents(id, anteriores, conversaciones.versionDeEventos(id))).isTrue();
+        long version = conversaciones.versionDeEventos(id);
+
+        var eventos = conversaciones.listarEventosConexionAgente(id);
+        assertThat(eventos.getFirst().texto()).contains("Copiloto ROC").doesNotContain("respuestaDirecta", "```");
+        assertThat(eventos.getLast().texto()).isEqualTo(CopilotoService.DESPEDIDA_FIJA);
+        assertThat(conversaciones.estaCerrada(id)).isTrue();
+        assertThat(conversaciones.versionDeEventos(id)).isEqualTo(version);
+        assertThat(sessionService.getEvents(id, EventFilter.all())).extracting(SessionEvent::getPayload)
+                .containsExactly(anteriores.getFirst().getPayload(), anteriores.getLast().getPayload());
     }
 
     @Test

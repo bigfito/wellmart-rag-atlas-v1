@@ -749,8 +749,13 @@ test("el resultado de A recrea las dos listas, citas y rastro aunque GET /home o
   const doc = env.contexto.document;
   const fuentes = doc.getElementById("retrieved-sources");
   assert.equal(fuentes.querySelectorAll(".result-card").length, 2);
+  assert.equal(fuentes.querySelectorAll(".fuentes-citada").length, 1);
+  assert.equal(fuentes.querySelectorAll(".fuentes-lista").length, 2);
   for (const fuente of [politica, faq]) {
     const tarjeta = doc.getElementById("fuente-" + fuente.claveDom);
+    assert.equal(tarjeta.parentNode.dataset.citada, String(fuente.id === politica.id));
+    assert.equal(tarjeta.dataset.puntaje, fuente.resumenPuntaje);
+    assert.equal(tarjeta.dataset.origen, fuente.detalleOrigenHibrido);
     assert.equal(tarjeta.dataset.fragmento, fuente.fragmento);
     assert.equal(tarjeta.dataset.vigencia, fuente.vigenciaTexto);
     assert.equal(tarjeta.querySelector("a").dataset.cite, fuente.claveDom);
@@ -803,6 +808,7 @@ test("un duplicado cancelado pide la marca real antes de cerrar el turno", async
   await iniciarRepetido(env, "CANCELADA", cancelacion);
   assert.equal(env.peticiones.length, 2);
   assert.equal(env.lista.querySelector(".actividad-cancelada").textContent, "Pregunta cancelada");
+  assert.equal(env.contexto.document.getElementById("retrieved-sources"), null);
   assert.equal(env.texto.value, "");
   assert.equal(env.texto.disabled, false);
 });

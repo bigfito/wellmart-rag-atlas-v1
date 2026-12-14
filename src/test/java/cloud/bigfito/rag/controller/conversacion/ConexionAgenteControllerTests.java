@@ -1,6 +1,9 @@
 package cloud.bigfito.rag.controller.conversacion;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
@@ -11,14 +14,17 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
 import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.config.memoriacliente.MemoriaClienteProperties;
 import cloud.bigfito.rag.controller.cliente.ClienteController;
-import cloud.bigfito.rag.controller.cliente.ClienteController;
+import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
+import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.cliente.ClientePerfil;
 import cloud.bigfito.rag.model.memoriacliente.CierrePendiente;
 import cloud.bigfito.rag.repository.memoriacliente.MemoriaClienteRepository;
 import cloud.bigfito.rag.service.acceso.OperadorAutenticadoService;
+import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
 import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
@@ -31,6 +37,8 @@ import cloud.bigfito.rag.service.memoriacliente.ResumenConversacionService;
 import cloud.bigfito.rag.service.pedido.PresentadorEstados;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
@@ -48,6 +56,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -56,6 +65,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -202,6 +212,104 @@ class ConexionAgenteControllerTests {
                 .filter(ev -> ConversacionMemoriaService.EVENTO_AGENT_CONNECTED.equals(ev.getType())
                         || ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED.equals(ev.getType()))
                 .toList();
+    }
+
+    @Test
+    void saludoInutilizableLiberaReservaYDespedidaInutilizableCierraIgualmente() throws Exception {
+        MockHttpSession http = new MockHttpSession();
+        simularModelo("{", "Hola, soy Copiloto ROC, el agente de IA de Wellmart. ¿En qué te ayudo?", "```json\n{}");
+        String fallo = mockMvc.perform(post("/home/conectar").session(http).with(csrf()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(fallo).contains("Inténtalo de nuevo").doesNotContain("id=\"saludo-agente\"");
+        assertThat(http.getAttribute(ConversacionController.CONVERSACION_SESION)).isNull();
+        verify(conversaciones, never()).asegurarConversacionConIdReservado(any(), any(), any());
+
+        mockMvc.perform(post("/home/conectar").session(http).with(csrf())).andExpect(status().isOk());
+        String id = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
+        mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible()))
+                .andExpect(flash().attribute("despedidaAgente", CopilotoService.DESPEDIDA_FIJA));
+        assertThat(conversaciones.estaCerrada(id)).isTrue();
+        assertThat(eventosDeConexion(id).getLast().getPayload().get("texto")).isEqualTo(CopilotoService.DESPEDIDA_FIJA);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void muestraTextoUnaSolaVezAlConectarRecargarEnviarYCerrar(boolean conCliente) throws Exception {
+        MockHttpSession http = new MockHttpSession();
+        if (conCliente) {
+            http.setAttribute(ClienteController.CLIENTE_SESION, CLIENTE);
+        }
+        String saludo = "Hola, soy Copiloto ROC, el agente de IA de Wellmart. "
+                + "Puedo ayudarte con políticas, preguntas frecuentes, productos y pedidos. "
+                + (conCliente ? "Hay un cliente identificado." : "Para consultar pedidos hay que identificar al cliente.")
+                + " ¿En qué te ayudo?";
+        String despedida = "Gracias, la conversación termina.";
+        String formato = "{\"respuestaDirecta\":[{\"tipo\":\"ENLACE\",\"texto\":\"%s\",\"fuenteId\":\"\",\"citaTextual\":\"\"}]}";
+        simularModelo("```json\n" + formato.formatted(saludo) + "\n```", formato.formatted(despedida));
+        String conexion = mockMvc.perform(post("/home/conectar").session(http).with(csrf()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String id = (String) http.getAttribute(ConversacionController.CONVERSACION_SESION);
+        String recarga = mockMvc.perform(get("/home").session(http))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String envio = mockMvc.perform(post("/home").session(http).with(csrf())
+                        .param("consulta", "Gracias").param("modo", "hibrida").param("conversacionId", id))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(envio).contains("Con gusto.");
+        mockMvc.perform(post("/home/desconectar").session(http).with(csrf()).with(conversacionVisible()))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attribute("despedidaAgente", despedida));
+        String cierre = mockMvc.perform(get("/home").session(http))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        for (String html : List.of(conexion, recarga, envio, cierre)) {
+            assertThat(html).containsOnlyOnce("id=\"saludo-agente\"").containsOnlyOnce(saludo)
+                    .doesNotContain("```", "respuestaDirecta", "fuenteId", "citaTextual");
+        }
+        assertThat(cierre).containsOnlyOnce("id=\"despedida-agente\"").containsOnlyOnce(despedida);
+        assertThat(eventosDeConexion(id)).extracting(ev -> ev.getPayload().get("texto"))
+                .containsExactly(saludo, despedida);
+        verify(copilotoService).generarSaludo(conCliente ? CLIENTE : null);
+        verify(copilotoService).generarDespedida();
+    }
+
+    private void simularModelo(String... salidas) {
+        var respuestas = List.of(salidas).iterator();
+        ChatModel modelo = prompt -> new ChatResponse(List.of(new Generation(new AssistantMessage(respuestas.next()))));
+        BusquedaConocimientoService busqueda = mock(BusquedaConocimientoService.class);
+        when(busqueda.buscar(any(), any(), anyInt())).thenReturn(
+                new ResultadosBusqueda("Gracias", TipoBusqueda.HIBRIDA, List.of(), List.of()));
+        CopilotoService real = new CopilotoService(busqueda, ChatClient.builder(modelo).build(),
+                CopilotoProperties.basicas(5, Duration.ofSeconds(30)), Clock.system(ZONA),
+                () -> true, new ClassPathResource("prompts/instrucciones-sistema.txt"),
+                null, null, null, conversaciones, ZONA);
+        when(copilotoService.generarSaludo(any())).thenAnswer(inv -> real.generarSaludo(inv.getArgument(0)));
+        when(copilotoService.generarDespedida()).thenAnswer(inv -> real.generarDespedida());
+        when(copilotoService.responder(anyString(), any(), any(), anyString())).thenAnswer(inv ->
+                real.responder(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3)));
+    }
+
+    @Test
+    void reabreMensajesEstructuradosAntiguosSinLlamarAlModeloNiReescribirlos() throws Exception {
+        String id = conversaciones.asegurarConversacionActiva(null, OPERADOR, null).id();
+        String json = "{\"respuestaDirecta\":[{\"tipo\":\"ENLACE\",\"texto\":\"%s\"}]}";
+        List<SessionEvent> eventos = List.of(
+                SessionEvent.builder().id("a").sessionId(id).timestamp(Instant.now())
+                        .type(ConversacionMemoriaService.EVENTO_AGENT_CONNECTED)
+                        .payload("texto", "```json\n" + json.formatted("Hola, soy Copiloto ROC.") + "\n```").build(),
+                SessionEvent.builder().id("b").sessionId(id).timestamp(Instant.now())
+                        .type(ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED)
+                        .payload("texto", json.formatted("Gracias, terminamos aquí.")).build());
+        assertThat(sessionService.appendEvents(id, eventos, conversaciones.versionDeEventos(id))).isTrue();
+        long version = conversaciones.versionDeEventos(id);
+        MockHttpSession http = new MockHttpSession();
+        http.setAttribute(ConversacionController.CONVERSACION_FINALIZADA_SESION, id);
+        String html = mockMvc.perform(get("/home").session(http))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).containsOnlyOnce("Hola, soy Copiloto ROC.").containsOnlyOnce("Gracias, terminamos aquí.")
+                .doesNotContain("respuestaDirecta", "```", "ENLACE");
+        assertThat(conversaciones.versionDeEventos(id)).isEqualTo(version);
+        verify(copilotoService, never()).generarSaludo(any());
+        verify(copilotoService, never()).generarDespedida();
     }
 
     @Test

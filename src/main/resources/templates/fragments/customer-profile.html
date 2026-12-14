@@ -2,34 +2,50 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
   <!-- CMP-01: identificación del cliente; los formularios usan POST y recarga completa. -->
-  <section class="client-panel surface" id="cliente" aria-labelledby="identify-title" th:fragment="perfil-cliente">
+  <section class="client-panel" th:classappend="${clienteSeleccionado == null ? 'surface' : 'cliente-activo'}" id="cliente" aria-labelledby="identify-title" th:fragment="perfil-cliente">
     <link rel="stylesheet" th:href="@{/css/identificar-cliente.css}">
     <script defer th:src="@{/js/identificar-cliente.js}"></script>
-    <h2 id="identify-title" th:text="${clienteSeleccionado != null ? 'Cliente identificado' : 'Identifica al cliente'}">Identifica al cliente</h2>
-
-    <div class="client-card" th:if="${clienteSeleccionado != null}">
-      <div class="cluster">
-        <th:block th:replace="~{fragments/status-badge :: estado(${presentador.identificado()})}"></th:block>
-        <strong th:text="${clienteSeleccionado.nombreCompleto()}">Ana Solís</strong>
-        <span class="mono" th:text="'Cliente ' + ${clienteSeleccionado.clienteId}">Cliente 1</span>
+    <!-- RF-67. El contacto y las acciones también funcionan sin JavaScript. -->
+    <div th:if="${clienteSeleccionado != null}">
+      <div class="cliente-banda">
+        <div class="cliente-identidad">
+          <h2 id="identify-title">
+            <span data-icon="circle-check" aria-hidden="true"></span>Cliente identificado
+            <span class="cliente-numero" th:text="|N.º ${clienteSeleccionado.clienteId}|">N.º 1</span>
+          </h2>
+          <strong class="cliente-nombre" th:text="${clienteSeleccionado.nombreCompleto()}">Ana Solís</strong>
+        </div>
+        <div class="cliente-herramientas">
+          <a class="cliente-pedidos" th:href="@{/pedidos}">
+            <span data-icon="package" aria-hidden="true"></span>Ver pedidos
+            <span class="cliente-cantidad" th:text="${clienteSeleccionado.pedidos}">3</span>
+          </a>
+          <label class="cliente-contacto">
+            <input type="checkbox" class="sr-only" aria-controls="datos-contacto">
+            <span class="sr-only">Mostrar datos de </span>Contacto
+            <span data-icon="chevron-down" aria-hidden="true"></span>
+          </label>
+          <details class="cliente-acciones">
+            <summary aria-label="Más acciones del cliente"><span aria-hidden="true">•••</span></summary>
+            <div>
+              <form method="post" th:action="@{/clientes/cambiar}">
+                <button type="submit">Cambiar cliente</button>
+              </form>
+              <form method="post" th:action="@{/clientes/quitar}">
+                <button type="submit">Quitar cliente</button>
+              </form>
+            </div>
+          </details>
+        </div>
       </div>
-      <dl class="client-data">
-        <div><dt>Correo</dt><dd th:text="${clienteSeleccionado.correo}">ana.solis@correo.demo</dd></div>
-        <div><dt>Teléfono</dt><dd th:text="${clienteSeleccionado.telefono}">+525500010001</dd></div>
-        <div><dt>Pedidos</dt><dd th:text="${clienteSeleccionado.pedidos}">3</dd></div>
+      <dl id="datos-contacto">
+        <div><dt><span data-icon="mail" aria-hidden="true"></span>Correo</dt><dd th:text="${clienteSeleccionado.correo}">ana.solis@correo.demo</dd></div>
+        <div><dt><span data-icon="phone" aria-hidden="true"></span>Teléfono</dt><dd th:text="${clienteSeleccionado.telefono}">+525500010001</dd></div>
       </dl>
-      <div class="cluster">
-        <a class="btn btn-secondary" th:href="@{/pedidos}">Ver pedidos</a>
-        <form method="post" th:action="@{/clientes/cambiar}">
-          <button class="btn btn-tertiary" type="submit">Cambiar cliente</button>
-        </form>
-        <form method="post" th:action="@{/clientes/quitar}">
-          <button class="btn btn-tertiary" type="submit">Quitar cliente</button>
-        </form>
-      </div>
     </div>
 
     <div th:if="${clienteSeleccionado == null}">
+      <h2 id="identify-title">Identifica al cliente</h2>
       <form id="client-form" method="post" th:action="@{/clientes/identificar}" novalidate>
         <fieldset class="opciones">
           <legend>Buscar por</legend>
