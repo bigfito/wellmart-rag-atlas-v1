@@ -8,11 +8,11 @@ Consulta los [contratos de la aplicación](contratos-aplicacion.md), la
 [trazabilidad de la auditoría](auditoria-documental/DOCUMENTATION_TRACEABILITY.md).
 Los cortes de las olas anteriores conservan la versión y los resultados de cada corrida.
 
-## Estabilización local previa a las migraciones
+## Estabilización local previa a la migración a Atlas
 
 La [evidencia de v1.0.2](estabilizacion-v1.0.2/README.md) reúne las comprobaciones sobre
 `d4242f7` de datos y permisos antes y después de RF-47, las pruebas de RF-45 y la
-referencia de rendimiento de RF-64 y RF-68. Los dos pilotos continúan aprobados y pendientes.
+referencia de rendimiento para la ola 8 (RF-64).
 La medición local de RF-41 se separa de la última corrida con el proveedor real.
 
 ## Cierre del alcance local · 14 de diciembre de 2026
@@ -102,7 +102,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.54. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.56. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -111,8 +111,8 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | Estado | Requerimientos |
 |---|---:|
 | Cerrado | 63 |
-| Aprobado, obligatorio (RF-64 y RF-68) | 2 |
-| Aprobado como opcional, sin implementación prevista (RF-40) | 1 |
+| Aprobado, obligatorio y pendiente (RF-64) | 1 |
+| Aprobados como opcionales, sin implementación prevista (RF-40 y RF-68) | 2 |
 | Unido a otro requerimiento | 2 |
 | **Total** | **68** |
 
@@ -187,7 +187,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-65 | Alinear en horizontal los criterios de búsqueda para identificar al cliente | [`identificar-cliente.css`](../src/main/resources/static/css/identificar-cliente.css) | [`ClienteControllerTests`](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java)<br>[`ClienteServiceTests`](../src/test/java/cloud/bigfito/rag/service/cliente/ClienteServiceTests.java) | Probado | Cerrado | [Verificación en Chromium](rf-65-criterios-horizontales.md). Se comprobó la distribución en nueve anchos con y sin JavaScript, la selección única, el teclado y el foco. |
 | RF-66 | Explicar las fuentes de la consulta y explorar las políticas y preguntas frecuentes por separado | [Panel de fuentes](../src/main/resources/templates/fragments/fuentes-consulta.html)<br>[ConversacionController](../src/main/java/cloud/bigfito/rag/controller/conversacion/ConversacionController.java)<br>[chat.js](../src/main/resources/static/js/chat.js) | [ConversacionControllerTests](../src/test/java/cloud/bigfito/rag/controller/conversacion/ConversacionControllerTests.java)<br>[Fase1IntegracionIT](../src/test/java/cloud/bigfito/rag/Fase1IntegracionIT.java)<br>[Actividad del agente](../src/test/js/actividad-agente.test.js) | Probado | Cerrado | Ola 7. [Fuentes de la consulta](rf-66-fuentes-consulta.md). El operador distingue las citas de las demás coincidencias. |
 | RF-67 | Mostrar la barra compacta del cliente identificado, propuesta B | [Perfil del cliente](../src/main/resources/templates/fragments/customer-profile.html)<br>[identificar-cliente.css](../src/main/resources/static/css/identificar-cliente.css)<br>[identificar-cliente.js](../src/main/resources/static/js/identificar-cliente.js) | [ClienteControllerTests](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java) | Probado | Cerrado | Ola 7. [Barra compacta](rf-67-cliente-identificado.md). Nombre completo de hasta 100 caracteres y contacto desplegable. |
-| RF-68 | Migrar PostgreSQL 18 local a Cloud SQL para PostgreSQL 18 en Google Cloud | — | — | Diseñado | Aprobado | Ola 9. Obligatorio. [Ficha técnica](rf-68-postgresql-cloud-sql.md) y [plan de migración](../migration/MIGRATION-TO-CLOUDSQL.md). MongoDB Community Server local. |
+| RF-68 | Migrar PostgreSQL 18 local a Cloud SQL para PostgreSQL 18 en Google Cloud | — | — | Diseñado | Aprobado | [OPCIONAL](#rf-68-migración-opcional-a-cloud-sql). Sin implementación prevista. PostgreSQL 18 permanece en local. |
 
 ## 🌊 Olas de desarrollo de RF-51 a RF-62
 
@@ -235,14 +235,13 @@ y permite recorrer cada colección por separado. [RF-67](rf-67-cliente-identific
 adopta la propuesta B con nombre completo, acceso a pedidos y contacto desplegable.
 Ambos se verificaron en la aplicación local.
 
-## Olas 8 y 9 · Migraciones independientes
+## Ola 8 · MongoDB Atlas
 
-El 14 de diciembre de 2026 se aprobaron ambas migraciones como requerimientos funcionales obligatorios.
-Cada ola parte de la versión local `v1.0.2` y conserva la aplicación y el otro motor en local.
-Pueden ejecutarse en paralelo. Cada una requiere pruebas y reversión propias.
+[RF-64](rf-64-mongodb-atlas.md) es el único requerimiento obligatorio pendiente. La ola 8 parte de `v1.0.2` y conserva la aplicación y PostgreSQL 18 en local. Incluye migrar las seis colecciones a Atlas, generar embeddings de texto con `autoEmbed` para FAQ y políticas y verificar las búsquedas de texto completo, semántica e híbrida.
 
-- **Ola 8 · [RF-64](rf-64-mongodb-atlas.md)**. Migrar las seis colecciones a Atlas, generar embeddings de texto con `autoEmbed` para FAQ y políticas y verificar las búsquedas de texto completo, semántica e híbrida.
-- **Ola 9 · [RF-68](rf-68-postgresql-cloud-sql.md)**. Migrar PostgreSQL 18 a Cloud SQL y comprobar la integridad del esquema `retail`, los permisos y las consultas de clientes y pedidos.
+## RF-68 Migración opcional a Cloud SQL
+
+El 14 de diciembre de 2026 se aprobó clasificar RF-68 como **OPCIONAL**. La ola 9 queda fuera del plan de ejecución. Se retiraron sus recursos de preparación. PostgreSQL 18 permanece en local. Los criterios de aceptación se conservan en el [documento base](wellmart-mongodb-rag-v1.docx) como referencia y quedan fuera del cierre obligatorio.
 
 ## Fuera del cierre local
 

@@ -47,7 +47,7 @@ El recorrido inicial contó 7 910 archivos y 951 subdirectorios, sin errores de 
 | I07. Corpus | [Fuentes](../../knowledge-base/README.md), 60 TXT y 60 PDF | 55 políticas y cinco documentos con 87 FAQ | V5 | 227 secciones y reglas de carga | Sin reindexar bases |
 | I08. Datos y operación | Siete SQL, scripts MongoDB, siete Python y tres PowerShell | Preparación, comparación y control | Inspección y validación selectiva | SQL, BSON, roles y Compose | Los scripts que escriben datos no se ejecutaron |
 | I09. Evidencias | [7A](../pruebas-7a/progreso/INDICE.md), [7B](../cierre-7b.md), [7C y 7D](../informe-7cd.md), [cierre RF-41](../cierre-rf41.md) y dos CSV | Historia de pruebas | Fechadas | RF-41, RF-42, incidencias y matriz | La referencia final prevalece para el resultado consolidado |
-| I10. Propuestas | [Plan de Atlas](../../migration/MIGRATION-TO-ATLAS.md) y [plan de Cloud SQL](../../migration/MIGRATION-TO-CLOUDSQL.md) | Olas independientes | Diseño | RF-64 y RF-68 | Sin autorización de gasto ni despliegue |
+| I10. Propuestas | [Plan de Atlas](../../migration/MIGRATION-TO-ATLAS.md) y [plan de Cloud SQL](https://github.com/bigfito/wellmart-roc/blob/f896349e4a17e320ed564e243ff7a76a509be9bc/migration/MIGRATION-TO-CLOUDSQL.md) | Olas independientes | Diseño | RF-64 y RF-68 | Sin autorización de gasto ni despliegue |
 | I11. Locales | Auditoría anterior sobre v0.33, salidas generadas y cachés | Antecedentes y derivados | Fuera de Git | Se revisaron temas anteriores como puertos, corpus, permisos y memoria | Sin publicar notas privadas, PDF externo, archivos de entorno, bases, credenciales ni copias del IDE |
 
 ## 6. Evaluación global
@@ -114,7 +114,7 @@ Las columnas de fidelidad valoran la pieza aislada, además de indicar dónde se
 | G5 [Plan 7A](../pruebas-7a/PLAN.md) | Mermaid válido | SVG local | Bifurcaciones visibles | Conforme al plan histórico | P, A/B/C y S. Usar el índice para conocer el cierre |
 | G6 [Secuencia 7C y 7D](../informe-7cd.md) | Mermaid válido | SVG local | Dos ramas legibles | Conforme al ensayo | Integración antes de pruebas finales |
 | G7 [Cierre RF-41](../cierre-rf41.md) | Mermaid válido | SVG local | Convergencia visible | Conforme a la corrida | Revisión de referencias y respuestas originales |
-| G8 [Destino propuesto](../../migration/MIGRATION-TO-CLOUDSQL.md) | Mermaid válido | SVG local | Diferenciación local y futura | Conforme al plan | Proxy en 5433 y MongoDB local. Cloud Run queda fuera de la ola |
+| G8 [Destino propuesto](https://github.com/bigfito/wellmart-roc/blob/f896349e4a17e320ed564e243ff7a76a509be9bc/migration/MIGRATION-TO-CLOUDSQL.md) | Mermaid válido | SVG local | Diferenciación local y futura | Conforme al plan | Proxy en 5433 y MongoDB local. Cloud Run queda fuera de la ola |
 
 ## 11. Trazabilidad de requisitos
 

@@ -138,7 +138,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 ├── 🗄️ data-models/            modelos de datos de PostgreSQL y de MongoDB
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
 ├── 🧪 frontend-mockups/       maquetas y estados de diseño
-├── ☁️ migration/              planes independientes para Atlas y Cloud SQL
+├── ☁️ migration/              documentación y plan de migración a MongoDB Atlas
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
 └── 💾 data/                   datos locales: mongo/, mongot/, postgres/ y embeddings/ (no se versionan)
@@ -1187,7 +1187,7 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 ## 🧪 Resultados de pruebas
 
 La [estabilización local de **v1.0.2**](docs/estabilizacion-v1.0.2/README.md) del **14 de diciembre de 2026**
-es la referencia previa a las olas 8 y 9. Cada fila indica cuántas pruebas o controles
+es la referencia para la migración a MongoDB Atlas. Cada fila indica cuántas pruebas o controles
 pasaron de los ejecutados en ese entorno.
 
 | Pruebas | Resultado | Alcance |
@@ -1260,13 +1260,13 @@ Q06 y Q22.
 ## 📋 Estado del proyecto
 
 La [matriz de trazabilidad](docs/matriz-trazabilidad.md) registra **68 requerimientos**
-(63 cerrados, 2 unidos y 3 aprobados). De los aprobados, RF-40 es opcional y queda
-fuera de la implementación prevista. RF-64 y RF-68 son obligatorios y pueden ejecutarse
-en paralelo. Los [resultados de pruebas](#-resultados-de-pruebas) sirven de referencia
-para ambas migraciones.
+(63 cerrados, 2 unidos y 3 aprobados). De los aprobados, **RF-64 es el único obligatorio
+pendiente**. La ola 8 se centra en MongoDB Atlas y conserva PostgreSQL 18 en local.
+
+RF-40 (acceso remoto) y [RF-68](docs/matriz-trazabilidad.md#rf-68-migración-opcional-a-cloud-sql)
+(Cloud SQL) son opcionales y quedan fuera del plan de trabajo.
 
 $\color{#4B7D5C}{\textsf{Listo}}$ ·
-$\color{#C26337}{\textsf{En curso}}$ ·
 $\color{#7B6F60}{\textsf{Pendiente}}$
 
 | | Entregable | Estado |
@@ -1291,7 +1291,6 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Ola 6 · [Actividad del agente (RF-63)](docs/rf-63-actividad-agente.md) y [criterios de identificación (RF-65)](docs/rf-65-criterios-horizontales.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ola 7 · [Fuentes de la consulta (RF-66)](docs/rf-66-fuentes-consulta.md) y [cliente identificado (RF-67)](docs/rf-67-cliente-identificado.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | ⚪ | Ola 8 · [Migración a MongoDB Atlas (RF-64)](docs/rf-64-mongodb-atlas.md) | $\color{#7B6F60}{\textsf{Pendiente}}$ |
-| ⚪ | Ola 9 · [Migración a Cloud SQL para PostgreSQL 18 (RF-68)](docs/rf-68-postgresql-cloud-sql.md) | $\color{#7B6F60}{\textsf{Pendiente}}$ |
 
 ## ⚠️ Notas y limitaciones
 

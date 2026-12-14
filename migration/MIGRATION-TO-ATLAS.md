@@ -15,7 +15,7 @@
 
 ## Resumen ejecutivo
 
-RF-64 traslada la capa documental de **Wellmart ROC** desde **MongoDB Community Server 9.0.8 + `mongot` 1.79.1** a **MongoDB Atlas**. La aplicación y PostgreSQL permanecen en local. La ola 8 puede ejecutarse en paralelo con [RF-68](../docs/rf-68-postgresql-cloud-sql.md). Antes del corte deben verificarse la calidad, los tiempos, la seguridad, el costo y la reversión.
+RF-64 traslada la capa documental de **Wellmart ROC** desde **MongoDB Community Server 9.0.8 + `mongot` 1.79.1** a **MongoDB Atlas**. La aplicación y PostgreSQL permanecen en local. Antes del corte deben verificarse la calidad, los tiempos, la seguridad, el costo y la reversión.
 
 Principios rectores de la propuesta:
 
@@ -34,7 +34,7 @@ La ola 8 toma como referencia técnica la [estabilización local v1.0.2](../docs
 
 ### 1.1 Evidencia requerida en la línea base local
 
-**Aislamiento de pruebas.** Los scripts `03`, `06` y `09` eliminan su base de prueba antes y después de cada corrida. El [verificador de entorno](../scripts/verificar-entorno.ps1) también los ejecuta. Reservar `wellmart_prueba` en una instancia desechable, sin otros usuarios ni pruebas concurrentes. No compartir el entorno de escritura de RF-68.
+**Aislamiento de pruebas.** Los scripts `03`, `06` y `09` eliminan su base de prueba antes y después de cada corrida. El [verificador de entorno](../scripts/verificar-entorno.ps1) también los ejecuta. Reservar `wellmart_prueba` en una instancia desechable, sin otros usuarios ni pruebas concurrentes.
 
 **Protección del corpus.** La comprobación `j` de [verificar_mongodb.py](../knowledge-base/carga/verificar_mongodb.py) vuelve a ejecutar la carga completa. [cargar_mongodb.js](../knowledge-base/carga/cargar_mongodb.js) usa la base fija `wellmart`, reemplaza documentos y elimina los identificadores ausentes de los PDF. Reservar esa prueba y cualquier mutación para una instancia aislada, con copia del corpus canónico. Cambiar únicamente la base en la URI no garantiza aislamiento. Para evitar la recarga, usar `--skip-repeat` y registrar `j` como omitida. Si hay cambios legítimos frente a los PDF, cotejar el destino con el inventario de corte y revisar las diferencias sin sobrescribirlos.
 

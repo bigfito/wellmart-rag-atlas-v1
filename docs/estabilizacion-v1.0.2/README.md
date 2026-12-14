@@ -1,8 +1,8 @@
 # Estabilización local de Wellmart ROC v1.0.2
 
-**14 de diciembre de 2026.** Referencia técnica para comparar las olas 8 y 9. Se ensayó el código de [`d4242f7`](https://github.com/bigfito/wellmart-roc/commit/d4242f70fb7ba0319953e2a4df62919180404fdd). La entrega añade las evidencias, la referencia en el documento base y exclusiones locales de Git. Los artefactos de aplicación, el corpus, las pruebas, los scripts y la configuración versionada de los servicios permanecen iguales a los probados.
+**14 de diciembre de 2026.** Referencia técnica de la instalación local antes de las migraciones propuestas. Se ensayó el código de [`d4242f7`](https://github.com/bigfito/wellmart-roc/commit/d4242f70fb7ba0319953e2a4df62919180404fdd). La entrega añade las evidencias, la referencia en el documento base y exclusiones locales de Git. Los artefactos de aplicación, el corpus, las pruebas, los scripts y la configuración versionada de los servicios permanecen iguales a los probados.
 
-La ola 8 cambiará MongoDB y conservará PostgreSQL en local. La ola 9 cambiará PostgreSQL y conservará MongoDB en local. Cada piloto debe mantener la misma revisión, medir el mismo conjunto de preguntas y repetir su propio ensayo de reversión. Esta etapa no creó servicios en la nube.
+La referencia se preparó para comparar un motor a la vez y repetir las mismas preguntas y el ensayo de reversión. La ola 8 mantiene PostgreSQL en local. [RF-68](../matriz-trazabilidad.md#rf-68-migración-opcional-a-cloud-sql) pasó a ser opcional tras la estabilización. Esta etapa no creó servicios en la nube.
 
 ## Qué se ejecutó
 
@@ -81,4 +81,4 @@ Los tiempos varían con la caché, el equipo y la carga. Para comparar un piloto
 
 Se ejercitaron la autenticación, las consultas, la navegación y la retirada del cliente. No se hizo una conversación en vivo con Claude. Las pruebas del controlador y la simulación cubren el turno sin verificar al proveedor externo. La muestra HTTP utiliza una carga secuencial caliente y un término de búsqueda, insuficientes para extrapolar capacidad bajo concurrencia.
 
-El entorno desechable quedó retirado al terminar. El laboratorio habitual permanece apagado. La preparación no autoriza gastos ni activa los pilotos de [Atlas](../rf-64-mongodb-atlas.md) y [Cloud SQL](../rf-68-postgresql-cloud-sql.md).
+El entorno desechable quedó retirado al terminar. El laboratorio habitual permanece apagado. La preparación no autoriza gastos ni activa el piloto de [Atlas](../rf-64-mongodb-atlas.md).
