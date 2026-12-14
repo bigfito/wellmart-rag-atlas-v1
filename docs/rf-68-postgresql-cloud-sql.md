@@ -8,7 +8,7 @@
 
 El operador debe poder identificar al cliente, consultar sus pedidos y obtener respuestas del copiloto con los mismos datos y permisos después de trasladar la base `wellmart` a Google Cloud SQL para PostgreSQL 18.
 
-La referencia es la versión local `v1.0.1` (`188fec0`). La aplicación y MongoDB Community Server permanecen en local. La ola 9 puede ejecutarse en paralelo con [RF-64](rf-64-mongodb-atlas.md). Para verificarla se usa el perfil `cloudsql` sin activar Atlas.
+La referencia es la [estabilización local v1.0.2](estabilizacion-v1.0.2/README.md), con mediciones de pedidos y planes de consulta de PostgreSQL. La aplicación y MongoDB Community Server permanecen en local. La ola 9 puede ejecutarse en paralelo con [RF-64](rf-64-mongodb-atlas.md). Para verificarla se usa el perfil `cloudsql` sin activar Atlas.
 
 ## Alcance de la migración
 

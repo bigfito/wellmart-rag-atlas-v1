@@ -1205,6 +1205,10 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 
 ## 📋 Estado del proyecto
 
+La [estabilización local v1.0.2](docs/estabilizacion-v1.0.2/README.md) documenta la
+integridad de los datos, la regresión y las mediciones de referencia para Atlas y Cloud SQL.
+El [cierre anterior de RF-41](docs/cierre-rf41.md) conserva la evaluación con Claude real.
+
 $\color{#4B7D5C}{\textsf{Listo}}$ ·
 $\color{#C26337}{\textsf{En curso}}$ ·
 $\color{#7B6F60}{\textsf{Pendiente}}$

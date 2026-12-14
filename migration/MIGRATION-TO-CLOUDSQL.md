@@ -4,7 +4,7 @@
 
 **Estado de implementación.** En `02c8b83` el perfil `cloudsql`, el procedimiento programado y los archivos Terraform son propuestas. Los ejemplos requieren validación en un destino de prueba autorizado. Confirmar compatibilidad de edición, versión, región, extensiones, parámetros, permisos y costos antes de aprovisionar. Las cifras incluidas son estimaciones.
 
-La [ficha de RF-68](../docs/rf-68-postgresql-cloud-sql.md) define los criterios de cierre. La referencia es el laboratorio local `v1.0.1` (`188fec0`). La aplicación y MongoDB Community Server permanecen en local. La ola 9 puede ejecutarse en paralelo con [RF-64](../docs/rf-64-mongodb-atlas.md). El despliegue de la aplicación en Cloud Run y los escenarios de producción se documentan como posibles ampliaciones fuera de esta ola.
+La [ficha de RF-68](../docs/rf-68-postgresql-cloud-sql.md) define los criterios de cierre. La [estabilización local v1.0.2](../docs/estabilizacion-v1.0.2/README.md) proporciona los planes de consulta y las mediciones previas al piloto. La aplicación y MongoDB Community Server permanecen en local. La ola 9 puede ejecutarse en paralelo con [RF-64](../docs/rf-64-mongodb-atlas.md). El despliegue de la aplicación en Cloud Run y los escenarios de producción se documentan como posibles ampliaciones fuera de esta ola.
 
 **Proyecto GCP** definido en `GOOGLE_CLOUD_PROJECT` · **Motor origen:** PostgreSQL `18.7` (Docker Compose) · **Motor destino:** Cloud SQL para PostgreSQL 18 (`POSTGRES_18`) · **Región recomendada:** `us-central1` · **Alcance:** Piloto / Demo controlado con ruta explícita de endurecimiento hacia producción.
 

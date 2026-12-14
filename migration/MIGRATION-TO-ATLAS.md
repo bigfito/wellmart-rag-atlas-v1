@@ -30,7 +30,7 @@ Principios rectores de la propuesta:
 
 ## 1. Línea base local y precondiciones de entrada
 
-La ola 8 toma como referencia el laboratorio local validado en [`v1.0.1`](../docs/cierre-rf41.md) (commit `188fec0`). Antes de aprovisionar recursos, conservar la configuración, el corpus y las mediciones para poder repetir la comparación.
+La ola 8 toma como referencia técnica la [estabilización local v1.0.2](../docs/estabilizacion-v1.0.2/README.md). La [última evaluación con Claude real](../docs/cierre-rf41.md) pertenece al cierre de `v1.0.1`. Antes de aprovisionar recursos, conservar la configuración, el corpus y las mediciones para poder repetir la comparación.
 
 ### 1.1 Evidencia requerida en la línea base local
 

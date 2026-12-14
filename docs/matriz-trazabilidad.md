@@ -8,6 +8,13 @@ Consulta los [contratos de la aplicación](contratos-aplicacion.md), la
 [trazabilidad de la auditoría](auditoria-documental/DOCUMENTATION_TRACEABILITY.md).
 Los cortes de las olas anteriores conservan la versión y los resultados de cada corrida.
 
+## Estabilización local previa a las migraciones
+
+La [evidencia de v1.0.2](estabilizacion-v1.0.2/README.md) reúne las comprobaciones sobre
+`d4242f7` de datos y permisos antes y después de RF-47, las pruebas de RF-45 y la
+referencia de rendimiento de RF-64 y RF-68. Los dos pilotos continúan aprobados y pendientes.
+La medición local de RF-41 se separa de la última corrida con el proveedor real.
+
 ## Cierre del alcance local · 14 de diciembre de 2026
 
 El [balance de 7A](pruebas-7a/progreso/INDICE.md) reúne los 37 casos aplicables y las correcciones de INC-001 a INC-006. El [informe de 7B](cierre-7b.md) registra la evaluación con Claude real, el ensayo de demostración y la revisión de identidad visual.
@@ -95,7 +102,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.53. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.54. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -231,7 +238,7 @@ Ambos se verificaron en la aplicación local.
 ## Olas 8 y 9 · Migraciones independientes
 
 El 14 de diciembre de 2026 se aprobaron ambas migraciones como requerimientos funcionales obligatorios.
-Cada ola parte de la versión local `v1.0.1` (`188fec0`) y conserva la aplicación y el otro motor en local.
+Cada ola parte de la versión local `v1.0.2` y conserva la aplicación y el otro motor en local.
 Pueden ejecutarse en paralelo. Cada una requiere pruebas y reversión propias.
 
 - **Ola 8 · [RF-64](rf-64-mongodb-atlas.md)**. Migrar las seis colecciones a Atlas, generar embeddings de texto con `autoEmbed` para FAQ y políticas y verificar las búsquedas de texto completo, semántica e híbrida.
