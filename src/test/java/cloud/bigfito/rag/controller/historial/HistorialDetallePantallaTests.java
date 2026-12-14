@@ -11,6 +11,7 @@ import cloud.bigfito.rag.model.conversacion.VistaAvisoEscalamiento;
 import cloud.bigfito.rag.model.conversacion.VistaFrase;
 import cloud.bigfito.rag.model.conversacion.VistaTurno;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.historial.ResumenConversacion;
 import cloud.bigfito.rag.model.memoriacliente.VistaPropuestaMemoria;
 import cloud.bigfito.rag.service.cliente.ClienteService;
@@ -71,6 +72,24 @@ class HistorialDetallePantallaTests {
             .andExpect(content().string(not(containsString("data-turno-respuesta=\"1\""))))
             .andExpect(content().string(containsString("data-turno-respuesta=\"2\"")))
             .andExpect(content().string(containsString("Respuesta fundamentada del primer turno")));
+  }
+
+  @Test
+  void elHistorialConservaElAvisoDePedidosSinOfrecerUnaRespuestaVacia() throws Exception {
+    VistaTurno turno = new VistaTurno(EstadoRespuestaCopiloto.SIN_INFORMACION,
+            "Consulta por folio", "Híbrida", "2026-12-10T18:01:00Z", "10 dic 2026",
+            List.of(), List.of(), List.of(), RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS, null, "",
+            List.of(), List.of(), List.of(), List.of());
+    when(historial.abrir("hist-detalle", CLIENTE)).thenReturn(Optional.of(
+            new HistorialService.LecturaConversacion(
+                    new ResumenConversacion("hist-detalle", "Prueba", Instant.parse("2026-12-10T18:00:00Z"), "ana.operadora"),
+                    List.of(turno), rastrosVacios(1))));
+
+    mockMvc.perform(get("/historial/hist-detalle").session(sesion()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Acceso a pedidos")))
+            .andExpect(content().string(containsString(RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS)))
+            .andExpect(content().string(not(containsString("data-turno-respuesta="))));
   }
 
   @Test

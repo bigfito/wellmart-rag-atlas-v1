@@ -24,6 +24,7 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.rastro.OfuscadorRastro;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.FraseRespuesta;
+import cloud.bigfito.rag.model.copiloto.MotivoEscalamiento;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
 import cloud.bigfito.rag.model.memoriacliente.ClaveMemoria;
@@ -672,10 +673,19 @@ public class CopilotoService {
         if (IntencionConversacion.pideOrientacionDevoluciones(consulta)) {
             salida = OrientacionDevoluciones.completar(salida, fuentesEnviadas);
         }
-        if (!salida.informacionSuficiente()) {
+        // En consultas mixtas los resultados disponibles aún deben pasar el verificador.
+        boolean detalleSinDatos = registroHerramientas.pedidoSinCoincidencia() || registroHerramientas.falloDetallePedido();
+        String motivoSinDatos = salida.motivoEscalamiento();
+        // La ausencia de un resultado del servidor no acredita un pedido extraviado.
+        if (detalleSinDatos && motivoSinDatos != null
+                && MotivoEscalamiento.PEDIDO_NO_LOCALIZADO.codigo().equals(motivoSinDatos.trim())) {
+            motivoSinDatos = null;
+        }
+        if (!salida.informacionSuficiente() || (detalleSinDatos && registroHerramientas.resultados().isEmpty())) {
             RespuestaCopiloto resp = sinInformacion(
-                    consulta, modalidad, explicacionSegura(salida.explicacion()), fuentesEnviadas, resultados, memorias);
-            resp = resp.conEscalamiento(decisorEscalamiento.decidir(salida.motivoEscalamiento(), List.of()).orElse(null));
+                    consulta, modalidad, avisoSinDatos(registroHerramientas, salida.explicacion()),
+                    fuentesEnviadas, resultados, memorias);
+            resp = resp.conEscalamiento(decisorEscalamiento.decidir(motivoSinDatos, List.of()).orElse(null));
             if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
@@ -718,10 +728,10 @@ public class CopilotoService {
                             : "no quedó ninguna frase respaldada por una fuente en la respuesta directa",
                     modalidad.codigo());
             RespuestaCopiloto resp = sinInformacion(
-                    consulta, modalidad, MENSAJE_SIN_INFORMACION_POR_OMISION, fuentesEnviadas, resultados, memorias);
+                    consulta, modalidad, avisoSinDatos(registroHerramientas, null), fuentesEnviadas, resultados, memorias);
             resp = resp.conDescartes(verificacion.descartes());
             resp = resp.conEscalamiento(
-                    decisorEscalamiento.decidir(salida.motivoEscalamiento(), verificacion.citas()).orElse(null));
+                    decisorEscalamiento.decidir(motivoSinDatos, verificacion.citas()).orElse(null));
             if (usarMemoria && ActividadTurno.actual().aceptarResultado()) {
                 memoriaService.registrarRespuestaVerificada(
                         conversacionId, turnId, preguntaYaGuardada, resp, inicioTurno,
@@ -943,8 +953,19 @@ public class CopilotoService {
                 + "<consulta_operador>\n" + consulta.trim() + "\n</consulta_operador>\n";
     }
 
+    /** El resultado filtrado del servidor prevalece sobre cualquier explicación generada. */
+    private static String avisoSinDatos(RegistroHerramientas registro, @Nullable String explicacion) {
+        if (registro.falloDetallePedido()) {
+            return RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO;
+        }
+        if (registro.pedidoSinCoincidencia()) {
+            return RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS;
+        }
+        return explicacionSegura(explicacion);
+    }
+
     /** La explicación del modelo solo se muestra si no trae cifras; si no, el mensaje fijo. */
-    private static String explicacionSegura(String explicacion) {
+    private static String explicacionSegura(@Nullable String explicacion) {
         if (explicacion == null || explicacion.isBlank() || DIGITO.matcher(explicacion).find()) {
             return MENSAJE_SIN_INFORMACION_POR_OMISION;
         }

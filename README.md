@@ -1157,9 +1157,9 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟠 | RF-57 verificado. Conexión, cierre e identidad del agente integrados (RF-52 a RF-54). Chat, memoria y conversación natural integrados (RF-51, RF-55 y RF-56). Falta la comprobación con el modelo real | $\color{#C26337}{\textsf{En curso}}$ |
 | 🟠 | Menú, catálogos de FAQs y políticas y enlaces entre sus fichas integrados (RF-58 a RF-62) | $\color{#C26337}{\textsf{En curso}}$ |
-| 🟢 | [RF-41 del 14 dic 2026](docs/cierre-7b.md) con Claude real, 30 de 30 y 27 de 30 con el criterio estricto. Simulación, 30 de 30 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | [Evaluación con Claude](docs/informe-7cd.md) de 7C, 29 de 30 y 24 de 30 con criterio estricto. [Referencia de 7B](docs/cierre-7b.md), 30 de 30. Simulación, 30 de 30 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | Ensayo completo de la demostración | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | [Ensayo funcional de 7D](docs/informe-7cd.md) y [ocho consultas de Compass Web](docs/compass-7d.md). Queda por cronometrar la exposición oral | $\color{#4B7D5C}{\textsf{Listo}}$ |
 
 ## ⚠️ Notas y limitaciones
 

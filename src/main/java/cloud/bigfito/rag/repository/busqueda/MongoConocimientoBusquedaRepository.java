@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,6 +29,25 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
 
     private static final Pattern PATRON_SECCION_POLITICA =
             Pattern.compile("^(POL-[A-Z]{3,4}-[0-9]{3})#([0-9]+)$");
+
+    // Por ejemplo, «entrega de mostrador y entrega exprés».
+    private static final Pattern ESPACIOS = Pattern.compile("\\h+");
+    private static final String PALABRA = "\\p{L}{3,32}";
+    private static final String MODIFICADOR = "(?:de )?" + PALABRA;
+    private static final Pattern VARIANTES = Pattern.compile(
+            "(?U)\\b(" + PALABRA + ") (" + MODIFICADOR + ") [yeou] \\1 (" + MODIFICADOR + ")\\b");
+    private static final Pattern PAR_DE_PALABRAS = Pattern.compile(
+            "(?U)\\b(?=(\\p{L}{4,32}) (\\p{L}{4,32})\\b)");
+    // Evita que al analizar un par quede un único término genérico con el refuerzo de frase.
+    private static final Set<String> PALABRAS_FUNCIONALES = Set.of(
+            "algunos", "algunas", "ante", "antes", "bajo", "cada", "como", "cómo", "contra",
+            "cual", "cuál", "cuando", "cuándo", "desde", "donde", "dónde", "durante", "entre",
+            "esta", "estas", "este", "estos", "esto", "hacer", "hacia", "hasta", "otra", "otro",
+            "para", "pero", "porque", "puedo", "puede", "quien", "quién", "según", "sobre",
+            "también", "tiene", "todo", "todos", "todas", "unas", "unos");
+    private static final int LONGITUD_MAXIMA_REFUERZO = 512;
+    private static final int MAXIMO_PARES = 6;
+    private static final int REFUERZO_FRASE = 2;
 
     private static final int NIVEL_AUTORIDAD_FAQ = 5;
 
@@ -289,6 +309,10 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
                 .append("value", esSeccion ? seccion.group(1) : escrito)
                 .append("score", new Document("boost", new Document("value", 10)))));
 
+        if (coleccion == ColeccionConocimiento.POLICY && !esSeccion) {
+            reforzarVariantes(consulta, should);
+        }
+
         if (esSeccion) {
             should.add(new Document("compound", new Document()
                     .append("must", List.of(
@@ -306,6 +330,49 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
                         .append("should", should)
                         .append("minimumShouldMatch", 1)
                         .append("filter", filtroDeTexto(coleccion, filtros))));
+    }
+
+    /**
+     * En una comparación, premia cubrir las dos variantes y conserva el peso del resto de la
+     * pregunta mediante pares próximos. Ambos refuerzos son opcionales y se aplican una sola
+     * vez, aunque el documento repita la frase. La consulta original sigue intacta.
+     */
+    private static void reforzarVariantes(String consulta, List<Document> should) {
+        if (consulta.length() > LONGITUD_MAXIMA_REFUERZO) {
+            return;
+        }
+        String normalizada = ESPACIOS.matcher(consulta.toLowerCase(Locale.ROOT)).replaceAll(" ");
+        Matcher variantes = VARIANTES.matcher(normalizada);
+        if (!variantes.find() || variantes.group(2).equals(variantes.group(3))) {
+            return;
+        }
+        String base = variantes.group(1) + " ";
+        Document puntaje = new Document("constant", new Document("value", REFUERZO_FRASE));
+        should.add(new Document("compound", new Document()
+                .append("must", List.of(
+                        frase(base + variantes.group(2)),
+                        frase(base + variantes.group(3))))
+                .append("score", puntaje)));
+
+        // No formar un par artificial entre las palabras anteriores y posteriores a la comparación.
+        String resto = variantes.replaceFirst(",");
+        List<String> pares = PAR_DE_PALABRAS.matcher(resto).results()
+                .filter(par -> !PALABRAS_FUNCIONALES.contains(par.group(1))
+                        && !PALABRAS_FUNCIONALES.contains(par.group(2)))
+                .map(par -> par.group(1) + " " + par.group(2))
+                .distinct()
+                .limit(MAXIMO_PARES)
+                .toList();
+        if (!pares.isEmpty()) {
+            should.add(new Document("phrase", new Document("path", "content")
+                    .append("query", pares)
+                    .append("slop", 1)
+                    .append("score", puntaje)));
+        }
+    }
+
+    private static Document frase(String texto) {
+        return new Document("phrase", new Document("path", "content").append("query", texto));
     }
 
     private Document etapaVectorial(

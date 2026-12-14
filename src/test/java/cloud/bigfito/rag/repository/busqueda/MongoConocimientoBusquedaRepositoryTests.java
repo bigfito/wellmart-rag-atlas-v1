@@ -102,6 +102,90 @@ class MongoConocimientoBusquedaRepositoryTests {
     }
 
     @Test
+    void premiaLaCoberturaDeLasDosVariantesEnTextoYEnLaRamaTextualDeLaHibrida() {
+        String consulta = "¿Se admite entrega de mostrador y ENTREGA exprés si hay alta demanda?";
+        List<Document> texto = repository.construirPipelineTexto(
+                ColeccionConocimiento.POLICY, consulta, FiltrosBusqueda.VACIO, 3);
+        List<Document> hibrida = repository.construirPipelineHibrida(
+                ColeccionConocimiento.POLICY, consulta, List.of(1.0d), FiltrosBusqueda.VACIO, 3);
+        Document ramas = hibrida.getFirst().get("$rankFusion", Document.class)
+                .get("input", Document.class).get("pipelines", Document.class);
+        assertThat(ramas.getList("texto", Document.class).getFirst()).isEqualTo(texto.getFirst());
+        Document vector = repository.construirPipelineSemantica(
+                ColeccionConocimiento.POLICY, List.of(1.0d), FiltrosBusqueda.VACIO, 20).getFirst();
+        assertThat(ramas.getList("semantica", Document.class)).containsExactly(vector);
+
+        Document compuesto = texto.getFirst().get("$search", Document.class).get("compound", Document.class);
+        assertThat(compuesto.getInteger("minimumShouldMatch")).isOne();
+        List<Document> opciones = compuesto.getList("should", Document.class);
+        assertThat(opciones).hasSize(4);
+        assertThat(opciones.getFirst().get("text", Document.class).getString("query")).isEqualTo(consulta);
+        Document refuerzo = opciones.get(2).get("compound", Document.class);
+        assertThat(refuerzo.getList("must", Document.class)).containsExactly(
+                new Document("phrase", new Document("path", "content").append("query", "entrega de mostrador")),
+                new Document("phrase", new Document("path", "content").append("query", "entrega exprés")));
+        Document puntaje = new Document("constant", new Document("value", 2));
+        assertThat(refuerzo.get("score")).isEqualTo(puntaje);
+        assertThat(opciones.getLast().get("phrase")).isEqualTo(new Document("path", "content")
+                .append("query", List.of("alta demanda")).append("slop", 1).append("score", puntaje));
+    }
+
+    @Test
+    void omiteParesConPalabrasFuncionalesSinPerderElConceptoDeLaPregunta() {
+        String consulta = "Envío normal y envío urgente para productos. ¿Como hacer un reembolso parcial? "
+                + "¿A dónde vuelve el dinero?";
+        Document busqueda = repository.construirPipelineTexto(
+                ColeccionConocimiento.POLICY, consulta, FiltrosBusqueda.VACIO, 3)
+                .getFirst().get("$search", Document.class);
+        Document pares = busqueda.get("compound", Document.class).getList("should", Document.class)
+                .getLast().get("phrase", Document.class);
+        assertThat(pares.getList("query", String.class)).containsExactly("reembolso parcial");
+    }
+
+    @Test
+    void laComparacionPorSiSolaNoGeneraUnaFraseVacia() {
+        Document busqueda = repository.construirPipelineTexto(
+                ColeccionConocimiento.POLICY, "Envío normal o envío urgente", FiltrosBusqueda.VACIO, 3)
+                .getFirst().get("$search", Document.class);
+        List<Document> opciones = busqueda.get("compound", Document.class).getList("should", Document.class);
+        assertThat(opciones).hasSize(3);
+        assertThat(opciones.getLast()).containsOnlyKeys("compound");
+    }
+
+    @Test
+    void limitaLosParesSinCruzarLaComparacionNiRepetirlos() {
+        String consulta = "Entrega nacional. ¿Puedo combinar envío normal y envío urgente durante eventos especiales "
+                + "con entrega nacional para productos frágiles? Embalaje seguro, transporte aéreo, "
+                + "cobertura adicional, entrega programada.";
+        Document busqueda = repository.construirPipelineTexto(
+                ColeccionConocimiento.POLICY, consulta, FiltrosBusqueda.VACIO, 3)
+                .getFirst().get("$search", Document.class);
+        Document pares = busqueda.get("compound", Document.class).getList("should", Document.class)
+                .getLast().get("phrase", Document.class);
+        assertThat(pares.getList("query", String.class)).containsExactly(
+                "entrega nacional", "eventos especiales", "productos frágiles", "embalaje seguro",
+                "transporte aéreo", "cobertura adicional");
+    }
+
+    @Test
+    void noRefuerzaExpresionesRepetidasIncompletasONoRelacionadasNiModificaFaqs() {
+        for (String consulta : List.of("envío normal y envío normal", "envío normal y recogida urgente",
+                "entrega DE   mostrador y entrega de mostrador", "envío normal y envío",
+                "envío normal. Y envío urgente", "envío normal y envío urgente ".repeat(40))) {
+            Document busqueda = repository.construirPipelineTexto(
+                    ColeccionConocimiento.POLICY, consulta, FiltrosBusqueda.VACIO, 3)
+                    .getFirst().get("$search", Document.class);
+            List<Document> opciones = busqueda.get("compound", Document.class).getList("should", Document.class);
+            assertThat(opciones).as(consulta).hasSize(2);
+            assertThat(opciones.getFirst().get("text", Document.class).getString("query")).isEqualTo(consulta);
+        }
+        Document faq = repository.construirPipelineTexto(
+                ColeccionConocimiento.FAQ, "envío normal y envío urgente", FiltrosBusqueda.VACIO, 3)
+                .getFirst().get("$search", Document.class);
+        assertThat(faq.get("compound", Document.class).getList("should", Document.class)).hasSize(2);
+    }
+
+    @Test
     void construyeFiltrosOpcionalesDePolicyIncluyendoCamposAusentesYCanalAll() {
         FiltrosBusqueda filtros = new FiltrosBusqueda("returns", null, "fragancias_corporales", "online", "store");
 

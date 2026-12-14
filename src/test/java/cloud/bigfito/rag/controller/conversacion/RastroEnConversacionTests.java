@@ -13,6 +13,7 @@ import cloud.bigfito.rag.model.conversacion.rastro.EstadoPaso;
 import cloud.bigfito.rag.model.conversacion.rastro.VistaPaso;
 import cloud.bigfito.rag.model.conversacion.rastro.VistaRastro;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
 import cloud.bigfito.rag.service.acceso.OperadorAutenticadoService;
 import cloud.bigfito.rag.service.cliente.ClienteService;
 import cloud.bigfito.rag.service.copiloto.CopilotoService;
@@ -114,6 +115,20 @@ class RastroEnConversacionTests {
         assertThat(html.indexOf("No pudimos generar la respuesta"))
                 .isLessThan(html.indexOf("rastro-turno-fallido"));
         assertThat(html).contains("Cómo se obtuvo la respuesta").doesNotContain(" open");
+    }
+
+    @Test
+    void elAvisoDePrivacidadYElFalloDePedidoMuestranAccionesDistintasDeLaBusquedaDocumental() throws Exception {
+        when(memoria.listarTurnosDeConversacion(eq(CONVERSACION), any())).thenReturn(List.of(
+                turno(EstadoRespuestaCopiloto.SIN_INFORMACION, "consulta por folio",
+                        RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS, null),
+                turno(EstadoRespuestaCopiloto.SIN_INFORMACION, "reintento",
+                        RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO, null)));
+
+        when(historial.rastros(CONVERSACION, 2)).thenReturn(List.of(rastro("privacidad"), rastro("fallo")));
+        assertThat(pagina()).contains("Acceso a pedidos", RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS,
+                        "Consulta de pedido no disponible", RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO)
+                .doesNotContain("No tengo información suficiente", "reformula la consulta");
     }
 
     @Test

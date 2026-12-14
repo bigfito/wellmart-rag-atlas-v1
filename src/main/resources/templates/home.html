@@ -147,7 +147,7 @@
               <span data-icon="info-circle"></span>
               <div class="stack">
                 <div>
-                  <strong class="alert-title">No tengo información suficiente</strong>
+                  <strong class="alert-title" th:text="${turno.tituloSinInformacion()}">No tengo información suficiente</strong>
                   <p th:text="${turno.mensaje}">No tengo información suficiente para confirmar esta condición.</p>
                 </div>
                 <div th:if="${!#lists.isEmpty(turno.fuentesConsultadas)}">
@@ -176,7 +176,7 @@
                 <th:block th:if="${turno.tieneAvisoEscalamiento()}">
                   <div th:replace="~{fragments/escalation-notice :: aviso(${turno.avisoEscalamiento}, ${turnoStat.count})}"></div>
                 </th:block>
-                <p th:unless="${turno.tieneAvisoEscalamiento()}">Acción sugerida: reformula la consulta con los términos exactos del producto, promoción o política comercial.</p>
+                <p th:unless="${turno.tieneAvisoEscalamiento() or turno.esAvisoPedido()}">Acción sugerida: reformula la consulta con los términos exactos del producto, promoción o política comercial.</p>
               </div>
             </div>
           </li>

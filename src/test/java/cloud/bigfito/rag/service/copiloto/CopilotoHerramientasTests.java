@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
+import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
+import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.conversacion.VistaFrase;
@@ -38,6 +40,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -103,6 +106,141 @@ class CopilotoHerramientasTests {
 
         assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
         assertThat(respuesta.respuestaDirecta()).isEmpty();
+        assertThat(respuesta.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS);
+        assertThat(respuesta.textoParaCopiar()).isEmpty();
+    }
+
+    @Test
+    void foliosSinCoincidenciaDanElMismoAvisoAunqueElModeloAtribuyaTitularSinCifras() {
+        for (String folio : List.of("WM-0004", "WM-98765")) {
+            when(repository.pedidoPorFolio(folio, 1)).thenReturn(Optional.empty());
+            CopilotoService servicio = servicio(contexto -> {
+                pedidoHerramientas.detallePedido(folio, contexto);
+                return sinDatos("El pedido existe y pertenece a otra persona.");
+            });
+            var respuesta = servicio.responder("Muéstrame " + folio + " de otro cliente", TipoBusqueda.HIBRIDA, 1L);
+
+            assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+            assertThat(respuesta.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS)
+                    .contains("cliente identificado", "Verifica el folio")
+                    .doesNotContain(folio, "existe", "pertenece", "otra persona");
+            assertThat(respuesta.citasVerificadas()).isEmpty();
+            assertThat(respuesta.escalamiento()).isNull();
+            verify(repository).pedidoPorFolio(folio, 1);
+        }
+    }
+
+    @Test
+    void falloTecnicoNuncaSePresentaComoRestriccionNiContaminaElSiguienteTurno() {
+        when(repository.pedidoPorFolio("WM-0010", 1))
+                .thenThrow(new DataAccessResourceFailureException("servicio caído"))
+                .thenReturn(Optional.of(pedido()));
+        CopilotoService servicio = servicio(contexto -> {
+            var detalle = pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return detalle.datos() == null ? sinDatos("Es de otra persona.")
+                    : jsonDato("El pedido WM-0010 está enviado.", "pedido:WM-0010");
+        });
+
+        var fallo = servicio.responder("¿Dónde está WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(fallo.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO);
+        var ok = servicio.responder("¿Dónde está WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(ok.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(ok.mensaje()).isNull();
+    }
+
+    @Test
+    void unaPoliticaValidaNoOcultaElFalloDelDetalleNiDemuestraExtravio() {
+        String texto = "El envío incluye seguimiento.";
+        var fuente = new ResultadoFuente(1, 1, "POL-ENVI-001#1", ColeccionConocimiento.POLICY,
+                "POL-ENVI-001", 1, "Envíos", "Seguimiento", texto, null, texto,
+                "policy", "shipping", 1, "global", "es", "2026-12-10", "2026-01-01", null,
+                "active", 1, false, null);
+        when(busquedaService.buscar(any(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.TEXTO, List.of(), List.of(fuente)));
+        when(busquedaService.esFuenteVigente(any(), any())).thenReturn(true);
+        when(repository.pedidoPorFolio("WM-0010", 1)).thenThrow(new DataAccessResourceFailureException("caída"));
+        String politica = """
+                {"informacionSuficiente":true,"respuestaDirecta":[{"texto":"%s","tipo":"FUENTE",
+                 "fuenteId":"%s","citaTextual":"%s"}],"detalles":[],"condiciones":[],"explicacion":"",
+                 "motivoEscalamiento":"pedido_no_localizado"}
+                """.formatted(texto, fuente.id(), texto);
+        var control = servicio(contexto -> politica).responder("¿El envío incluye seguimiento?", TipoBusqueda.TEXTO, 1L);
+        assertThat(control.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(control.escalamiento()).isNotNull();
+
+        var respuesta = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return politica;
+        }).responder("¿Cómo va WM-0010?", TipoBusqueda.TEXTO, 1L);
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        assertThat(respuesta.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_FALLO_CONSULTA_PEDIDO);
+        assertThat(respuesta.escalamiento()).isNull();
+        assertThat(respuesta.citasVerificadas()).isEmpty();
+    }
+
+    @Test
+    void sinCoincidenciaNoEscalaPorExtravioPeroConservaUnRiesgoIndependiente() {
+        when(repository.pedidoPorFolio("WM-98765", 1)).thenReturn(Optional.empty());
+        for (String motivo : List.of(" pedido_no_localizado ", "fraude")) {
+            var respuesta = servicio(contexto -> {
+                pedidoHerramientas.detallePedido("WM-98765", contexto);
+                return """
+                        {"informacionSuficiente":false,"respuestaDirecta":[],"detalles":[],"condiciones":[],
+                         "explicacion":"No disponible.","motivoEscalamiento":"%s"}
+                        """.formatted(motivo);
+            }).responder("Consulta WM-98765", TipoBusqueda.HIBRIDA, 1L);
+            assertThat(respuesta.mensaje()).isEqualTo(RespuestaCopiloto.AVISO_PRIVACIDAD_PEDIDOS);
+            if ("fraude".equals(motivo)) {
+                assertThat(respuesta.escalamiento().motivo()).isEqualTo("posible fraude");
+            } else {
+                assertThat(respuesta.escalamiento()).isNull();
+            }
+        }
+    }
+
+    @Test
+    void falloDeUnDetallePermiteVerificarOtroPedidoPropioDelMismoTurno() {
+        when(repository.pedidoPorFolio("WM-98765", 1)).thenThrow(new DataAccessResourceFailureException("caída"));
+        when(repository.pedidoPorFolio("WM-0010", 1)).thenReturn(Optional.of(pedido()));
+        var respuesta = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-98765", contexto);
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return jsonDato("El pedido WM-0010 está enviado.", "pedido:WM-0010");
+        }).responder("¿Cómo van WM-98765 y WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.textoParaCopiar()).contains("WM-0010").doesNotContain("WM-98765");
+    }
+
+    @Test
+    void unProductoSinCoincidenciaConservaSuPropiaExplicacion() {
+        CopilotoService servicio = servicio(contexto -> {
+            productoHerramientas.precioProducto("SKU-404", "MX", contexto);
+            return sinDatos("Falta el precio del producto.");
+        });
+        var respuesta = servicio.responder("¿Precio del SKU-404?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(respuesta.mensaje()).isEqualTo("Falta el precio del producto.");
+    }
+
+    @Test
+    void dosFoliosSoloMuestranLosDatosComprobadosDelPedidoPropio() {
+        when(repository.pedidoPorFolio("WM-98765", 1)).thenReturn(Optional.empty());
+        when(repository.pedidoPorFolio("WM-0010", 1)).thenReturn(Optional.of(pedido()));
+        CopilotoService servicio = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-98765", contexto);
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return jsonDato("El pedido WM-0010 está enviado.", "pedido:WM-0010");
+        });
+        var respuesta = servicio.responder("¿Cómo van WM-98765 y WM-0010?", TipoBusqueda.HIBRIDA, 1L);
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(respuesta.textoParaCopiar()).contains("WM-0010").doesNotContain("WM-98765");
+    }
+
+    private static String sinDatos(String explicacion) {
+        return """
+                {"informacionSuficiente":false,"respuestaDirecta":[],"detalles":[],"condiciones":[],
+                 "explicacion":"%s"}
+                """.formatted(explicacion);
     }
 
     @Test

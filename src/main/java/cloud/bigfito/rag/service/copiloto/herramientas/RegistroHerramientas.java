@@ -10,6 +10,8 @@ public final class RegistroHerramientas {
 
     private final Map<String, String> resultados = new LinkedHashMap<>();
     private final List<String> llamadas = new ArrayList<>();
+    private boolean pedidoSinCoincidencia;
+    private boolean falloDetallePedido;
 
     public void registrar(String referencia, Object datos) {
         if (referencia != null && datos != null) {
@@ -17,12 +19,28 @@ public final class RegistroHerramientas {
         }
     }
 
-    public void registrarLlamada(String nombre) {
+    void registrarLlamada(String nombre, ResultadoHerramienta resultado) {
         llamadas.add(nombre);
+        if (PedidoHerramientas.DETALLE_PEDIDO.equals(nombre) && "NO_ENCONTRADO".equals(resultado.estado())) {
+            pedidoSinCoincidencia = true;
+        }
     }
 
     public void registrarFallo(String nombre) {
         llamadas.add("fallo:" + nombre);
+        if (PedidoHerramientas.DETALLE_PEDIDO.equals(nombre)) {
+            falloDetallePedido = true;
+        }
+    }
+
+    /** Un folio ajeno y uno inexistente producen la misma señal sin guardar el folio. */
+    public boolean pedidoSinCoincidencia() {
+        return pedidoSinCoincidencia;
+    }
+
+    /** Se distingue el fallo de la consulta filtrada que terminó sin coincidencias. */
+    public boolean falloDetallePedido() {
+        return falloDetallePedido;
     }
 
     public Map<String, String> resultados() {

@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PedidoHerramientas {
 
+    static final String DETALLE_PEDIDO = "detalle_pedido";
+
     private final CopilotoPedidoRepository repository;
     private final EjecutorHerramientas ejecutor;
 
@@ -24,7 +26,7 @@ public class PedidoHerramientas {
         this.ejecutor = ejecutor;
     }
 
-    @Tool(name = "detalle_pedido", description = "Consulta estado, importes, envío y devoluciones de un pedido propio por folio WM-número.")
+    @Tool(name = DETALLE_PEDIDO, description = "Consulta estado, importes, envío y devoluciones de un pedido propio por folio WM-número.")
     public ResultadoHerramienta detallePedido(
             @ToolParam(description = "Folio del pedido, por ejemplo WM-0010") String folio,
             ToolContext contexto
@@ -34,7 +36,7 @@ public class PedidoHerramientas {
             return ResultadoHerramienta.sinCliente();
         }
         String folioNormalizado = normalizar(folio);
-        return ejecutor.ejecutar(contexto, "detalle_pedido", () -> {
+        return ejecutor.ejecutar(contexto, DETALLE_PEDIDO, () -> {
             Optional<PedidoDetalle> pedido = repository.pedidoPorFolio(folioNormalizado, clienteId);
             if (pedido.isEmpty()) {
                 return ResultadoHerramienta.noEncontrado();
