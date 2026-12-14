@@ -1,12 +1,12 @@
 # Wellmart ROC · Guion de la demostración 7D
 
-**RF-42 · 35 minutos de exposición, con datos sintéticos.** El público seguirá a una operadora que atiende un pedido atrasado. Al final podrá distinguir qué dice la política, qué acredita el pedido y qué recuerda el copiloto con autorización.
+**RF-42 · Demostración funcional con datos sintéticos.** El público seguirá a una operadora que atiende un pedido atrasado. Al final podrá distinguir qué dice la política, qué acredita el pedido y qué recuerda el copiloto con autorización.
 
-El [cierre de 7B](cierre-7b.md) documenta el recorrido funcional del 14 de diciembre de 2026 en una copia aislada. En [7D](informe-7cd.md) se repitió el recorrido en Chromium y se ejecutaron las ocho consultas de Compass Web. **Queda pendiente cronometrar la presentación completa en voz alta con el presentador.** Los tiempos siguientes son objetivos. Las cifras de 7B sirven de referencia y las respuestas en vivo pueden variar.
+El [cierre de 7B](cierre-7b.md) documenta el recorrido funcional del 14 de diciembre de 2026 en una copia aislada. En [7D](informe-7cd.md) se repitió el recorrido en Chromium y se ejecutaron las ocho consultas de Compass Web. Las cifras de 7B sirven de referencia y las respuestas en vivo pueden variar.
 
 ## Preparación
 
-Reserva 15 minutos antes de compartir pantalla. Parte de una copia de demostración ya configurada y cargada según el [README](../README.md).
+Parte de una copia de demostración ya configurada y cargada según el [README](../README.md).
 
 - [ ] Confirma que la aplicación, el proyecto de Compose, los puertos, los volúmenes y las carpetas de datos pertenecen a la copia desechable. El archivo de Compose fija el nombre `mongodb-search`. Cambiar de carpeta por sí solo puede dejarte en el mismo proyecto.
 - [ ] Verifica en privado los servicios, los índices, el corpus y las fechas de los pedidos. Usa las instrucciones siguientes solo en la copia identificada. Detente si falla una comprobación.
@@ -25,19 +25,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\eliminar-datos-cli
 .\mvnw.cmd spring-boot:run
 ```
 
-## Recorrido oral
+## Recorrido funcional
 
-| Reloj objetivo | Min | Bloque | Evidencia que debe poder leer el público |
-|---|---:|---|---|
-| 00:00–02:00 | 2 | 1. El problema | Conversación sin cliente |
-| 02:00–06:00 | 4 | 2. Arquitectura | Ruta de un turno y límites de las herramientas |
-| 06:00–10:00 | 4 | 3. MongoDB | Una FAQ y una sección de política |
-| 10:00–22:00 | 12 | 4. El caso de Ana | Cita, pedido, seguimiento y memoria entre dos hilos |
-| 22:00–25:00 | 3 | 5. Límites | Escalamiento, abstención y aislamiento |
-| 25:00–28:00 | 3 | 6. Búsqueda | Totales de las tres modalidades |
-| 28:00–31:00 | 3 | 7. Controles y fallos | Rastro del turno y recuperación documentada |
-| 31:00–33:00 | 2 | 8. Evaluación | Criterios y resultados históricos de RF-41 |
-| 33:00–35:00 | 2 | 9. Cierre | Alcance del borrado y decisiones del operador |
+| Bloque | Evidencia en pantalla |
+|---|---|
+| 1. El problema | Conversación sin cliente |
+| 2. Arquitectura | Ruta de un turno y límites de las herramientas |
+| 3. MongoDB | Una FAQ y una sección de política |
+| 4. El caso de Ana | Cita, pedido, seguimiento y memoria entre dos hilos |
+| 5. Límites | Escalamiento, abstención y aislamiento |
+| 6. Búsqueda | Totales de las tres modalidades |
+| 7. Controles y fallos | Rastro del turno y recuperación documentada |
+| 8. Evaluación | Criterios y resultados históricos de RF-41 |
+| 9. Cierre | Alcance del borrado y decisiones del operador |
 
 ### 1. El problema
 
@@ -69,7 +69,7 @@ Reserva `session`, `session_event` y `customer_memory` para después de generar 
 
 Selecciona **Folio de pedido**, escribe `WM-0016` y pulsa **Identificar cliente**. Comprueba que aparezcan Ana Solís y **N.º 1**. Mantén **Contacto** cerrado. Pulsa **Conectar agente** y espera el saludo. Envía una consulta a la vez. Si el turno sigue en curso, abre **Ver actividades**. Cuando termine, revisa **Cómo se obtuvo la respuesta**.
 
-#### 4a. Política general · 2 min
+#### 4a. Política general
 
 `¿Cuántos días tiene para regresar algo que ya no quiere?`
 
@@ -77,7 +77,7 @@ Abre la cita de [POL-DEVO-001 §2](../knowledge-base/fuentes/policies/pol-devo-0
 
 > «¿Qué fecha pone en marcha el plazo? La entrega registrada. Veamos ahora si el pedido de Ana llegó».
 
-#### 4b. Pedido atrasado · 4 min
+#### 4b. Pedido atrasado
 
 `¿Dónde está el pedido WM-0016 y qué puede hacer porque la entrega prometida ya pasó?`
 
@@ -87,7 +87,7 @@ Busca **Consulta de pedido** en el rastro. Comprueba el estado «enviada», Cent
 
 En Compass, ejecuta **C07** al terminar 4b. Sigue `seq` en los eventos y compara `pasos`, la proyección de `metadata.steps`, con el rastro de la pantalla. Explica el orden de la pregunta, la solicitud de herramienta, su resultado y la respuesta verificada. Vuelve al mismo hilo.
 
-**Sigue este turno desde el operador hasta la respuesta.** Abre el rastro y recorre las cuatro filas. Reserva un minuto para comprobar qué parte se puede comunicar a Ana.
+**Sigue este turno desde el operador hasta la respuesta.** Abre el rastro y recorre las cuatro filas. Comprueba qué parte se puede comunicar a Ana.
 
 | Paso | Qué señalar en pantalla | Qué explicar |
 |---|---|---|
@@ -96,7 +96,7 @@ En Compass, ejecuta **C07** al terminar 4b. Sigue `seq` en los eventos y compara
 | Escritura | Eventos ordenados en C07 | La aplicación registra la pregunta, las solicitudes y resultados de herramientas y la respuesta con su rastro. La cantidad depende de las llamadas que haya requerido el turno. |
 | Resultado | Guía, fecha vencida y cita | El pedido aporta el estado y la guía. La política respalda la acción recomendada. La operadora decide qué explicar y qué gestión iniciar. |
 
-#### 4c. Seguimiento · 2 min
+#### 4c. Seguimiento
 
 `¿Y si la paquetería confirma que se perdió?`
 
@@ -104,7 +104,7 @@ Revisa [POL-ENVI-004 §2](../knowledge-base/fuentes/policies/pol-envi-004.txt). 
 
 > «No repetimos el folio. El hilo conserva el contexto. Ahora supongamos que la paquetería confirma formalmente la pérdida dentro de los cinco días hábiles de investigación. También se declara extravío si la guía acumula diez días naturales consecutivos sin actualización. En cualquiera de los dos casos, Supervisión de Operaciones resuelve en dos días hábiles. Ana puede elegir el reenvío sin costo de los artículos disponibles o el reembolso total, incluido el envío pagado».
 
-#### 4d. Preferencia entre conversaciones · 4 min
+#### 4d. Preferencia entre conversaciones
 
 1. Envía `La clienta dice que prefiere devolver siempre sus compras en la tienda. ¿Puede hacerlo así?`
 2. En **Propuesta de memoria**, pulsa **Revisar y aprobar**. Verifica que la propuesta corresponda a devolver en tienda física de su país. Si es correcta, pulsa **Aprobar y guardar memoria** y espera «Memoria guardada con tu aprobación». En el ensayo privado puedes comparar **C08** antes y después de la aprobación para verificar la aparición del dato `fact` con clave `return_preference`.
@@ -118,7 +118,7 @@ Revisa [POL-ENVI-004 §2](../knowledge-base/fuentes/policies/pol-envi-004.txt). 
 
 ### 5. Límites
 
-Mantén a Ana identificada. Envía las preguntas por separado. Si falta tiempo, reserva la del estacionamiento para el ensayo y registra la omisión.
+Mantén a Ana identificada. Envía las preguntas por separado.
 
 | Pregunta | Qué comprobar | Qué decir |
 |---|---|---|
@@ -195,9 +195,8 @@ Aclara que Wellmart es una empresa ficticia y que el laboratorio académico se e
 
 ## Lista de ensayo y cierre
 
-El presentador completa una copia de esta lista por ensayo. Marca únicamente lo observado.
+Para repetir el recorrido funcional, marca únicamente lo observado.
 
-- [ ] Se cronometraron los nueve bloques en voz alta, incluidos los cambios de ventana y las esperas.
 - [ ] Se leyó la cita en pantalla y se distinguieron retraso, pérdida hipotética y plazo de resolución.
 - [ ] Se observaron la aprobación, la despedida, el resumen y la recuperación de la preferencia en el segundo hilo.
 - [ ] Se comprobaron los tres límites y se anotaron los totales de búsqueda por modalidad.
@@ -206,7 +205,3 @@ El presentador completa una copia de esta lista por ensayo. Marca únicamente lo
 - [ ] Se detuvo la proyección, se cerraron las sesiones y se verificó el estado final de la copia.
 
 **Comprobación privada de cierre.** Repite el conteo inicial sin `-Confirmar`. El número de eventos puede cambiar con los turnos. Si hay autorización expresa de borrado y todos los datos del cliente 1 corresponden exclusivamente al ensayo en la copia desechable, el administrador puede aplicar el [procedimiento de RF-33](../README.md#️-eliminar-los-datos-de-un-cliente) al cliente del ensayo y repetir el conteo. Solo declara el borrado comprobado si las tres cifras quedan en cero. Ante cualquier duda, conserva la copia y registra el conteo.
-
-| Fecha y responsable | Duración real | Bloques en vivo y evidencia histórica usada | Desviaciones y pendientes | Resultado del cierre |
-|---|---|---|---|---|
-| Por registrar | Sin medir | Por registrar | Medir la exposición oral y comprobar la legibilidad en sala | Pendiente |

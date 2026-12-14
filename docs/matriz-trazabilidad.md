@@ -7,7 +7,7 @@ completos están en [`wellmart-mongodb-rag-v1.docx`](wellmart-mongodb-rag-v1.doc
 
 El [balance de 7A](pruebas-7a/progreso/INDICE.md) reúne los 37 casos aplicables y las correcciones de INC-001 a INC-006. El [informe de 7B](cierre-7b.md) registra la evaluación con Claude real, el ensayo de demostración y la revisión de identidad visual.
 
-El [informe de 7C y 7D](informe-7cd.md) distingue la evaluación completa de las repeticiones dirigidas y documenta el ensayo funcional y las consultas en Compass. La presentación oral queda pendiente.
+El [informe de 7C y 7D](informe-7cd.md) distingue la evaluación completa de las repeticiones dirigidas y documenta el ensayo funcional y las consultas en Compass. RF-42 permanece cerrado con la verificación funcional de 7D.
 
 ## Integración de la ola 6 · 13 de diciembre de 2026
 
@@ -88,7 +88,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.49. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.50. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 

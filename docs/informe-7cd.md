@@ -2,7 +2,7 @@
 
 **14 de diciembre de 2026 · Entorno local aislado · Rama `codex/roc7cd-integracion`**
 
-La corrida completa de 7C aprobó el criterio de RF-41 con **29 de 30**. Las repeticiones posteriores comprueban cambios puntuales y se registran por separado. El ensayo funcional de RF-42 se realizó en Chromium con la aplicación y Compass Web. Queda pendiente la exposición oral cronometrada con el presentador.
+La corrida completa de 7C aprobó el criterio de RF-41 con **29 de 30**. Las repeticiones posteriores comprueban cambios puntuales y se registran por separado. El ensayo funcional de RF-42 se realizó en Chromium con la aplicación y Compass Web. RF-42 quedó cerrado con esta verificación funcional.
 
 ## Ejecución
 
@@ -71,7 +71,7 @@ Se ejecutó el [guion](guion-demo.md) en `4f2491a`, antes del último ajuste de 
 
 Se ejecutaron las [ocho vistas de Compass Web](compass-7d.md) en la pestaña de agregaciones, con vista previa automática desactivada. Los siete índices estaban listos y consultables. C02 y C03 mostraron una FAQ y dos secciones con 1024 dimensiones. C04 a C06 dieron 0, 5 y 5 filas con el límite de la guía y el vector real calculado en memoria. C07 mostró siete eventos tras el pedido y tres al recuperar la preferencia. C08 pasó de cero a una y a dos filas. El conteo privado del cliente de prueba antes de retirar el entorno fue de dos sesiones, 24 eventos y dos memorias.
 
-Los ocho turnos tardaron entre 3,0 y 19,0 segundos cada uno. Los 35 minutos del guion incluyen explicaciones, esperas y cambios de vista. Una lectura sintética local en español de México midió unos 4 min 25 s solo para los parlamentos entrecomillados. Ese registro excluye la explicación libre, las interacciones y las esperas. Faltan la medición con el presentador y la legibilidad en la sala. La eliminación de datos mediante RF-33 y el fallo inducido de vectores se explican con la evidencia de 7B.
+Los ocho turnos tardaron entre 3,0 y 19,0 segundos cada uno. La eliminación de datos mediante RF-33 y el fallo inducido de vectores se explican con la evidencia de 7B.
 
 ## Controles y consumo
 
@@ -91,4 +91,4 @@ Las 86 solicitudes de RF-41 suman **5,190696 USD estimados** frente al límite d
 
 ## Dictamen
 
-Se recomienda revisar el resultado integrado antes de incorporarlo a `main`. La recuperación híbrida mejoró en esta muestra y el aviso de privacidad se verificó en la interfaz. Las repeticiones dirigidas no permiten afirmar una mejora global de la precisión. Para medirla hace falta otra corrida completa autorizada con las instrucciones finales. Para la presentación, queda el ensayo oral con la [lista de comprobación](guion-demo.md#lista-de-ensayo-y-cierre).
+Se recomienda revisar el resultado integrado antes de incorporarlo a `main`. La recuperación híbrida mejoró en esta muestra y el aviso de privacidad se verificó en la interfaz. Las repeticiones dirigidas no permiten afirmar una mejora global de la precisión. Para medirla hace falta otra corrida completa autorizada con las instrucciones finales. La [lista de comprobación](guion-demo.md#lista-de-ensayo-y-cierre) queda disponible para repetir el recorrido funcional.

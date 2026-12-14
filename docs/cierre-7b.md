@@ -40,7 +40,7 @@ La simulación también obtuvo 30/30. En el primer intento sin indicador de mode
 
 ## RF-42 · Ensayo del guion
 
-Se probó la [demostración](guion-demo.md) en Chromium con datos sintéticos, Spring Boot, MongoDB, Search, PostgreSQL y embeddings locales. Se revisaron los datos con consultas directas a la copia. La exposición oral y la presentación en Compass Web no se ensayaron.
+Se probó la [demostración](guion-demo.md) en Chromium con datos sintéticos, Spring Boot, MongoDB, Search, PostgreSQL y embeddings locales. Se revisaron los datos con consultas directas a la copia. Las consultas en Compass Web se verificaron después, en [7D](informe-7cd.md).
 
 - La identificación por folio WM-0016 abrió la ficha correcta. El chat mostró el saludo, citó el plazo de 30 días y permitió abrir la fuente.
 - La consulta de pedido mostró Centro Envíos, CE-1016 y la fecha estimada vencida. El seguimiento sin folio conservó el contexto y explicó la pérdida confirmada, con POL-ENVI-004 §2.

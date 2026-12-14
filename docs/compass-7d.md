@@ -1,6 +1,6 @@
 # Wellmart ROC · Compass Web para la demostración 7D
 
-**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion oral](guion-demo.md). El [ensayo de 7B](cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](informe-7cd.md) verificó C01 a C08 en Compass Web. Antes de una demostración presencial, comprueba su legibilidad al proyectar.
+**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion de la demostración](guion-demo.md). El [ensayo de 7B](cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](informe-7cd.md) verificó C01 a C08 en Compass Web.
 
 ## Preparación privada
 
