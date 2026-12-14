@@ -9,6 +9,8 @@ El [balance de 7A](pruebas-7a/progreso/INDICE.md) reúne los 37 casos aplicables
 
 El [informe de 7C y 7D](informe-7cd.md) distingue la evaluación completa de las repeticiones dirigidas y documenta el ensayo funcional y las consultas en Compass. RF-42 permanece cerrado con la verificación funcional de 7D.
 
+El [cierre de RF-41](cierre-rf41.md) consolida las 30 respuestas de la versión local, incluidas las dos que requirieron una nueva lectura del juez. La auditoría y los resultados por caso acompañan el informe.
+
 ## Integración de la ola 6 · 13 de diciembre de 2026
 
 Los tres frentes se unieron sin conflictos en `codex/roc6-integracion`, con base en
@@ -88,7 +90,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.50. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.51. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -146,7 +148,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-38 | Dar de alta a los operadores | [`AltaOperadoresService`](../src/main/java/cloud/bigfito/rag/service/acceso/AltaOperadoresService.java)<br>[`08-operadores-coleccion-e-indices.js`](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) | [`OperadoresYAltaTests`](../src/test/java/cloud/bigfito/rag/service/acceso/OperadoresYAltaTests.java)<br>[`09-prueba-operadores.js`](../data-models/mongodb-model/09-prueba-operadores.js) | Probado | Cerrado | — |
 | RF-39 | Limitar los intentos fallidos de acceso | [`ControlIntentosAccesoService`](../src/main/java/cloud/bigfito/rag/service/acceso/ControlIntentosAccesoService.java)<br>[`FiltroBloqueoIntentosLogin`](../src/main/java/cloud/bigfito/rag/config/acceso/FiltroBloqueoIntentosLogin.java) | [`LimiteIntentosAccesoTests`](../src/test/java/cloud/bigfito/rag/service/acceso/LimiteIntentosAccesoTests.java) | Probado | Cerrado | — |
 | RF-40 | Preparar el acceso para un ambiente que no sea local. Opcional | — | — | Diseñado | Aprobado | Sin implementación prevista. El acceso remoto queda fuera del alcance académico del laboratorio. |
-| RF-41 | Comprobar con un conjunto de preguntas que el copiloto responde bien | [`EvaluacionAplicacion`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionAplicacion.java)<br>[`JuezEvaluacion`](../src/test/java/cloud/bigfito/rag/evaluacion/JuezEvaluacion.java)<br>[`preguntas.json`](../src/test/resources/evaluacion/preguntas.json) | [`EvaluadorRespuestaTests`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluadorRespuestaTests.java)<br>[`EvaluacionCorpusIT`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionCorpusIT.java) | Probado | Cerrado | [7B](cierre-7b.md) obtuvo 30/30. En [7C](informe-7cd.md) se obtuvo 29/30 y 24/30 con criterio estricto, sin hallazgos graves. |
+| RF-41 | Comprobar con un conjunto de preguntas que el copiloto responde bien | [`EvaluacionAplicacion`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionAplicacion.java)<br>[`JuezEvaluacion`](../src/test/java/cloud/bigfito/rag/evaluacion/JuezEvaluacion.java)<br>[`preguntas.json`](../src/test/resources/evaluacion/preguntas.json) | [`EvaluadorRespuestaTests`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluadorRespuestaTests.java)<br>[`EvaluacionCorpusIT`](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionCorpusIT.java) | Probado | Cerrado | [Cierre de RF-41](cierre-rf41.md) con 30/30 tras completar dos dictámenes, 28/30 estrictos y 9/9 en los grupos críticos. |
 | RF-42 | Contar con un guion para presentar la demostración | [`guion-demo.md`](../docs/guion-demo.md) | — | Probado | Cerrado | [Ensayo funcional 7D](informe-7cd.md) y [Compass Web](compass-7d.md). La prueba de borrado y la caída de vectores corresponden a 7B. |
 | RF-43 | Impedir que una fuente no vigente llegue a una respuesta | [`FiltrosBusqueda`](../src/main/java/cloud/bigfito/rag/model/busqueda/FiltrosBusqueda.java)<br>[`BusquedaConocimientoService`](../src/main/java/cloud/bigfito/rag/service/busqueda/BusquedaConocimientoService.java) | [`BusquedaConocimientoServiceTests`](../src/test/java/cloud/bigfito/rag/service/busqueda/BusquedaConocimientoServiceTests.java)<br>[`Fase1IntegracionIT`](../src/test/java/cloud/bigfito/rag/Fase1IntegracionIT.java) | Probado | Cerrado | — |
 | RF-44 | Aislar los datos de cada cliente e ignorar lo caducado | [`IdentificadorCliente`](../src/main/java/cloud/bigfito/rag/model/memoriacliente/IdentificadorCliente.java)<br>[`MongoMemoriaClienteRepository`](../src/main/java/cloud/bigfito/rag/repository/memoriacliente/MongoMemoriaClienteRepository.java) | [`MemoriaClienteRepositoryIT`](../src/test/java/cloud/bigfito/rag/repository/memoriacliente/MemoriaClienteRepositoryIT.java)<br>[`IdentificadorClienteTests`](../src/test/java/cloud/bigfito/rag/model/memoriacliente/IdentificadorClienteTests.java) | Probado | Cerrado | Memorias aisladas por cliente y caducidad comprobadas. |
