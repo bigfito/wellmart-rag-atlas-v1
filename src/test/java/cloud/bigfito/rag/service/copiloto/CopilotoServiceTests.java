@@ -150,6 +150,8 @@ class CopilotoServiceTests {
 
         assertThat(ultimoPromptEnviado.get().getSystemMessage().getText())
                 .contains("define directamente", "mención incidental", "excepciones aplicables de la regla específica")
+                .contains("regula el acto y otra su efecto", "cita ambas en frases distintas", "cada una con sus límites")
+                .contains("FAQ vigente solo si aporta precisiones", "no quepan todas sus condiciones", "«consecutivos»")
                 .contains("alternativas que cambian la respuesta", "desde la compra o desde otra etapa")
                 .contains("canales de reporte documentados", "distingue una obligación de una opción")
                 .contains("ventana de cancelación", "medios de pago cubiertos", "el hecho que lo activa")
