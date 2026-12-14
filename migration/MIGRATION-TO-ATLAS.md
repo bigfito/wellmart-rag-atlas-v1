@@ -2,6 +2,8 @@
 
 **RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
+**Estado de implementación.** En `02c8b83` la aplicación usa vectores locales. Los perfiles, modos automáticos, adaptaciones de carga y procedimientos de retorno de las secciones 3 a 5 son propuestas para la ola 8. La prueba parcial de la sección 1.4 no valida la migración completa. Confirmar versiones, niveles, límites y precios con el proveedor antes del piloto. Las estimaciones no autorizan gasto.
+
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
 - [rf-64-mongodb-atlas.md](../docs/rf-64-mongodb-atlas.md) y [wellmart-mongodb-rag-v1.docx](../docs/wellmart-mongodb-rag-v1.docx) — definición, criterios de aceptación y dependencias de `RF-64`.
@@ -22,7 +24,7 @@ Principios rectores de la propuesta:
    - **Subfase A (Base de conocimiento — `faq` y `policy`):** Habilitar **Automated Embedding (`autoEmbed`, `modality: "text"`)** de Atlas sobre `content` en `faq` y `policy`. Resolver en el motor de Atlas la búsqueda de texto completo (`$search` con analizador `lucene.spanish`), la búsqueda semántica (`$vectorSearch` con `query.text`) y la búsqueda híbrida (`$rankFusion`), desacoplando este flujo de la generación local de vectores (`RF-34`, `VoyageLocalEmbeddingsService`).
    - **Subfase B (Historial y memoria — `session` y `customer_memory`):** Evaluar por separado `session.metadata.title` (`RF-30`) y `customer_memory.content` (`RF-04`) —auditando primero implicaciones de privacidad/tratamiento de texto y recalibrando sus umbrales de similitud— antes de activar `autoEmbed` en esas dos colecciones.
 3. **Exclusiones explícitas (`RF-64` y `RF-50`):** El alcance es **solo texto** (`modality: "text"`). Quedan fuera imágenes, audio y video. Se excluye cualquier índice de búsqueda o vectorización sobre los mensajes del chat (`session_event`) y sobre credenciales o campos de `USUARIO`.
-4. **Reversión garantizada sin pérdida de cambios:** Dado que `autoEmbed` almacena los vectores en una colección interna administrada por Atlas (`__mdb_internal_search`) y no en los documentos BSON de la aplicación, el plan define un procedimiento explícito de **rehidratación vectorial local** para devolver cualquier cambio creado en Atlas al entorno Community Server respetando los validadores estrictos `$jsonSchema` (`1024` dimensiones `double`).
+4. **Reversión que debe ensayarse antes del corte.** Dado que `autoEmbed` almacena los vectores en una colección interna administrada por Atlas (`__mdb_internal_search`) y no en los documentos BSON de la aplicación, el plan define un procedimiento explícito de **rehidratación vectorial local** para devolver cualquier cambio creado en Atlas al entorno Community Server respetando los validadores estrictos `$jsonSchema` (`1024` dimensiones `double`).
 
 ---
 
@@ -32,18 +34,22 @@ La ola 8 toma como referencia el laboratorio local validado en [`v1.0.1`](../doc
 
 ### 1.1 Evidencia requerida en la línea base local
 
+**Aislamiento de pruebas.** Los scripts `03`, `06` y `09` eliminan su base de prueba antes y después de cada corrida. El [verificador de entorno](../scripts/verificar-entorno.ps1) también los ejecuta. Reservar `wellmart_prueba` en una instancia desechable, sin otros usuarios ni pruebas concurrentes. No compartir el entorno de escritura de RF-68.
+
+**Protección del corpus.** La comprobación `j` de [verificar_mongodb.py](../knowledge-base/carga/verificar_mongodb.py) vuelve a ejecutar la carga completa. [cargar_mongodb.js](../knowledge-base/carga/cargar_mongodb.js) usa la base fija `wellmart`, reemplaza documentos y elimina los identificadores ausentes de los PDF. Reservar esa prueba y cualquier mutación para una instancia aislada, con copia del corpus canónico. Cambiar únicamente la base en la URI no garantiza aislamiento. Para evitar la recarga, usar `--skip-repeat` y registrar `j` como omitida. Si hay cambios legítimos frente a los PDF, cotejar el destino con el inventario de corte y revisar las diferencias sin sobrescribirlos.
+
 | Control | Comando / Fuente de verificación | Criterio mínimo de entrada |
 |---|---|---|
 | Entorno local completo | [scripts/verificar-entorno.ps1](../scripts/verificar-entorno.ps1) | 15 puntos en verde con Docker Compose operativo. |
-| Pruebas de humo MongoDB | `03-prueba-indices.js` (36), `06-prueba-memoria.js` (66) y `09-prueba-operadores.js` (20) | 100 % superadas (incluyendo corrida de `06` con `wellmart_pruebas` para cerrar el pendiente de `RF-09`). |
-| Carga y verificación de corpus | `python knowledge-base/carga/verificar_mongodb.py --json-report <ruta>` | Comprobaciones `a` a `k` en verde: 87 FAQs (85 `activo`, 2 no vigentes), 227 secciones de 55 políticas (215 `active`, 12 no vigentes), simetría `source_refs` ↔ `related_faq_ids`, 0 fugas no vigentes, repetibilidad 100 %. |
-| Suite automática Maven (`RF-45`) | `mvnw verify` con perfil de integración | 0 errores en las 50 reglas SQL de pedidos, ≥ 9/10 en semántica e híbrida, pruebas de seguridad (`RF-07`, `RF-36`, `RF-44`) y manejo de fallos (`RF-49`). |
+| Pruebas de humo MongoDB | `03-prueba-indices.js` (36), `06-prueba-memoria.js` (66) y `09-prueba-operadores.js` (20) | Repetir con `wellmart_pruebas`. El [caso S05 de 7A](../docs/pruebas-7a/progreso/informe-7A-b5e9204-01.md) ya confirmó las 66 comprobaciones de `06` para RF-09. |
+| Carga y verificación de corpus en copia desechable | `python knowledge-base/carga/verificar_mongodb.py --json-report <ruta>` | Comprobaciones `a` a `k` en verde: 87 FAQs (85 `activo`, 2 no vigentes), 227 secciones de 55 políticas (215 `active`, 12 no vigentes), simetría `source_refs` ↔ `related_faq_ids`, 0 fugas no vigentes, repetibilidad 100 %. |
+| Suite automática Maven (`RF-45`) | `.\mvnw.cmd -Pintegracion verify` en entorno aislado | 0 errores en las 50 reglas SQL de pedidos, ≥ 9/10 en semántica e híbrida, pruebas de seguridad (`RF-07`, `RF-36`, `RF-44`) y manejo de fallos (`RF-49`). |
 | Recorrido de demostración (`RF-42`) | Flujo completo UI `/home`, catálogos (`RF-59`, `RF-61`) y fuentes (`RF-66`) | Validado sin incidencias abiertas en la versión congelada. |
 | Evaluación con juez (`RF-41`) | 30 preguntas de [docs/preguntas-de-prueba.md](../docs/preguntas-de-prueba.md) (`src/test/resources/evaluacion/preguntas.json`) | ≥ 27/30 aciertos, 0 fallos en los últimos 4 grupos críticos, 0 citas no vigentes; conservar `Recall@3`, `MRR`, latencia por pregunta y costo Anthropic. |
 
 ### 1.2 Inventario actual del modelo MongoDB (`wellmart`)
 
-El modelo documental actual en [data-models/mongodb-model/](../data-models/mongodb-model) consta de **6 colecciones**, **13 índices regulares** (B-Tree, únicos, parciales y TTL) y **7 índices de búsqueda / vectoriales**, todos gobernados por validadores `$jsonSchema` en modo `strict` / `error` con `additionalProperties: false` en la raíz:
+El modelo documental actual en [data-models/mongodb-model/](../data-models/mongodb-model) consta de **6 colecciones**, **14 índices regulares** (4 en `01`, 9 en `04` y 1 en `08`, sin contar los índices automáticos de `_id`) y **7 índices de búsqueda / vectoriales**, todos gobernados por validadores `$jsonSchema` en modo `strict` / `error` con `additionalProperties: false` en la raíz:
 
 | Colección | Script origen | Docs actuales | Campo vectorial actual (`double[1024]`) | Índices regulares / TTL | Índices `search` y `vectorSearch` (total: 7) | Restricciones críticas del validador `$jsonSchema` |
 |---|---|---|---|---|---|---|
@@ -51,7 +57,7 @@ El modelo documental actual en [data-models/mongodb-model/](../data-models/mongo
 | `policy` | `01-colecciones-e-indices.js` | 227 de 55 PDFs (215 `active`, 12 en `POL-DEVO-011`, `POL-ENVI-006`, `POL-PROM-006`) | `policy_embedding` (obligatorio) | `policy_seccion_unica` (único `policy_id`+`section_number`), `policy_estado_categoria` | `policy_text_index` (`search`, `lucene.spanish`), `policy_vector_index` (`vectorSearch`, `cosine`, filtros: `status`, `category`, `product_category`, `channel`, `purchase_origin`) | Raíz y `metadata` cerrados; 15 categorías fijas; `version`/`authority_level`/`section_number` como `int`; fechas `AAAA-MM-DD`; sin `_class`. |
 | `session` | `04-memoria-colecciones-e-indices.js` | Dinámico por conversación | `title_embedding` (opcional; se escribe con `metadata.title`) | `session_caducidad` (TTL `expires_at`, 30 días), `session_cliente` (parcial), `session_operador` | `session_text_index` (`search`, `lucene.spanish`), `session_vector_index` (`vectorSearch`, `cosine`, filtros: `metadata.customer_id`, `expires_at`) | Raíz cerrada (`metadata` abierto para marcas técnicas de Spring AI); `customer_id` obligatorio `long` (64 bits, ≥ 1) cuando existe; `event_version`/`last_seq` `long`. |
 | `session_event` | `04-memoria-colecciones-e-indices.js` | Dinámico (bitácora append-only) | Ninguno (excluido) | `evento_orden` (único `session_id`+`seq`), `evento_caducidad` (TTL `expires_at`), `evento_compactacion` (parcial `COMPACTION`) | **Ninguno** (excluido por `RF-50` y `RF-64`) | Raíz cerrada (`metadata` abierto con esquema estricto para `retrieved`, `steps`, `escalation`); `seq` `long` ≥ 1; `expires_at` sincronizado con `session`. |
-| `customer_memory` | `04-memoria-colecciones-e-indices.js` | Dinámico por cliente | `memory_embedding` (obligatorio) | `memoria_caducidad` (TTL `metadata.expires_at`, 12 meses), `memoria_dato_unico` (único `customer_id`+`key` parcial `fact`), `memoria_cliente` | `memory_vector_index` (`vectorSearch`, `cosine`, filtros: `metadata.customer_id`, `metadata.kind`, `metadata.expires_at`) | Raíz y `metadata` cerrados (sin PII/contacto); `oneOf` entre `kind: "fact"` (exige `key`) y `summary` (prohíbe `key`); `customer_id` `long` ≥ 1. |
+| `customer_memory` | `04-memoria-colecciones-e-indices.js` | Dinámico por cliente | `memory_embedding` (obligatorio) | `memoria_caducidad` (TTL `metadata.expires_at`, 12 meses), `memoria_dato_unico` (único `customer_id`+`key` parcial `fact`), `memoria_cliente` | `memory_vector_index` (`vectorSearch`, `cosine`, filtros: `metadata.customer_id`, `metadata.kind`, `metadata.expires_at`) | Raíz y `metadata` cerrados (sin campos adicionales de contacto); `oneOf` entre `kind: "fact"` (exige `key`) y `summary` (prohíbe `key`); `customer_id` `long` ≥ 1. |
 | `USUARIO` | `08-operadores-coleccion-e-indices.js` | Vacía tras `08`; poblada en perfil `seed` | Ninguno (excluido) | `usuario_username` (único `username`) | **Ninguno** (excluido) | Raíz cerrada; `username` minúsculas normalizado; `passwordHash` BCrypt costo 12 (`$2[aby]$12$...` sin `{bcrypt}`); sin campo `password` ni `_class`. |
 
 ### 1.3 Diagnóstico del entorno MongoDB Atlas aprovisionado
@@ -160,11 +166,11 @@ Sin embargo, uno de los criterios centrales de `RF-64` es que *"los cambios en e
   - Se conservan **intactas** todas las demás reglas estrictas: `additionalProperties: false`, patrones de `_id`, enumeraciones (`status`, `category`, `channel`, `purchase_origin`), `oneOf` de `scope`/`product_name`, enteros `int` (`version`, `authority_level`, `section_number`), booleanos y rechazo de `_class` o opcionales vacíos.
 - **En Subfase B (`session` y `customer_memory`):**
   - `validadorSession` en `04-memoria-colecciones-e-indices.js` **ya tiene `title_embedding` como opcional** (no figura en `required`), por lo que no requiere cambio estructural.
-  - Si Subfase B activa `autoEmbed` sobre `customer_memory`, cuando `WELLMART_MEMORY_VECTOR_MODE === "atlas_autoembed"`, se remueve `memory_embedding` de `validadorCustomerMemory.$jsonSchema.required`, preservando intactas la regla `oneOf` (`fact`/`key` vs `summary`), el tipo `long` para `customer_id`, `additionalProperties: false` y el bloqueo de datos de contacto.
+  - Si Subfase B activa `autoEmbed` sobre `customer_memory`, cuando `WELLMART_MEMORY_VECTOR_MODE === "atlas_autoembed"`, se remueve `memory_embedding` de `validadorCustomerMemory.$jsonSchema.required`, preservando intactas la regla `oneOf` (`fact`/`key` vs `summary`), el tipo `long` para `customer_id`, `additionalProperties: false` y la exclusión de campos de contacto. El esquema exige una cadena no vacía en `content`. La protección del texto libre depende del filtro de privacidad y de la revisión del operador.
 
 ### 3.2 Definición de índices en Atlas (`search` y `vectorSearch`)
 
-Los **13 índices regulares** (incluidos los únicos `policy_seccion_unica`, `evento_orden`, `memoria_dato_unico`, `usuario_username` y los **3 índices TTL** `expireAfterSeconds: 0`) y los **3 índices de texto completo** (`faq_text_index`, `policy_text_index`, `session_text_index` con `analyzer: "lucene.spanish"`, `searchAnalyzer: "lucene.spanish"` y `dynamic: false`) **no cambian en absoluto**.
+Los **14 índices regulares** (incluidos los únicos `policy_seccion_unica`, `evento_orden`, `memoria_dato_unico`, `usuario_username` y los **3 índices TTL** `expireAfterSeconds: 0`) y los **3 índices de texto completo** (`faq_text_index`, `policy_text_index`, `session_text_index` con `analyzer: "lucene.spanish"`, `searchAnalyzer: "lucene.spanish"` y `dynamic: false`) **no cambian en absoluto**.
 
 Únicamente se transforman los índices `vectorSearch` cuyo flujo pase a `autoEmbed`:
 
@@ -317,7 +323,7 @@ En el perfil `atlas` (`src/main/resources/application-atlas.yml`):
 2. [cargar_mongodb.js](../knowledge-base/carga/cargar_mongodb.js): tomar la base de `WELLMART_DB` (omisión `wellmart`), omitir `aVectorDoble` en modo `atlas_autoembed`, y en `esperarIndicesSincronizados` ejecutar la sonda `$vectorSearch` sobre `path: "content"` con `query: { text: "devolución de compras en línea" }` hasta confirmar `READY` + `queryable: true` + respuesta no vacía.
 3. [verificar_mongodb.py](../knowledge-base/carga/verificar_mongodb.py) y `verificar_mongodb.js`: en modo `atlas_autoembed`:
    - En la comprobación `[b]`, verificar que ningún documento de `faq`/`policy` conserva vectores manuales obsoletos y que `faq_vector_index` y `policy_vector_index` son de tipo `autoEmbed` en estado `READY` y `queryable: true`.
-   - En `[g]`, `[h]`, `[i]`, `[j]` y `[k]`, ejecutar `$vectorSearch` y `$rankFusion` enviando el texto plano de las 10 preguntas y de las sondas de documentos no vigentes sin llamar al servicio local de vectores.
+   - En las sondas vectoriales de `[g]`, `[i]` y `[k]`, ejecutar `$vectorSearch` y `$rankFusion` enviando el texto plano de las 10 preguntas y de las sondas de documentos no vigentes sin llamar al servicio local de vectores. Conservar las pruebas de códigos de `[h]` y la repetición destructiva de `[j]` solo en una instancia desechable.
 
 ---
 
@@ -325,7 +331,7 @@ En el perfil `atlas` (`src/main/resources/application-atlas.yml`):
 
 ### Fase 0 — Congelación de línea base local y autorización previa
 - **Actividades:**
-  1. Cerrar cualquier verificación local pendiente (incluida corrida de `06-prueba-memoria.js` con `wellmart_pruebas` para `RF-09`) y ejecutar el paquete completo de línea base (`verificar-entorno.ps1`, `mvnw verify`, `verificar_mongodb.py --json-report`, recorrido `RF-42` y corrida `RF-41`).
+  1. Repetir los controles de la sección 1.1 en la copia aislada. Conservar el resultado previo de RF-09 como referencia. Confirmar el presupuesto antes de cualquier evaluación de pago.
   2. Registrar el commit de Git de referencia y guardar los reportes JSON/logs de línea base en una carpeta de resultados del piloto.
   3. Aprobar la ficha previa al piloto con región elegida, nivel de clúster (`Flex` o `M10` con Storage Auto-Scaling), modelo `voyage-4`, revisión de tratamiento de datos para Subfases A y B, y tope presupuestal.
 
@@ -338,24 +344,24 @@ En el perfil `atlas` (`src/main/resources/application-atlas.yml`):
 
 ### Fase 2 — Piloto Subfase A: conocimiento (`faq` y `policy` con `autoEmbed`)
 - **Actividades:**
-  1. Cargar los 60 PDFs sintéticos en Atlas con `CARGA_MONGODB_URI="<uri_admin>" CARGA_EMBEDDINGS=atlas_autoembed python knowledge-base/carga/cargar_base_conocimiento.py`.
+  1. Tras implementar la sección 3.5, cargar los 60 PDF sintéticos en la instancia desechable con `python knowledge-base/carga/cargar_base_conocimiento.py`. Inyectar `CARGA_MONGODB_URI` y el modo propuesto `CARGA_EMBEDDINGS=atlas_autoembed` únicamente en el proceso de prueba.
   2. Dar de alta los operadores sintéticos mediante el perfil `seed` apuntando `MONGODB_ALTA_URI` a Atlas (`RF-38`).
-  3. Ejecutar `verificar_mongodb.py` en modo `atlas_autoembed` y confirmar `a`–`k` en verde (`>= 9/10` en semántica e híbrida, 0 fugas no vigentes, repetibilidad idéntica).
-  4. **Prueba de mutación dinámica de texto (criterio obligatorio de `RF-64`):** Modificar directamente en Atlas el campo `content` de un documento de prueba (sin calcular ningún vector en Python ni Java), medir el tiempo de actualización hasta que `mongot` indexa el nuevo contenido, comprobar que `$vectorSearch` (`query.text`) y `$rankFusion` recuperan la nueva redacción y dejan de encontrar el texto anterior, y restaurar el corpus ejecutando de nuevo `cargar_base_conocimiento.py`.
+  3. En esa misma instancia desechable, ejecutar `verificar_mongodb.py` en modo `atlas_autoembed` y confirmar `a`–`k` en verde (`>= 9/10` en semántica e híbrida, 0 fugas no vigentes, repetibilidad idéntica).
+  4. **Prueba de mutación dinámica de texto (criterio obligatorio de `RF-64`):** Modificar directamente en Atlas el campo `content` de un documento de prueba (sin calcular ningún vector en Python ni Java), medir el tiempo de actualización hasta que `mongot` indexa el nuevo contenido, comprobar que `$vectorSearch` (`query.text`) y `$rankFusion` recuperan la nueva redacción y dejan de encontrar el texto anterior, y restaurar el corpus de esa copia desechable con `cargar_base_conocimiento.py`.
   5. **Recalibración de umbral (`RF-08`):** Medir los puntajes de `$vectorSearch` para las 10 preguntas de `verificar_mongodb.py` frente a 10 preguntas ajenas a Wellmart, fijando `wellmart.copiloto.umbral-relevancia.semantica` y `.hibrida` en `application-atlas.yml`.
 
 ### Fase 3 — Piloto Subfase B: evaluación separada de historial (`RF-30`) y memoria (`RF-04`)
 - **Actividades:**
   1. Validar la aprobación de privacidad/DPA sobre `session.metadata.title` y `customer_memory.content` antes de habilitar `autoEmbed` en ambos.
-  2. Configurar `session_vector_index` (`metadata.title`) y `memory_vector_index` (`content`) con `autoEmbed` (`voyage-4`) en Atlas.
-  3. Recalibrar los dos puntajes mínimos:
+  2. Solo tras aprobar el tratamiento, configurar `session_vector_index` (`metadata.title`) y `memory_vector_index` (`content`) con `autoEmbed` (`voyage-4`) en Atlas.
+  3. Si se habilitan los nuevos vectores, recalibrar los dos puntajes mínimos. En caso contrario, documentar la opción B y repetir la verificación de memoria e historial con los vectores locales.
      - `wellmart.historial.puntaje-minimo` usando [casos-puntaje-semantico.json](../src/test/resources/historial/casos-puntaje-semantico.json) (20 títulos, 20 paráfrasis, 20 ajenas y 15 cercanas al comercio).
      - `wellmart.memoria-cliente.puntaje-minimo` repitiendo la medición equivalente a `MemoriaClienteMedicionIT`.
-  4. Ejecutar pruebas funcionales y de aislamiento con **2 operadores y 2 clientes** sintéticos, validando: transacciones concurrentes (`event_version`, conflicto 409), compactación `20/10`, exclusión de registros caducados (`expires_at > ahora`) antes del barrido TTL, borrado transaccional por derecho de eliminación (`10-eliminar-datos-cliente.js`, `RF-33`) e inexistencia de búsqueda sobre `session_event`.
+  4. En datos desechables y para la variante elegida, ejecutar pruebas funcionales y de aislamiento con **2 operadores y 2 clientes** sintéticos, validando: transacciones concurrentes (`event_version`, conflicto 409), compactación `20/10`, exclusión de registros caducados (`expires_at > ahora`) antes del barrido TTL, borrado transaccional por derecho de eliminación (`10-eliminar-datos-cliente.js`, `RF-33`) e inexistencia de búsqueda sobre `session_event`.
 
 ### Fase 4 — Evaluación integral (`RF-41`), resiliencia, tiempos, costos y ensayo de reversión
 - **Actividades:**
-  1. Conectar la aplicación Spring Boot con el perfil `atlas` contra MongoDB Atlas y PostgreSQL local, manteniendo el servicio local de `embeddings` apagado para verificar que la búsqueda semántica e híbrida de conocimiento funcionan sin depender de `llama.cpp` (`RF-64`).
+  1. Conectar la aplicación Spring Boot con el perfil `atlas` contra MongoDB Atlas y PostgreSQL local, manteniendo el servicio local de `embeddings` apagado para verificar que la búsqueda semántica e híbrida de conocimiento funcionan sin depender de `llama.cpp` (`RF-64`). Para la opción B, volver a activar el servicio antes de probar las funciones de historial y memoria que aún dependan de él.
   2. Validar códigos exactos (`BIENVENIDA`, `POL-DEVO-002`, `POL-DEVO-002#5`), paráfrasis, filtros de canal/origen/producto, vigencia por fechas en `America/Mexico_City` (`RF-43`), catálogos (`RF-59`, `RF-61`), fuentes de la consulta (`RF-66`) y fallos controlados (`RF-49`: Claude, PostgreSQL, Vector Search/autoEmbed y MongoDB Atlas caído).
   3. Ejecutar las **30 preguntas de `RF-41`** en Atlas bajo las mismas condiciones que la línea base local, exigiendo:
      - Al menos **27 de 30** aciertos globales.
@@ -377,9 +383,9 @@ El equipo registrará qué campos usarán embeddings automáticos y si se cumple
 **Procedimiento de corte definitivo (solo si se aprueba Opción A o B):**
 1. Detener temporalmente la instancia única de Spring Boot (`RF-36`) para congelar escrituras.
 2. Tomar respaldo completo local (`mongodump`) de la base `wellmart` y exportar `USUARIO`, `session`, `session_event` y `customer_memory`.
-3. Verificar/sincronizar en Atlas las colecciones operativas (`mongorestore` sin índices vectoriales en `session`/`customer_memory` si aplica Opción A, o completos si aplica Opción B) y ejecutar la carga canónica de `faq` y `policy` desde los PDFs (`cargar_base_conocimiento.py`).
+3. Sincronizar las seis colecciones en un destino vacío con los validadores e índices previstos. Conservar identificadores, tipos BSON, vigencias y contenido actual de origen. Para la opción A excluir los vectores manuales de los campos automatizados. Para la B conservar los vectores locales requeridos en memoria e historial. Usar la carga canónica en el destino vacío solo si se ha demostrado que los textos y metadatos de origen coinciden exactamente con los PDF. Detener el corte si hay diferencias sin conciliar.
 4. Inyectar las URI de Atlas (`MONGODB_URI` y `MONGODB_ALTA_URI`) desde el gestor de secretos y activar `SPRING_PROFILES_ACTIVE=atlas`.
-5. **Repetir las comprobaciones tras el cambio (`RF-64`):** ejecutar `verificar_mongodb.py`, pruebas de integración de seguridad/vigencia, `10-eliminar-datos-cliente.js` en conteo, recorrido UI completo y verificación de las 30 preguntas de `RF-41`, manteniendo los volúmenes locales de Docker Compose intactos durante la ventana de observación para reversión inmediata.
+5. **Controles tras el corte.** Con el verificador adaptado y el destino confirmado, ejecutar `python knowledge-base/carga/verificar_mongodb.py --skip-repeat`. Cotejar el inventario, los permisos, la vigencia, la interfaz y `10-eliminar-datos-cliente.js` en modo conteo. Ejecutar las pruebas de escritura y las 30 preguntas de RF-41 sobre una copia aislada del estado migrado con presupuesto autorizado. Conservar intactos los volúmenes locales para la reversión.
 
 ---
 
@@ -391,13 +397,13 @@ Para cumplir el requisito de `RF-64` (*"ensayar el regreso al entorno local mant
 
 1. **Congelar escrituras:** Detener la aplicación Spring Boot apuntando a Atlas.
 2. **Respaldar el estado vivo de Atlas.** Ejecutar `mongodump` de la base `wellmart` en Atlas hacia un directorio privado y cifrado fuera del repositorio (especialmente `USUARIO`, `session`, `session_event`, `customer_memory`, y `faq`/`policy` si hubo ediciones). Si las herramientas no están instaladas, usar un contenedor desechable de MongoDB Database Tools. Obtener las credenciales mediante un canal seguro sin incluirlas en los argumentos, registros ni archivos del proyecto.
-3. **Asegurar estructura local y base de conocimiento:** Levantar el stack local (`docker compose up -d`), confirmar salud de `mongod`, `mongot` y `embeddings` (`voyage-4-nano`), y recargar `faq` y `policy` en local con `python knowledge-base/carga/cargar_base_conocimiento.py` (o, si se editaron textos ad-hoc en Atlas que aún no están en PDF, re-vectorizar los documentos exportados de `faq`/`policy` con `voyage-4-nano` antes de hacer `replaceOne` en local).
+3. **Preparar una restauración aislada.** Conservar intacto el respaldo anterior. Crear una instancia local vacía con validadores e índices de Community y los servicios de búsqueda y embeddings. Restaurar las versiones exportadas de `faq` y `policy`, regenerando sus vectores locales a partir del contenido vigente. No recargar desde los PDF sobre datos recuperados. Comparar también los identificadores eliminados y los vencimientos para evitar reintroducir datos borrados.
 4. **Rehidratación vectorial de cambios operativos posteriores (`session` y `customer_memory`):**
    - Implementar un script auxiliar idempotente (p. ej. `migration/rehidratar_locales.py`, reutilizando la lógica de prefijo `Represent the document for retrieval: `, normalización NFC, recorte a `1024` y norma L2 = 1 contra `http://127.0.0.1:8082/v1/embeddings` definida en [preparar_documentos.py](../knowledge-base/carga/preparar_documentos.py)) que procese los documentos exportados de Atlas:
      - **`USUARIO` y `session_event`:** Se restauran/hacen *upsert* sin transformación vectorial, preservando intactos `_id`, `seq`, `timestamp`, `event_type`, `payload`, `metadata` y `expires_at`.
      - **`session`:** Para toda sesión que tenga `metadata.title` y no tenga `title_embedding` de `1024` dimensiones (por haber sido creada en Atlas bajo `autoEmbed`), calcular `title_embedding` con `voyage-4-nano` y hacer *upsert* preservando `event_version`, `last_seq`, `created_at` y `expires_at`.
      - **`customer_memory`:** Para toda memoria creada o actualizada en Atlas sin `memory_embedding` de `1024` dimensiones, calcular `memory_embedding` sobre `content` con `voyage-4-nano` y hacer *upsert* preservando `metadata` completo (`customer_id` como `NumberLong`, `approved_by`, `approved_at`, `last_used_at`, `expires_at`).
-5. **Reconexión y verificación en local:** Restaurar la variable `MONGODB_URI` de `localhost:27017` y perfil por omisión, esperar a que los 7 índices locales de `mongot` reporten `READY` y `queryable: true`, y comprobar que las conversaciones, memorias y ediciones realizadas en Atlas aparecen íntegras y son buscables en local.
+5. **Verificación y reconexión local.** Comprobar la integridad y el orden de los eventos, la memoria, los permisos y las ediciones contra el inventario de retorno. Esperar a que los 7 índices locales de `mongot` estén en estado `READY` y `queryable: true`. Verificar con `--skip-repeat` y conciliar diferencias con los PDF sin recargar. Una vez validada la restauración, reconfigurar las URI del perfil local, retirar las variables de Atlas y comprobar la aplicación antes de reanudar escrituras.
 
 ---
 

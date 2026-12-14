@@ -304,7 +304,8 @@
         "Solo se agregan eventos: su contenido no cambia, solo se mueve expires_at",
         "event_version evita que dos escrituras se pisen",
         "session_id + seq es único y da el orden de la bitácora",
-        "metadata guarda el rastro del turno: pasos, fuentes, memorias y escalamiento"
+        "El detalle de metadata es parcial. ui_turn conserva la vista y memory_proposal identifica la propuesta",
+        "El registro incluye conexión, cierre, fallos y cancelación"
       ]
     },
     {
@@ -324,7 +325,7 @@
         "La conversación caduca 30 días después del último mensaje",
         "La memoria caduca 12 meses después de su último uso",
         "USUARIO guarda el hash BCrypt, nunca la contraseña",
-        "customer_id es el cliente_id de PostgreSQL: no hay datos de contacto",
+        "customer_id enlaza con cliente_id. El texto libre de una consulta puede contener datos personales",
         "Un tipo con ? es opcional: sin valor, el campo no se escribe"
       ]
     }

@@ -66,6 +66,9 @@ La aplicación no puede cambiar contraseñas. Por eso el alta corre aparte, con
 
 ## Scripts
 
+El script `09` elimina y recrea la base de prueba. Confirmar que `WELLMART_PRUEBA_DB`
+designa una base desechable y exclusiva (por omisión `wellmart_prueba`) y usar `wellmart_pruebas`.
+
 | Archivo | Qué hace |
 |---|---|
 | [08-operadores-coleccion-e-indices.js](08-operadores-coleccion-e-indices.js) | Crea la colección con su validador y su índice. Se puede repetir: no borra documentos. No da de alta a nadie |
@@ -86,12 +89,10 @@ Comprobado en MongoDB Community 9.0.8, en un contenedor aparte y vacío:
 - `wellmart_app` lee `USUARIO`, pero no puede agregar, modificar ni borrar.
 - `wellmart_alta` lee, agrega y modifica. No puede borrar ni leer otras colecciones.
 
-`08` y `07` ya están aplicados en la base `wellmart` local, con los mismos permisos
-comprobados. La colección está vacía.
-
-No comprobado todavía:
-
-- **Los hashes reales.** La prueba usa hashes inventados con la forma de BCrypt.
+En la instalación inicial, `08` y `07` dejaron `USUARIO` vacía. El contenido depende de las
+altas posteriores. El script `09` valida la forma de los hashes con datos simulados.
+[OperadoresYAltaTests](../../src/test/java/cloud/bigfito/rag/service/acceso/OperadoresYAltaTests.java)
+comprueba por separado la codificación BCrypt con contraseñas generadas durante la prueba.
 
 ## Construido después
 

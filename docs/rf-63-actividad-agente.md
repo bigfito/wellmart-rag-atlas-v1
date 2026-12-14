@@ -1,6 +1,6 @@
 # RF-63 · Actividad del agente en tiempo real
 
-**Aprobado · Opcional · Prioridad alta · Ola 6**
+**Cerrado · Opcional · Prioridad alta · Ola 6**
 
 [Documento base, sección 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md)
 
@@ -56,10 +56,10 @@ El contrato implementado incluye `AGENT_STARTED`, `AGENT_ACTIVITY`, `RESPONSE_CO
 ```json
 {
   "eventId": "12",
-  "executionId": "exec-123",
-  "conversationId": "conv-456",
+  "executionId": "3ef0ba01-f169-4346-85fa-8292785619dc",
+  "conversationId": "a777bd64-8fe3-4f9c-a172-542a75a4f578",
   "eventType": "AGENT_ACTIVITY",
-  "activityId": "act-3",
+  "activityId": "knowledge_search",
   "activityType": "knowledge_search",
   "status": "COMPLETED",
   "message": "Políticas y preguntas frecuentes consultadas",
@@ -76,8 +76,14 @@ valida el operador, la conversación y el cliente antes de permitir el acceso.
 |---|---|
 | `POST /home/ejecuciones` | Recibe `consulta`, `modo`, `conversacionId` y `envioId`. Devuelve 202 con `executionId`, `conversationId`, `envioId`, `estado` y `repetido`. Un inicio nuevo indica `RUNNING`. Un duplicado activo puede indicar `EN_CURSO`. |
 | `GET /home/ejecuciones/{executionId}/eventos` | Flujo SSE. Al reconectar, `Last-Event-ID` indica el último evento recibido. Con 410, consultar la ejecución por su identificador. |
-| `GET /home/ejecuciones/{executionId}` | Mientras trabaja devuelve 202 con `executionId` y `estado=RUNNING`. Al finalizar devuelve 200 con `COMPLETADA`, `FALLIDA` o `CANCELADA` y el turno o la marca disponible. |
+| `GET /home/ejecuciones/{executionId}` | Mientras trabaja devuelve 202 con `executionId` y `estado=RUNNING`. Al finalizar devuelve 200 con `COMPLETADA`, `FALLIDA` o `CANCELADA`. Incluye `turno` si está disponible, o `marca` tras cancelar. Si fallan los vectores, devuelve `motivo=VECTORES_NO_DISPONIBLES` y `mensaje` sin turno. |
 | `POST /home/ejecuciones/{executionId}/cancelacion` | Un 202 confirma la cancelación. Ante un 409 por decisión pendiente o resultado ya registrado, consultar la ejecución. Si cambió el contexto, descartar el canal anterior. |
+
+Al iniciar, una consulta vacía devuelve 400. Un identificador de ejecución desconocido devuelve
+404 en las rutas de seguimiento. Si el servidor detecta otro operador devuelve 403. Un cambio
+de contexto, una desconexión o un turno concurrente pueden devolver 409. Si no se puede
+validar la conversación en MongoDB o iniciar el trabajo, la respuesta es 503. Consulta los
+[contratos de la aplicación](contratos-aplicacion.md) para la autenticación y los reintentos.
 
 El chat usa `fetch` para leer eventos nombrados y consultar el estado HTTP. Un corte de red
 conserva el turno. Al agotar los reintentos automáticos, **Reintentar recuperación** consulta

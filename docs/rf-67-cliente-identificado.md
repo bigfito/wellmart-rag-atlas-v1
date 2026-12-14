@@ -1,6 +1,6 @@
 # RF-67 · Barra compacta de cliente identificado
 
-**Aprobado el 13 de diciembre de 2026 · Ola 7 · Propuesta B**
+**Cerrado · Aprobado el 13 de diciembre de 2026 · Ola 7 · Propuesta B**
 
 [Documento base, secciones 6.2 y 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md) · [Comparador de propuestas](../frontend-mockups/cliente-identificado.html)
 
@@ -24,3 +24,5 @@ Una vez identificado el cliente en `/home`, el operador ve su identidad y puede 
 Se probaron en Chromium las vistas generadas por el controlador y Thymeleaf con nombres cortos, de 100 caracteres con espacios y de 100 caracteres sin espacios. Las 72 combinaciones cubrieron 12 anchos de 320 a 1440 px, con y sin JavaScript. Se verificaron el nombre completo, la ausencia de desbordamiento, el acceso a pedidos con cantidad, el despliegue del contacto mediante teclado y los dos formularios del menú.
 
 Capturas de la implementación con un nombre de 100 caracteres en [escritorio](img/rf-67-escritorio.png) y [móvil](img/rf-67-movil.png).
+
+El [cierre de 7A](pruebas-7a/progreso/INDICE.md) complementa la verificación anterior. Los [casos de prueba](pruebas-7a/CASOS.md) B03, B10, C06 y C07 incluyen RF-67 en sus recorridos.

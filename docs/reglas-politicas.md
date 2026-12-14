@@ -20,8 +20,8 @@ El requerimiento original se ajustó en seis puntos, acordados para la demo:
   agregar políticas por país más adelante.
 - **Las tres prioridades entran en la primera versión** (sección 27).
 
-Las reglas del agente (secciones 18 a 20) no son documentos del corpus: viven en un archivo
-de instrucciones de sistema (sección 18).
+Las reglas del agente (secciones 18 a 20) forman parte de las instrucciones de sistema y
+se aplican por separado del corpus que se recupera para responder.
 
 ## 1. Objetivo
 
@@ -229,9 +229,13 @@ Además de las políticas comerciales, existe un conjunto separado de reglas que
 comportamiento del agente RAG. Son reglas del sistema y no deben confundirse con las
 políticas comerciales de Wellmart.
 
-Estas reglas viven en un archivo de instrucciones de sistema, versionado en el proyecto,
-que la aplicación carga en cada petición al modelo de lenguaje. No se guardan en MongoDB ni
-se recuperan por búsqueda. Ubicación propuesta: `src/main/resources/prompts/`.
+Al arrancar, [CopilotoService](../src/main/java/cloud/bigfito/rag/service/copiloto/CopilotoService.java)
+lee la [identidad del agente](../src/main/resources/prompts/identidad-agente.md) y las
+[instrucciones de sistema](../src/main/resources/prompts/instrucciones-sistema.txt).
+El saludo, la despedida y las consultas al modelo incluyen la identidad y las reglas comunes.
+Solo las consultas añaden el bloque que comienza con `=== REGLAS PARA CONSULTAS ===`.
+Los cambios en estos recursos requieren reiniciar la aplicación. Las reglas no se guardan
+en MongoDB ni se recuperan por búsqueda.
 
 ### 18.1. Precedencia
 
@@ -442,7 +446,7 @@ Una base de conocimiento con tres capas claramente diferenciadas:
 |---|---|---|
 | 1. FAQs | Preguntas y respuestas en el lenguaje del cliente. | PDF en `faqs/`, cargados en MongoDB. |
 | 2. Políticas | Reglas, condiciones, restricciones y excepciones oficiales. | PDF en `policies/`, cargados en MongoDB. |
-| 3. Reglas del agente | Cómo el sistema selecciona fuentes, maneja información temporal, evita inferencias, resuelve conflictos y escala. | Archivo de instrucciones de sistema. |
+| 3. Reglas del agente | Cómo el sistema selecciona fuentes, maneja información temporal, evita inferencias, resuelve conflictos y escala. | Identidad e instrucciones de sistema (sección 18). |
 
 Las tres capas se relacionan mediante identificadores y metadatos, sin duplicar contenido.
 

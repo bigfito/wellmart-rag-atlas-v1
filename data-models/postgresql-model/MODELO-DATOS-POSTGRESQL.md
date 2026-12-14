@@ -31,12 +31,19 @@ Reejecutar `01-esquema.sql` borra el esquema `retail`, incluidas las vistas y lo
 
 ## Diagrama
 
-[modelo-relacional.html](modelo-relacional.html) — entidad-relación con columnas, claves y cardinalidades.
+El [diagrama entidad-relación](modelo-relacional.html) y su [fuente editable](modelo-relacional.erd.json)
+muestran las 11 tablas de negocio, sus columnas, claves y cardinalidades. El esquema físico
+incluye además `control_fechas`, tabla interna sin claves foráneas que se describe más abajo.
+El [DDL](01-esquema.sql) define las 12 tablas, 15 claves foráneas y 6 vistas.
+El diagrama dibuja 14 relaciones. Además del vínculo de `orden` con `pais` por país y moneda,
+`orden.envio_pais` referencia por separado a `pais.codigo` cuando existe una dirección de envío.
 
 ```
 pais 1──< tienda
 pais 1──< direccion
 pais 1──< precio_producto >──1 producto >──1 categoria
+pais 1──< orden                            (país y moneda)
+orden   >──0..1 pais                       (país del envío)
 cliente 1──< orden >──0..1 tienda          (mismo país)
 cliente 1──< direccion
 orden   >──0..1 direccion                  (copia histórica + misma persona)

@@ -73,7 +73,7 @@
   margin-inline-start: auto;
 }
 #cliente .field-error {
-  color: var(--wm-color-error-700, var(--wm-color-error));
+  color: var(--wm-color-error-texto);
 }
 
 /* RF-67. La identidad tiene espacio flexible y las acciones conservan su tamaño. */

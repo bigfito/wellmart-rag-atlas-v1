@@ -102,8 +102,7 @@ en la lista, y así cada conversación tiene un solo vector.
 
 La bitácora de la conversación. Un documento por evento: un mensaje del operador, una
 respuesta del copiloto, el resultado de una herramienta, una compactación o un turno
-fallido. **Solo se
-agregan eventos**: el contenido de un evento no se modifica ni se borra mientras su
+fallido, además de las marcas de revisión, conexión y cancelación. **Solo se agregan eventos**. El contenido de un evento no se modifica ni se borra mientras su
 conversación exista.
 
 La única excepción es `expires_at`. No es parte del evento de Spring AI: es un campo de
@@ -124,19 +123,20 @@ que es pequeño: una conversación tiene decenas de eventos.
 | `session_id` | texto | sí | `_id` de su conversación |
 | `seq` | entero largo | sí | Orden dentro de la conversación: 1, 2, 3… |
 | `timestamp` | fecha y hora | sí | |
-| `event_type` | texto | sí | `MESSAGE`, `COMPACTION` u otro tipo de Spring AI, o uno de los dos que agrega la aplicación: `TURN_FAILED` (ver «Turno fallido») y `MEMORY_REVIEWED` (ver «Decisión sobre una memoria propuesta») |
+| `event_type` | texto | sí | `MESSAGE`, `COMPACTION` u otro tipo de Spring AI. La aplicación agrega `TURN_FAILED`, `TURN_CANCELLED`, `MEMORY_REVIEWED`, `AGENT_CONNECTED` y `AGENT_DISCONNECTED`. |
 | `message_type` | texto | no | `USER`, `ASSISTANT`, `SYSTEM` o `TOOL`; solo si el evento lleva un mensaje |
 | `message_content` | texto | no | Texto del mensaje, en su propio campo. Así la búsqueda de Spring AI dentro de una conversación (`searchEvents`) no abre el `payload`. No tiene índice propio: la búsqueda se acota por conversación con `evento_orden` |
-| `payload` | objeto | sí | Las partes del mensaje: texto, llamadas a herramientas y sus resultados. Sin datos personales (ver más abajo) |
+| `payload` | objeto | sí | Partes del mensaje, llamadas y resultados de herramientas o texto de conexión. Aplican los límites sobre la entrada libre que se explican más abajo |
 | `metadata.turn_id` | texto | no | El mismo en todos los eventos de un turno: pregunta, herramientas y respuesta |
 | `metadata.search_type` | texto | no | `text`, `semantic` o `hybrid`: el tipo de búsqueda del turno (RF-23) |
 | `metadata.sources` | arreglo de texto | no | Fuentes **citadas** en la respuesta, como `_id` de `faq` o `policy` |
 | `metadata.retrieved` | arreglo de objetos | no | Fuentes **consultadas**, se hayan citado o no. Cada una: `id`, `collection`, `rank_text` y `rank_semantic` (posición en cada búsqueda; 0 si no salió), `status` y `last_verified` |
 | `metadata.memory_ids` | arreglo de texto | no | Memorias del cliente que se usaron en la respuesta |
+| `metadata.agent_connection` | booleano | no | Vale `true` en el saludo y la despedida. El texto se encuentra en `payload.texto`. |
 | `metadata.memory_proposal` | objeto | no | Solo en la respuesta: la memoria que propuso el copiloto, con `key` y `content`. `content` es una frase fija que escribe la aplicación, no el modelo. No cambia después; la decisión va en otro evento (ver «Decisión sobre una memoria propuesta»). Aprobado el 12 dic 2026 |
 | `metadata.steps` | arreglo de objetos | no | Pasos del turno, en orden. Cada uno: `step`, `at` (fecha y hora), `status` (`ok`, `empty` o `error`), `count` y `detail` |
 | `metadata.escalation` | objeto | no | `required` (sí o no), `channel` y `reason`: si el caso debe escalarse (RF-21) |
-| `metadata.ui_turn` | texto (JSON) | no | Solo en la respuesta: las frases ya verificadas, con su cita, como las vio el operador. Permite mostrar los turnos anteriores con sus citas. Guarda solo las fuentes **citadas**. En un turno sin información suficiente guarda las consultadas, sin su fragmento. Sin datos personales, igual que el resto del evento. Aprobado el 11 dic 2026 |
+| `metadata.ui_turn` | texto (JSON) | no | Solo en la respuesta: las frases ya verificadas, con su cita, como las vio el operador. Permite mostrar los turnos anteriores con sus citas. Guarda solo las fuentes **citadas**. En un turno sin información suficiente guarda las consultadas, sin su fragmento. Se excluyen los datos personales de las vistas de pantalla. Aprobado el 11 dic 2026 |
 | `metadata._ts_nanos` | entero | no | Marca técnica de `timestamp`, igual que en `session` |
 | `expires_at` | fecha y hora | sí | El mismo que el de su conversación. Es el único campo que se mueve |
 
@@ -207,6 +207,15 @@ MongoDB no puede reconocer un nombre dentro de un texto: esta regla la cumple la
 aplicación (RF-28). El validador sí rechaza cualquier campo extra en `customer_memory`,
 por ejemplo un correo.
 
+### Saludo y despedida del agente
+
+En RF-52 y RF-53, [ConversacionMemoriaService](../../src/main/java/cloud/bigfito/rag/service/memoria/ConversacionMemoriaService.java)
+registra `AGENT_CONNECTED` y `AGENT_DISCONNECTED` sin mensaje de usuario ni turno adicional.
+Al recargar, la interfaz recupera el texto validado de ambos eventos. La despedida marca
+la conversación como cerrada. Estos eventos quedan fuera del contexto del modelo.
+El [diagrama](modelo-memoria.html) resume los campos principales. La tabla anterior detalla
+también `metadata.agent_connection`, `metadata.memory_proposal` y `metadata.ui_turn`.
+
 ### La vista activa
 
 Lo que se envía al modelo no es siempre la bitácora completa. Cuando una conversación
@@ -225,6 +234,14 @@ recientes, sin resumen hecho por el modelo (`TurnCountTrigger` y
 `WindowCompactionStrategy`). Un turno es una pregunta del operador con sus herramientas y su
 respuesta. Los dos valores van en `application.yml`. La compactación corre al terminar el
 turno y no cuesta llamadas a Claude.
+
+### Turno cancelado
+
+En RF-63, `marcarPreguntaCancelada` conserva una sola copia de la pregunta y agrega
+`TURN_CANCELLED` con el mismo `turn_id`, `metadata.cancelled = true` y
+`metadata.mark = pregunta_cancelada`. Si la pregunta aún no se había guardado, se añade
+con esas marcas en el mismo lote. El operador puede identificar el turno cancelado
+al recargar. La actividad transitoria del flujo SSE no se guarda como conversación.
 
 ### Turno fallido
 
@@ -357,12 +374,16 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 
 ## Cómo se usa en un turno
 
-1. El operador abre una conversación e identifica al cliente. Se crea el documento de
-   `session`.
+1. El operador puede identificar a un cliente antes de conectar al agente. La conexión
+   crea la conversación y registra el saludo. También se admiten consultas generales.
 2. El operador escribe la pregunta.
 3. La aplicación lee de `session_event` la vista activa de la conversación.
 4. Si hay cliente, busca en `customer_memory` las memorias más cercanas a la pregunta.
-5. Busca en `faq` y `policy` con el tipo de búsqueda elegido.
+5. En el recorrido documental, busca en `faq` y `policy` con el tipo de búsqueda elegido.
+   [CopilotoService](../../src/main/java/cloud/bigfito/rag/service/copiloto/CopilotoService.java)
+   responde localmente a las intenciones de cortesía, capacidades o aclaración y a la
+   petición de recuerdo sin mensajes previos cuando hay memoria conversacional.
+   En estos casos registra el turno local sin buscar en el corpus ni ejecutar los pasos 6 y 7 del recorrido con modelo.
 6. Agrega la pregunta a la bitácora y llama al modelo con todo ese contexto.
 7. Agrega las llamadas a herramientas y la respuesta con su rastro, y renueva la caducidad
    de las memorias usadas. «Usadas» son las que quedan en `metadata.memory_ids` de la
@@ -394,14 +415,15 @@ igualmente `customer_id` y vigencia para impedir extender memorias ajenas o ya v
 | Todo lo de un cliente | Cuando el cliente lo pide (POL-PRIV-003) | `eliminarDatosDeCliente`: borra sus memorias, sus conversaciones y los eventos de estas, en una transacción |
 
 En cada turno, la caducidad de la conversación y la de todos sus eventos se mueven a la
-misma fecha. Por eso se borran juntos y no quedan eventos huérfanos.
+misma fecha. Los índices TTL de las dos colecciones actúan por separado. Un evento
+puede permanecer físicamente después de que se borre su sesión hasta que pase el barrido.
 
 Como el monitor TTL de MongoDB corre en segundo plano (~60 s) y no borra en el milisegundo
 exacto del vencimiento, todas las operaciones de lectura y escritura de
 [05-consultas-memoria.js](05-consultas-memoria.js) exigen además `expires_at > ahora`. Así la
 aplicación nunca lee ni resucita una conversación o memoria cuyo plazo ya expiró.
 
-**Datos sensibles.** La memoria no guarda datos de salud ni de pago. La base de datos no
+**Datos sensibles.** La memoria de largo plazo debe excluir datos de salud y de pago. La base de datos no
 puede reconocer el significado de un texto: esta regla la aplican las reglas del agente
 (RF-20), que no propone esos datos, y el operador, que no los aprueba.
 
@@ -417,7 +439,7 @@ Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.
 | `session` | `session_text_index`: de texto, español, sobre `title`; filtros `customer_id` y `expires_at` | Buscar en el historial por palabras del título |
 | `session` | `session_vector_index`: vectorial, 1024, coseno, filtros `customer_id` y `expires_at` | Buscar en el historial por el sentido del título |
 | `session_event` | `evento_orden`: `session_id` + `seq`, único | Leer la bitácora en orden e impedir dos eventos con el mismo orden |
-| `session_event` | `evento_caducidad`, TTL sobre `expires_at` | Borrar los eventos junto con su conversación |
+| `session_event` | `evento_caducidad`, TTL sobre `expires_at` | Borrar eventos vencidos por su propio índice |
 | `session_event` | `evento_compactacion`: `session_id` + `seq`, solo eventos `COMPACTION` | Encontrar la compactación más reciente, de donde parte la vista activa |
 | `customer_memory` | `memoria_caducidad`, TTL sobre `metadata.expires_at` | Borrar la memoria sin uso |
 | `customer_memory` | `memoria_dato_unico`: `customer_id` + `key`, único, solo en `fact` | Un dato por cliente y clave |
@@ -431,6 +453,10 @@ largo positivo, un paso del rastro con un estado que no existe y cualquier campo
 modelo en la raíz de las tres colecciones o en los metadatos de `customer_memory`.
 
 ## Scripts
+
+Antes de ejecutar `06`, comprobar que `WELLMART_PRUEBA_DB` apunta a una base desechable y
+exclusiva (por omisión `wellmart_prueba`). El script la elimina al empezar y al terminar.
+Usar el rol restringido `wellmart_pruebas` y evitar ejecuciones concurrentes.
 
 | Archivo | Qué hace |
 |---|---|
@@ -460,10 +486,9 @@ Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 - Las 16 comprobaciones del historial (RF-30): el título se pone una sola vez; las tres
   búsquedas encuentran lo esperado y nunca devuelven conversaciones de otro cliente,
   caducadas ni sin título; la híbrida pone primero la que sale en las dos búsquedas.
-- `06` pasó con el usuario `wellmart_pruebas`, que solo tiene permisos sobre la base
-  desechable, antes de agregar las comprobaciones del historial. Con las 66 actuales solo se
-  ha ejecutado con el usuario administrador: repetirlo con `wellmart_pruebas` es la
-  comprobación que RF-09 tiene pendiente.
+- El [caso S05 de 7A](../../docs/pruebas-7a/progreso/informe-7A-b5e9204-01.md)
+  confirmó las 66 comprobaciones de `06` con el rol restringido `wellmart_pruebas`
+  sobre `wellmart_prueba` (RF-09), incluidas las del historial.
 - Con el usuario `wellmart_app` se puede crear una conversación, agregar eventos, guardar y
   buscar memorias y eliminar los datos de un cliente. No se puede escribir en `faq` ni en
   `policy`, ni borrar colecciones, ni crear índices, ni cambiar validadores.

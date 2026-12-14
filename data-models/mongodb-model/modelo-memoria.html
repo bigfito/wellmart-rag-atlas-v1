@@ -6923,7 +6923,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>Solo se agregan eventos: su contenido no cambia, solo se mueve expires_at</li>
           <li>event_version evita que dos escrituras se pisen</li>
           <li>session_id + seq es único y da el orden de la bitácora</li>
-          <li>metadata guarda el rastro del turno: pasos, fuentes, memorias y escalamiento</li>
+          <li>El detalle de metadata es parcial. ui_turn conserva la vista y memory_proposal identifica la propuesta</li>
+          <li>El registro incluye conexión, cierre, fallos y cancelación</li>
         </ul>
       </div>
 
@@ -6949,7 +6950,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>La conversación caduca 30 días después del último mensaje</li>
           <li>La memoria caduca 12 meses después de su último uso</li>
           <li>USUARIO guarda el hash BCrypt, nunca la contraseña</li>
-          <li>customer_id es el cliente_id de PostgreSQL: no hay datos de contacto</li>
+          <li>customer_id enlaza con cliente_id. El texto libre de una consulta puede contener datos personales</li>
           <li>Un tipo con ? es opcional: sin valor, el campo no se escribe</li>
         </ul>
       </div>

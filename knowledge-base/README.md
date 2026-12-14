@@ -56,40 +56,60 @@ El script termina con código de salida `0` únicamente cuando los **55 PDF de p
 
 Los scripts de `knowledge-base/carga/` leen directamente los 60 PDF de `src/main/resources/{faqs,policies}/` con Apache PDFBox, calculan vectores de 1024 dimensiones (`double`, norma unitaria) mediante el contenedor local `embeddings` (`voyage-4-nano` en `http://127.0.0.1:8082/v1/embeddings`), aseguran los validadores e índices con `data-models/mongodb-model/01-colecciones-e-indices.js` y sincronizan de forma atómica y repetible las colecciones `faq` (87 documentos) y `policy` (227 secciones) en la base `wellmart` sin leer `.env`.
 
-Para ejecutar la carga desde PowerShell en la raíz del proyecto:
+> **La carga reemplaza datos.** Los scripts operan sobre la base `wellmart`, incluso si
+> la URI selecciona otra. [El cargador](carga/cargar_mongodb.js) sustituye documentos por
+> identificador y elimina de `faq` y `policy` los que faltan en el corpus. La transacción
+> cubre los documentos. La preparación de índices y validadores ocurre antes. Confirma el
+> servidor y conserva una copia recuperable si hay cambios que deban sobrevivir.
+
+Para cargar el entorno local desde PowerShell en la raíz del proyecto, comprueba primero
+que la terminal usa el destino y el proveedor locales.
 
 ```powershell
+if ($env:CARGA_MONGODB_URI -or ($env:CARGA_EMBEDDINGS -and $env:CARGA_EMBEDDINGS -ne 'local')) {
+    throw 'Revisa el destino y el proveedor de vectores antes de cargar.'
+}
 docker compose up -d --wait mongod mongot embeddings
+if ($LASTEXITCODE -ne 0) { throw 'Los servicios locales no están listos.' }
 python knowledge-base\carga\cargar_base_conocimiento.py
 ```
 
-Para verificar la carga directamente contra MongoDB (conteos, normas y tipos BSON, relaciones bidireccionales, fidelidad frente a los PDF, índices consultables, búsquedas de texto, semántica e híbrida con `02-consultas-busqueda.js`, vigencia y repetibilidad):
+Para comprobar el contenido sin volver a escribir las colecciones, usa `--skip-repeat`.
+Se verifican los conteos, las normas vectoriales, los tipos BSON, las relaciones, la
+fidelidad frente a los PDF, la vigencia, los índices y las tres modalidades de búsqueda.
+Esta operación también calcula vectores para las consultas de prueba.
 
 ```powershell
-python knowledge-base\carga\verificar_mongodb.py
+python knowledge-base\carga\verificar_mongodb.py --skip-repeat
 ```
+
+Para comprobar además la repetibilidad en un destino preparado para sobrescritura, omite
+`--skip-repeat`. El [verificador](carga/verificar_mongodb.py) ejecutará de nuevo la carga
+completa, incluidas las eliminaciones, y comparará los resultados.
 
 ### Cargar otro servidor de MongoDB
 
-Las mismas dos órdenes cargan y verifican otro servidor si se definen estas variables de
-entorno en la terminal, antes de ejecutarlas. No se escriben en ningún archivo:
+Para otro servidor, configura las variables en el entorno del proceso mediante un gestor
+de secretos. Evita escribir la URI con credenciales en el historial de comandos.
 
 | Variable | Para qué |
 |---|---|
-| `CARGA_MONGODB_URI` | Cadena de conexión del servidor de destino, con un usuario que pueda crear colecciones e índices. Sin ella, la carga va al contenedor `mongod` del proyecto |
-| `CARGA_EMBEDDINGS` | No hace falta: por omisión es `local`, que usa `voyage-4-nano`. El valor `voyage` queda como alternativa sin probar, con la API de Voyage AI |
+| `CARGA_MONGODB_URI` | URI del servidor de destino. La carga requiere permisos para configurar colecciones, validadores e índices, escribir y eliminar en `wellmart`. Sin esta variable se usa el contenedor local `mongod`. |
+| `CARGA_EMBEDDINGS` | Por omisión, `local` usa `voyage-4-nano`. La alternativa experimental `voyage` usa `voyage-4-large`, requiere `VOYAGE_API_KEY` y envía textos a un servicio externo que puede generar cargos. |
 | `CARGA_EMBEDDINGS_URL` | Solo si el servicio local no está en el puerto 8082: `http://127.0.0.1:<puerto>/v1/embeddings` |
 
 ```powershell
-$env:CARGA_MONGODB_URI = "mongodb://<usuario>:<contraseña>@<servidor>:27017/?authSource=admin"
+if (-not $env:CARGA_MONGODB_URI) { throw 'Falta la URI de destino.' }
 python knowledge-base\carga\cargar_base_conocimiento.py
-python knowledge-base\carga\verificar_mongodb.py
+if ($LASTEXITCODE -ne 0) { throw 'Falló la carga.' }
+python knowledge-base\carga\verificar_mongodb.py --skip-repeat
 ```
 
 Con `CARGA_MONGODB_URI`, `mongosh` se ejecuta en un contenedor desechable de la misma
-imagen de MongoDB. Todas las bases se cargan y se consultan con `voyage-4-nano`, así que el
-servicio `embeddings` debe estar levantado. El contrato del modelo está en
-`data-models/mongodb-model/MODELO-DATOS-MONGODB.md`.
+imagen de MongoDB. El servicio `embeddings` debe estar levantado con el proveedor local.
+La carga y las consultas del verificador deben usar el mismo modelo. La aplicación Java
+local sigue usando `voyage-4-nano`. No mezcles sus consultas con vectores de otro modelo
+aunque tengan la misma dimensión. Consulta el [modelo documental](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md).
 
 El camino con `CARGA_MONGODB_URI` se probó contra un MongoDB local distinto del proyecto.
 

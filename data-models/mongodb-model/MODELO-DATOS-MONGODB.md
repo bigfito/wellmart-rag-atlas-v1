@@ -353,6 +353,13 @@ canales y 48 no restringen el origen: un filtro por igualdad simple las dejaría
 
 ## Scripts
 
+El script `03` elimina y recrea la base de prueba. Confirmar que `WELLMART_PRUEBA_DB`
+designa una base desechable y exclusiva (por omisión `wellmart_prueba`) y usar `wellmart_pruebas`.
+La carga canónica reemplaza documentos de `faq` y `policy` y elimina los identificadores
+ajenos al corpus. Respaldar el destino y comprobarlo antes de cargar. Para verificar
+sin una segunda carga, usar `verificar_mongodb.py --skip-repeat`. La prueba completa de
+repetibilidad requiere una copia aislada.
+
 | Archivo | Qué hace |
 |---|---|
 | [01-colecciones-e-indices.js](01-colecciones-e-indices.js) | Crea las colecciones con sus validadores, los cuatro índices normales y los cuatro de búsqueda. Se puede repetir: no borra documentos |

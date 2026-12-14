@@ -1920,7 +1920,7 @@ body.dialog-open {
   padding: var(--wm-espacio-4);
   border: var(--wm-borde-1) solid var(--wm-color-borde);
   border-radius: var(--wm-radio-lg);
-  background: var(--wm-color-fondo);
+  background: var(--wm-color-fondo-superficie);
 }
 .order-panel {
   gap: var(--wm-espacio-4);

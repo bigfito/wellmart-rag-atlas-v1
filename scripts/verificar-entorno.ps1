@@ -6,7 +6,7 @@ param(
     [string]$ServicioInexistente = ""
 )
 
-# RF-47: verificación repetible y de solo lectura. Nunca imprime valores de .env.
+# RF-47 preserva los datos de la aplicación. Las pruebas 03, 06 y 09 crean y borran una base desechable exclusiva. Nunca imprime valores de .env.
 $ErrorActionPreference = "Continue"
 $docker = (Get-Command docker -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 $raiz = Split-Path -Parent $PSScriptRoot

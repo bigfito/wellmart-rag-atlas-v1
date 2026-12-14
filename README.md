@@ -50,31 +50,40 @@ sale.
   <img src="docs/img/arquitectura.png" alt="Diagrama de arquitectura de Wellmart ROC" width="100%">
 </p>
 
-El modelo nunca habla directo con las bases de datos: todo pasa por el backend. La versión
+El servidor ejecuta las consultas y controla qué resultados recibe el modelo. La versión
 interactiva del diagrama está en
 [docs/wellmart-roc-architecture.html](docs/wellmart-roc-architecture.html).
 
 ### 🧭 El flujo de un turno
 
-El flujo se orquesta con **Spring AI**, sin LangGraph. No hay un grafo aparte: el flujo es
-una secuencia fija de pasos en el código, y cada paso es un nodo del diagrama. Los pasos 1,
-3, 4, 6 y 7 ocurren siempre y en ese orden. El paso 2 se omite en una consulta general. El
-paso 5 solo ocurre si el modelo lo pide.
+El diagrama representa un turno con recuperación documental y llamada a Claude.
+[CopilotoService](src/main/java/cloud/bigfito/rag/service/copiloto/CopilotoService.java)
+también resuelve localmente la cortesía, las preguntas de capacidades, las aclaraciones y
+los recuerdos sin mensajes previos en una conversación con memoria. En esos casos omite
+la búsqueda en FAQ y políticas y la llamada al modelo. Una pregunta ajena al negocio
+puede pasar por la búsqueda y recibir una redirección local al tema de atención.
+
+La actividad por SSE, la cancelación y la recuperación del turno se describen en los
+[contratos de la aplicación](docs/contratos-aplicacion.md). Las flechas del diagrama
+representan los intercambios del flujo principal. La separación de datos personales de
+RF-28 se aplica a las vistas y herramientas. La pregunta del operador se conserva en
+la conversación y puede enviarse al modelo. Evita incluir información personal en ella.
 
 | Paso | Qué hace | Quién decide | Qué lee o escribe |
 |:-:|---|---|---|
 | — | 🧑‍💼 Recibir la pregunta del operador | Código | El operador ya inició sesión. El cliente ya está identificado, o es una consulta general |
 | 1 | 💬 Cargar la conversación | Código | Lee `session` y la vista activa de `session_event` |
 | 2 | 🧠 Recuperar la memoria del cliente | Código | `$vectorSearch` en `customer_memory`, filtrado por el cliente. Solo si hay cliente |
-| 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según el tipo que eligió el operador. En una conversación busca dos veces, con la pregunta sola y con el contexto de los turnos anteriores, y combina las dos listas |
-| 4 | ✍️ Llamar al modelo | **Modelo** | Claude recibe la pregunta, la memoria y los pasajes. Responde, o pide datos de un pedido o de un producto |
+| 3 | 🔎 Buscar conocimiento | Código | `$search`, `$vectorSearch` o `$rankFusion` en `faq` y `policy`, según el tipo que eligió el operador. Cuando procede, combina la consulta sola con otra contextualizada. En el primer turno o ante un código documental exacto basta una búsqueda |
+| 4 | ✍️ Llamar al modelo | Código | Claude recibe la pregunta, la memoria y los pasajes. Responde, o pide datos de un pedido o de un producto |
 | 5 | 🛒 Ejecutar la herramienta | Código | Solo si el modelo la pide. Es una consulta fija y parametrizada en PostgreSQL, sobre pedidos o productos, con el rol de solo lectura. Vuelve al paso 4 |
 | 6 | ✅ Comprobar la respuesta | Código | Cada dato de política lleva una fuente vigente; sin respaldo, la respuesta es «no tengo información suficiente». Marca si el caso se escala |
 | 7 | 📝 Guardar el turno | Código | Agrega a `session_event` la respuesta comprobada, con su rastro. La pregunta y las herramientas ya se guardaron durante el turno. Cada escritura es una transacción |
 | — | 📎 Mostrar la respuesta | Código | Con sus fuentes citadas, el rastro y, si aplica, el aviso de escalamiento |
 
-Lo que **decide el modelo**: si necesita datos de un pedido o de un producto y cuáles, cómo
-redactar la respuesta, si el caso debe escalarse y qué dato del cliente propone recordar.
+El modelo puede solicitar datos de un pedido o producto, redactar la respuesta y
+proponer un escalamiento o un recuerdo. El servidor comprueba las referencias y aplica
+las reglas de escalamiento. El operador decide si guarda la propuesta.
 
 Lo que **nunca decide el modelo**: cuántas veces se busca y con qué texto, qué herramientas
 existen, el SQL que se ejecuta, los
@@ -127,6 +136,8 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 ├── 📘 docs/                   requerimientos, reglas y arquitectura
 ├── 🗄️ data-models/            modelos de datos de PostgreSQL y de MongoDB
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
+├── 🧪 frontend-mockups/       maquetas y estados de diseño
+├── ☁️ migration/              planes independientes para Atlas y Cloud SQL
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
 └── 💾 data/                   datos locales: mongo/, mongot/, postgres/ y embeddings/ (no se versionan)
@@ -136,47 +147,72 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 |---|---|
 | 📘 [`docs/`](docs/) | [Documento base](docs/wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-68, [reglas de las FAQs](docs/reglas-faqs.md), [reglas de las políticas](docs/reglas-politicas.md) y el diagrama de arquitectura. Además, el [guion de la demostración](docs/guion-demo.md) y la [matriz de trazabilidad](docs/matriz-trazabilidad.md) |
 | 🐘 [`data-models/postgresql-model/`](data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto, verificación y actualización automática de fechas; todo explicado en [MODELO-DATOS-POSTGRESQL.md](data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
-| 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md) , de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
+| 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md), de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
 | 🎨 [`branding/`](branding/) | [BRANDING.md](branding/BRANDING.md): colores, tipografía, componentes y variables CSS |
 | ☕ [`src/main/resources/`](src/main/resources/) | `application.yml`, 55 PDF en `policies/` y 5 PDF en `faqs/` |
 | ☕ [`src/main/java/`](src/main/java/cloud/bigfito/rag/) | Paquete `cloud.bigfito.rag`, organizado por capas: `config`, `controller`, `service`, `repository` y `model` |
 
+Consulta la [guía de operación y decisiones](docs/operacion-y-decisiones.md) para
+identificar el entorno, diagnosticar un fallo y detener el laboratorio. La
+[auditoría documental](docs/auditoria-documental/DOCUMENTATION_AUDIT_REPORT.md)
+distingue las pruebas repetidas de los resultados históricos.
+
 ## 🚀 Puesta en marcha
 
-Necesitas Docker Desktop y Java 25. Maven no hace falta: lo descarga el wrapper.
+Los pasos siguientes preparan una **instalación nueva** en Windows desde la raíz del
+repositorio. Necesitas Docker Desktop con Compose, Java 25 (JDK), Python 3.13 para cargar el
+corpus y PowerShell. El wrapper descarga Maven. Usa Node.js para las pruebas de JavaScript.
+El primer uso requiere conexión para las descargas.
 
-1. **Crea tu archivo de variables** y cambia las contraseñas:
+> [!WARNING]
+> Si ya tienes datos, conserva tu `.env` y tus carpetas de datos. Para reanudar una
+> instalación preparada ve a [Cómo arrancar la aplicación](#️-cómo-arrancar-la-aplicación).
+> Compose fija el proyecto `mongodb-search`. Antes de cargar o verificar, comprueba el
+> proyecto, los puertos y las carpetas montadas. La carga sincroniza el corpus y elimina
+> las FAQ y políticas ausentes del origen. Las pruebas de humo eliminan y vuelven a
+> crear `wellmart_prueba`. Reserva esa base para pruebas desechables y evita ejecuciones
+> simultáneas.
+
+1. **Prepara las variables.** Si aún no existe `.env`, copia la plantilla.
 
    ```powershell
-   Copy-Item .env.example .env
+   if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
    ```
 
-   La aplicación no usa los administradores de las bases. Usa dos usuarios con
-   privilegios mínimos, que se crean en los pasos de
-   [Datos de pedidos](#-datos-de-pedidos-en-postgresql) y de
-   [Crear las colecciones](#️-crear-las-colecciones-y-probarlas). Sus contraseñas van en
-   `MONGODB_URI` y en `POSTGRES_COPILOT_PASSWORD`.
+   Reemplaza los valores de ejemplo en privado. Configura credenciales separadas para
+   administración, aplicación (`MONGODB_URI` y `POSTGRES_COPILOT_PASSWORD`) y alta de
+   operadores (`MONGODB_ALTA_URI`). RF-47 comprueba también `ANTHROPIC_API_KEY`. No publiques
+   el archivo. Los turnos con el modelo externo pueden generar cargos.
 
-2. **Levanta los servicios:**
+2. **Levanta los servicios.** Incluye Compass Web para la demostración.
 
    ```powershell
    docker compose up -d --wait
    ```
 
-3. **Carga los pedidos** en PostgreSQL con los pasos de
-   [Datos de pedidos](#-datos-de-pedidos-en-postgresql).
+3. **Prepara PostgreSQL.** Sigue [Datos de pedidos](#-datos-de-pedidos-en-postgresql)
+   para crear el esquema, cargar ambos conjuntos de datos y configurar el rol de lectura.
+   Si `fechas` arrancó con la base vacía, reinícialo después de la carga para actualizar
+   las fechas sin esperar al siguiente ciclo horario.
 
-4. **Compila y prueba la aplicación:**
+   ```powershell
+   docker compose restart fechas
+   docker compose up -d --wait fechas
+   ```
+
+4. **Prepara MongoDB.** Sigue [Crear las colecciones](#️-crear-las-colecciones-y-probarlas)
+   hasta el final. Incluye los índices, las pruebas desechables, los usuarios y la carga
+   de los PDF con sus vectores. Comprueba que los índices estén listos.
+5. **Prepara el acceso.** Ejecuta el alta de operadores con el perfil `seed` según
+   [Acceso](#-acceso). Después ejecuta [Comprobar el entorno](#-comprobar-el-entorno)
+   y corrige cualquier fallo antes de continuar.
+6. **Verifica y arranca.** Ejecuta cada comando solo si el anterior terminó correctamente.
+   Abre http://127.0.0.1:8081/login con un operador creado en el paso anterior.
 
    ```powershell
    .\mvnw.cmd verify
-   ```
-
-5. **Arráncala** en http://127.0.0.1:8081:
-
-   ```powershell
-   .\mvnw.cmd spring-boot:run
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
    ```
 
 > [!TIP]
@@ -201,7 +237,11 @@ healthcheck solo comprueba que el nodo siga siendo primario.
 
 ### ✅ Comprobar el entorno
 
-RF-47 queda automatizado en `scripts/verificar-entorno.ps1`. Desde la raíz ejecuta:
+Antes de ejecutar RF-47, confirma que las pruebas 03, 06 y 09 pueden borrar la base
+desechable `wellmart_prueba` al inicio y al final. Si has configurado `WELLMART_PRUEBA_DB`
+en el contenedor, comprueba que identifique exclusivamente una base desechable. Detente
+ante cualquier duda. Ejecuta el verificador desde la raíz y sin otra prueba de integración
+en curso.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verificar-entorno.ps1
@@ -216,8 +256,8 @@ copias temporales de los archivos actuales del repositorio, eliminadas al termin
 una etapa falla. El script termina con código 0 solo si todo pasa; si algo falla, indica etapa
 y corrección y termina con código distinto de cero.
 
-Las comprobaciones se pueden repetir sin cambiar datos, índices ni servicios. Para simular
-fallos sin apagar nada:
+Puedes simular fallos sin apagar servicios. Las etapas previas al fallo simulado se
+ejecutan normalmente, incluidas las pruebas de humo si el proceso llega a ellas.
 
 ```powershell
 .\scripts\verificar-entorno.ps1 -VariableVacia MONGOT_PASSWORD
@@ -228,8 +268,8 @@ fallos sin apagar nada:
 ```
 
 Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
-`CatalogoRf35IT` y `ReglasPedidosRf45IT`. La suite completa, incluida la integración, se ejecuta
-con `.\mvnw.cmd -Pintegracion verify`.
+`CatalogoRf35IT` y `ReglasPedidosRf45IT`. Revisa los requisitos y los efectos de cada perfil en
+[Cómo ejecutar las suites de pruebas](#-cómo-ejecutar-las-suites-de-pruebas).
 
 ### 🗑️ Eliminar los datos de un cliente
 
@@ -346,7 +386,9 @@ de pesos abiertos de Voyage AI (licencia Apache 2.0). No necesita llave de API.
 2. Pide un vector:
 
    ```powershell
-   curl.exe -s http://127.0.0.1:8082/v1/embeddings -H "Content-Type: application/json" -d '{\"input\": [\"Represent the query for retrieving supporting documents: plazo de devolucion\"]}'
+   $consulta = @{ model = 'voyage-4-nano'; input = @('Represent the query for retrieving supporting documents: plazo de devolucion') }
+   $respuesta = Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8082/v1/embeddings' -ContentType 'application/json' -Body ($consulta | ConvertTo-Json -Compress)
+   $respuesta.data[0].embedding.Count
    ```
 
 Tres cosas que la aplicación debe hacer al usarlo:
@@ -540,7 +582,12 @@ Con `mongod` y `mongot` levantados:
    docker compose exec -e WELLMART_APP_PASSWORD="<contraseña>" -e WELLMART_PRUEBAS_PASSWORD="<otra contraseña>" -e WELLMART_ALTA_PASSWORD="<otra más>" mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 07-usuarios-y-roles.js'
    ```
 
-9. Carga la base de conocimiento: 87 FAQs y 227 secciones de políticas, con sus vectores.
+9. Confirma el destino antes de cargar. El script sincroniza `faq` y `policy` en
+   `wellmart`, reemplaza documentos y elimina los que no están en el corpus. Para
+   comprobar una carga existente sin repetirla, consulta la
+   [guía del verificador](knowledge-base/README.md) y utiliza `--skip-repeat`.
+
+   Carga la base de conocimiento: 87 FAQs y 227 secciones de políticas, con sus vectores.
    Necesita el servicio `embeddings` levantado y tarda cerca de un minuto:
 
    ```powershell
@@ -585,7 +632,7 @@ Para cambiar el corpus se edita el texto fuente, nunca el PDF. Con Java 25 y Pyt
    python knowledge-base\verificar_corpus.py
    ```
 
-4. Vuelve a cargar MongoDB, para que la base tenga el texto nuevo:
+4. Comprueba el destino y conserva los cambios locales antes de sincronizar MongoDB. Se reemplazan las FAQ y las políticas y se eliminan los documentos que falten en el corpus.
 
    ```powershell
    python knowledge-base\carga\cargar_base_conocimiento.py
@@ -647,16 +694,18 @@ estos archivos hay que reiniciar la aplicación con los recursos actualizados.
   Filtran siempre por estado vigente (`activo` / `active`) y comprueban la vigencia por fechas
   (`effective_date` y `expiration_date`) en `America/Mexico_City`.
 - 🤖 **Orquestación y verificación de citas** (`CopilotoService`): envía a `claude-opus-5-5`
-  las instrucciones de `src/main/resources/prompts/instrucciones-sistema.txt` y las primeras
-  5 fuentes de cada lista (`wellmart.copiloto.fuentes-por-lista`). Si Claude falla, rechaza
-  responder o corta la respuesta por el límite de tokens, o si no hay clave configurada, la
-  búsqueda sigue funcionando y la pantalla muestra las fuentes vigentes con un aviso sin
-  detalles técnicos.
+  la identidad, las instrucciones de consulta y hasta
+  5 fuentes de cada lista (`wellmart.copiloto.fuentes-por-lista`). Conectar requiere
+  que el modelo pueda generar el saludo. Sin clave o si falla el saludo, el agente sigue
+  desconectado. Los catálogos funcionan por separado. Durante una conversación activa,
+  si el modelo falla, rechaza la consulta o agota el límite de tokens, la pantalla puede
+  mostrar las fuentes recuperadas junto con el aviso de fallo.
 - 🛡️ **Comprobaciones de RF-08, en código y sin otra llamada al modelo**
   (`VerificadorRespuesta`):
-  - **Umbral de relevancia.** Si el mejor resultado no alcanza el puntaje mínimo, no se llama
-    a Claude y la pantalla dice que no hay información suficiente. Semántica e híbrida:
-    `0.66`, sobre el puntaje semántico. Texto: sin umbral, porque su puntaje no separa las
+  - **Umbral de relevancia.** En consultas documentales, el servidor evalúa la pregunta
+    y, si procede, el contexto. Una memoria útil o una petición de recordar con historial
+    pueden justificar la llamada. Sin fuentes, también cuenta la disponibilidad de herramientas.
+    En semántica e híbrida se aplica `0.66` al puntaje semántico. Texto carece de umbral porque su puntaje no separa las
     preguntas buenas de las ajenas. Con las diez preguntas de `verificar_mongodb.py` y diez
     preguntas ajenas a Wellmart pasan las diez buenas y se detienen nueve ajenas.
   - **Cita textual por frase.** Claude entrega la respuesta frase por frase. Cada frase de
@@ -876,22 +925,41 @@ la exclusión del alta que escribe contraseñas temporales y la evaluación RF-4
    .\mvnw.cmd verify
    ```
 
-2. **Suite de integración (perfil `integracion` con Failsafe, sin llamadas reales a Claude):**
-   requiere `mongod`, `mongot` y `embeddings` levantados con el corpus cargado.
+2. **JavaScript.** Maven no ejecuta estas pruebas. Desde la raíz, usa Node.js para
+   comprobar el chat y la actividad del agente.
 
    ```powershell
-   docker compose up -d --wait mongod mongot embeddings
+   node --test src/test/js/chat.test.js src/test/js/actividad-agente.test.js
+   ```
+
+3. **Integración.** El perfil `integracion` ejecuta también las pruebas de Java del punto 1.
+   Usa una copia aislada y preparada con las dos bases de datos, el corpus, los roles,
+   los operadores y las fechas al día. Se requieren los cinco servicios del verificador.
+   Ejecuta una sola integración a la vez. La suite completa incluye un caso que da de
+   alta operadores de prueba y deja esos documentos en `USUARIO` (ver [Acceso](#-acceso)).
+   El [protocolo de 7A](docs/pruebas-7a/PLAN.md) documenta cómo se excluyó ese caso
+   de la validación histórica. El comando siguiente lo incluye.
+
+   ```powershell
+   docker compose up -d --wait mongod mongot postgres fechas embeddings
    .\mvnw.cmd verify -Pintegracion
    ```
 
 ### ▶️ Cómo arrancar la aplicación
 
-Con `mongod`, `mongot` y `embeddings` encendidos:
+Para reanudar una instalación ya preparada, levanta los cinco servicios y arranca la
+aplicación en la interfaz local. Para usar Compass Web, incluye también `compass` en
+el primer comando.
 
 ```powershell
-docker compose up -d --wait mongod mongot embeddings
-.\mvnw.cmd spring-boot:run   # abre http://127.0.0.1:8081/home
+docker compose up -d --wait mongod mongot postgres fechas embeddings
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
 ```
+
+Abre http://127.0.0.1:8081/home. Para detener la aplicación en esa terminal usa
+**Ctrl+C**. Al terminar, comprueba el proyecto con `docker compose ps` y bájalo con
+`docker compose down` si nadie más lo está usando. Conserva los volúmenes y las carpetas
+de datos.
 
 - 🔢 Usa el puerto **8081** porque Compass Web ocupa el 8080.
 - 🔑 Lee las variables del `.env` de esta carpeta: `MONGODB_URI`, `MONGODB_DATABASE`,
@@ -900,8 +968,8 @@ docker compose up -d --wait mongod mongot embeddings
 - 🔒 Se conecta a PostgreSQL con el rol de solo lectura `wellmart_copilot` y a MongoDB con
   el usuario `wellmart_app`. Nunca con los administradores. Si falta una contraseña, lo
   avisa al arrancar y esa conexión falla.
-- 🗄️ La base de MongoDB es siempre `wellmart` (`spring.mongodb.database`), aunque la cadena
-  de conexión no la indique. Así una cadena sin base no escribe en `test`.
+- 🗄️ La propiedad `spring.mongodb.database` toma `MONGODB_DATABASE` o, en su ausencia,
+  `wellmart`. Las instrucciones de carga y verificación del laboratorio usan `wellmart`.
 - 🕒 La zona horaria es `America/Mexico_City`, definida en una sola propiedad:
   `wellmart.zona-horaria`.
 - 🧭 El almacén de vectores autoconfigurado de Spring AI está desactivado
@@ -998,9 +1066,9 @@ sobrevive a reinicios de la aplicación:
   turno o ante un código documental exacto se ejecuta una sola búsqueda. En los turnos siguientes
   se busca con la pregunta sola y con la pregunta contextualizada, combinando sin repetir por
   lista primero hasta **3** fuentes de la pregunta sola y después de la contextualizada hasta
-  **5** (`wellmart.copiloto.fuentes-por-lista`). Se llama al modelo si la pregunta sola supera el
-  umbral de relevancia, o si solo lo supera la contextualizada cuando la consulta cumple la regla
-  de seguimiento (conector inicial, referencia demostrativa/adverbial o pronombre anafórico).
+  **5** (`wellmart.copiloto.fuentes-por-lista`). La evidencia documental basta si la pregunta sola alcanza el umbral o si
+  lo alcanza la contextualizada y se detecta seguimiento. Para las excepciones por
+  memoria y herramientas, consulta los [contratos del turno](docs/contratos-aplicacion.md).
 - 🏷️ **Título vectorizado una sola vez.** En la primera pregunta se asigna `metadata.title`
   (recortado a `wellmart.memoria.longitud-maxima-titulo: 120`) y su vector de documento de 1024
   dimensiones `title_embedding` calculado con `EmbeddingsService` (`RF-34`). Si el servicio de
@@ -1154,8 +1222,8 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 | 🟢 | Los tres tipos de búsqueda dentro de la aplicación | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Reglas del agente, memoria de la conversación y memoria del cliente | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟠 | RF-57 verificado. Conexión, cierre e identidad del agente integrados (RF-52 a RF-54). Chat, memoria y conversación natural integrados (RF-51, RF-55 y RF-56). Falta la comprobación con el modelo real | $\color{#C26337}{\textsf{En curso}}$ |
-| 🟠 | Menú, catálogos de FAQs y políticas y enlaces entre sus fichas integrados (RF-58 a RF-62) | $\color{#C26337}{\textsf{En curso}}$ |
+| 🟢 | Conversación, conexión, cierre, identidad, memoria e identificación del cliente (RF-51 a RF-57). [Verificación de 7A](docs/pruebas-7a/progreso/INDICE.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | Menú, catálogos y enlaces entre fichas (RF-58 a RF-62). [Matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Cierre de RF-41 con Claude](docs/cierre-rf41.md) con 30 de 30 tras completar dos dictámenes y 28 de 30 con criterio estricto. [Resultados por caso](docs/resultados-rf41-final.csv) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Ensayo funcional de 7D](docs/informe-7cd.md) y [ocho consultas de Compass Web](docs/compass-7d.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
@@ -1164,7 +1232,9 @@ $\color{#7B6F60}{\textsf{Pendiente}}$
 
 > [!WARNING]
 > Este entorno es solo para desarrollo local. No hay TLS entre `mongod` y `mongot`, y los
-> puertos se publican solo en `127.0.0.1`. El gRPC de mongot (27028) no se publica.
+> puertos de Compose se publican en `127.0.0.1`. El gRPC de mongot (27028) no se publica.
+> La aplicación Java se ejecuta fuera de Compose. Usa `--server.address=127.0.0.1`
+> como en el arranque indicado para limitar la escucha al equipo local.
 
 1. **MongoDB Search requiere el servidor 8.3 o posterior.** La tabla oficial de
    compatibilidad solo certifica 8.3 de forma explícita. Esta combinación (9.0.8 con mongot

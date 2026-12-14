@@ -69,7 +69,7 @@
 
 .trail-nombre-neutro {
   color: var(--wm-color-texto-secundario);
-  font-weight: var(--wm-peso-normal);
+  font-weight: var(--wm-peso-regular);
 }
 
 .trail-ok { color: var(--wm-color-exito-texto); }

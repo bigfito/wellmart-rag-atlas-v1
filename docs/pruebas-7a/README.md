@@ -1,5 +1,7 @@
 # Ejecución de pruebas de Wellmart ROC · 7A
 
+El [cierre técnico de 7A](progreso/INDICE.md) reúne los 37 casos aplicables y los resultados acumulados de diciembre de 2026. Los identificadores que aparecen a continuación son ejemplos de esa etapa. En una repetición usa una copia de prueba aislada y un identificador nuevo. La verificación del entorno elimina y recrea la base desechable de las pruebas de humo.
+
 1. Leer [PLAN.md](PLAN.md) y [CASOS.md](CASOS.md). Si se usa el ZIP, extraerlo desde la raíz del repositorio de la versión acordada. Los enlaces al corpus y a las fichas requieren el proyecto local.
 2. Desde la raíz, reservar un ID nuevo por versión e intento. El script administra el registro. No ejecuta Maven, la aplicación ni pruebas del modelo.
 

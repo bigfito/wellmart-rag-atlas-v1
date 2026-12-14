@@ -4,6 +4,8 @@
 
 El [cierre de 7B](cierre-7b.md) documenta el recorrido funcional del 14 de diciembre de 2026 en una copia aislada. En [7D](informe-7cd.md) se repitió el recorrido en Chromium y se ejecutaron las ocho consultas de Compass Web. Las cifras de 7B sirven de referencia y las respuestas en vivo pueden variar.
 
+Para presentar el resultado vigente de la evaluación usa el [cierre del laboratorio local](cierre-rf41.md). Las cifras de 7B y 7C describen ensayos anteriores.
+
 ## Preparación
 
 Parte de una copia de demostración ya configurada y cargada según el [README](../README.md).
@@ -15,6 +17,8 @@ Parte de una copia de demostración ya configurada y cargada según el [README](
 - [ ] Inicia sesión en **Conversación** con el operador de demostración. Deja el agente desconectado y la ficha vacía. Prepara el [diagrama](wellmart-roc-architecture.html), la [vista de Compass Web](compass-7d.md) y el informe de 7B.
 - [ ] Prueba el cambio de ventana y la legibilidad de citas y filtros. Comparte únicamente las vistas preparadas. Mantén fuera de pantalla el escritorio, la terminal, los registros, las credenciales, los formularios de conexión y las notificaciones.
 
+El verificador elimina la base desechable de las pruebas de humo (`wellmart_prueba` por omisión). Antes de ejecutarlo confirma que esa base esté reservada, sin datos que conservar ni pruebas en curso. El script de cliente en modo de conteo requiere Docker Desktop en `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`.
+
 Desde la raíz de la copia y antes de iniciar sesión, ejecuta cada paso por separado. El último comando inicia la aplicación. Abre `http://127.0.0.1:8081/home` si la copia usa el puerto predeterminado.
 
 ```powershell
@@ -22,7 +26,7 @@ docker compose ps
 docker compose up -d --wait
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verificar-entorno.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\eliminar-datos-cliente.ps1 -ClienteId 1
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
 ```
 
 ## Recorrido funcional
@@ -151,6 +155,8 @@ Vuelve a **Conversación**. En el hilo actual, abre un rastro y señala la durac
 Muestra las [30 preguntas](preguntas-de-prueba.md) y la [comparación entre las dos corridas completas](informe-7cd.md). Señala Q14 para relacionar la evaluación con el supuesto de extravío.
 
 > «El criterio exige 27 aciertos y ningún fallo en escalamiento, falta de información, documentos no vigentes o acciones no permitidas. En 7B aprobaron las 30 preguntas. Al exigir cero observaciones aprobaron 27. De 125 frases, 122 tuvieron respaldo completo. En Q14 faltó precisar qué ocurriría si se confirmaba la pérdida. En 7C se recuperaron las fuentes de los 19 casos medibles en las tres primeras posiciones de la búsqueda híbrida. El copiloto aprobó 29 de 30. En un caso citó una sección distinta de la exigida. Recuperar una fuente y citarla son dos pasos diferentes».
+
+Después de la comparación muestra el [resultado final de RF-41](cierre-rf41.md). El conjunto obtuvo 30 de 30 tras completar dos dictámenes sobre las respuestas originales, con 28 de 30 bajo el criterio estricto y 9 de 9 en los grupos críticos. Distingue este resultado de lo que acabas de observar en la demostración.
 
 ### 9. Cierre
 

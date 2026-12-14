@@ -6881,10 +6881,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>Quién decide</h3>
         </div>
         <ul>
-          <li>El código fija los pasos 1, 2, 3, 6 y 7 y su orden</li>
-          <li>En el paso 4 el modelo responde o pide un pedido o un producto (paso 5)</li>
-          <li>El paso 2 se omite en una consulta general, sin cliente</li>
-          <li>El modelo nunca escribe SQL ni elige filtros</li>
+          <li>El diagrama muestra un turno con búsqueda y llamada al modelo</li>
+          <li>El servidor responde localmente a saludos de cortesía, preguntas de capacidades y aclaraciones</li>
+          <li>La memoria del cliente requiere un cliente identificado</li>
+          <li>Las herramientas ejecutan consultas fijas de lectura si el modelo las solicita</li>
         </ul>
       </div>
 
@@ -6894,10 +6894,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>Memoria y búsqueda</h3>
         </div>
         <ul>
-          <li>Corto plazo: se lee en el paso 1; la pregunta se guarda en el 4 y la respuesta en el 7</li>
-          <li>Largo plazo: se lee en el paso 2; se escribe después, solo si el operador aprueba</li>
-          <li>Paso 3: $search, $vectorSearch o $rankFusion; con conversación, busca también con su contexto</li>
-          <li>Los pasajes van al contexto del modelo y la respuesta los cita</li>
+          <li>Los eventos registran la pregunta y la respuesta del turno</li>
+          <li>Guardar un recuerdo del cliente requiere aprobación del operador</li>
+          <li>La búsqueda puede combinar la pregunta sola y la contextualizada</li>
+          <li>El canal SSE comunica actividades reales y permite recuperar el resultado</li>
         </ul>
       </div>
 
@@ -6907,10 +6907,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>Seguridad, observación y fallos</h3>
         </div>
         <ul>
-          <li>Usuarios de mínimo privilegio: wellmart_app y wellmart_copilot</li>
-          <li>Los datos personales no van al modelo ni a MongoDB</li>
-          <li>Cada respuesta guarda su rastro: pasos, fuentes y escalamiento</li>
-          <li>Sin respaldo en las fuentes, responde que no tiene información</li>
+          <li>La aplicación usa wellmart_app y wellmart_copilot</li>
+          <li>Los datos de contacto de pantalla quedan fuera de las herramientas</li>
+          <li>La pregunta se guarda y puede llegar al modelo. Evita incluir datos personales</li>
+          <li>El servidor verifica las citas y conserva el rastro de la respuesta</li>
         </ul>
       </div>
     </div>

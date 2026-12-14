@@ -1,6 +1,6 @@
 # RF-65 · Alinear en horizontal los criterios de búsqueda del cliente
 
-**Aprobado el 13 de diciembre de 2026 · Ola 6 · Prioridad por definir**
+**Cerrado · Aprobado el 13 de diciembre de 2026 · Ola 6 · Prioridad por definir**
 
 [Documento base, sección 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md)
 
@@ -36,3 +36,5 @@ criterios compartieron fila a 768, 1024, 1279, 1280, 1281, 1422 y 1440 px. A 375
 tres filas y a 320 px, cuatro. Se comprobaron el ajuste de cada opción, el orden, la ausencia
 de desbordamiento, la posición del campo, el foco, el cambio con flechas y el clic sobre cada
 etiqueta. El valor escrito se conservó durante los cambios.
+
+El [cierre de 7A](pruebas-7a/progreso/INDICE.md) complementa la verificación anterior. Los [casos de prueba](pruebas-7a/CASOS.md) B01, B02 y C06 incluyen RF-65 en sus recorridos.

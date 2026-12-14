@@ -2,7 +2,22 @@
 
 Frontend evolucionado de **Wellmart Retail Operations Copilot (ROC)** en HTML5 semántico, CSS3, JavaScript moderno y plantillas naturales compatibles con **Thymeleaf 3.1.7**, **Spring Boot 4.2.0**, **Spring MVC** y **Spring Security**, alineado con `branding/BRANDING.md` **versión 1.2**.
 
-El diseño centra la operación diaria del agente de atención en el **Workspace conversacional (`PAGE-02`)** y organiza el sistema en **cinco páginas principales**, **seis componentes contextuales reutilizables**, **diez fragmentos Thymeleaf** y un **adaptador desacoplado de servicios de demostración** (`js/servicios.js`).
+Las cinco páginas iniciales (PAGE-01 a PAGE-05) y los cuatro catálogos y detalles
+posteriores (PAGE-06 a PAGE-09) son maquetas navegables. La carpeta también contiene
+diez fragmentos Thymeleaf y el adaptador de demostración `js/servicios.js`. Los parámetros
+de estado, datos y formularios de la maqueta sirven para explorar el diseño sin iniciar la
+aplicación. Para la entrega local consulta la [matriz de trazabilidad](../docs/matriz-trazabilidad.md).
+
+### Del prototipo a la aplicación
+
+| Referencia de diseño | Comportamiento de la aplicación local |
+|---|---|
+| [Acceso](login.html) | La ruta es `/login`. El servidor valida al operador y dirige la sesión a `/home`. |
+| [Inicio original](inicio.html) y [chat](chat.html) | [Conversación](../src/main/resources/templates/home.html) usa Conectar y Desconectar. La decisión de guardar el resumen se toma dentro del chat. El diálogo de la maqueta inicial es histórico. |
+| [Comparador de cliente](cliente-identificado.html) | En `/home`, [RF-65](../docs/rf-65-criterios-horizontales.md) alinea los criterios y [RF-67](../docs/rf-67-cliente-identificado.md) adopta la barra B con contacto desplegable. |
+| [Fuentes de la consulta](fuentes-consulta.html) y [explorador](resultados.html) | [RF-66](../docs/rf-66-fuentes-consulta.md) conserva en `/home` las fuentes de un turno. La búsqueda independiente abre `/fuentes`. |
+| [Pedidos](pedidos.html) y [conversación histórica](conversacion.html) | `/pedidos` y `/pedidos/{folio}` usan el cliente seleccionado. `/historial` y `/historial/{conversacionId}` ofrecen la lista y el detalle. |
+| [Preguntas frecuentes](faqs.html) y [políticas](politicas.html) | Los catálogos usan `/faqs` y `/politicas`. Cada ficha se abre añadiendo el identificador a la ruta del catálogo. |
 
 ---
 
@@ -11,17 +26,18 @@ El diseño centra la operación diaria del agente de atención en el **Workspace
 ### Sin servidor (recomendado)
 
 1. Abre `index.html` con doble clic para explorar el catálogo de páginas, componentes y estados.
-2. Para iniciar el recorrido real de un operador, abre `login.html` (`PAGE-01`).
+2. Para simular el inicio de sesión de un operador, abre `login.html` (`PAGE-01`).
 
-> **Nota:** `index.html` es exclusivamente el catálogo de demostración de estados. El HOME real de autenticación de la aplicación es `login.html`.
+> **Nota:** `index.html` es exclusivamente el catálogo de demostración de estados. Usa los datos de demostración de esta carpeta y evita introducir credenciales reales.
 
 Todo funciona mediante `file://` y sin conexión a internet. Fuentes tipográficas, iconos SVG, hojas de estilo, adaptador de servicios y corpus de conocimiento son locales. No se utiliza `localStorage`, `sessionStorage`, cookies en JavaScript, `fetch` ni CDN.
 
 ### Vista previa local opcional
 
-Con Node.js y sin instalar paquetes externos:
+Desde la raíz del repositorio, con Node.js y npm, ejecuta los dos comandos en la misma terminal.
 
 ```sh
+cd frontend-mockups
 npm run dev -- --host 127.0.0.1 --port 7100
 ```
 
@@ -339,9 +355,9 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 
 ---
 
-## 8. Integración con el backend (hecha)
+## 8. Propuesta inicial de integración con el backend
 
-> Estos cinco puntos eran dependencias cuando se construyeron las maquetas. La aplicación ya los resolvió; se conservan como registro de lo que se pidió. Las plantillas reales cambiaron de nombre: `inicio.html` es `home.html`, `resultados.html` es `fuentes.html` y `conversacion.html` es `historial-detalle.html`.
+> Los cinco puntos siguientes registran el encargo original. Los nombres de plantillas, las alternativas de implementación y los componentes de las maquetas pueden diferir de lo entregado. Consulta la correspondencia al inicio del archivo y las [plantillas de la aplicación](../src/main/resources/templates/).
 
 1. **Seguridad y sesiones (`Spring Security`):** incorporar `spring-boot-starter-security` y limitador por `username + IP` (p. ej., Bucket4j para `RF-39`: 5 intentos / 15 min sin escribir en `wellmart.USUARIO`, donde `wellmart_app` tiene solo lectura), `BCryptPasswordEncoder(12)`, CSRF activo en `POST /login` y `POST /logout`, `timeout=8h`, `HttpOnly`, `SameSite=Lax` y rotación de ID de sesión (`RF-29`, `RF-36`, `RF-37`).
 2. **Controladores Spring MVC y plantillas Thymeleaf:** trasladar `login.html`, `inicio.html`, `resultados.html`, `pedidos.html`, `conversacion.html` y `fragments/*.html` a `src/main/resources/templates/`, manteniendo el contexto del cliente identificado y de la conversación activa en la sesión del servidor en lugar de parámetros de URL (la URL nunca debe operar como mecanismo de autorización).
@@ -351,11 +367,9 @@ Se conservan intactos los identificadores oficiales de `docs/wellmart-mongodb-ra
 
 ---
 
-## 9. Decisiones arquitectónicas (resueltas)
+## 9. Decisiones de la aplicación local
 
-> Estas decisiones estaban abiertas cuando se construyeron las maquetas. La aplicación ya las resolvió: `/home` es la ruta tras iniciar sesión y el historial busca por texto, significado o de las dos formas.
-
-1. **Ruta canónica del Workspace tras iniciar sesión:** `RF-29` y `RF-36` definen `/home` (`defaultSuccessUrl("/home", true)`), mientras que el diagrama conceptual del proceso de autenticación propuso `/atencion`. Los fragmentos Thymeleaf están preparados con `@{/home}` y admiten definir `/atencion` como alias o ruta definitiva en `SecurityFilterChain`.
-2. **Búsqueda semántica e híbrida sobre el historial de conversaciones (decidido):** `RF-30` adopta el selector `Texto`, `Semántica` e `Híbrida` del panel lateral de `PAGE-02`. Se busca sobre el título de la conversación (`session.metadata.title`), no sobre los mensajes. El modelo ya lo tiene: el vector del título en `session.title_embedding`, los índices `session_text_index` y `session_vector_index`, y las funciones `busquedaTextoDeHistorial`, `busquedaSemanticaDeHistorial` y `busquedaHibridaDeHistorial` de `05-consultas-memoria.js`, todas restringidas al cliente seleccionado y a conversaciones vigentes.
-3. **Campo `País` en las consultas de pantalla `pan_cliente_por_*`:** `CMP-01` muestra el país real del cliente sin modificar esquemas. Como `retail.cliente` no tiene columna `pais`, la consulta `pan_cliente_por_*` del backend deberá proyectar el nombre del país mediante `LEFT JOIN retail.direccion d ON d.cliente_id = c.cliente_id AND d.es_predeterminada = true LEFT JOIN retail.pais p ON p.codigo = d.pais` (mostrando `No registrado` si un cliente futuro careciera de dirección predeterminada).
-4. **Fuente oficial de versión para el pie de `PAGE-01`:** cuando se configure `spring-boot-maven-plugin` con `build-info`, el controlador de login podrá exponer `BuildProperties.getVersion()` en el atributo de modelo `appVersion` que ya consume `fragments/footer.html`.
+1. **Ruta tras iniciar sesión.** [SeguridadConfig](../src/main/java/cloud/bigfito/rag/config/acceso/SeguridadConfig.java) gestiona el acceso correcto y dirige al operador a `/home`. La ruta conceptual `/atencion` no forma parte del recorrido.
+2. **Historial.** [RF-30](../docs/matriz-trazabilidad.md) ofrece búsqueda de texto, semántica e híbrida sobre el título de conversaciones vigentes del cliente seleccionado. Los mensajes quedan fuera de estos índices.
+3. **Datos del cliente.** El campo País de la maqueta antigua queda como referencia histórica. El [perfil de cliente](../src/main/resources/templates/fragments/customer-profile.html) muestra el número y nombre completo. Contacto permite desplegar correo y teléfono.
+4. **Pie de acceso.** El [controlador de acceso](../src/main/java/cloud/bigfito/rag/controller/acceso/LoginController.java) entrega el año actual a [login.html](../src/main/resources/templates/login.html). La versión ilustrativa de la maqueta no identifica la versión del servidor.

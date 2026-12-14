@@ -2,6 +2,8 @@
 
 **RF-68 · Ola 9 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
+**Estado de implementación.** En `02c8b83` el perfil `cloudsql`, el procedimiento programado y los archivos Terraform son propuestas. Los ejemplos requieren validación en un destino de prueba autorizado. Confirmar compatibilidad de edición, versión, región, extensiones, parámetros, permisos y costos antes de aprovisionar. Las cifras incluidas son estimaciones.
+
 La [ficha de RF-68](../docs/rf-68-postgresql-cloud-sql.md) define los criterios de cierre. La referencia es el laboratorio local `v1.0.1` (`188fec0`). La aplicación y MongoDB Community Server permanecen en local. La ola 9 puede ejecutarse en paralelo con [RF-64](../docs/rf-64-mongodb-atlas.md). El despliegue de la aplicación en Cloud Run y los escenarios de producción se documentan como posibles ampliaciones fuera de esta ola.
 
 **Proyecto GCP** definido en `GOOGLE_CLOUD_PROJECT` · **Motor origen:** PostgreSQL `18.7` (Docker Compose) · **Motor destino:** Cloud SQL para PostgreSQL 18 (`POSTGRES_18`) · **Región recomendada:** `us-central1` · **Alcance:** Piloto / Demo controlado con ruta explícita de endurecimiento hacia producción.
@@ -45,7 +47,7 @@ El conjunto de datos completo ocupa menos de **5 MB lógicos** (~5,773 filas tot
 | `retail.precio_producto` | 105 | PK `(producto_id, pais)`, `numeric(12,2) >= 0`. |
 | `retail.cliente` | 200 | Índice único funcional `cliente_correo_lower_uk` sobre `lower(correo)` e índice parcial `cliente_telefono_idx` (`WHERE telefono IS NOT NULL`). Datos personales. |
 | `retail.direccion` | 391 | `UNIQUE (direccion_id, cliente_id)`, índice `direccion_cliente_idx` e índice único parcial `direccion_una_predeterminada_uk` (`WHERE es_predeterminada`). Datos personales. |
-| `retail.orden` | 1,000 | 35 curadas (`WM-0001`–`WM-0035`) + 965 volumen (`WM-0036`–`WM-1000`). `UNIQUE (numero_orden)` (`orden_numero_uk`), índices `orden_cliente_fecha_idx (cliente_id, fecha_orden DESC)`, `orden_tienda_idx`, `orden_direccion_idx`, FKs compuestas `MATCH SIMPLE` (`orden_tienda_pais_fk`, `orden_direccion_cliente_fk`) y 9 `CHECK` de consistencia de estados/entrega. |
+| `retail.orden` | 1,000 | 35 curadas (`WM-0001`–`WM-0035`) + 965 volumen (`WM-0036`–`WM-1000`). `UNIQUE (numero_orden)` (`orden_numero_uk`), índices `orden_cliente_fecha_idx (cliente_id, fecha_orden DESC)`, `orden_tienda_idx`, `orden_direccion_idx`, FKs compuestas `MATCH SIMPLE` (`orden_tienda_pais_fk`, `orden_direccion_cliente_fk`) y 14 restricciones `CHECK` sobre dominios, estados, importes y entrega. |
 | `retail.detalle_orden` | 2,895 | `UNIQUE (orden_id, producto_id)` (`detalle_orden_producto_uk`), `ON DELETE RESTRICT`, `detalle_producto_idx`. |
 | `retail.pago` | 1,097 | Índice `pago_orden_idx (orden_id)`, `CHECK` `pago_forma_ck`, `pago_estado_ck`, `pago_monto_ck`, `pago_fecha_ck`. Sin PAN/CVV. |
 | `retail.devolucion` | 54 | Índice `devolucion_detalle_idx (detalle_orden_id)`, trigger `BEFORE INSERT OR UPDATE` `devolucion_no_excede` → `retail.fn_devolucion_no_excede()` con `FOR NO KEY UPDATE` y `SET search_path = retail`. |
@@ -142,7 +144,7 @@ Estimación referencial bajo tarifas estándar *on-demand* de [Google Cloud SQL 
 
 ### 4.1 Modelo de roles y mitigación crítica de `cloudsqlsuperuser` (`03-rol-solo-lectura.sql`)
 
-En Cloud SQL para PostgreSQL, el usuario nativo `SUPERUSER` está restringido y todo usuario creado desde la consola o `gcloud sql users create` recibe por omisión pertenencia al rol **`cloudsqlsuperuser`** (que incluye privilegios administrativos amplios como `CREATEROLE`, `CREATEDB`, `BYPASSRLS` y lectura sobre tablas de negocio).
+Para el piloto, inspeccionar los privilegios efectivos del propietario y de la cuenta de aplicación en el destino. Un rol creado desde la consola o la CLI puede tener privilegios adicionales. Verificar siempre sus atributos, pertenencias y acceso a datos con las pruebas de la fase 3.
 
 Para preservar la seguridad estricta de [03-rol-solo-lectura.sql](../data-models/postgresql-model/03-rol-solo-lectura.sql):
 1. **Propietario del esquema (`wellmart_owner` o `postgres`):** Ejecuta `01-esquema.sql`, `02`, `02b` y posee las 12 tablas, la función `fn_devolucion_no_excede()` y las 6 vistas `WITH (security_invoker = false)`. Gracias a `security_invoker = false`, cuando `wellmart_copilot` consulta una vista, PostgreSQL evalúa permisos de tabla usando al **propietario de la vista**, no al invocador.
@@ -161,14 +163,14 @@ Para preservar la seguridad estricta de [03-rol-solo-lectura.sql](../data-models
 
 ### 4.2 Compatibilidad de los scripts `01`–`06` y migración de `06-actualizar-fechas.sql` a `pg_cron`
 
-| Script | Comportamiento en Cloud SQL `POSTGRES_18` | Ajuste requerido |
+| Script | Comportamiento por validar en Cloud SQL `POSTGRES_18` | Ajuste requerido |
 |---|---|---|
-| `01-esquema.sql` | 100 % compatible ejecutado con `psql` como propietario (`postgres` / `wellmart_owner`). | Ejecutar vía Auth Proxy (no usar `gcloud sql import sql` por los metacomandos `\if`, `\gset`, `\quit`). |
-| `02-datos-sinteticos.sql` y `02b-datos-volumen.sql` | 100 % compatibles (`SET LOCAL TIME ZONE 'America/Mexico_City'`, `hashtext`, `TRUNCATE ... RESTART IDENTITY CASCADE`). | Ninguno. |
+| `01-esquema.sql` | Compatibilidad prevista al ejecutarlo con `psql` como propietario (`postgres` / `wellmart_owner`). | Ejecutar vía Auth Proxy (no usar `gcloud sql import sql` por los metacomandos `\if` y `\gset`). |
+| `02-datos-sinteticos.sql` y `02b-datos-volumen.sql` | Compatibilidad prevista (`SET LOCAL TIME ZONE 'America/Mexico_City'`, `hashtext`, `TRUNCATE ... RESTART IDENTITY CASCADE`). | Ninguno. |
 | `03-rol-solo-lectura.sql` | Compatible ejecutado con `psql` con `\getenv copilot_password PG_COPILOT_PWD`. | Añadir `REVOKE cloudsqlsuperuser FROM wellmart_copilot;` tras la creación del rol. |
-| `04-consultas-copiloto.sql` | 100 % compatible (`PREPARE` / `EXPLAIN`). | Verificar planes indexados (`orden_numero_uk`, `orden_cliente_fecha_idx`, `detalle_orden_producto_uk`). |
-| `05-verificar-datos.sql` | 100 % compatible ejecutado con el propietario de la base (`0` violaciones en 50 reglas). | Ejecutar como `postgres` / `wellmart_owner`, nunca como `wellmart_copilot`. |
-| `06-actualizar-fechas.sql` | El bloque `DO $fechas$` es 100 % compatible en PostgreSQL 18. | Habilitar bandera `cloudsql.enable_pg_cron=on` y `cron.database_name=wellmart`, crear la extensión `pg_cron` como `postgres` (`cloudsqlsuperuser`) y encapsular el bloque en `retail.sp_actualizar_fechas()` programada con `cron.schedule`. |
+| `04-consultas-copiloto.sql` | Compatibilidad prevista para `PREPARE` y `EXPLAIN`. | Verificar planes indexados (`orden_numero_uk`, `orden_cliente_fecha_idx`, `detalle_orden_producto_uk`). |
+| `05-verificar-datos.sql` | Compatibilidad prevista al ejecutarlo con el propietario de la base (`0` violaciones en 50 reglas). | Ejecutar como `postgres` / `wellmart_owner`, nunca como `wellmart_copilot`. |
+| `06-actualizar-fechas.sql` | El bloque `DO $fechas$` se adapta para PostgreSQL 18. | Habilitar bandera `cloudsql.enable_pg_cron=on` y `cron.database_name=wellmart`, crear la extensión `pg_cron` como `postgres` (`cloudsqlsuperuser`) y encapsular el bloque en `retail.sp_actualizar_fechas()` programada con `cron.schedule`. |
 
 **SQL de configuración de `pg_cron` en la base `wellmart` (ejecutado como `postgres`):**
 
@@ -269,11 +271,11 @@ Actualmente [application.yml](../src/main/resources/application.yml) fija:
 **Ajustes mínimos propuestos (sin modificar los repositorios `PantallaClienteRepository`, `PantallaPedidoRepository`, `CopilotoPedidoRepository` ni `CronometroJdbc`):**
 
 1. **Para el piloto con Cloud SQL Auth Proxy (cero cambios en `pom.xml`):**
-   - Permitir sobreescribir `POSTGRES_PORT=5433` (o `POSTGRES_JDBC_URL`) en `.env` y crear `src/main/resources/application-cloudsql.yml`:
+   - Crear el perfil propuesto `src/main/resources/application-cloudsql.yml` con el puerto del proxy separado del puerto local. Para la ola 9, pasar `POSTGRES_JDBC_URL` solo al proceso de la aplicación cuando se necesite otra URL. Mantener `POSTGRES_PORT` local (5432 por omisión). [Docker Compose](../docker-compose.yml) publica PostgreSQL mediante esa misma variable y entraría en conflicto con el proxy si ambos usan 5433.
      ```yaml
      spring:
        datasource:
-         url: ${POSTGRES_JDBC_URL:jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5433}/${POSTGRES_DB:wellmart}}
+         url: ${POSTGRES_JDBC_URL:jdbc:postgresql://127.0.0.1:5433/${POSTGRES_DB:wellmart}}
          hikari:
            # Absorbe latencia WAN (~55 ms RTT) + handshake mTLS del Auth Proxy
            connection-timeout: 10000
@@ -290,7 +292,7 @@ Actualmente [application.yml](../src/main/resources/application.yml) fija:
      </dependency>
      ```
    - Configurar `spring.datasource.url: jdbc:postgresql:///${POSTGRES_DB:wellmart}?socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlInstance=${GOOGLE_CLOUD_PROJECT}:us-central1:wellmart-pg18-pilot&ipTypes=PRIVATE`.
-3. **Comportamiento `RF-49`:** Si Cloud SQL o el Auth Proxy dejan de responder, HikariCP falla en máximo `10 s`, las consultas de políticas y FAQs en MongoDB siguen operando normalmente y la UI muestra el aviso no técnico conservando la consulta del operador.
+3. **Comportamiento de RF-49.** Verificar el aviso al operador en un máximo de 10 segundos desde la petición, tanto al interrumpir el proxy como al perder el servicio. El límite de adquisición de una conexión en HikariCP no garantiza por sí solo el tiempo de respuesta de la aplicación. Medir el recorrido completo, ajustar los tiempos si es necesario y comprobar que el chat y las consultas locales de políticas y FAQ siguen disponibles.
 
 ---
 
@@ -298,21 +300,23 @@ Actualmente [application.yml](../src/main/resources/application.yml) fija:
 
 ### 5.1 Comandos `gcloud` para el piloto
 
+Los ejemplos usan PowerShell en Windows. Comprobar cada comando y su código de salida antes de seguir. Confirmar el proyecto y presupuesto, y usar una sola vía de aprovisionamiento. En la ruta de Terraform, comprobar el nombre efectivo de la instancia y del secreto antes de configurar el proxy.
+
 ```powershell
 $projectId = $env:GOOGLE_CLOUD_PROJECT
 if ([string]::IsNullOrWhiteSpace($projectId)) { throw "Define GOOGLE_CLOUD_PROJECT en tu sesión." }
 
 # 0. Autenticación interactiva inicial (una vez en la estación Windows)
-gcloud auth login
-gcloud auth application-default login
+gcloud.cmd auth login
+gcloud.cmd auth application-default login
 
 # 1. Habilitar APIs requeridas (no interactivo, proyecto explícito)
-gcloud services enable sqladmin.googleapis.com secretmanager.googleapis.com `
+gcloud.cmd services enable sqladmin.googleapis.com secretmanager.googleapis.com `
   --project="$projectId" --quiet
 
 # 2. Crear instancia Cloud SQL PostgreSQL 18 (Edición ENTERPRISE explícita)
 #    Sin --authorized-networks=0.0.0.0/0: el acceso será exclusivamente vía Auth Proxy mTLS
-gcloud sql instances create wellmart-pg18-pilot `
+gcloud.cmd sql instances create wellmart-pg18-pilot `
   --project="$projectId" `
   --region=us-central1 `
   --database-version=POSTGRES_18 `
@@ -331,7 +335,7 @@ gcloud sql instances create wellmart-pg18-pilot `
   --quiet
 
 # 3. Crear base de datos wellmart
-gcloud sql databases create wellmart `
+gcloud.cmd sql databases create wellmart `
   --instance=wellmart-pg18-pilot `
   --project="$projectId" `
   --charset=UTF8 `
@@ -345,8 +349,8 @@ gcloud sql databases create wellmart `
 # 5. Levantar Cloud SQL Auth Proxy v2 en Docker enlazado solo a loopback 127.0.0.1:5433
 docker run -d --name wellmart-cloudsql-proxy `
   -p 127.0.0.1:5433:5433 `
-  -v "$env:APPDATA\gcloud:/config:ro" `
-  -e CLOUDSDK_CONFIG=/config `
+  -v "$env:APPDATA\gcloud\application_default_credentials.json:/config/adc.json:ro" `
+  -e GOOGLE_APPLICATION_CREDENTIALS=/config/adc.json `
   gcr.io/cloud-sql-connectors/cloud-sql-proxy:2 `
   --address=0.0.0.0 --port=5433 `
   "${projectId}:us-central1:wellmart-pg18-pilot"
@@ -475,40 +479,59 @@ resource "google_secret_manager_secret" "copilot_password" {
 ## 6. Plan de migración por fases, validación y reversión
 
 ### Fase 0 — Congelación de línea base local y precondiciones
-1. Congelar un commit de Git en local verificando que `05-verificar-datos.sql` reporta `0` violaciones en las 50 reglas y `mvnw verify -Pintegracion` pasa sin fallos (`RF-45`).
+1. Reservar una instancia local aislada para la ola 9 y conservar una copia verificable del origen. Congelar un commit de Git en local verificando que `05-verificar-datos.sql` reporta `0` violaciones en las 50 reglas y `.\mvnw.cmd -Pintegracion verify` pasa sin fallos (`RF-45`).
 2. Capturar como referencia los planes `EXPLAIN (COSTS OFF)` de `04-consultas-copiloto.sql` en el contenedor local `postgres:18.7`.
-3. Ejecutar `gcloud auth login`, confirmar facturación activa y configurar alerta de presupuesto en el proyecto de destino.
+3. Ejecutar `gcloud.cmd auth login`, confirmar facturación activa y configurar alerta de presupuesto en el proyecto de destino.
 
 ### Fase 1 — Aprovisionamiento en el proyecto de destino
 1. Ejecutar los comandos de la sección 5.1 (o `terraform apply` tras validar `terraform plan`) para crear `wellmart-pg18-pilot` (`POSTGRES_18`, `ENTERPRISE`, `us-central1`, `pg_cron` activo) y la base `wellmart`.
 2. Guardar la contraseña de `wellmart_copilot` en Secret Manager y levantar `wellmart-cloudsql-proxy` en `127.0.0.1:5433`.
 
 ### Fase 2 — Migración de esquema, datos, rol de solo lectura y `pg_cron`
-Elegir **Ruta A** (recomendada para datos sintéticos deterministas) o **Ruta B** (si existen cambios vivos locales):
+Detener las escrituras y el actualizador de fechas de la copia origen. Comparar los datos con una instantánea tomada en ese momento. Preparar un destino vacío y aislado. Detenerse si ya existe el esquema `retail` y verificar el destino antes de continuar.
+
+Usar la ruta A solo para reconstruir el corpus sintético. Los scripts de carga reemplazan datos y calculan fechas. Si deben conservarse fechas o cambios del origen, utilizar la ruta B. En ambas rutas, comprobar el código de salida después de cada comando y detenerse ante cualquier error.
 
 - **Ruta A — Carga limpia determinista por `psql` vía Auth Proxy:**
   ```powershell
-  # Inyectar PGPASSWORD y PG_COPILOT_PWD desde el gestor de secretos solo para esta sesión.
+  # Obtener la credencial del propietario desde el gestor de secretos para este proceso.
   psql -h 127.0.0.1 -p 5433 -U postgres -d wellmart -v ON_ERROR_STOP=1 -f data-models/postgresql-model/01-esquema.sql
   psql -h 127.0.0.1 -p 5433 -U postgres -d wellmart -v ON_ERROR_STOP=1 -f data-models/postgresql-model/02-datos-sinteticos.sql
   psql -h 127.0.0.1 -p 5433 -U postgres -d wellmart -v ON_ERROR_STOP=1 -f data-models/postgresql-model/02b-datos-volumen.sql
-  psql -h 127.0.0.1 -p 5433 -U postgres -d wellmart -v ON_ERROR_STOP=1 -c '\getenv copilot_password PG_COPILOT_PWD' -f data-models/postgresql-model/03-rol-solo-lectura.sql
-  psql -h 127.0.0.1 -p 5433 -U postgres -d wellmart -v ON_ERROR_STOP=1 -c "REVOKE cloudsqlsuperuser FROM wellmart_copilot;"
   ```
-- **Ruta B — Respaldo lógico y restauración desde el contenedor local (`postgres:18.7`):**
+
+- **Ruta B — Respaldo lógico de la copia local y restauración en el destino vacío.** Usar herramientas cliente PostgreSQL 18 compatibles en el equipo donde se publica el proxy. Elegir una carpeta privada y cifrada fuera del repositorio. Inyectar por separado la credencial del propietario de origen y la de destino. Confirmar antes los puertos, los usuarios y las bases efectivas. El ejemplo usa el puerto 5432 y la base `wellmart`. Proporcionar el usuario propietario del origen en la variable de proceso `POSTGRES_USER`.
+
   ```powershell
-  # Usar un directorio privado y cifrado fuera del repositorio y PGPASSWORD del gestor de secretos.
   $dumpDir = $env:WELLMART_BACKUP_DIR
   if ([string]::IsNullOrWhiteSpace($dumpDir)) { throw "Define WELLMART_BACKUP_DIR fuera del repositorio." }
-  docker compose exec -T postgres pg_dump -U wellmart -d wellmart --format=custom --no-owner --no-privileges --schema=retail > (Join-Path $dumpDir "wellmart_retail_18_7.dump")
-  # Restaurar en Cloud SQL (requiere esquema o --clean) y reaplicar 03-rol-solo-lectura.sql
-  docker run --rm --network host -v "${dumpDir}:/dump:ro" --env PGPASSWORD postgres:18.7 `
-    pg_restore -h 127.0.0.1 -p 5433 -U postgres -d wellmart --no-owner --no-privileges --exit-on-error /dump/wellmart_retail_18_7.dump
+  $dump = Join-Path $dumpDir "wellmart_retail_18_7.dump"
+  if (Test-Path -LiteralPath $dump) { throw "El respaldo ya existe. Usa otra carpeta." }
+  if ([string]::IsNullOrWhiteSpace($env:POSTGRES_USER)) { throw "Falta el usuario de origen." }
+  pg_dump -h 127.0.0.1 -p 5432 -U "$env:POSTGRES_USER" -d wellmart --format=custom --no-owner --no-privileges --schema=retail --file="$dump"
+  if ($LASTEXITCODE) { throw "Falló el respaldo de origen." }
+  pg_restore --list "$dump"
+  if ($LASTEXITCODE) { throw "Respaldo ilegible." }
+  # Cambiar a la identidad de destino y verificar que retail no exista en la base de destino.
+  pg_restore -h 127.0.0.1 -p 5433 -U postgres -d wellmart --no-owner --no-privileges --exit-on-error "$dump"
+  if ($LASTEXITCODE) { throw "Falló la restauración. Revisar el destino antes de reintentar." }
   ```
+
+- **Paso común a ambas rutas.** Aplicar los permisos después de crear las vistas, también al restaurar con `--no-privileges`. Obtener `PG_COPILOT_PWD` desde el gestor de secretos solo para el proceso y retirarla al terminar. Ejecutar las comprobaciones de la sección 4.1.
+
+  ```powershell
+  if ([string]::IsNullOrWhiteSpace($env:PG_COPILOT_PWD)) { throw "Falta la credencial del rol de consulta." }
+  psql -h 127.0.0.1 -p 5433 -U postgres -d wellmart -v ON_ERROR_STOP=1 -c '\getenv copilot_password PG_COPILOT_PWD' -f data-models/postgresql-model/03-rol-solo-lectura.sql
+  if ($LASTEXITCODE) { throw "Falló la configuración del rol." }
+  psql -h 127.0.0.1 -p 5433 -U postgres -d wellmart -v ON_ERROR_STOP=1 -c "REVOKE cloudsqlsuperuser FROM wellmart_copilot;"
+  if ($LASTEXITCODE) { throw "Revisar los privilegios del rol antes de continuar." }
+  ```
+
+- **Conciliar antes de mover las fechas.** Comparar los recuentos, identificadores, secuencias y contenido de las 12 tablas contra el origen antes de ejecutar el procedimiento. En la ruta A, revisar las diferencias por regeneración y repetir con la ruta B si no se preserva el estado requerido.
 - **Configurar `pg_cron`:** Ejecutar el bloque SQL de la sección 4.2 como `postgres` y verificar en `cron.job` y `cron.job_run_details` que la primera corrida de `retail.sp_actualizar_fechas()` finalizó con `status = 'succeeded'` y actualizó `retail.control_fechas`.
 
 ### Fase 3 — Validación exhaustiva de integridad, seguridad, planes y aplicación
-1. **Conteos exactos (12 tablas):** Confirmar `pais=7`, `tienda=5`, `categoria=3`, `producto=15`, `precio_producto=105`, `cliente=200`, `direccion=391`, `orden=1000`, `detalle_orden=2895`, `pago=1097`, `devolucion=54`, `control_fechas=1`.
+1. **Conteos del corpus canónico (12 tablas).** Para una copia con cambios usar los recuentos registrados al corte. En la carga canónica confirmar `pais=7`, `tienda=5`, `categoria=3`, `producto=15`, `precio_producto=105`, `cliente=200`, `direccion=391`, `orden=1000`, `detalle_orden=2895`, `pago=1097`, `devolucion=54`, `control_fechas=1`.
 2. **50 reglas de negocio (`05-verificar-datos.sql`):** Ejecutar como `postgres` → exigir **`0` violaciones** en las 50 filas.
 3. **Pruebas negativas de seguridad con `wellmart_copilot`:**
    - `SELECT * FROM retail.orden LIMIT 1;`, `SELECT * FROM retail.cliente LIMIT 1;` y `SELECT * FROM retail.control_fechas;` deben fallar con `permission denied`.
@@ -519,8 +542,9 @@ Elegir **Ruta A** (recomendada para datos sintéticos deterministas) o **Ruta B*
 5. **Validación desde Spring Boot:** Levantar la app con `--spring.profiles.active=cloudsql` y MongoDB Community Server local, verificar `SET TIME ZONE 'America/Mexico_City'` en HikariCP, correr las pruebas de integración (`RF-45`, `RF-28`), las preguntas de pedidos/productos de `RF-41` (`Q10`–`Q19`, `Q29`–`Q30`) y la prueba de fallo `RF-49` deteniendo temporalmente `wellmart-cloudsql-proxy` (aviso claro en <= 10 s sin perder el chat ni afectar consultas de políticas en MongoDB).
 
 ### Fase 4 — Corte operativo y plan de reversión a PostgreSQL local
-- **Corte:** Detener la aplicación Spring Boot, apuntar `.env` al puerto `5433` del Auth Proxy con perfil `cloudsql`, iniciar la aplicación y mantener apagado pero **intacto** el volumen local `./data/postgres` durante la ventana de observación.
-- **Reversión inmediata (RTO < 2 min):** Detener Spring Boot, restaurar `POSTGRES_PORT=5432` y el perfil local en `.env`, levantar el servicio local `postgres` + `fechas` (`docker compose up -d postgres fechas`) y reiniciar Spring Boot. Si durante la operación en Cloud SQL hubiesen existido escrituras en `retail`, exportar previamente desde Cloud SQL con `pg_dump --format=custom --schema=retail` (imagen `postgres:18.7`) y restaurar con `pg_restore` sobre el contenedor local seguido de `03-rol-solo-lectura.sql` y `05-verificar-datos.sql`.
+- **Corte.** Pausar la aplicación y las escrituras de la copia de la ola 9. Verificar la sincronización final. Iniciar la aplicación con el perfil propuesto `cloudsql` y el proxy en 5433, sin editar el puerto de Docker Compose. Mantener intacto el volumen local. Repetir los controles de la fase 3 antes de aceptar el cambio.
+- **Retorno sin cambios en destino.** Confirmar que no hubo escrituras, incluidas las de `pg_cron`. Detener la aplicación, retirar el perfil y la URL del piloto, restablecer la conexión al origen local y verificarla antes de reactivar el servicio de fechas. Medir el tiempo real frente al objetivo de dos minutos.
+- **Retorno con cambios en destino.** Suspender la tarea de fechas y las escrituras en Cloud SQL. Respaldar el estado final y restaurar en una base local vacía, conservando el volumen anterior. Revisar la compatibilidad de los objetos específicos de la nube, aplicar `03-rol-solo-lectura.sql` y `05-verificar-datos.sql`, y cotejar los datos, secuencias y permisos antes de cambiar de conexión. Activar un único actualizador de fechas y volver a probar la aplicación. Si falla alguna verificación, mantener la pausa y conservar ambas copias.
 
 ### Fase 5 — Brechas explícitas para pasar de Piloto a Producción (Deuda documentada)
 
@@ -553,7 +577,7 @@ Elegir **Ruta A** (recomendada para datos sintéticos deterministas) o **Ruta B*
 
 - [ ] Sesión `gcloud` autenticada, facturación verificada y APIs (`sqladmin`, `secretmanager`) activas en el proyecto de destino.
 - [ ] Instancia `wellmart-pg18-pilot` (`POSTGRES_18`, `ENTERPRISE`, `us-central1`, `pg_cron` activo, SSL obligatorio, sin `0.0.0.0/0`) y base `wellmart` operativas.
-- [ ] Esquema `retail`, datos (`02` + `02b`) y rol `wellmart_copilot` migrados vía `psql` / Auth Proxy; `pg_has_role('wellmart_copilot', 'cloudsqlsuperuser', 'member')` = `false`.
+- [ ] Esquema `retail`, datos por la ruta A o B y permisos del rol `wellmart_copilot` verificados a través del proxy; `pg_has_role('wellmart_copilot', 'cloudsqlsuperuser', 'member')` = `false`.
 - [ ] `05-verificar-datos.sql` superado con **`0` violaciones** en las 50 reglas y conteos exactos en las 12 tablas.
 - [ ] `pg_cron` activo en `wellmart` con `retail.sp_actualizar_fechas()` ejecutándose cada hora y `retail.control_fechas` al día en `America/Mexico_City`.
 - [ ] Spring Boot validado contra Cloud SQL (`RF-45`, `RF-28`, `RF-49`, consultas `Q10`–`Q19` y `Q29`–`Q30` de `RF-41`) y ensayo de reversión local verificado.

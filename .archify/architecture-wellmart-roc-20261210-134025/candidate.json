@@ -491,30 +491,30 @@
       "dot": "emerald",
       "title": "Quién decide",
       "items": [
-        "El código fija los pasos 1, 2, 3, 6 y 7 y su orden",
-        "En el paso 4 el modelo responde o pide un pedido o un producto (paso 5)",
-        "El paso 2 se omite en una consulta general, sin cliente",
-        "El modelo nunca escribe SQL ni elige filtros"
+        "El diagrama muestra un turno con búsqueda y llamada al modelo",
+        "El servidor responde localmente a saludos de cortesía, preguntas de capacidades y aclaraciones",
+        "La memoria del cliente requiere un cliente identificado",
+        "Las herramientas ejecutan consultas fijas de lectura si el modelo las solicita"
       ]
     },
     {
       "dot": "violet",
       "title": "Memoria y búsqueda",
       "items": [
-        "Corto plazo: se lee en el paso 1; la pregunta se guarda en el 4 y la respuesta en el 7",
-        "Largo plazo: se lee en el paso 2; se escribe después, solo si el operador aprueba",
-        "Paso 3: $search, $vectorSearch o $rankFusion; con conversación, busca también con su contexto",
-        "Los pasajes van al contexto del modelo y la respuesta los cita"
+        "Los eventos registran la pregunta y la respuesta del turno",
+        "Guardar un recuerdo del cliente requiere aprobación del operador",
+        "La búsqueda puede combinar la pregunta sola y la contextualizada",
+        "El canal SSE comunica actividades reales y permite recuperar el resultado"
       ]
     },
     {
       "dot": "amber",
       "title": "Seguridad, observación y fallos",
       "items": [
-        "Usuarios de mínimo privilegio: wellmart_app y wellmart_copilot",
-        "Los datos personales no van al modelo ni a MongoDB",
-        "Cada respuesta guarda su rastro: pasos, fuentes y escalamiento",
-        "Sin respaldo en las fuentes, responde que no tiene información"
+        "La aplicación usa wellmart_app y wellmart_copilot",
+        "Los datos de contacto de pantalla quedan fuera de las herramientas",
+        "La pregunta se guarda y puede llegar al modelo. Evita incluir datos personales",
+        "El servidor verifica las citas y conserva el rastro de la respuesta"
       ]
     }
   ]

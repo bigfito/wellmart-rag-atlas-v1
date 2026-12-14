@@ -1,6 +1,6 @@
 # RF-66 · Fuentes de la consulta
 
-**Aprobado el 13 de diciembre de 2026 · Ola 7**
+**Cerrado · Aprobado el 13 de diciembre de 2026 · Ola 7**
 
 [Documento base, secciones 6.2 y 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md) · [Maqueta aprobada](../frontend-mockups/fuentes-consulta.html)
 
@@ -30,3 +30,5 @@ En Chromium se realizaron 152 comprobaciones de la vista de fuentes en ocho anch
 La recarga reutiliza la vista del último turno autorizado de la conversación activa si sigue disponible en la sesión o en la ejecución. Si expiró, el historial conserva sus citas. No se repite la búsqueda ni se reconstruyen puntajes a partir de datos incompletos.
 
 Capturas de la implementación con datos de prueba en [escritorio](img/rf-66-escritorio.png) y [móvil](img/rf-66-movil.png).
+
+El [cierre de 7A](pruebas-7a/progreso/INDICE.md) complementa la verificación anterior. Los [casos de prueba](pruebas-7a/CASOS.md) A04, A05, A08, C07, S03 y S04 incluyen RF-66 en sus recorridos.
