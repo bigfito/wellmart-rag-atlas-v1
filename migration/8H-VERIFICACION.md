@@ -13,6 +13,8 @@ flowchart LR
 
 ## Controles antes de reanudar escrituras
 
+**Pendiente antes del corte.** MongoDB 8.0.40 rechazó la consulta directa de `$listSearchIndexes` con la cuenta de migración. La [lectura del conector para planificar](8G-OPERACION.md#índices-de-búsqueda-durante-la-planificación) solo sirve para 8G en modo `plan`. El verificador de 8H sigue exigiendo todos los controles directos.
+
 La [verificación de solo lectura](verificacion_posterior.py) recibe clientes distintos para las dos bases `wellmart`. La persona que ejecuta el traslado debe confirmar el M10, el origen local, la configuración TLS y los permisos conforme a la [guía de configuración](8G-CONFIGURACION.md). La identidad de lectura necesita `find` en ambas bases sobre las seis colecciones y enumerarlas con `authorizedCollections`. En el destino requiere también `listIndexes` y `listSearchIndexes` para esas colecciones. Mantener estos permisos separados de la identidad normal de la aplicación.
 
 - `verificar_indices(atlas)` exige siete índices de búsqueda consultables y en estado `READY`. Verifica `autoEmbed` de texto con `voyage-4` sobre `content` en FAQ y políticas. Los vectores de títulos y memorias conservan 1024 dimensiones y similitud coseno. Rechaza índices de búsqueda adicionales y verifica tres índices TTL sin filtros parciales y con caducidad absoluta. El estado de los índices no acredita la actualización del último documento.

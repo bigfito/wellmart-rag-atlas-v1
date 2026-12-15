@@ -30,7 +30,9 @@ En el ensayo original pasaron 90/90 pruebas de migración en Python, 1094/1094 p
 
 Tras el cambio de alcance pasaron **82/82 pruebas de migración** en un entorno aislado con PyMongo. La suite comprueba el uso de datos en memoria y rechaza las opciones retiradas antes de conectar. Esta última comprobación se realizó sin servicios externos.
 
-En una comprobación aparte, el conector de Atlas devolvió en modo de lectura los siete índices de búsqueda del M10 en estado `READY` y consultables. Se confirmaron `autoEmbed` con `voyage-4` en `content` para FAQ y políticas, y los vectores operativos de 1024 dimensiones con similitud coseno. Los tres índices de caducidad coincidieron por nombre y campo. El conector no expuso `expireAfterSeconds` ni los filtros parciales de esos índices. La comprobación completa de TTL sigue pendiente con la identidad temporal.
+En una comprobación aparte, el conector de Atlas devolvió en modo de lectura los siete índices de búsqueda del M10 en estado `READY` y consultables. Se confirmaron `autoEmbed` con `voyage-4` en `content` para FAQ y políticas, y los vectores operativos de 1024 dimensiones con similitud coseno. Los tres índices de caducidad coincidieron por nombre y campo. El conector no expuso `expireAfterSeconds` ni los filtros parciales de esos índices. La comprobación posterior con la identidad temporal confirmó las tres caducidades, con cero segundos y sin filtros parciales.
+
+La [planificación de solo lectura con el conector](OLA-8-AVANCE.md#plan-de-solo-lectura-del-14-de-diciembre-de-2026) confirmó 52 altas previstas. La suite actual incluye ocho pruebas adicionales de esta ruta y pasó **90/90**.
 
 ## Identidades y límites
 
@@ -43,7 +45,29 @@ El responsable debe confirmar el host del M10 por una fuente independiente y res
 | `wellmart_app` en Atlas | Aplicación habitual con el [rol de RF-09](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). No recibe la credencial de migración. |
 | `wellmart_alta` en Atlas | Alta separada de nuevos operadores con `atlas,seed`. Para trasladar los operadores existentes no se necesita ejecutar el alta. |
 
-Las [acciones de lectura de índices](https://www.mongodb.com/docs/manual/reference/privilege-actions/) se comprueban por colección. La inspección del proveedor y la prueba de la cuenta real siguen pendientes. No ampliar el acceso a toda la base para resolver una discrepancia.
+### Índices de búsqueda durante la planificación
+
+El [manual de MongoDB](https://www.mongodb.com/docs/manual/reference/operator/aggregation/listsearchindexes/#access-control) describe el permiso por colección o base. En este M10, [MongoDB 8.0.40 comprueba el permiso sobre la base](https://github.com/mongodb/mongo/blob/r8.0.40/src/mongo/db/pipeline/search/document_source_list_search_indexes.h#L62-L65). Aunque `connectionStatus` muestra `listSearchIndexes` en las seis colecciones, la consulta directa con la identidad de migración devolvió el error 13. Se mantienen los permisos por colección.
+
+Para `plan` se puede separar la comprobación de búsqueda. El operador debe obtener una lectura nueva mediante el conector autorizado de Atlas. La herramienta verifica el contenido y la vigencia de la lectura. El JSON por sí solo no acredita quién lo obtuvo.
+
+1. Confirmar el M10 en el proyecto, comprobar que el identificador del clúster de la conexión coincide con el seleccionado y extraer el nombre DNS del SRV. Registrar el inicio UTC antes de consultar los índices.
+2. Con la misma conexión, consultar `collection_indexes` para cada colección de `wellmart`. Conservar los campos `searchIndexesCount` y `searchIndexes` completos, incluidas las listas vacías de `USUARIO` y `session_event`.
+3. Enviar un único objeto JSON por la entrada estándar de `python -B -m migration.traslado plan --indices-atlas-stdin`. Usar `host` (DNS sin esquema), `database` (`wellmart`), `inicioUtc` (ISO 8601 con zona UTC) y `colecciones` (objeto por nombre de colección con los dos campos anteriores). Pasar los datos en memoria, sin credenciales ni archivos intermedios.
+4. La herramienta exige el mismo host, las seis colecciones, recuentos exactos y una antigüedad máxima de cinco minutos al validar. Comprueba nombres, disponibilidad, tipos, modelo y vectores con las mismas reglas de la consulta directa. La cuenta de migración sigue acreditando identidad, privilegios, índices TTL y contenido. El resultado identifica la fuente mediante `"indicesBusqueda": "conector-atlas"`.
+
+```mermaid
+flowchart TD
+    A[Conector de Atlas] --> B[Índices de búsqueda actuales]
+    C[Cuenta de migración] --> D[Identidad, permisos y caducidades]
+    B --> E{Destino e índices válidos}
+    D --> E
+    E -->|Sí| F[Comparar dos lecturas de cada base]
+    E -->|No| G[Detener el plan]
+    F --> H[Informar altas sin escribir]
+```
+
+**Límite del cambio.** Sin la opción explícita se mantiene la consulta directa. `aplicar` y `verificar` rechazan la entrada del conector antes de conectarse. El error 13 sigue bloqueando ambos modos. Resolver ese control y obtener autorización expresa antes del corte.
 
 ## Interfaz de operación
 
@@ -53,7 +77,7 @@ Ejecutar desde la raíz con el entorno de [Python de migración](8G-PREPARACION.
 target/venv8f/Scripts/python.exe -B -m migration.traslado --help
 ```
 
-La herramienta lee exclusivamente el entorno del proceso. No carga `.env`. Inyectar las credenciales mediante un canal privado. No incluirlas en argumentos, capturas, archivos del proyecto, actas ni mensajes.
+El destino y las credenciales se leen del entorno del proceso. No carga `.env`. Inyectar las credenciales mediante un canal privado. No incluirlas en argumentos, capturas, archivos del proyecto, actas ni mensajes.
 
 | Parámetro del proceso | Uso |
 |---|---|
@@ -63,7 +87,7 @@ La herramienta lee exclusivamente el entorno del proceso. No carga `.env`. Inyec
 
 | Modo | Efecto |
 |---|---|
-| `plan` u omisión | Comprueba identidades, permisos, índices y datos. Devuelve altas por colección sin escribir. |
+| `plan` u omisión | Comprueba identidades, permisos, índices y datos. Devuelve altas por colección sin escribir. Para la lectura separada de búsqueda usar `plan --indices-atlas-stdin`. |
 | `aplicar` con `--confirmar-corte` | Solo con autorización expresa y escrituras detenidas en ambos extremos. Recalcula el plan con datos actuales e inserta únicamente las altas operativas que faltan. |
 | `verificar` | Solo lectura. Devuelve los seis totales si coinciden los datos, los siete índices de búsqueda y los tres índices de caducidad. Ejecutar con la identidad temporal antes de retirarla. |
 

@@ -207,8 +207,26 @@ El [ensayo entre réplicas](8G-OPERACION.md) comprobó la transacción, el recha
 
 El responsable retiró las copias de seguridad del alcance del laboratorio. Se eliminó el paso de generación de archivos cifrados y custodia de claves. La herramienta compara las lecturas de ambas bases en memoria. Pasaron **82/82** pruebas de migración en el entorno aislado sin conexión a los servidores.
 
+### Plan de solo lectura del 14 de diciembre de 2026
+
+El comando `python -B -m migration.traslado plan --indices-atlas-stdin` terminó con código 0. El responsable aprobó la [lectura separada de los índices de búsqueda](8G-OPERACION.md#índices-de-búsqueda-durante-la-planificación) exclusivamente para planificar. La lectura del conector comenzó a las 18:48 CST (00:48 UTC del 15 de diciembre). Se comprobó el identificador del clúster y el destino SRV. Las tres identidades conservaron sus roles por colección y su restricción al M10.
+
+| Colección | Local | Atlas antes y después | Altas previstas |
+|---|---:|---:|---:|
+| `faq` | 87 | 87 | 0 |
+| `policy` | 227 | 227 | 0 |
+| `USUARIO` | 12 | 0 | 12 |
+| `session` | 6 | 0 | 6 |
+| `session_event` | 32 | 0 | 32 |
+| `customer_memory` | 2 | 0 | 2 |
+| **Total** | **366** | **314** | **52** |
+
+Las 52 altas son una previsión actualizada del ensayo de 39. Coincidieron los 314 documentos de conocimiento según la opción B. Se comprobaron siete índices de búsqueda con el conector y tres índices TTL con la cuenta temporal. Se leyó el origen detenido desde una réplica efímera en memoria, con el directorio original montado en solo lectura. Se retiraron la réplica y su red. No cambiaron los tamaños ni las fechas de los archivos de origen. No hubo escrituras en Atlas ni activación del perfil de corte.
+
+Pasaron **90/90 pruebas de migración**, incluidas ocho de [plan con conector](tests/test_plan_conector.py). Se mantienen los controles de autorización y de lectura directa para las demás operaciones.
+
 ## Pendientes para el corte
 
-1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Mantener la identidad administrativa fuera de Spring Boot.
+1. Resolver el error 13 de `$listSearchIndexes` en las rutas directas de `aplicar` y `verificar` antes de abrir una ventana de mantenimiento. El plan separado no habilita ninguna de ellas. Mantener los permisos mínimos y comprobarlos de nuevo al iniciar la ventana.
 2. Repetir inventarios y conciliar identificadores, relaciones, versiones y fechas de caducidad. Obtener autorización expresa antes de detener escrituras.
 3. Registrar el costo incremental cuando Atlas publique las partidas. La conciliación se mantiene como tarea administrativa y no bloquea 8F. Acordar la ventana de corte y el presupuesto de la verificación posterior antes de migrar.

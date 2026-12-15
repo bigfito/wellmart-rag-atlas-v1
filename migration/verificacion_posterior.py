@@ -3,11 +3,11 @@
 import hashlib
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from pymongo.database import Database
-from pymongo.errors import PyMongoError
+from pymongo.errors import OperationFailure, PyMongoError
 
 from migration.aceptacion_traslado import aceptar
 from migration.inventario import _COLECCIONES, capturar
@@ -35,7 +35,11 @@ def _exigir(ok: bool, mensaje: str) -> None:
         raise ValueError(mensaje)
 
 
-def _indices(atlas: Database, nombre: str) -> None:
+class AccesoBusquedaDenegado(ValueError):
+    """MongoDB denegó la enumeración de índices de búsqueda."""
+
+
+def _validar_ttl(atlas: Database, nombre: str) -> None:
     ttl = {k: v for k, v in atlas[nombre].index_information().items() if "expireAfterSeconds" in v}
     if nombre in _TTL:
         indice, campo = _TTL[nombre]
@@ -44,7 +48,9 @@ def _indices(atlas: Database, nombre: str) -> None:
                 and "partialFilterExpression" not in datos, f"TTL incorrecto en {nombre}.")
     _exigir(not ttl, f"Caducidad adicional en {nombre}.")
 
-    indices = list(atlas[nombre].list_search_indexes())
+
+def _validar_busqueda(nombre: str, indices: list[dict]) -> None:
+    _exigir(isinstance(indices, list), "Se requiere una lista de índices por colección.")
     if nombre not in _BUSQUEDA:
         _exigir(not indices, f"Índice de búsqueda no previsto en {nombre}.")
         return
@@ -74,10 +80,40 @@ def verificar_indices(atlas: Database) -> dict[str, int]:
     try:
         _exigir(atlas.name == "wellmart", "Se requiere la base wellmart.")
         for nombre in _COLECCIONES:
-            _indices(atlas, nombre)
+            _validar_ttl(atlas, nombre)
+            try:
+                indices = list(atlas[nombre].list_search_indexes())
+            except OperationFailure as exc:
+                if exc.code == 13:
+                    raise AccesoBusquedaDenegado("MongoDB denegó $listSearchIndexes (13).") from None
+                raise
+            _validar_busqueda(nombre, indices)
     except (PyMongoError, KeyError, TypeError, AttributeError, IndexError):
         raise ValueError("Revisa las definiciones y permisos de lectura de índices.") from None
     return {"busqueda": sum(1 + bool(i[0]) for i in _BUSQUEDA.values()), "ttl": len(_TTL)}
+
+
+def verificar_indices_plan(atlas: Database, host: str, lectura: dict) -> None:
+    """Solo para plan. El operador obtiene los índices del conector y PyMongo comprueba los TTL."""
+    try:
+        _exigir(atlas.name == lectura["database"] == "wellmart" and lectura["host"] == host,
+                "La lectura de Atlas no corresponde al destino.")
+        inicio = datetime.fromisoformat(lectura["inicioUtc"])
+        _exigir(inicio.utcoffset() == timedelta(0), "Se requiere la hora UTC de la lectura.")
+        colecciones = lectura["colecciones"]
+        _exigir(isinstance(colecciones, dict) and set(colecciones) == set(_COLECCIONES),
+                "La lectura debe incluir exactamente las seis colecciones.")
+        for nombre in _COLECCIONES:
+            datos = colecciones[nombre]
+            indices = datos["searchIndexes"]
+            cantidad = datos["searchIndexesCount"]
+            _exigir(type(cantidad) is int and cantidad == len(indices), "Recuento de índices inconsistente.")
+            _validar_busqueda(nombre, indices)
+            _validar_ttl(atlas, nombre)
+        _exigir(timedelta(0) <= datetime.now(UTC) - inicio <= timedelta(minutes=5),
+                "Se requiere una lectura actual del conector de Atlas.")
+    except (PyMongoError, KeyError, TypeError, AttributeError, IndexError, ValueError, OverflowError):
+        raise ValueError("Revisa destino, hora, índices del conector y caducidades en Atlas.") from None
 
 
 def verificar(local: Database, atlas: Database) -> dict[str, int]:

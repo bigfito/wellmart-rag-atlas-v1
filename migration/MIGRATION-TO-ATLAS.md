@@ -387,6 +387,8 @@ El equipo registrará qué campos usarán embeddings automáticos y si se cumple
 
 La opción B tiene un [procedimiento de operación](8G-OPERACION.md) separado del ensayo local y una [guía de aceptación para 8H](8H-VERIFICACION.md). Ambas requieren la confirmación de la identidad del clúster y los permisos efectivos. La aprobación de la preparación no autoriza el corte.
 
+**Bloqueo previo al corte.** En MongoDB 8.0.40 el rol por colección no permite enumerar directamente los índices de búsqueda. Usar la [lectura separada para el plan](8G-OPERACION.md#índices-de-búsqueda-durante-la-planificación). Resolver la verificación directa de `aplicar` y `verificar` antes de suspender escrituras.
+
 **Procedimiento de corte definitivo con autorización expresa**
 1. Detener temporalmente la instancia única de Spring Boot (`RF-36`) para congelar escrituras.
 2. Mantener ambos extremos sin otros escritores. Ejecutar `plan` con las identidades y permisos de [8G](8G-OPERACION.md). Comparar las seis colecciones de `wellmart` en memoria. Resolver cualquier diferencia de contenido, baja o caducidad antes de seguir. El laboratorio excluye las copias de seguridad y la custodia de claves de respaldo.

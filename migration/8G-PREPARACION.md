@@ -6,6 +6,8 @@ El responsable aprobó el cierre del [ensayo de reversión de 8F](8F-REVERSION.m
 
 La [guía operativa de 8G](8G-OPERACION.md) documenta el segundo ensayo entre réplicas independientes y los controles para el corte futuro. La [aceptación de 8H](8H-VERIFICACION.md) está preparada y pendiente de ejecución.
 
+El [plan posterior de solo lectura](OLA-8-AVANCE.md#plan-de-solo-lectura-del-14-de-diciembre-de-2026) calculó 52 altas. La tabla siguiente corresponde al ensayo inicial.
+
 ## Inventario y decisión
 
 | Colección | Origen local | M10 antes y después | Altas en el laboratorio | Resultado en el laboratorio |
@@ -61,7 +63,7 @@ uv pip install --python target/venv8f/Scripts/python.exe -r migration/requiremen
 target/venv8f/Scripts/python.exe -B -m unittest discover -s migration/tests
 ```
 
-La suite vigente pasó **82/82** pruebas de migración, incluidas las 30 de 8F. En el ensayo original de la [preparación operativa](8G-OPERACION.md) pasaron también **1094/1094** pruebas Java en 92 clases, **58/58** pruebas JavaScript y **11/11** de carga en Python. Las 33 pruebas dirigidas de configuración forman parte de la regresión Java.
+La suite vigente pasó **90/90** pruebas de migración, incluidas las 30 de 8F. En el ensayo original de la [preparación operativa](8G-OPERACION.md) pasaron también **1094/1094** pruebas Java en 92 clases, **58/58** pruebas JavaScript y **11/11** de carga en Python. Las 33 pruebas dirigidas de configuración forman parte de la regresión Java.
 
 Para repetir la integración, preparar una réplica local desechable `rs0` con conexión directa a `127.0.0.1`, puerto alternativo y fechas UTC conscientes. En `wellmart_prueba` crear las seis colecciones con los validadores de la opción B y cargar el estado inicial del piloto. Usar un laboratorio aislado sin otros escritores. La función recibe la base de ensayo y dos inventarios en memoria, cada uno con una lista de documentos por colección.
 
@@ -74,7 +76,9 @@ ensayar_altas(laboratorio, local=datos_locales, atlas=datos_piloto)
 ## Pendientes antes de autorizar el corte
 
 - [ ] Acordar una ventana de mantenimiento y el criterio para cancelar el traslado. Confirmar qué actividad y vencimientos han cambiado desde este inventario.
-- [ ] Verificar el M10, los permisos mínimos y la identidad temporal de migración. Durante esta preparación no había usuarios `wellmart_*` en Atlas. La cuenta normal `wellmart_app` no tiene permiso de inserción en `USUARIO`. Separar el trabajo de migración del servicio de la aplicación y del alta de operadores.
+- [x] Verificar el M10, las tres identidades y sus permisos efectivos. Se comprobó su restricción al clúster y la separación de funciones.
+- [x] Ejecutar la planificación de solo lectura con los índices de búsqueda suministrados por el conector.
+- [ ] Resolver el [bloqueo de la consulta directa](8G-OPERACION.md#índices-de-búsqueda-durante-la-planificación) que afecta a `aplicar` y `verificar`.
 - [ ] Revisar los valores efectivos de [configuración](8G-CONFIGURACION.md) con las cuentas elegidas. No introducir credenciales de administración en Spring Boot. Las pruebas de configuración usan destinos ficticios.
 - [ ] Acordar el presupuesto de RF-41 posterior al traslado. No se usó Claude en 8G. La conciliación de cargos del piloto continúa como seguimiento administrativo con límite acumulado de 5 USD en Atlas.
 - [ ] Obtener autorización expresa para el corte. El [ensayo local](preparacion_traslado.py) sigue restringido al laboratorio. La [herramienta de operación](traslado.py) se probó en réplicas aisladas y solo calcula altas por omisión.
