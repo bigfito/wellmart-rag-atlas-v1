@@ -27,7 +27,7 @@
     },
     "repository": {
       "url": "https://github.com/bigfito/wellmart-roc.git",
-      "revision": "16b89d386ff9f7d329014ef931d0585574ff82da"
+      "revision": "4a4d6ca157994d7bab40191c776d4e636796dbd6"
     }
   },
   "layout": {
@@ -161,8 +161,8 @@
         },
         {
           "path": "src/main/java/cloud/bigfito/rag/service/memoriacliente/MemoriaClienteService.java",
-          "line": 73,
-          "end_line": 99
+          "line": 95,
+          "end_line": 116
         }
       ]
     },
@@ -187,13 +187,13 @@
         },
         {
           "path": "src/main/java/cloud/bigfito/rag/repository/busqueda/MongoConocimientoBusquedaRepository.java",
-          "line": 450,
-          "end_line": 466
+          "line": 446,
+          "end_line": 463
         },
         {
           "path": "src/main/java/cloud/bigfito/rag/repository/busqueda/MongoConocimientoBusquedaRepository.java",
-          "line": 196,
-          "end_line": 221
+          "line": 193,
+          "end_line": 207
         }
       ]
     },
@@ -203,7 +203,7 @@
       "label": "4 · Llamar al modelo",
       "sublabel": "con memoria y pasajes",
       "pos": [
-        1046,
+        1086,
         200
       ],
       "size": [
@@ -235,7 +235,7 @@
       "label": "6 · Comprobar respuesta",
       "sublabel": "vigencia · escalamiento",
       "pos": [
-        1242,
+        1282,
         200
       ],
       "size": [
@@ -277,13 +277,13 @@
         },
         {
           "path": "src/main/java/cloud/bigfito/rag/service/historial/HistorialService.java",
-          "line": 82,
-          "end_line": 103
+          "line": 106,
+          "end_line": 125
         },
         {
           "path": "src/main/java/cloud/bigfito/rag/service/memoriacliente/MemoriaClienteService.java",
-          "line": 75,
-          "end_line": 89
+          "line": 101,
+          "end_line": 105
         }
       ]
     },
@@ -293,7 +293,7 @@
       "label": "Claude Opus 5.5",
       "sublabel": "LLM de Anthropic",
       "pos": [
-        1046,
+        1086,
         40
       ],
       "size": [
@@ -330,13 +330,13 @@
       "sources": [
         {
           "path": "data-models/mongodb-model/04-memoria-colecciones-e-indices.js",
-          "line": 23,
-          "end_line": 53
+          "line": 48,
+          "end_line": 79
         },
         {
           "path": "data-models/mongodb-model/04-memoria-colecciones-e-indices.js",
-          "line": 191,
-          "end_line": 199
+          "line": 215,
+          "end_line": 223
         },
         {
           "path": "src/main/resources/application.yml",
@@ -362,8 +362,8 @@
       "sources": [
         {
           "path": "data-models/mongodb-model/04-memoria-colecciones-e-indices.js",
-          "line": 139,
-          "end_line": 164
+          "line": 161,
+          "end_line": 198
         },
         {
           "path": "src/main/resources/application.yml",
@@ -372,8 +372,8 @@
         },
         {
           "path": "data-models/mongodb-model/04-memoria-colecciones-e-indices.js",
-          "line": 254,
-          "end_line": 258
+          "line": 296,
+          "end_line": 303
         }
       ]
     },
@@ -415,7 +415,7 @@
       "label": "5 · Herramienta",
       "sublabel": "pedidos · productos",
       "pos": [
-        1046,
+        1086,
         390
       ],
       "size": [
@@ -451,7 +451,7 @@
         580
       ],
       "size": [
-        356,
+        340,
         64
       ],
       "sources": [
@@ -462,8 +462,8 @@
         },
         {
           "path": "src/main/java/cloud/bigfito/rag/service/memoriacliente/MemoriaClienteService.java",
-          "line": 176,
-          "end_line": 195
+          "line": 200,
+          "end_line": 214
         },
         {
           "path": "src/main/java/cloud/bigfito/rag/service/copiloto/CopilotoService.java",
@@ -510,7 +510,7 @@
       "label": "PostgreSQL 18.7",
       "sublabel": "local · pedidos y clientes",
       "pos": [
-        1046,
+        1086,
         580
       ],
       "size": [
@@ -574,6 +574,20 @@
         "buscar",
         "modelo",
         "comprobar"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Aplicación",
+      "wraps": [
+        "herramienta"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Aplicación",
+      "wraps": [
+        "guardar"
       ]
     },
     {
@@ -667,7 +681,7 @@
       "id": "vector-pregunta",
       "from": "memoria",
       "to": "embeddings",
-      "label": "vector de memoria",
+      "label": "vectoriza la consulta",
       "fromSide": "top",
       "toSide": "bottom"
     },
@@ -728,11 +742,11 @@
       "toSide": "bottom",
       "via": [
         [
-          1322.0,
+          1362.0,
           714
         ],
         [
-          636.0,
+          628.0,
           714
         ]
       ]
@@ -787,7 +801,7 @@
       "items": [
         "El M10 aloja las seis colecciones de wellmart. USUARIO autentica al operador antes de la consulta.",
         "En faq y policy, autoEmbed usa voyage-4 al indexar content y al consultar con texto.",
-        "Los títulos y las memorias también usan autoEmbed con voyage-4 (Subfase B)."
+        "Los títulos y las memorias también usan autoEmbed con voyage-4 (Subfase B). La aplicación envía texto y Atlas lo vectoriza."
       ]
     },
     {

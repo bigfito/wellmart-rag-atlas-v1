@@ -58,11 +58,11 @@
         },
         {
           "name": "metadata.title",
-          "type": "string?"
+          "type": "string? · autoEmbed en Atlas"
         },
         {
           "name": "title_embedding",
-          "type": "double[1024]?"
+          "type": "double[1024]? · solo local"
         }
       ]
     },
@@ -162,11 +162,11 @@
         },
         {
           "name": "content",
-          "type": "string"
+          "type": "string · autoEmbed en Atlas"
         },
         {
           "name": "memory_embedding",
-          "type": "double[1024]"
+          "type": "double[1024] · solo local"
         },
         {
           "name": "metadata.customer_id",
@@ -327,6 +327,14 @@
         "USUARIO guarda el hash BCrypt, nunca la contraseña",
         "customer_id enlaza con cliente_id. El texto libre de una consulta puede contener datos personales",
         "Un tipo con ? es opcional: sin valor, el campo no se escribe"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Vectores por perfil",
+      "items": [
+        "En Atlas, los índices autoEmbed generan vectores de voyage-4 a partir de metadata.title y content. La aplicación consulta con texto.",
+        "title_embedding y memory_embedding describen el laboratorio, que usa voyage-4-nano. Las dos filas están marcadas como solo local."
       ]
     }
   ]
