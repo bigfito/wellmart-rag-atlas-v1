@@ -1,6 +1,6 @@
 # RF-64 · 8G · Preparación de la configuración de Spring Boot
 
-La opción B mantiene el cálculo local de vectores de títulos y memorias. Atlas genera los de las FAQ y las políticas. El [corte de 8H](8H-VERIFICACION.md#resultado-del-corte) se completó. Este control permite repetir la validación de perfiles. No activa la aplicación ni modifica el clúster.
+En el corte de 8H, la opción B mantenía el cálculo local de vectores de títulos y memorias y Atlas generaba los de las FAQ y las políticas. Desde la [Subfase B](SUBFASE-B-PLAN.md#registro) del 15 de diciembre de 2026, Atlas genera también los de títulos y memorias con `voyage-4`. Las tablas de este documento conservan los controles previos a ese cambio. El [corte de 8H](8H-VERIFICACION.md#resultado-del-corte) se completó. Este control permite repetir la validación de perfiles. No activa la aplicación ni modifica el clúster.
 
 ## Comprobación sin conexión
 
@@ -32,6 +32,6 @@ El responsable técnico debe contrastar estos valores con la configuración efec
 | Alta de operadores | Mantener `MONGODB_ATLAS_ALTA_URI` fuera del proceso normal. Si se autoriza un alta, suministrarla solo al proceso independiente con `atlas,seed`. Debe usar `wellmart_alta` en el mismo clúster y base. Restaurar operadores existentes no requiere ejecutar el alta. |
 | Permisos | Comparar usuarios, roles efectivos y restricción al M10 con [RF-09](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Mantener fuera de la aplicación cualquier cuenta administrativa o de migración. |
 | Conocimiento | `wellmart.busqueda.modo-vector=atlas-auto-embed` y los índices de `faq` y `policy` usan `voyage-4` sobre `content`. |
-| Servicios locales | PostgreSQL permanece local con `wellmart_copilot`. El proveedor de historial y memoria es `voyage-4-nano` con 1024 dimensiones y URL de bucle local. |
+| Servicios locales | PostgreSQL permanece local con `wellmart_copilot`. En el corte de 8H, el proveedor de historial y memoria era `voyage-4-nano` con 1024 dimensiones y URL de bucle local. Desde la Subfase B, el perfil `atlas` usa `wellmart.memoria.modo-vector=atlas-auto-embed` y no llama a ese proveedor. |
 
 [ValidacionAtlas](../src/main/java/cloud/bigfito/rag/config/ValidacionAtlas.java) coteja el destino y las cuentas declaradas con la configuración esperada. El nombre DNS debe proceder de una fuente confirmada de forma independiente. Los controles de arranque no comprueban las asignaciones de roles en Atlas ni la disponibilidad de los índices. Verificarlo en el M10 antes del cambio y detenerse ante discrepancias sin publicar URI, contraseñas ni registros de conexión.

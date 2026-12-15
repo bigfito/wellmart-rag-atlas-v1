@@ -1,6 +1,6 @@
 # RF-41 · Revisión de las respuestas de referencia
 
-El 14 de diciembre de 2026 se cotejaron las 30 respuestas del [conjunto de preguntas](../src/test/resources/evaluacion/preguntas.json). Se corrigieron las respuestas esperadas de Q07, Q08, Q18 y Q29. Las otras 26 concuerdan con la evidencia revisada. Se conservaron las preguntas, las fuentes y los criterios de evaluación.
+El 14 de diciembre de 2026 se cotejaron las 30 respuestas del [conjunto de preguntas](../src/test/resources/evaluacion/preguntas.json). Se corrigieron las respuestas esperadas de Q07, Q08, Q18 y Q29. Las otras 26 concuerdan con la evidencia revisada. Se conservaron las preguntas, las fuentes y los criterios de evaluación. El 15 de diciembre de 2026 se amplió el grupo de fuentes de Q15, como explica su fila.
 
 Esta revisión documental no mide el desempeño del copiloto. Los resultados históricos corresponden al conjunto usado en cada corrida.
 

@@ -6,7 +6,7 @@
 
 ## Objetivo
 
-Hoy, en el perfil `atlas`, el servicio local `voyage-4-nano` calcula tres vectores: el título de cada conversación (`session.title_embedding`), cada memoria aprobada (`customer_memory.memory_embedding`) y la pregunta que se usa para buscarlos. Es la opción B que se eligió en la ola 8.
+Antes de la Subfase B, en el perfil `atlas`, el servicio local `voyage-4-nano` calculaba tres vectores: el título de cada conversación (`session.title_embedding`), cada memoria aprobada (`customer_memory.memory_embedding`) y la pregunta que se usa para buscarlos. Es la opción B que se eligió en la ola 8.
 
 La Subfase B añade en Atlas dos índices `autoEmbed` con `voyage-4` para esos textos, como ya ocurre con `faq` y `policy`. Así, el perfil `atlas` deja de depender del contenedor `embeddings`. El perfil `local` no cambia.
 

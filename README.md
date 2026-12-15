@@ -161,7 +161,9 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 Consulta la [guía de operación y decisiones](docs/operacion-y-decisiones.md) para
 identificar el entorno, diagnosticar un fallo y detener el laboratorio. La
 [auditoría documental de v1.1.0](docs/auditoria-documental/v1.1.0/DOCUMENTATION_AUDIT_REPORT.md)
-distingue las pruebas repetidas de los resultados históricos.
+distingue las pruebas repetidas de los resultados históricos. La
+[auditoría de v1.2.0](docs/auditoria-documental/v1.2.0/DOCUMENTATION_AUDIT_REPORT.md)
+revisa la documentación posterior a la Subfase B.
 
 ## 🚀 Puesta en marcha
 
@@ -285,6 +287,9 @@ Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
 El script de RF-33 opera sobre el contenedor **`mongod` de Community** con permisos de
 administración. La selección del perfil de Spring no redirige esta operación a Atlas.
 En [8H](migration/8H-VERIFICACION.md#controles-de-servicio-y-aislamiento) se verificó el conteo en Atlas y se probó el borrado en una copia desechable.
+Los datos de clientes guardados en Atlas no se eliminan con este script. Todavía no existe un
+procedimiento equivalente para el M10. El script busca `docker.exe` en la instalación de Docker Desktop
+del usuario (`%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`).
 
 Ejecuta los comandos por separado desde la raíz del laboratorio. El primero cuenta memorias,
 conversaciones y eventos. El segundo los borra sin preguntas interactivas si la confirmación
@@ -367,7 +372,7 @@ retira exclusivamente los recursos temporales de la evaluación.
 ```powershell
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.ids=Q01" "-Devaluacion.limiteCosto=0.50" verify
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=real" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=6.50" verify
-.\mvnw.cmd -Pevaluacion "-Devaluacion.modo=rejuzgar" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=2.00" verify
+.\mvnw.cmd -Pevaluacion "-Devaluacion.modo=rejuzgar" "-Devaluacion.completa=true" "-Devaluacion.limiteCosto=2.70" verify
 ```
 
 El modo `real` guarda las entradas del juez en `target/evaluacion/real-entradas-juez.json`.
@@ -1005,7 +1010,7 @@ también el caso de un cliente sin pedidos.
 
 Desde la raíz, prepara un `.env` privado con la [plantilla](.env.example), sin sobrescribir uno existente.
 Necesitas un clúster con [las seis colecciones, los índices y los permisos de RF-64](migration/MIGRATION-TO-ATLAS.md),
-un operador y acceso al M10 desde tu equipo. La aplicación también requiere PostgreSQL 18
+un operador, acceso al M10 desde tu equipo y un JDK 25 en el `PATH`. La aplicación también requiere PostgreSQL 18
 con el esquema de pedidos y el rol de lectura `wellmart_copilot`. Configura
 `POSTGRES_COPILOT_PASSWORD` y `ANTHROPIC_API_KEY`. El lanzador y el IDE usan los datos
 ya cargados. El arranque no migra los documentos ni crea operadores.
@@ -1026,7 +1031,7 @@ Comprueba las variables del [perfil de Atlas](src/main/resources/application-atl
 
 | Variable de Atlas | Valor esperado |
 |---|---|
-| `WELLMART_ATLAS_HOST` | DNS del clúster, sin esquema ni puerto |
+| `WELLMART_ATLAS_HOST` | DNS del clúster, sin esquema ni puerto. Si falta, la aplicación omite las comprobaciones del corte: TLS, modo vectorial de búsqueda, usuario y URI de alta |
 | `MONGODB_ATLAS_USERNAME` | `wellmart_app` |
 | `MONGODB_ATLAS_PASSWORD` | Contraseña codificada para la URI. Puede quedar vacía con el lanzador interactivo |
 | `MONGODB_ATLAS_URI` | Plantilla de conexión SRV que combina las tres variables anteriores con la base `wellmart`, autenticación en `admin` y TLS |
@@ -1040,7 +1045,7 @@ Para evitar guardar la contraseña, deja `MONGODB_ATLAS_PASSWORD` vacía y ejecu
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1
 ```
 
-El lanzador compila la aplicación y levanta `postgres` y `fechas`. Si la plantilla necesita la contraseña, la solicita sin mostrarla. En ese diálogo escríbela sin codificar. El lanzador la codifica para el proceso Java sin modificar el archivo. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
+El lanzador compila la aplicación y levanta `postgres` y `fechas`. Si la plantilla necesita la contraseña, la solicita sin mostrarla. En ese diálogo escríbela sin codificar. El lanzador la codifica para el proceso Java sin modificar el archivo. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación. Si levantaste `postgres` y `fechas` solo para esta sesión, detenlos con `docker compose stop fechas postgres`.
 
 #### MongoDB Community · laboratorio local
 
@@ -1402,6 +1407,9 @@ resultados. MRR da más peso a las fuentes que aparecen primero.
 | Texto | 14/19 | 0,5132 | 14/19 | 0,5132 |
 | Semántica | 17/19 | 0,7412 | 17/19 | 0,7982 |
 | Híbrida | 19/19 | 0,8026 | 18/19 | 0,7368 |
+
+Estas cifras se midieron con el banco anterior al 15 de diciembre de 2026. Desde entonces Q15
+acepta también `POL-DEVO-002#1` y los valores pueden cambiar al repetir la medición.
 
 El [verificador de MongoDB](knowledge-base/carga/verificar_mongodb.py) usa otras diez
 preguntas y acepta identificadores con los prefijos esperados. En texto, semántica e híbrida,
