@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 a B7 terminadas · Siguiente: B8, pendiente de autorización**
+**15 de diciembre de 2026 · B0 a B8 terminadas · `main` fusionada en local, sin publicar · Pendiente: B9**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -148,3 +148,16 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
 
   `main` sigue usando los índices actuales y no cambió. Desde este momento Atlas vectoriza los títulos y memorias que cree `main`. No se tomó un recuento justo antes de la aplicación; la comparación es contra el corte de 8H.
 - **B7 · 15 de diciembre de 2026.** E5 revisado e integrado en `atlas-embeddings`. Actualiza `README.md`, `MODELO-MEMORIA-MONGODB.md`, `rf-64-mongodb-atlas.md`, `operacion-y-decisiones.md`, `matriz-trazabilidad.md`, dos notas de ejecución en `MIGRATION-TO-ATLAS.md` y el JSON del diagrama de arquitectura. Los documentos describen el perfil `atlas` con el modo activo, que es como quedará en B8: hasta entonces, `application-atlas.yml` mantiene comentadas las tres propiedades. El perfil `local` y los documentos históricos de la ola 8 no cambian. Quedan por regenerar el HTML y la imagen del diagrama a partir del JSON, y el lanzador `iniciar-atlas.ps1` sigue levantando `embeddings`, que el perfil `atlas` ya no usará.
+- **B8 · 15 de diciembre de 2026.** El responsable autorizó la fase. En la rama se activaron `wellmart.memoria.modo-vector: atlas-auto-embed` y los umbrales 0,72 y 0,68 en `application-atlas.yml` (1128 pruebas Java, sin fallos). `atlas-embeddings` se fusionó en `main` en local (`1089eea`), sin publicar en `origin`. El responsable arrancó la aplicación desde `main` con el perfil `atlas` e hizo un recorrido con el cliente 1: una conversación con una pregunta, cierre y aprobación del resumen.
+
+  | Comprobación | Resultado |
+  |---|---|
+  | Registro de la aplicación | Sin errores ni avisos. El turno recuperó 2 memorias sobre el puntaje mínimo 0,68 y respondió con 2 citas verificadas |
+  | Conversación nueva | Tiene título y no tiene `title_embedding`. Las 6 anteriores conservan su vector |
+  | Memoria nueva | Resumen guardado sin `memory_embedding`. Las 2 anteriores conservan su vector |
+  | Recuentos | `session` 7, `session_event` 38 y `customer_memory` 3. `faq` 87, `policy` 227 y `USUARIO` 12, sin cambios |
+  | Búsqueda por significado, con el conector | La memoria nueva se recupera con puntaje 0,82. El título nuevo aparece en `session_autoembed_index` con 0,7216 para «reglas para mandar productos a casa» |
+
+  **Sin cubrir en el recorrido.** El registro no muestra ninguna búsqueda en el historial desde la aplicación. La consulta equivalente se comprobó con el conector.
+
+  **Observación.** El título nuevo combina dos temas (envíos y estado de pedidos) y quedó apenas por encima del umbral de 0,72. Los títulos de un solo tema obtuvieron de 0,75 a 0,76 con la misma pregunta. La medición de B2 usó títulos de un solo tema; conviene vigilar este umbral con títulos compuestos.
