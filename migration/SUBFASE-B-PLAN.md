@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 a B4 terminadas · Siguiente: B5 (regresión en la rama)**
+**Propuesta · 14 de diciembre de 2026 · B0 a B4 terminadas · B5 parcial · Siguiente: decidir la integración local y B6**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -97,3 +97,21 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
 - **B3 · 15 de diciembre de 2026.** E2 revisado e integrado en `atlas-embeddings`. `HistorialRepository` tiene `buscarSemanticaTexto` y `buscarHibridaTexto`, y `MemoriaClienteRepository` tiene `buscarRelevantesTexto`. Las tres consultan los índices `autoEmbed` con `query.text` y ANN. Una memoria con vector vacío se guarda sin `memory_embedding`, y al reemplazar un dato se borra el vector anterior. La detección de fallos del proveedor está en `repository/ConsultaAutoEmbed`. Los métodos existentes no cambian. `mvnw test`: 1112 pruebas, sin fallos (11 nuevas). Para E3: los repositorios no normalizan a NFC, y el servicio guarda sin vector pasando un vector vacío en `NuevaMemoria`.
 - **B4 · 15 de diciembre de 2026.** E3 revisado e integrado en `atlas-embeddings`. `MemoriaProperties` tiene `modoVector` (`wellmart.memoria.modo-vector`, `local` por omisión). En `atlas-auto-embed`, `HistorialService`, `MemoriaClienteService` y `ConversacionMemoriaService` no llaman a `EmbeddingsService`: envían la consulta en NFC a los métodos `...Texto`, guardan la memoria con vector vacío y el título sin vector. `ValidacionLocal` rechaza ese modo en el perfil `local`. El modo y los umbrales 0,72 y 0,68 quedan comentados en `application-atlas.yml` hasta B8, y deben activarse a la vez. `mvnw test`: 1128 pruebas, sin fallos (16 nuevas).
 - **Pendiente para B5.** `ValidacionAtlas` solo deja arrancar el perfil `atlas` con la base `wellmart`, así que la aplicación de la rama no puede apuntar a `wellmart_prueba` sin un cambio o una prueba dedicada. Falta comprobar en Atlas que la búsqueda híbrida del historial recibe el puntaje semántico de la rama `autoEmbed` dentro de `$rankFusion`; para eso hace falta `session_text_index` en `wellmart_prueba`.
+- **B5 · 15 de diciembre de 2026 · parcial.** Regresión en `atlas-embeddings` (`63c11e8`).
+
+  | Comprobación | Resultado |
+  |---|---|
+  | `mvnw verify` | 1128 pruebas Java, sin fallos. JAR generado. |
+  | Node | 66 de 66: chat, actividad del agente, conocimiento, memoria y carga. |
+  | Python | 107 de 107 en `migration/tests` y 11 de 11 en `knowledge-base/carga/tests`. |
+  | `rehidratar_locales.py` (D6) | Un título o una memoria sin vector válido entra en la lista de pendientes y se recalcula. Lo cubre `test_repara_solo_operativos_ausentes_o_invalidos`. |
+  | Consultas del código en Atlas | Con el conector, sobre `wellmart_prueba`, se ejecutaron las consultas que generan `pipelineSemanticaTexto`, `pipelineHibridaTexto` y `pipelineRelevantesTexto`. Devuelven solo documentos vigentes del cliente consultado. Los documentos no tenían vector local. |
+  | Híbrida del historial | `$rankFusion` entrega el puntaje semántico de la rama `autoEmbed` en `scoreDetails` (0,789 y 0,821). El filtro de 0,72 descarta los resultados que solo llegan por significado con puntaje menor. |
+
+  **Sin ejecutar.** La integración local con `-Pintegracion` exige una instancia exclusiva y desechable con el laboratorio completo ([protocolo de v1.0.2](../docs/estabilizacion-v1.0.2/README.md#repetición-en-una-copia-desechable)). No se preparó. En Docker hay un contenedor de PostgreSQL de otro proyecto, que no se tocó. El camino `local` no cambió y lo cubren las pruebas unitarias.
+
+  **Sin cubrir.** La aplicación completa en modo `atlas-auto-embed` no se ha ejecutado contra Atlas, porque `ValidacionAtlas` solo admite la base `wellmart`. Se probaron las consultas, no los servicios en marcha. La primera ejecución completa será en B8.
+
+  **Requisito de B6.** El conector de Atlas no puede cambiar validadores (`collMod`). Sin el validador del modo Atlas, `customer_memory` rechaza una memoria sin `memory_embedding` (código 121). B6 necesita ejecutar el script `04` con `mongosh` y una identidad de aprovisionamiento sobre `wellmart`.
+
+  **Estado de `wellmart_prueba`.** Colecciones `session` y `customer_memory` vacías, con `session_text_index`, `session_autoembed_index` y `memory_autoembed_index`. Sin validadores.
