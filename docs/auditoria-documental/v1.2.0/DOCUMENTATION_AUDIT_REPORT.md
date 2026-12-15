@@ -186,3 +186,5 @@ El [plan](DOCUMENTATION_REMEDIATION_PLAN.md) ordena once acciones. Las tres prim
 | Evidencia de la regresión vigente | A-104 | Por confirmar | Entrada versionada con commit, entorno y totales |
 | Diagramas de memoria y arquitectura | A-105 y A-106 | Por confirmar | Fuente, HTML e imagen regenerados |
 | Documento base | A-107 | Por confirmar | Versión 0.61 con el cambio del banco |
+
+**Seguimiento del 15 de diciembre de 2026.** Después de la entrega, el responsable confirmó el motivo de usar Spring AI en lugar de LangGraph y el de elegir MongoDB Atlas. Quedaron registrados como decisiones [D6](../../operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) (C-115) y [D7](../../operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento) (C-116). Con ellas se cumple la condición A-103 y se cierra H-109. Los apartados anteriores describen el estado al cierre de la auditoría. La puntuación y el veredicto no se recalcularon.

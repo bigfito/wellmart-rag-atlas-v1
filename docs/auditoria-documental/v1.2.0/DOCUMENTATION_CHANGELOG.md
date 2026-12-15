@@ -6,6 +6,8 @@ Línea base `47e6052` del 15 de diciembre de 2026. Todos los cambios son de esta
 
 El alcance autorizado fue el de las correcciones documentales seguras: texto demostrado por el código o la configuración. No se modificaron el código, el documento base ni los diagramas.
 
+C-115 y C-116 son posteriores a la entrega de la auditoría. Registran los motivos que el responsable confirmó para las dos decisiones de H-109.
+
 | Fecha y revisión | Archivo y ubicación | Situación inicial | Cambio y fundamento | Hallazgo | Autorización o alcance | Verificación y resultado |
 |---|---|---|---|---|---|---|
 | 15 dic 2026 · C-101 | `MODELO-DATOS-MONGODB.md` 10, 53, 71 y 79-82 | Atribuía vectores locales de títulos y memorias a ambos perfiles | Cinco pasajes separan el laboratorio del perfil `atlas`. Fundamento: `application-atlas.yml` 19-30 | H-101 | Corrección segura | V1 y V5. Conforme |
@@ -22,3 +24,5 @@ El alcance autorizado fue el de las correcciones documentales seguras: texto dem
 | 15 dic 2026 · C-112 | `knowledge-base/matriz-coherencia.md` 49 | La fila de `H-053` citaba `FAQ-PROD-015` | Se retira la referencia. Fundamento: búsqueda en el texto de la FAQ | H-116 | Corrección segura | V5. Conforme |
 | 15 dic 2026 · C-113 | `docs/auditoria-copiloto-final.md` 9, 11, 19, 35 y 37 | Siete enlaces abrían una línea distinta de la citada | Números de línea actualizados | H-114 | Corrección segura | V3. Siete de siete |
 | 15 dic 2026 · C-114 | `README.md` 163 | Enlazaba solo la auditoría de v1.1.0 | Añade el enlace a esta auditoría | Ninguno | Referencia a la entrega | V1. Conforme |
+| 15 dic 2026 · C-115 | `docs/operacion-y-decisiones.md` 62 y 75-84; `docs/guion-demo.md` 71 y 268; `README.md` 126 | El motivo de usar Spring AI en lugar de LangGraph solo constaba en el guion | Decisión D6 con contexto, alternativa, motivo, uso en el código, consecuencias y criterio de revisión. El guion y el README la enlazan. Fundamento: motivo confirmado por el responsable y contraste con `CopilotoAiConfig`, las herramientas y `MongoSessionRepository` | H-109 | Posterior a la entrega, sobre `394769b`. Motivo aportado por el responsable | V1 repetido. Conforme |
+| 15 dic 2026 · C-116 | `docs/operacion-y-decisiones.md` 63 y 86-94; `docs/guion-demo.md` 269; `README.md` 129 | Del motivo de elegir Atlas solo constaban las autorizaciones del destino | Decisión D7 con contexto, motivo, alternativa, uso en el repositorio y consecuencias. El guion añade la pregunta y el README la enlaza. Fundamento: motivo confirmado por el responsable y contraste con los scripts de esquema, los repositorios y los servicios de cada perfil | H-109 | Posterior a la entrega, sobre `394769b`. Motivo aportado por el responsable | V1 repetido. Conforme |

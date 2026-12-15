@@ -118,8 +118,8 @@ Línea base `47e6052` del 15 de diciembre de 2026. Las ubicaciones corresponden 
 | Evidencia reproducible y fuentes en conflicto | El motivo de la primera consta solo en `docs/guion-demo.md` 71 y 141. De la segunda constan las autorizaciones en `docs/rf-64-mongodb-atlas.md` 13-17. |
 | Impacto y carácter bloqueante | La desviación respecto al reto es la pregunta más previsible de la demostración. Condición de entrega. |
 | Recomendación y criterio de cierre | Añadir dos decisiones con contexto, alternativa, motivo, consecuencias y estado. El motivo histórico lo confirma el responsable. |
-| Estado y confianza justificada | NEEDS_DECISION. Confianza alta en la ausencia. Se buscó en el registro, el README, el documento base y el guion. |
-| Requisito, brecha, acción y cambio asociados | RF-02 y RF-64 · B-105 · A-103 |
+| Estado y confianza justificada | NEEDS_DECISION al cierre de la auditoría. Confianza alta en la ausencia. Se buscó en el registro, el README, el documento base y el guion. FIXED en el seguimiento del 15 dic 2026: el responsable confirmó los dos motivos, registrados como [D6](../../operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) y [D7](../../operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento). |
+| Requisito, brecha, acción y cambio asociados | RF-02 y RF-64 · B-105 · A-103 · C-115 y C-116 |
 
 ## H-110 · Cambio del banco de preguntas sin registrar en todos los documentos
 
