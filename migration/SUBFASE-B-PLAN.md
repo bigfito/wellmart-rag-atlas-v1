@@ -175,3 +175,20 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
   | Búsqueda tras la retirada | Los títulos y las memorias del cliente 1 se recuperan con los mismos puntajes que antes |
 
   Desde B9, volver al modo `local` en el perfil `atlas` exige recrear los dos índices vectoriales y reconstruir los vectores con `rehidratar_locales.py`. El laboratorio local conserva sus índices y vectores.
+- **Revisión del umbral del historial con títulos de dos temas · 15 de diciembre de 2026.** Medición con el conector en `wellmart_prueba`, sobre `session_autoembed_index`: 10 títulos que combinan dos temas de los casos de B2, con 20 paráfrasis (una por tema) y 10 búsquedas cortas de dos o tres palabras. Como referencia, las mismas búsquedas cortas contra 10 títulos de un solo tema. Los puntajes están en [umbral-historial-dos-temas.csv](umbral-historial-dos-temas.csv). Los 20 documentos de prueba se borraron.
+
+  | Grupo | Títulos de dos temas | Títulos de un solo tema |
+  |---|---|---|
+  | Paráfrasis (20) | De 0,7243 a 0,8175; media 0,772. Todas en primera posición | De 0,7612 a 0,8541; media 0,810 (B2) |
+  | Búsquedas cortas (10) | De 0,6913 a 0,8256; media 0,758 | De 0,7255 a 0,8458; media 0,785 |
+  | Ajenas (20), mejor puntaje | 0,6720 | 0,6605 (B2) |
+  | Cercanas al comercio (15), mejor puntaje | 0,6909 | 0,7191 (B2) |
+
+  | Umbral | Válidas con dos temas (30) | Válidas con un tema (30) | Ajenas (40) | Cercanas, un tema (15) | Cercanas, dos temas (15) |
+  |---|---:|---:|---:|---:|---:|
+  | 0,72 (vigente) | 29 | 30 | 0 | 0 | 0 |
+  | 0,71 | 29 | 30 | 0 | 1 | 0 |
+  | 0,70 | 29 | 30 | 0 | 2 | 0 |
+  | 0,69 | 30 | 30 | 0 | 2 | 1 |
+
+  Un título con dos temas puntúa unas 3 o 4 centésimas menos que uno de un solo tema. Con 0,72 no entra ninguna pregunta ajena ni cercana, pero cuatro búsquedas válidas quedan a menos de una centésima del umbral y una búsqueda corta («puntos Aura», 0,6913) queda fuera en la modalidad semántica. La modalidad híbrida la recupera por coincidencia de palabras. La muestra es pequeña y sintética. El umbral no se cambió.
