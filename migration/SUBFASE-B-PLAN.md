@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 aprobada · B1 terminada · Siguiente: B2, pendiente de autorización**
+**Propuesta · 14 de diciembre de 2026 · B0, B1 y B2 terminadas · Siguiente: B3 (encargo E2)**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -78,3 +78,19 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
 - **B0 · 14 de diciembre de 2026.** El responsable aprobó la fase B0: los títulos de las conversaciones y las memorias aprobadas pueden enviarse a Voyage a través de Atlas, y se autoriza el consumo de tokens de Automated Embedding. No se pidió enmascarar los folios `WM-####` en los títulos, así que se guardan como hasta ahora. Los datos siguen siendo sintéticos.
 - **B1 · 14 de diciembre de 2026.** Inician E1 y E4 en las ramas `subfase-b/e1-script-memoria` y `subfase-b/e4-medicion`.
 - **B1 · 15 de diciembre de 2026.** E1 y E4 revisados e integrados en `atlas-embeddings`. E1: el script `04` tiene el modo `atlas_autoembed`, que crea `session_autoembed_index` y `memory_autoembed_index` sin tocar los índices actuales; pasan 16 de 16 pruebas Node. E4: `medicion_subfase_b.py` con sus casos en `casos_subfase_b.json`; pasan 107 de 107 pruebas Python de `migration/tests`. Ninguna prueba se conectó a Atlas. Queda por comprobar en B2 que el M10 acepta `autoEmbed` sobre `metadata.title` y que las sesiones sin título no bloquean el índice.
+- **B2 · 15 de diciembre de 2026.** Medición autorizada y ejecutada con el conector de Atlas sobre `wellmart_prueba` del clúster M10. Los criterios se cumplen. Los puntajes están en [b2-puntajes.csv](b2-puntajes.csv).
+
+  | Medición | Resultado |
+  |---|---|
+  | Índices | Atlas aceptó `autoEmbed` con `voyage-4` sobre `metadata.title` y sobre `content`. Los dos índices pasaron a `READY` en unos minutos. Una sesión sin título no se indexa y no bloquea el índice. |
+  | Retraso de indexación | Los 31 títulos y las 9 memorias aparecieron en el primer sondeo, unos 5 s después de insertarlos. El criterio era un percentil 95 de 120 s. |
+  | Historial | Paráfrasis: 20 de 20 en primera posición, puntajes de 0,7612 a 0,8541. Ajenas: de 0,5691 a 0,6605. Cercanas al comercio: de 0,5934 a 0,7191. |
+  | Memoria | Relacionadas: 10 de 10 en primera posición, de 0,7063 a 0,8328. Ajenas: de 0,5693 a 0,6458. |
+  | Aislamiento | Ningún resultado de otro cliente ni caducado, en las dos colecciones. |
+  | `exact: true` | Atlas lo acepta con `autoEmbed` en las dos colecciones. Se mantiene D2 (ANN con 100 candidatos). |
+
+  **Umbrales para el perfil `atlas`:** `historial.puntaje-minimo` = **0,72** (pasan 20 de 20 paráfrasis, ninguna ajena y ninguna cercana) y `memoria-cliente.puntaje-minimo` = **0,68** (pasan 10 de 10 relacionadas y ninguna ajena). Con `voyage-4-nano` y 0,69, el historial pasaba 18 de 20 paráfrasis y 2 cercanas.
+
+  **Diferencias con lo planeado.** El conector no ejecuta `mongosh` ni la herramienta de E4, así que las colecciones se crearon sin validadores y los índices con la misma definición que usa el script `04` en modo Atlas. Se insertaron los mismos casos de E4 con los campos que leen los índices. El retraso se midió con un solo sondeo por colección, con una resolución de unos 5 s. El script `04` en modo Atlas y `medicion_subfase_b.py` siguen sin ejecutarse contra Atlas. El consumo no se leyó de la facturación: fueron unos 40 textos cortos indexados y unas 85 consultas, del orden de 2 000 tokens.
+
+  **Estado de `wellmart_prueba`.** Quedan las colecciones `session` y `customer_memory`, vacías, con `session_autoembed_index` y `memory_autoembed_index`, para el ensayo de B5. La base `wellmart` no se modificó.
