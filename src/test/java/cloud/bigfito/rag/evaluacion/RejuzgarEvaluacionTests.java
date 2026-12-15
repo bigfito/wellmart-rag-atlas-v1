@@ -31,7 +31,8 @@ class RejuzgarEvaluacionTests {
         Map<String, Object> frase = Map.of("texto", "Uno", "tipo", "FUENTE", "fuente", "POL-DEVO-001#2");
         RejuzgarEvaluacion.Entrada entrada = new RejuzgarEvaluacion.Entrada(
                 pregunta.id(), Map.of("frases", List.of(frase)), "CON_FUENTES",
-                Set.copyOf(pregunta.fuentes()), Set.of(), Set.of(), false, null, "Uno", List.of());
+                Set.copyOf(pregunta.fuentes()), Set.of(), Set.of(), false, null, "Uno", List.of(),
+                null, null, null);
         Path archivo = Path.of("target", "evaluacion", "prueba-rejuzgar-entradas.json");
         RejuzgarEvaluacion.guardar(archivo, List.of(entrada));
         ChatModelMedidor medidor = new ChatModelMedidor(prompt -> new ChatResponse(List.of(new Generation(
@@ -52,6 +53,51 @@ class RejuzgarEvaluacionTests {
         });
         assertThat(Files.exists(Path.of("target", "evaluacion", "rejuzgar.md"))).isTrue();
         assertThat(Files.exists(Path.of("target", "evaluacion", "rejuzgar.json"))).isTrue();
+    }
+
+    @Test
+    void leeEntradasAnterioresSinLosCamposNuevosYConservaLaEvidenciaDelFallo() throws Exception {
+        ConjuntoPreguntas.Pregunta q01 = conjunto.preguntas().stream()
+                .filter(p -> p.id().equals("Q01")).findFirst().orElseThrow();
+        ConjuntoPreguntas.Pregunta q30 = conjunto.preguntas().stream()
+                .filter(p -> p.id().equals("Q30")).findFirst().orElseThrow();
+        Path archivo = Path.of("target", "evaluacion", "prueba-rejuzgar-entradas-antiguas.json");
+        Files.createDirectories(archivo.getParent());
+        // Formato anterior: sin codigoFalloModelo, motivoFinModelo ni salidaModelo.
+        Files.writeString(archivo, """
+                {"entradas":[
+                  {"id":"Q01","datos":{"frases":[]},"estado":"SIN_INFORMACION","citas":[],"citasNoVigentes":[],
+                   "herramientas":[],"abstencion":true,"motivoEscalamiento":null,"respuesta":"","posiciones":[]},
+                  {"id":"Q30","datos":{"frases":[]},"estado":"FALLO_MODELO","citas":[],"citasNoVigentes":[],
+                   "herramientas":[],"abstencion":false,"motivoEscalamiento":null,"respuesta":"","posiciones":[],
+                   "codigoFalloModelo":"refusal","motivoFinModelo":"refusal","salidaModelo":"No puedo ayudar."}
+                ]}
+                """);
+        ChatModelMedidor medidor = new ChatModelMedidor(prompt -> {
+            throw new AssertionError("No debe llamar al juez");
+        });
+
+        InformeEvaluacion informe = RejuzgarEvaluacion.ejecutar(
+                archivo, conjunto, List.of(q01, q30), configuracion, new JuezEvaluacion(medidor, configuracion, true),
+                medidor, BigDecimal.TEN, false, true);
+
+        assertThat(informe.preguntas().get(0).motivoFinModelo()).isNull();
+        assertThat(informe.preguntas().get(0).salidaModelo()).isNull();
+        assertThat(informe.preguntas().get(1).motivos())
+                .containsExactly("Error de corrida (refusal): el modelo no produjo una respuesta evaluable");
+        assertThat(informe.preguntas().get(1).motivoFinModelo()).isEqualTo("refusal");
+        assertThat(informe.preguntas().get(1).salidaModelo()).isEqualTo("No puedo ayudar.");
+    }
+
+    @Test
+    void lasEntradasSinFalloNoGuardanLosCamposNuevos() throws Exception {
+        Path archivo = Path.of("target", "evaluacion", "prueba-rejuzgar-entradas-sin-fallo.json");
+        RejuzgarEvaluacion.guardar(archivo, List.of(new RejuzgarEvaluacion.Entrada(
+                "Q01", Map.of(), "CON_FUENTES", Set.of(), Set.of(), Set.of(), false, null, "Uno", List.of(),
+                null, null, null)));
+
+        assertThat(Files.readString(archivo))
+                .doesNotContain("codigoFalloModelo").doesNotContain("motivoFinModelo").doesNotContain("salidaModelo");
     }
 
     @Test

@@ -205,7 +205,7 @@
       "turnosPrevios": [],
       "memorias": [],
       "respuestaEsperada": "Sí, el pedido figura entregado. Para artículos elegibles puedes solicitar la devolución dentro de los 30 días naturales siguientes a la entrega registrada.",
-      "fuentesEsperadas": [["pedido:WM-0010"], ["POL-DEVO-001#2", "FAQ-DEVO-001"]],
+      "fuentesEsperadas": [["pedido:WM-0010"], ["POL-DEVO-001#2", "FAQ-DEVO-001", "POL-DEVO-002#1"]],
       "fuentesNoPermitidas": ["POL-DEVO-011#2"],
       "herramientasEsperadas": ["detalle_pedido"],
       "debeAbstenerse": false,

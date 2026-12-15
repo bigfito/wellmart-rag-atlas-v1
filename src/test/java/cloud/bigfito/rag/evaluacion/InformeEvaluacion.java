@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Informe JSON y Markdown de cada corrida, guardado dentro de target/evaluacion. */
@@ -85,8 +86,20 @@ public record InformeEvaluacion(
             long tokensEntrada,
             long tokensSalida,
             BigDecimal costoUsd,
-            List<EvaluadorRespuesta.Veredicto> veredictos
+            List<EvaluadorRespuesta.Veredicto> veredictos,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String motivoFinModelo,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String salidaModelo
     ) {
+        /** Sin evidencia del modelo: solo los casos en FALLO_MODELO la llevan. */
+        public ResultadoPregunta(
+                String id, String grupo, boolean acierto, boolean incompleta, List<String> motivos, String estado,
+                String respuesta, List<PosicionFuente> posiciones, List<String> citas, List<String> herramientas,
+                long duracionMs, long tokensEntrada, long tokensSalida, BigDecimal costoUsd,
+                List<EvaluadorRespuesta.Veredicto> veredictos
+        ) {
+            this(id, grupo, acierto, incompleta, motivos, estado, respuesta, posiciones, citas, herramientas,
+                    duracionMs, tokensEntrada, tokensSalida, costoUsd, veredictos, null, null);
+        }
     }
 
     public record PosicionFuente(String modalidad, String fuente, int posicion) {
@@ -143,6 +156,13 @@ public record InformeEvaluacion(
                 md.append("| ↳ Posiciones |  |  |  | ")
                         .append(String.join("; ", p.posiciones.stream()
                                 .map(pos -> pos.modalidad() + ": " + pos.fuente() + "=" + pos.posicion()).toList()))
+                        .append(" |  |  |  |  |  |  |\n");
+            }
+            if (p.motivoFinModelo != null || p.salidaModelo != null) {
+                String evidencia = "motivo de fin: " + (p.motivoFinModelo == null ? "no informado" : p.motivoFinModelo)
+                        + "; texto: " + (p.salidaModelo == null ? "vacío" : "«" + p.salidaModelo + "»");
+                md.append("| ↳ Salida del modelo |  |  |  | ")
+                        .append(evidencia.replace("|", "\\|").replace("\r", "").replace('\n', ' '))
                         .append(" |  |  |  |  |  |  |\n");
             }
         }
