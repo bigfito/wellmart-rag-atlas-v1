@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.config.memoriacliente.MemoriaClienteProperties;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.conversacion.FormateadorMarcaWellmart;
@@ -29,6 +30,7 @@ import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -38,6 +40,9 @@ import org.springframework.stereotype.Service;
  * <p>
  * Una consulta general nunca llega al repositorio. Los nombres del cliente se leen solo para
  * rechazar propuestas que los incluyan: no se envían al modelo ni se guardan.
+ * <p>
+ * Con {@code wellmart.memoria.modo-vector=atlas-auto-embed} (RF-64) Atlas calcula los vectores:
+ * la búsqueda envía la pregunta en NFC y la memoria se guarda sin vector local.
  */
 @Service
 public class MemoriaClienteService {
@@ -52,7 +57,9 @@ public class MemoriaClienteService {
     private final @Nullable ClienteService clienteService;
     private final MemoriaClienteProperties properties;
     private final Clock clock;
+    private final boolean vectoresDeAtlas;
 
+    /** Mantiene el modo local de RF-34: las preguntas y las memorias se vectorizan con el servicio local. */
     public MemoriaClienteService(
             MemoriaClienteRepository repositorio,
             EmbeddingsService embeddingsService,
@@ -60,11 +67,25 @@ public class MemoriaClienteService {
             MemoriaClienteProperties properties,
             Clock clock
     ) {
+        this(repositorio, embeddingsService, clienteService, properties, MemoriaProperties.porOmision(), clock);
+    }
+
+    /** Toma el origen del vector de {@code wellmart.memoria.modo-vector} (RF-64). */
+    @Autowired
+    public MemoriaClienteService(
+            MemoriaClienteRepository repositorio,
+            EmbeddingsService embeddingsService,
+            @Nullable ClienteService clienteService,
+            MemoriaClienteProperties properties,
+            MemoriaProperties memoriaProperties,
+            Clock clock
+    ) {
         this.repositorio = repositorio;
         this.embeddingsService = embeddingsService;
         this.clienteService = clienteService;
         this.properties = properties;
         this.clock = clock;
+        this.vectoresDeAtlas = memoriaProperties.vectoresDeAtlas();
     }
 
     /**
@@ -77,9 +98,11 @@ public class MemoriaClienteService {
         }
         try {
             Long id = IdentificadorCliente.validar(clienteId);
-            List<Double> vector = embeddingsService.vectorizarPregunta(pregunta);
-            List<MemoriaCliente> encontradas = repositorio.buscarRelevantes(
-                    id, vector, properties.maximoResultados(), Instant.now(clock));
+            List<MemoriaCliente> encontradas = vectoresDeAtlas
+                    ? repositorio.buscarRelevantesTexto(id, Normalizer.normalize(pregunta, Normalizer.Form.NFC),
+                            properties.maximoResultados(), Instant.now(clock))
+                    : repositorio.buscarRelevantes(id, embeddingsService.vectorizarPregunta(pregunta),
+                            properties.maximoResultados(), Instant.now(clock));
             List<MemoriaCliente> utiles = encontradas.stream()
                     .filter(m -> m.puntaje() >= properties.puntajeMinimo())
                     .toList();
@@ -169,9 +192,10 @@ public class MemoriaClienteService {
 
     /**
      * Guarda una memoria que el operador aprobó. Primero calcula el vector: si el servicio
-     * falla, no se guarda nada.
+     * falla, no se guarda nada. En el modo {@code atlas-auto-embed} se guarda sin vector local,
+     * porque Atlas vectoriza el contenido.
      *
-     * @throws ExcepcionMemoriaCliente con {@code VECTOR_NO_DISPONIBLE} si no hay vector
+     * @throws ExcepcionMemoriaCliente con {@code VECTOR_NO_DISPONIBLE} si no hay vector en el modo local
      */
     public String guardarAprobada(
             Long clienteId,
@@ -182,17 +206,20 @@ public class MemoriaClienteService {
             String operador
     ) {
         Long id = IdentificadorCliente.validar(clienteId);
-        List<Double> vector;
-        try {
-            vector = embeddingsService.vectorizarDocumento(contenido);
-        } catch (RuntimeException ex) {
-            throw new ExcepcionMemoriaCliente(ExcepcionMemoriaCliente.Codigo.VECTOR_NO_DISPONIBLE,
-                    "No se pudo vectorizar la memoria aprobada: " + ex.getMessage(), ex);
-        }
+        List<Double> vector = vectoresDeAtlas ? List.of() : vectorizarMemoria(contenido);
         NuevaMemoria nueva = new NuevaMemoria(
                 properties.prefijoIdentificador() + UUID.randomUUID(),
                 id, tipo, clave, contenido.trim(), vector, sesionId, operador);
         return repositorio.guardar(nueva, Instant.now(clock));
+    }
+
+    private List<Double> vectorizarMemoria(String contenido) {
+        try {
+            return embeddingsService.vectorizarDocumento(contenido);
+        } catch (RuntimeException ex) {
+            throw new ExcepcionMemoriaCliente(ExcepcionMemoriaCliente.Codigo.VECTOR_NO_DISPONIBLE,
+                    "No se pudo vectorizar la memoria aprobada: " + ex.getMessage(), ex);
+        }
     }
 
     /** Las memorias vigentes del cliente para la pantalla, solo lectura. */

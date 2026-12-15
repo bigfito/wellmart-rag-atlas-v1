@@ -315,6 +315,7 @@ public class ConversacionMemoriaService {
     /**
      * Asigna el título y su vector de documento (RF-34) en la primera pregunta de la conversación.
      * Si el servicio de vectores falla, la conversación continúa y guarda el título sin vector.
+     * En el modo {@code atlas-auto-embed} (RF-64) no se vectoriza: Atlas calcula el vector del título.
      */
     public void asignarTituloSiFalta(String conversacionId, String primeraPregunta) {
         Session sesion = sessionService.findById(conversacionId);
@@ -327,11 +328,13 @@ public class ConversacionMemoriaService {
         }
 
         List<Double> vector = null;
-        try {
-            vector = embeddingsService.vectorizarDocumento(titulo);
-        } catch (RuntimeException ex) {
-            log.warn("No se pudo vectorizar el título de la conversación {}; se guarda el título sin vector: {}",
-                    conversacionId, ex.getMessage());
+        if (!properties.vectoresDeAtlas()) {
+            try {
+                vector = embeddingsService.vectorizarDocumento(titulo);
+            } catch (RuntimeException ex) {
+                log.warn("No se pudo vectorizar el título de la conversación {}; se guarda el título sin vector: {}",
+                        conversacionId, ex.getMessage());
+            }
         }
 
         if (sessionRepository instanceof MongoSessionRepository mongoRepo) {

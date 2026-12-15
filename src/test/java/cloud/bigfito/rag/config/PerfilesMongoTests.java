@@ -1,11 +1,21 @@
 package cloud.bigfito.rag.config;
 
+import java.nio.charset.StandardCharsets;
+
+import cloud.bigfito.rag.config.busqueda.BusquedaProperties.ModoVector;
+import cloud.bigfito.rag.config.memoria.MemoriaConfig;
+import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ByteArrayResource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,6 +49,10 @@ class PerfilesMongoTests {
                     assertThat(env.getProperty("spring.mongodb.database")).isEqualTo("wellmart");
                     assertThat(env.getProperty("spring.mongodb.ssl.enabled")).isEqualTo("true");
                     assertThat(env.getProperty("wellmart.busqueda.modo-vector")).isEqualTo("atlas-auto-embed");
+                    // Subfase B: el modo de títulos y memorias y sus umbrales siguen comentados hasta B8.
+                    assertThat(env.getProperty("wellmart.memoria.modo-vector")).isNull();
+                    assertThat(env.getProperty("wellmart.historial.puntaje-minimo")).isEqualTo("0.69");
+                    assertThat(env.getProperty("wellmart.memoria-cliente.puntaje-minimo")).isEqualTo("0.66");
                 });
         rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=" + LOCAL);
         rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=");
@@ -90,6 +104,53 @@ class PerfilesMongoTests {
         rechazar("MONGODB_ALTA_URI", "spring.profiles.active=local,seed", "MONGODB_ALTA_URI=" + REMOTO);
         rechazar("modo-vector", "spring.profiles.active=local", "MONGODB_URI=" + LOCAL,
                 "wellmart.busqueda.modo-vector=atlas-auto-embed");
+    }
+
+    @Test
+    void localRechazaElModoAtlasDeTitulosYMemorias() {
+        rechazar("wellmart.memoria.modo-vector=local", "spring.profiles.active=local", "MONGODB_URI=" + LOCAL,
+                "wellmart.memoria.modo-vector=atlas-auto-embed");
+        contexto.withPropertyValues("spring.profiles.active=local", "wellmart.memoria.modo-vector=local")
+                .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"local", "atlas-auto-embed"})
+    void atlasArrancaConCualquierModoDeTitulosYMemorias(String modo) {
+        contexto.withPropertyValues("MONGODB_ATLAS_URI=" + REMOTO, "wellmart.memoria.modo-vector=" + modo)
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    assertThat(ctx.getEnvironment().getProperty("wellmart.memoria.modo-vector")).isEqualTo(modo);
+                });
+        contexto.withPropertyValues("spring.profiles.active=atlas", "MONGODB_ATLAS_URI=" + REMOTO,
+                        "wellmart.memoria.modo-vector=" + modo)
+                .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void elModoDeTitulosYMemoriasSeEnlazaDesdeYaml() throws Exception {
+        var yaml = new YamlPropertySourceLoader().load("memoria", new ByteArrayResource("""
+                wellmart:
+                  memoria:
+                    modo-vector: atlas-auto-embed
+                """.getBytes(StandardCharsets.UTF_8))).getFirst();
+        var enlace = new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(
+                        ConfigurationPropertiesAutoConfiguration.class, ValidationAutoConfiguration.class))
+                .withUserConfiguration(MemoriaConfig.class);
+
+        enlace.withInitializer(ctx -> ctx.getEnvironment().getPropertySources().addFirst(yaml)).run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            MemoriaProperties propiedades = ctx.getBean(MemoriaProperties.class);
+            assertThat(propiedades.modoVector()).isEqualTo(ModoVector.ATLAS_AUTO_EMBED);
+            assertThat(propiedades.vectoresDeAtlas()).isTrue();
+            assertThat(propiedades.compactarDesdeTurnos()).isEqualTo(20);
+        });
+        enlace.run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(MemoriaProperties.class).modoVector()).isEqualTo(ModoVector.LOCAL);
+        });
+        enlace.withPropertyValues("wellmart.memoria.modo-vector=otro").run(ctx -> assertThat(ctx).hasFailed());
     }
 
     private void rechazar(String motivo, String... valores) {

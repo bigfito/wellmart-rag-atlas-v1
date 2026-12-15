@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
+import cloud.bigfito.rag.config.busqueda.BusquedaProperties.ModoVector;
 import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
 import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.controller.cliente.ClienteController;
@@ -46,6 +47,7 @@ import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings.Codigo;
 import cloud.bigfito.rag.model.memoria.ExcepcionConversacionAjena;
 import cloud.bigfito.rag.model.memoria.ExcepcionTurnoEnCurso;
 import cloud.bigfito.rag.model.memoria.MotivoFalloTurno;
+import cloud.bigfito.rag.repository.memoria.MongoSessionRepository;
 import cloud.bigfito.rag.service.acceso.OperadorAutenticadoService;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import cloud.bigfito.rag.service.cliente.ClienteService;
@@ -98,6 +100,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -1620,6 +1623,46 @@ class TurnosMemoriaTests {
         memoriaService.asignarTituloSiFalta(sesion2.id(), "Pregunta con embeddings caído");
         assertThat(sessionService.findById(sesion2.id()).metadata())
                 .containsEntry("title", "Pregunta con embeddings caído");
+    }
+
+    @Test
+    void enAtlasElTituloSeGuardaSinVectorYSinLlamarAlServicioLocalAunqueEsteCaido() {
+        EmbeddingsService caido = mock(EmbeddingsService.class);
+        when(caido.vectorizarDocumento(any()))
+                .thenThrow(new ExcepcionEmbeddings(Codigo.SERVICIO_NO_DISPONIBLE, "Servicio caído"));
+        MongoSessionRepository mongo = mock(MongoSessionRepository.class);
+        ConversacionMemoriaService atlas = servicioConTitulo(mongo, caido, ModoVector.ATLAS_AUTO_EMBED);
+
+        atlas.asignarTituloSiFalta("conv-atlas", "¿Dónde está mi pedido WM-0010?");
+
+        verify(mongo).ponerTitulo("conv-atlas", "¿Dónde está mi pedido WM-0010?", null);
+        verifyNoInteractions(caido);
+    }
+
+    @Test
+    void enLocalElTituloSeGuardaConElVectorDelServicioLocal() {
+        List<Double> vector = Collections.nCopies(1024, 0.03125d);
+        MongoSessionRepository mongo = mock(MongoSessionRepository.class);
+        ConversacionMemoriaService local = servicioConTitulo(mongo, embeddingsService, ModoVector.LOCAL);
+
+        local.asignarTituloSiFalta("conv-atlas", "¿Dónde está mi pedido WM-0010?");
+
+        verify(embeddingsService).vectorizarDocumento("¿Dónde está mi pedido WM-0010?");
+        verify(mongo).ponerTitulo("conv-atlas", "¿Dónde está mi pedido WM-0010?", vector);
+    }
+
+    /** Servicio sobre un {@link MongoSessionRepository} simulado con una conversación sin título. */
+    private ConversacionMemoriaService servicioConTitulo(
+            MongoSessionRepository mongo, EmbeddingsService vectores, ModoVector modo) {
+        TurnoMemoriaSessionService sesiones = mock(TurnoMemoriaSessionService.class);
+        when(sesiones.findById("conv-atlas")).thenReturn(Session.builder()
+                .id("conv-atlas")
+                .createdAt(Instant.now(RELOJ))
+                .expiresAt(Instant.now(RELOJ).plus(Duration.ofDays(30)))
+                .metadata(MongoSessionRepository.METADATA_PRINCIPAL_WELLMART, "maria.lopez")
+                .build());
+        return new ConversacionMemoriaService(
+                sesiones, mongo, vectores, new MemoriaProperties(20, 10, 30, 120, modo), RELOJ);
     }
 
     @Test

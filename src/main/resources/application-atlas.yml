@@ -18,6 +18,14 @@ wellmart:
     # Los índices de faq y policy definen voyage-4 sobre content.
     # Historial y memoria conservan sus vectores locales de RF-34.
     modo-vector: atlas-auto-embed
+  # Subfase B. Umbrales medidos en el M10 con voyage-4 el 15 dic 2026 (ver migration/SUBFASE-B-PLAN.md).
+  # El líder los activa en la fase B8, junto con el modo de los títulos y las memorias.
+  # memoria:
+  #   modo-vector: atlas-auto-embed
+  # historial:
+  #   puntaje-minimo: 0.72
+  # memoria-cliente:
+  #   puntaje-minimo: 0.68
   copiloto:
     # RF-08. M10, voyage-4, 14 dic 2026. Ver migration/OLA-8-AVANCE.md.
     # Para la híbrida se usa la puntuación semántica de la fuente, no el valor RRF.
