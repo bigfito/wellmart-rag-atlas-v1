@@ -1,6 +1,6 @@
 # Wellmart ROC · Compass Web para la demostración 7D
 
-**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion de la demostración](guion-demo.md). El [ensayo de 7B](cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](informe-7cd.md) verificó C01 a C08 en Compass Web.
+**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion de la demostración](guion-demo.md). El [ensayo de 7B](cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](informe-7cd.md) verificó C01 a C08 en Compass Web. Las consultas están escritas para el laboratorio local. Para el M10 usa la [variante para Atlas](#variante-para-mongodb-atlas).
 
 ## Preparación privada
 
@@ -214,3 +214,112 @@ Ejecuta antes de aprobar, tras guardar la preferencia y tras guardar el resumen.
 ```
 
 Si Compass no admite la agregación, revisa la pestaña **Memoria** de la aplicación. Para el cierre usa el conteo privado del guion. C07 y C08 filtran por vigencia y por ello no acreditan un borrado completo.
+
+## Variante para MongoDB Atlas
+
+**Solo lectura en la base `wellmart` del M10.** El 15 de diciembre de 2026 se ejecutaron las ocho consultas contra Atlas después del ensayo técnico del guion. C01, C04, C07 y C08 funcionan sin cambios. C02, C03, C05 y C06 necesitan las versiones de este apartado, porque en Atlas los documentos no guardan vectores: los índices `autoEmbed` los generan con `voyage-4` a partir del texto.
+
+Ejecuta las consultas con una cuenta de lectura y mantén las precauciones de la [preparación privada](#preparación-privada). Las búsquedas vectoriales envían el texto de la consulta a Atlas para vectorizarlo. Usa solo consultas sintéticas.
+
+### Índices de búsqueda en Atlas
+
+C01 devuelve siete índices con `status = READY` y `queryable = true`. Dos nombres cambian respecto al laboratorio.
+
+| Colección | Texto | Vector |
+|---|---|---|
+| `faq` | `faq_text_index` | `faq_vector_index` (`autoEmbed` sobre `content`) |
+| `policy` | `policy_text_index` | `policy_vector_index` (`autoEmbed` sobre `content`) |
+| `session` | `session_text_index` | `session_autoembed_index` (`autoEmbed` sobre `metadata.title`) |
+| `customer_memory` | — | `memory_autoembed_index` (`autoEmbed` sobre `content`) |
+
+### C02-A · faq
+
+La versión del laboratorio calcula el tamaño de `faq_embedding` y en Atlas termina con error, porque ese campo no existe. Esta versión comprueba su ausencia. Se espera una fila con estado `activo` y `tieneVectorLocal` en `false`.
+
+```json
+[
+  { "$match": { "_id": "FAQ-DEVO-007", "metadata.status": "activo" } },
+  { "$project": {
+    "_id": 0, "faq": "$metadata.faq_id", "pregunta": "$metadata.question",
+    "estado": "$metadata.status",
+    "tieneVectorLocal": { "$eq": [{ "$type": "$faq_embedding" }, "array"] }
+  } }
+]
+```
+
+### C03-A · policy
+
+Se esperan las secciones 1 y 2 de `POL-ENVI-004`, en orden, con estado `active` y sin vector local.
+
+```json
+[
+  { "$match": {
+    "metadata.policy_id": "POL-ENVI-004", "metadata.status": "active",
+    "metadata.section_number": { "$in": [1, 2] }
+  } },
+  { "$sort": { "metadata.section_number": 1 } },
+  { "$project": {
+    "_id": 0, "politica": "$metadata.policy_id", "seccion": "$metadata.section_number",
+    "titulo": "$metadata.section_title", "estado": "$metadata.status",
+    "tieneVectorLocal": { "$eq": [{ "$type": "$policy_embedding" }, "array"] }
+  } }
+]
+```
+
+### C05-A · faq
+
+Semántica. La consulta envía el texto en `query.text` sobre el campo `content` y Atlas lo vectoriza. No hace falta preparar ningún vector. En el ensayo, las cinco primeras fueron `FAQ-DEVO-002`, `FAQ-DEVO-007`, `FAQ-DEVO-001`, `FAQ-DEVO-008` y `FAQ-DEVO-004`, el mismo orden que **FAQs → Semántica**.
+
+```json
+[
+  { "$vectorSearch": {
+    "index": "faq_vector_index", "path": "content",
+    "query": { "text": "me arrepentí" }, "numCandidates": 200, "limit": 50,
+    "filter": { "metadata.status": "activo" }
+  } },
+  { "$limit": 5 },
+  { "$project": { "_id": 0, "faq": "$metadata.faq_id", "puntaje": { "$meta": "vectorSearchScore" } } }
+]
+```
+
+### C06-A · faq
+
+Híbrida. La rama de texto no encuentra `me arrepentí`, así que el orden coincide con el de C05-A. Los puntajes de fusión pertenecen a otra escala.
+
+```json
+[
+  { "$rankFusion": {
+    "input": { "pipelines": {
+      "texto": [
+        { "$search": {
+          "index": "faq_text_index",
+          "compound": {
+            "must": [{ "text": {
+              "query": "me arrepentí", "path": ["content", "metadata.keywords", "metadata.conditions"]
+            } }],
+            "filter": [{ "equals": { "path": "metadata.status", "value": "activo" } }]
+          }
+        } },
+        { "$limit": 20 }
+      ],
+      "semantica": [
+        { "$vectorSearch": {
+          "index": "faq_vector_index", "path": "content",
+          "query": { "text": "me arrepentí" }, "numCandidates": 200, "limit": 20,
+          "filter": { "metadata.status": "activo" }
+        } }
+      ]
+    } },
+    "combination": { "weights": { "texto": 1, "semantica": 1 } },
+    "scoreDetails": true
+  } },
+  { "$limit": 5 },
+  { "$project": { "_id": 0, "faq": "$metadata.faq_id", "puntajeFusion": { "$meta": "score" } } }
+]
+```
+
+### Persistencia del caso en Atlas
+
+C07 y C08 se usan sin cambios. Ejecuta C07 justo después de la pregunta sobre la preferencia. Solo muestra los ocho últimos eventos del hilo más reciente. En el ensayo se ejecutó tres turnos más tarde y la cita de memoria ya había quedado fuera de esa ventana. El paso `order_tool` y el rol `TOOL` sí aparecieron.
+
+El cliente 1 tiene datos anteriores en Atlas, de modo que las cifras de C08 no parten de cero como en la copia limpia del laboratorio. Tras el ensayo devolvió una preferencia `return_preference` y cuatro resúmenes.
