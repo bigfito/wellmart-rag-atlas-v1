@@ -8,7 +8,7 @@ Inicia la aplicación desde la raíz para que lea el `.env`. Comprueba el perfil
 
 | Ejecución | MongoDB | Servicios de Compose |
 |---|---|---|
-| Aplicación sin perfil explícito o con `atlas` | M10 por TLS. La [plantilla](../.env.example) compone `MONGODB_ATLAS_URI` con el DNS, el usuario y la contraseña de Atlas. | `postgres` y `fechas`. El lanzador también levanta `embeddings`, que solo se usa en el modo `local` de títulos y memorias |
+| Aplicación sin perfil explícito o con `atlas` | M10 por TLS. La [plantilla](../.env.example) compone `MONGODB_ATLAS_URI` con el DNS, el usuario y la contraseña de Atlas. | `postgres` y `fechas`. Atlas genera los vectores con `autoEmbed` |
 | Aplicación con `local` | Community mediante `MONGODB_URI`. | `postgres`, `fechas`, `embeddings`, `mongod` y `mongot` |
 | [Pruebas y evaluaciones](../src/test/resources/config/application.properties) | Local por omisión. Revisar cualquier selección explícita de perfil. | Según el alcance de la prueba |
 

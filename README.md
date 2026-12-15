@@ -367,9 +367,8 @@ modelo, precios y fecha de consulta están en `src/test/resources/evaluacion/con
 
 ## 🔌 Servicios y conexiones
 
-La tabla muestra los servicios de Compose. Con Atlas solo hacen falta `postgres` y `fechas`.
-El lanzador de Atlas también levanta `embeddings`, que solo se usa si los títulos y las
-memorias vuelven al modo `local`. El laboratorio añade `mongod`, `mongot` y la inicialización `mongo-secrets`.
+El [lanzador de Atlas](scripts/iniciar-atlas.ps1) inicia únicamente `postgres` y `fechas` en Compose.
+El laboratorio local añade `embeddings`, `mongod`, `mongot` y la inicialización `mongo-secrets`.
 Compass Web es opcional y consulta el MongoDB del laboratorio.
 
 | | Servicio | Imagen | Acceso desde el host |
@@ -411,9 +410,8 @@ La base, el usuario y la contraseña salen de `POSTGRES_DB`, `POSTGRES_USER` y
 
 El servicio `embeddings` calcula vectores con **`voyage-4-nano`** en tu equipo sin llave de API.
 En el laboratorio vectoriza FAQ, políticas, títulos de conversación y memorias del cliente.
-Con el perfil `atlas`, Atlas genera todos esos vectores con **`voyage-4`** mediante `autoEmbed`,
-para los documentos y para las consultas, y la aplicación no llama a este servicio. Solo lo
-necesita si `wellmart.memoria.modo-vector` vuelve a `local`.
+En el perfil `atlas`, Atlas genera todos esos vectores con **`voyage-4`** mediante `autoEmbed`,
+tanto para los documentos como para las consultas. La aplicación prescinde del servicio local.
 
 1. Levanta el servicio. La primera vez descarga el modelo, de 374 MB, a `./data/embeddings`:
 
@@ -821,8 +819,8 @@ operador. Sin título se lee «Conversación sin título». El orden por fecha e
 por omisión y las páginas son de 50, 75 o 100. Un valor no válido usa el de omisión y una
 página fuera de rango vuelve a la última.
 
-La búsqueda por título usa Texto, Semántica o Híbrida. La pregunta se vectoriza como
-pregunta. La semántica y la parte semántica de la híbrida exigen el puntaje mínimo de
+La búsqueda por título usa Texto, Semántica o Híbrida. En el perfil `local`,
+la semántica y la parte semántica de la híbrida exigen el puntaje mínimo de
 `wellmart.historial.puntaje-minimo` (0.69, medido el 11 dic 2026). Con ese valor, 2 de
 las 20 frases del mismo sentido y 2 de las 15 cercanas al comercio quedan del lado equivocado.
 En el perfil `atlas`, la aplicación envía la pregunta como texto a `session_autoembed_index`
@@ -994,11 +992,12 @@ vacío o escribe `atlas` y añade `--server.address=127.0.0.1` en **Program argu
 Antes de ejecutar `WellmartRagApplication`, levanta las dependencias locales.
 
 ```powershell
-docker compose up -d --wait postgres fechas embeddings
+docker compose up -d --wait postgres fechas
 ```
 
-Con `wellmart.memoria.modo-vector: atlas-auto-embed`, la aplicación no llama a `embeddings`.
-Solo hace falta si los títulos y las memorias vuelven al modo `local`.
+El perfil `atlas` usa `atlas-auto-embed` en `wellmart.busqueda.modo-vector` y
+`wellmart.memoria.modo-vector`. Desde la [Subfase B](migration/SUBFASE-B-PLAN.md#registro),
+Atlas genera los vectores de las FAQ, las políticas, los títulos y las memorias.
 
 Comprueba las variables del [perfil de Atlas](src/main/resources/application-atlas.yml) en tu `.env`.
 
@@ -1018,7 +1017,7 @@ Para evitar guardar la contraseña, deja `MONGODB_ATLAS_PASSWORD` vacía y ejecu
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1
 ```
 
-El lanzador compila la aplicación y levanta `postgres`, `fechas` y `embeddings`; este último solo se usa en el modo `local` de títulos y memorias. Si la plantilla necesita la contraseña, la solicita sin mostrarla. En ese diálogo escríbela sin codificar. El lanzador la codifica para el proceso Java sin modificar el archivo. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
+El lanzador compila la aplicación y levanta `postgres` y `fechas`. Si la plantilla necesita la contraseña, la solicita sin mostrarla. En ese diálogo escríbela sin codificar. El lanzador la codifica para el proceso Java sin modificar el archivo. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
 
 #### MongoDB Community · laboratorio local
 
@@ -1144,11 +1143,12 @@ sobrevive a reinicios de la aplicación:
   **5** (`wellmart.copiloto.fuentes-por-lista`). La evidencia documental basta si la pregunta sola alcanza el umbral o si
   lo alcanza la contextualizada y se detecta seguimiento. Para las excepciones por
   memoria y herramientas, consulta los [contratos del turno](docs/contratos-aplicacion.md).
-- 🏷️ **Título vectorizado una sola vez.** En la primera pregunta se asigna `metadata.title`
-  (recortado a `wellmart.memoria.longitud-maxima-titulo: 120`) y su vector de documento de 1024
-  dimensiones `title_embedding` calculado con `EmbeddingsService` (`RF-34`). Si el servicio de
-  vectores falla, la conversación continúa y guarda el título sin vector. En el perfil `atlas`
+- 🏷️ **Título de la conversación.** La primera pregunta determina `metadata.title`
+  (hasta `wellmart.memoria.longitud-maxima-titulo: 120` caracteres). En el perfil `atlas`
   se guarda solo el título y Atlas calcula su vector en `session_autoembed_index`.
+  En el perfil `local`, `EmbeddingsService` calcula un vector de 1024 dimensiones
+  para `title_embedding` (`RF-34`). Si el servicio falla, la conversación continúa y guarda
+  el título sin vector.
 - 💬 **Registro verificado por turno, contexto limpio y privacidad (`RF-08`, `RF-20` y `RF-28`).**
   `SessionMemoryAdvisor` inyecta la vista activa —quitando al leer el razonamiento firmado de
   turnos anteriores sin alterar la bitácora y conservándolo dentro de las rondas de herramientas
@@ -1186,13 +1186,13 @@ Con un cliente identificado, el copiloto recuerda datos y preferencias aprobados
 `customer_memory` y los usa en otras conversaciones del mismo cliente (`RF-04`, `RF-28` y `RF-44`).
 Una consulta general nunca lee ni escribe esa colección.
 
-- 🔍 **Recuperar.** Cada turno con cliente busca sus memorias vigentes más cercanas a la pregunta
-  con `$vectorSearch` exacta (`exact: true`, máximo `wellmart.memoria-cliente.maximo-resultados: 5`),
-  filtrada por `customer_id` y `expires_at` dentro de la búsqueda y otra vez con `$match`. Solo se
-  usan las que alcanzan `puntaje-minimo: 0.66`. La [calibración del umbral](src/main/resources/application.yml#L113-L122)
-  se hizo con vectores reales. En el perfil `atlas`, la pregunta va como texto a
-  `memory_autoembed_index`, Atlas la vectoriza con `voyage-4`, la búsqueda es aproximada con al
-  menos 100 candidatos y el umbral es 0.68. Si la búsqueda falla, el turno sigue sin memorias.
+- 🔍 **Recuperar.** Cada turno con cliente busca hasta cinco memorias vigentes
+  (`wellmart.memoria-cliente.maximo-resultados`). Ambos perfiles filtran por `customer_id`
+  y `expires_at` dentro de `$vectorSearch` y otra vez con `$match`. En el perfil `atlas`,
+  `memory_autoembed_index` recibe la pregunta como texto y Atlas la vectoriza con `voyage-4`.
+  La búsqueda es aproximada, con al menos 100 candidatos y un umbral de 0.68. El perfil
+  `local` usa búsqueda exacta (`exact: true`) y un [umbral de 0.66](src/main/resources/application.yml#L113-L122).
+  Si la búsqueda falla, el turno sigue sin memorias.
   El paso `long_term_memory` queda en `metadata.steps` con su estado (`ok`, `empty` o
   `error`) y su cuenta.
 - 🧾 **Usar.** Las memorias van al modelo como datos, nunca como instrucciones, con referencias
@@ -1289,6 +1289,26 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 
 Las pruebas y evaluaciones con las [propiedades de prueba](src/test/resources/config/application.properties) usan el laboratorio local por omisión. Esa configuración queda fuera del JAR de la aplicación.
 
+### Versión estable v1.2.0
+
+El 15 de diciembre de 2026 se repitió la regresión de la [Subfase B](migration/SUBFASE-B-PLAN.md#registro)
+en una copia aislada de [`9015e5f`](https://github.com/bigfito/wellmart-roc/commit/9015e5f7c7e62ed6658eff4b593d66505c0a482b).
+Las pruebas de integración usaron el laboratorio local con MongoDB Community, PostgreSQL y vectores locales.
+
+| Suite | Pruebas aprobadas | Alcance |
+|---|---:|---|
+| Java unitarias y web | **1128/1128** | 94 clases en Surefire |
+| Java de integración | **132/132** | 18 clases en Failsafe con el [protocolo del laboratorio](docs/estabilizacion-v1.0.2/README.md#repetición-en-una-copia-desechable) |
+| JavaScript con Node | **67/67** | 29 de actividad, 13 de chat, 8 de conocimiento, 9 de memoria y 8 de carga |
+| Python | **118/118** | 107 de migración y 11 de carga |
+
+Los dos recuentos de Java proceden de la misma ejecución de Maven con el perfil `integracion`.
+La [medición anterior de B5](migration/SUBFASE-B-PLAN.md#registro) registró **133/133**
+de integración en 18 clases y **66/66** de Node. En B6 se añadió
+[un caso de memoria](data-models/mongodb-model/tests/memoria.test.cjs) que comprueba que los
+valores predeterminados de Atlas no provoquen una actualización innecesaria del índice.
+PDFBox verificó los 60 PDF del corpus. Las evaluaciones con Claude que siguen son históricas.
+
 ### Versión estable v1.1.0
 
 La [regresión de v1.1.0](docs/auditoria-documental/v1.1.0/DOCUMENTATION_AUDIT_REPORT.md#16-resultados-de-validación)
@@ -1367,7 +1387,7 @@ Q06 y Q22.
 
    ```powershell
    node --test src/test/js/chat.test.js src/test/js/actividad-agente.test.js
-   node --test data-models/mongodb-model/tests/conocimiento.test.cjs knowledge-base/carga/tests/carga.test.js
+   node --test data-models/mongodb-model/tests/conocimiento.test.cjs data-models/mongodb-model/tests/memoria.test.cjs knowledge-base/carga/tests/carga.test.js
    python -B -m unittest discover -s knowledge-base/carga/tests
    ```
 
@@ -1408,7 +1428,7 @@ RF-40 (acceso remoto) y [RF-68](docs/matriz-trazabilidad.md#rf-68-migración-opc
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | [Documento base v0.59](docs/wellmart-mongodb-rag-v1.docx) y requerimientos RF-01 a RF-68 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | [Documento base v0.60](docs/wellmart-mongodb-rag-v1.docx) y requerimientos RF-01 a RF-68 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |

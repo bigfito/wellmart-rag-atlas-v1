@@ -1,11 +1,11 @@
 # Wellmart ROC · Guion de demostración con MongoDB Atlas
 
-**Versión 1.1.0 · RF-42 y RF-64.** Una persona compró un artículo hace 35 días y lo recibió hace 21. ¿Sigue a tiempo de solicitar la devolución? Pide al público que elija la fecha que usaría y conserva ambas cifras en pantalla hasta abrir la política.
+**Guion para v1.2.0 · RF-42 y RF-64.** Una persona compró un artículo hace 35 días y lo recibió hace 21. ¿Sigue a tiempo de solicitar la devolución? Pide al público que elija la fecha que usaría y conserva ambas cifras en pantalla hasta abrir la política.
 
 ## Preparar la demostración con Atlas
 
 - Abre el [diagrama del turno](wellmart-roc-architecture.html), la [FAQ de devoluciones](../knowledge-base/fuentes/faqs/faq-devoluciones.txt), la [política general](../knowledge-base/fuentes/policies/pol-devo-001.txt) y el [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). Sirven también para presentar sin conexión.
-- Para la sesión en vivo, prepara en privado Docker Desktop, las [variables del perfil Atlas](../README.md) y una cuenta de operador de demostración. Desde la raíz ejecuta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1`. El lanzador inicia PostgreSQL, fechas y el servicio de vectores para historial y memoria. Confirma el perfil `atlas` y la base `wellmart` antes de compartir pantalla.
+- Para la sesión en vivo, prepara en privado Docker Desktop, las [variables del perfil Atlas](../README.md#mongodb-atlas--entorno-operativo) y una cuenta de operador de demostración. Desde la raíz ejecuta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1`. El lanzador inicia los servicios `postgres` y `fechas`. Confirma el perfil `atlas` y la base `wellmart` antes de compartir pantalla.
 - Inicia sesión en [Wellmart ROC](http://127.0.0.1:8081/login). Comparte solo la aplicación y las vistas preparadas. Mantén en privado la consola, las cadenas de conexión, los registros y las cuentas.
 - Con permiso para consultar Atlas, el catálogo permite enseñar la recuperación sin abrir una conversación. Las búsquedas vectoriales pueden generar consumo. El chat llama al modelo y registra eventos en Atlas. Si faltan permisos o presupuesto, usa los documentos y los resultados de 8H. Reserva las pruebas de escritura y borrado de 7D para su copia aislada.
 
@@ -16,8 +16,8 @@
 3. **Mostrar el trabajo de Atlas.** En una vista autorizada de los índices de `faq`, señala `faq_text_index` y `faq_vector_index`. En el segundo, identifica `autoEmbed`, `content`, modalidad `text` y `voyage-4`. Atlas vectoriza el texto del documento y la consulta. La aplicación le envía `query.text`. Para políticas se repite el proceso por sección en `policy`. Si no tienes acceso a las definiciones, usa el [contrato comprobado en 8H](../migration/verificacion_posterior.py).
 4. **Responder con evidencia.** Con autorización para usar el chat, entra en Conversación sin cliente identificado, conecta al agente y escribe `Compré un producto en línea hace 35 días y lo recibí hace 21. ¿Aún estoy a tiempo de solicitar la devolución?` Abre la cita y **Fuentes de la consulta**. Alterna **Solo las citadas**. Una fuente recuperada es candidata y una cita respalda una afirmación concreta. La respuesta esperada sitúa la solicitud dentro del plazo si el producto es elegible. La aprobación requiere comprobar las demás condiciones.
 5. **Comprobar el contexto.** En el mismo hilo pregunta `¿Y si lo hubiera comprado en mostrador y retirado ese mismo día?` Explicita que la retirada habría sido hace 35 días. El plazo ordinario habría vencido. Abre el rastro del turno y separa la pregunta previa, la búsqueda y la respuesta. No hay un pedido concreto que consultar.
-6. **Explicar la memoria.** Desconecta al agente. Si aparece una propuesta, muestra las opciones y elige **No guardar**. El hilo permanece sujeto a su plazo de 30 días. Usa el [modelo de memoria](../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) para enseñar cómo cambiaría el caso con un cliente identificado y una preferencia aprobada. En un ensayo aislado, los pasos de 7D permiten mostrar la recuperación en una conversación nueva.
-7. **Cerrar la sesión.** Cierra sesión y detén el lanzador con Ctrl+C. Si estos servicios se iniciaron exclusivamente para la demo, ejecuta `docker compose stop fechas embeddings postgres` desde la raíz. Conserva el clúster de Atlas y sus datos.
+6. **Explicar la memoria.** Desconecta al agente. Si aparece una propuesta, muestra las opciones y elige **No guardar**. El hilo permanece sujeto a su plazo de 30 días. Usa el [modelo de memoria](../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) para enseñar cómo cambiaría el caso con un cliente identificado y una preferencia aprobada. Desde la [Subfase B](../migration/SUBFASE-B-PLAN.md#registro), Atlas también usa `autoEmbed` con `voyage-4` para los títulos del historial y las memorias del cliente. Los umbrales de búsqueda son 0,70 y 0,68, respectivamente. En un ensayo aislado, los pasos de 7D permiten mostrar la recuperación en una conversación nueva.
+7. **Cerrar la sesión.** Cierra sesión y detén el lanzador con Ctrl+C. Si estos servicios se iniciaron exclusivamente para la demo, ejecuta `docker compose stop fechas postgres` desde la raíz. Conserva el clúster de Atlas y sus datos.
 
 ### Consulta opcional de solo lectura en Atlas
 
@@ -68,7 +68,7 @@ Compara las posiciones de cada rama en `detalle`. El [repositorio de búsqueda](
 ### Preguntas para discutir con el equipo
 
 - **Atención.** ¿Qué comprobarías antes de prometer un reembolso? Abre la sección 4 para revisar el estado del producto y las exclusiones.
-- **Arquitectura.** ¿Quién decide qué pedido puede leer el modelo? El servidor proporciona el cliente identificado y ejecuta consultas de solo lectura en PostgreSQL. Spring AI coordina las llamadas. La versión 1.1.0 no implementa LangGraph, solicitado en el reto.
+- **Arquitectura.** ¿Quién decide qué pedido puede leer el modelo? El servidor proporciona el cliente identificado y ejecuta consultas de solo lectura en PostgreSQL. Spring AI coordina las llamadas. Esta aplicación no implementa LangGraph, solicitado en el reto.
 - **Datos.** ¿Qué mejora la búsqueda híbrida? En [8H](../migration/8H-VERIFICACION.md), entre 19 preguntas con referencia, la fuente apareció en los tres primeros lugares en 14 casos con texto, 17 con semántica y 18 con híbrida. La semántica obtuvo el mejor rango recíproco medio. Revisa Q06 antes de extrapolar.
 - **Evaluación.** ¿Cómo pudo aprobar el sistema 30 de 30? Esa prueba calificó respuestas finales del banco sintético. La recuperación se midió por separado sobre 19 preguntas con referencia. Las escrituras del ensayo quedaron aisladas. Las cifras describen esa corrida y requieren validación con nuevos casos.
 
@@ -146,7 +146,7 @@ Señala dónde se aplica el filtro por cliente. Explica que el modelo propone un
 
 Sigue la [guía de Compass Web](compass-7d.md) en la base `wellmart`. Compara el contenido y estado de una `faq` con el identificador y número de sección de una `policy`. Hay 87 FAQs y 227 secciones de 55 políticas en el corpus de referencia.
 
-> «Una política larga se puede citar por sección. El sistema comprueba estado y fechas de vigencia. En este ensayo, el servicio local entrega vectores de 2048 dimensiones y la aplicación conserva y normaliza las primeras 1024. En Atlas, `autoEmbed` usa `voyage-4` para las FAQ y las políticas. Los títulos y las memorias siguen usando `voyage-4-nano` en local».
+> «Una política larga se puede citar por sección. El sistema comprueba estado y fechas de vigencia. En este ensayo de laboratorio, `voyage-4-nano` entrega vectores de 2048 dimensiones y la aplicación conserva y normaliza las primeras 1024. En el perfil `atlas`, `autoEmbed` usa `voyage-4` para las FAQ, las secciones de políticas, los títulos y las memorias».
 
 Reserva `session`, `session_event` y `customer_memory` para después de generar los datos en el bloque 4. Vuelve a **Conversación**.
 
