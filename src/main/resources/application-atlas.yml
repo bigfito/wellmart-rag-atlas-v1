@@ -16,8 +16,17 @@ wellmart:
     lectura: 20s
   busqueda:
     # Los índices de faq y policy definen voyage-4 sobre content.
-    # Historial y memoria conservan sus vectores locales de RF-34.
     modo-vector: atlas-auto-embed
+  # Subfase B de RF-64. Atlas vectoriza también los títulos y las memorias con voyage-4
+  # (session_autoembed_index y memory_autoembed_index). El modo y los dos umbrales van juntos:
+  # los puntajes de voyage-4 no son comparables con los de voyage-4-nano.
+  # Umbrales medidos en el M10 el 15 dic 2026. Ver migration/SUBFASE-B-PLAN.md.
+  memoria:
+    modo-vector: atlas-auto-embed
+  historial:
+    puntaje-minimo: 0.72
+  memoria-cliente:
+    puntaje-minimo: 0.68
   copiloto:
     # RF-08. M10, voyage-4, 14 dic 2026. Ver migration/OLA-8-AVANCE.md.
     # Para la híbrida se usa la puntuación semántica de la fuente, no el valor RRF.

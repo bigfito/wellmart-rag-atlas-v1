@@ -15,10 +15,8 @@ import cloud.bigfito.rag.model.busqueda.OrigenHibrido;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.catalogo.IdentificadorFaq;
 import cloud.bigfito.rag.model.catalogo.IdentificadorPolitica;
-import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
-import com.mongodb.MongoCommandException;
+import cloud.bigfito.rag.repository.ConsultaAutoEmbed;
 import org.bson.Document;
-import org.springframework.dao.DataAccessException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
@@ -478,33 +476,8 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
     private List<ResultadoFuente> ejecutarAutoEmbed(
             ColeccionConocimiento coleccion, List<Document> etapas, boolean hibrida
     ) {
-        try {
-            return ejecutarYMapea(coleccion, etapas, hibrida);
-        } catch (MongoCommandException | DataAccessException ex) {
-            if (!esFalloDeProveedor(ex)) {
-                throw ex;
-            }
-            throw new ExcepcionEmbeddings(ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE,
-                    "No se pudo vectorizar la consulta en Atlas. Prueba la búsqueda de texto.", ex);
-        }
-    }
-
-    // RF-49. El código 8 (UnknownError) por sí solo no distingue un fallo de Voyage de uno de MongoDB.
-    private static boolean esFalloDeProveedor(Throwable fallo) {
-        for (Throwable causa = fallo; causa != null; causa = causa.getCause()) {
-            String mensaje = causa instanceof MongoCommandException comando
-                    ? comando.getErrorMessage() : causa.getMessage();
-            if (mensaje == null) {
-                continue;
-            }
-            String detalle = mensaje.toLowerCase(Locale.ROOT);
-            if (detalle.contains("embedding provider")
-                    || (detalle.contains("embedding") || detalle.contains("$vectorsearch"))
-                    && (detalle.contains("rate limit") || detalle.contains("quota") || detalle.contains("too many requests"))) {
-                return true;
-            }
-        }
-        return false;
+        return ConsultaAutoEmbed.ejecutar(() -> ejecutarYMapea(coleccion, etapas, hibrida),
+                "No se pudo vectorizar la consulta en Atlas. Prueba la búsqueda de texto.");
     }
 
     private List<ResultadoFuente> ejecutarYMapea(

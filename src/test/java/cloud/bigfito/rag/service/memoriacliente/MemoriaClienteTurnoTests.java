@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import cloud.bigfito.rag.config.busqueda.BusquedaProperties.ModoVector;
 import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
 import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.config.memoriacliente.MemoriaClienteProperties;
@@ -22,7 +23,10 @@ import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.cliente.ClientePerfil;
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
 import cloud.bigfito.rag.model.copiloto.RespuestaCopiloto;
+import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.memoriacliente.MemoriaCliente;
+import cloud.bigfito.rag.model.memoriacliente.NuevaMemoria;
+import cloud.bigfito.rag.model.memoriacliente.RecuperacionMemorias;
 import cloud.bigfito.rag.model.memoriacliente.TipoMemoria;
 import cloud.bigfito.rag.repository.memoriacliente.MemoriaClienteRepository;
 import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
@@ -33,6 +37,7 @@ import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
 import cloud.bigfito.rag.service.memoria.TurnoMemoriaSessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -74,6 +79,9 @@ class MemoriaClienteTurnoTests {
     private static final Long CLIENTE = 910001L;
     private static final String OPERADOR = "prueba.it.mem";
     private static final List<Double> VECTOR = Collections.nCopies(1024, 0.03125d);
+    /** «devolución» escrita con o + U+0301 (forma descompuesta). */
+    private static final String DEVOLUCION_NFD = "devolucio\u0301n";
+    private static final String DEVOLUCION_NFC = "devoluci\u00f3n";
     private static final String TEXTO_POL_TIENDA =
             "Si realizaste tu compra en línea en México puedes acudir directamente dentro del plazo de 30 días "
                     + "naturales desde la entrega a la tienda física del mismo país para devolver tus artículos sin costo de envío.";
@@ -393,7 +401,121 @@ class MemoriaClienteTurnoTests {
         assertThat(textoDe(segunda.get())).doesNotContain("discarded").doesNotContain("MEMORY_REVIEWED");
     }
 
+    // ------------------------------------------------------- modo atlas-auto-embed (RF-64)
+
+    @Test
+    void enAtlasElTurnoRecuperaLasMemoriasPorTextoEnNfcSinLlamarAlServicioLocalAunqueEsteCaido() {
+        EmbeddingsService caido = prepararModo(ModoVector.ATLAS_AUTO_EMBED);
+        buscarDevuelve(politica("POL-DEVO-002#4", TEXTO_POL_TIENDA, 0.9d));
+        when(repositorioMemorias.buscarRelevantesTexto(eq(CLIENTE), anyString(), anyInt(), any())).thenReturn(List.of(
+                memoria("mem2-real-1", "Prefiere devolver sus compras en la tienda física de su país.", 0.81d)));
+        AtomicReference<Prompt> peticion = new AtomicReference<>();
+        CopilotoService copiloto = copiloto(modeloQueResponde(peticion, respuestaFuente()));
+        Session sesion = conversaciones.asegurarConversacionActiva(null, OPERADOR, CLIENTE);
+
+        copiloto.responder("¿Cómo quiere la " + DEVOLUCION_NFD + " de su pedido?", TipoBusqueda.HIBRIDA, CLIENTE, sesion.id());
+
+        verify(repositorioMemorias).buscarRelevantesTexto(
+                eq(CLIENTE), eq("¿Cómo quiere la " + DEVOLUCION_NFC + " de su pedido?"), anyInt(), any());
+        verify(repositorioMemorias, never()).buscarRelevantes(anyLong(), anyList(), anyInt(), any());
+        assertThat(textoDe(peticion.get())).contains("Prefiere devolver sus compras en la tienda física de su país.");
+        assertThat(pasoMemoria(sesion.id())).containsEntry("count", 1);
+        verifyNoInteractions(caido);
+    }
+
+    @Test
+    void enAtlasLaPreguntaLlegaAlRepositorioNormalizadaANfc() {
+        EmbeddingsService caido = prepararModo(ModoVector.ATLAS_AUTO_EMBED);
+        when(repositorioMemorias.buscarRelevantesTexto(eq(CLIENTE), anyString(), anyInt(), any())).thenReturn(List.of());
+
+        RecuperacionMemorias recuperacion = memoriaClienteService.recuperarParaTurno(CLIENTE, DEVOLUCION_NFD);
+
+        assertThat(DEVOLUCION_NFD).isNotEqualTo(DEVOLUCION_NFC);
+        assertThat(recuperacion).isEqualTo(RecuperacionMemorias.de(0, List.of()));
+        verify(repositorioMemorias).buscarRelevantesTexto(eq(CLIENTE), eq(DEVOLUCION_NFC), anyInt(), any());
+        verifyNoInteractions(caido);
+    }
+
+    @Test
+    void enAtlasUnFalloDelProveedorDejaElTurnoSinMemoriasYSinRomperlo() {
+        EmbeddingsService caido = prepararModo(ModoVector.ATLAS_AUTO_EMBED);
+        buscarDevuelve(politica("POL-DEVO-002#4", TEXTO_POL_TIENDA, 0.9d));
+        when(repositorioMemorias.buscarRelevantesTexto(anyLong(), anyString(), anyInt(), any()))
+                .thenThrow(new ExcepcionEmbeddings(ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE, "voyage-4 no respondió"));
+        AtomicReference<Prompt> peticion = new AtomicReference<>();
+        CopilotoService copiloto = copiloto(modeloQueResponde(peticion, respuestaFuente()));
+        Session sesion = conversaciones.asegurarConversacionActiva(null, OPERADOR, CLIENTE);
+
+        RespuestaCopiloto respuesta = copiloto.responder("¿Puedo devolver en tienda?", TipoBusqueda.HIBRIDA, CLIENTE, sesion.id());
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(pasoMemoria(sesion.id())).containsEntry("status", "error").containsEntry("count", 0);
+        assertThat(memoriaClienteService.recuperarParaTurno(CLIENTE, "¿Puedo devolver en tienda?"))
+                .isEqualTo(RecuperacionMemorias.conError());
+        verifyNoInteractions(caido);
+    }
+
+    @Test
+    void enAtlasAprobarUnaMemoriaLaGuardaConVectorVacioAunqueElServicioLocalEsteCaido() {
+        EmbeddingsService caido = prepararModo(ModoVector.ATLAS_AUTO_EMBED);
+        when(repositorioMemorias.guardar(any(), any())).thenReturn("mem2-atlas");
+
+        String id = memoriaClienteService.guardarAprobada(CLIENTE, TipoMemoria.RESUMEN, null,
+                "  Pidió cambiar la dirección de entrega.  ", "sesion-atlas", OPERADOR);
+
+        ArgumentCaptor<NuevaMemoria> guardada = ArgumentCaptor.forClass(NuevaMemoria.class);
+        verify(repositorioMemorias).guardar(guardada.capture(), eq(Instant.now(RELOJ)));
+        assertThat(id).isEqualTo("mem2-atlas");
+        assertThat(guardada.getValue().vector()).isEmpty();
+        assertThat(guardada.getValue().contenido()).isEqualTo("Pidió cambiar la dirección de entrega.");
+        verifyNoInteractions(caido);
+    }
+
+    @Test
+    void enLocalSeSigueVectorizandoLaPreguntaYLaMemoriaAprobada() {
+        prepararModo(ModoVector.LOCAL);
+        when(embeddingsService.vectorizarPregunta(anyString())).thenReturn(VECTOR);
+        when(embeddingsService.vectorizarDocumento(anyString())).thenReturn(VECTOR);
+        memoriasDevuelve();
+        when(repositorioMemorias.guardar(any(), any())).thenReturn("mem2-local");
+
+        memoriaClienteService.recuperarParaTurno(CLIENTE, DEVOLUCION_NFD);
+        memoriaClienteService.guardarAprobada(CLIENTE, TipoMemoria.RESUMEN, null,
+                "Pidió cambiar la dirección de entrega.", "sesion-local", OPERADOR);
+
+        verify(embeddingsService).vectorizarPregunta(DEVOLUCION_NFD);
+        verify(repositorioMemorias).buscarRelevantes(eq(CLIENTE), eq(VECTOR), anyInt(), any());
+        verify(repositorioMemorias, never()).buscarRelevantesTexto(anyLong(), anyString(), anyInt(), any());
+        ArgumentCaptor<NuevaMemoria> guardada = ArgumentCaptor.forClass(NuevaMemoria.class);
+        verify(repositorioMemorias).guardar(guardada.capture(), any());
+        assertThat(guardada.getValue().vector()).isEqualTo(VECTOR);
+    }
+
     // ------------------------------------------------------------------ ayudantes
+
+    /**
+     * Rehace los servicios con el modo indicado. En atlas el doble del servicio local lanza
+     * excepción en cualquier llamada, para comprobar que no se usa.
+     */
+    private EmbeddingsService prepararModo(ModoVector modo) {
+        InMemorySessionRepository sesiones = InMemorySessionRepository.builder().build();
+        MemoriaProperties memoriaProperties = new MemoriaProperties(20, 10, 30, 120, modo);
+        sessionService = new TurnoMemoriaSessionService(sesiones, memoriaProperties);
+        embeddingsService = mock(EmbeddingsService.class);
+        if (modo == ModoVector.ATLAS_AUTO_EMBED) {
+            ExcepcionEmbeddings caida = new ExcepcionEmbeddings(
+                    ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE, "servicio local caído");
+            when(embeddingsService.vectorizarPregunta(any())).thenThrow(caida);
+            when(embeddingsService.vectorizarDocumento(any())).thenThrow(caida);
+        }
+        conversaciones = new ConversacionMemoriaService(sessionService, sesiones, embeddingsService, memoriaProperties, RELOJ);
+        ClienteService clienteService = mock(ClienteService.class);
+        when(clienteService.revalidar(anyLong())).thenReturn(Optional.of(
+                new ClientePerfil(CLIENTE, "Bruno", "Keller", "no-se-usa@example.test", "0000000", 1L)));
+        memoriaClienteService = new MemoriaClienteService(repositorioMemorias, embeddingsService, clienteService,
+                MemoriaClienteProperties.conPuntaje(0.66d), memoriaProperties, RELOJ);
+        return embeddingsService;
+    }
 
     private CopilotoService copiloto(ChatModel chatModel) {
         return new CopilotoService(

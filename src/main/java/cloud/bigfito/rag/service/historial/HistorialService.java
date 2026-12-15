@@ -1,5 +1,6 @@
 package cloud.bigfito.rag.service.historial;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -8,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import cloud.bigfito.rag.config.historial.HistorialProperties;
+import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.historial.FilaHistorial;
@@ -24,6 +26,7 @@ import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -46,12 +49,29 @@ public class HistorialService {
     private final HistorialProperties propiedades;
     private final Clock reloj;
     private final ZoneId zonaHoraria;
+    /** En el modo {@code atlas-auto-embed} Atlas vectoriza la consulta y no se llama al servicio local. */
+    private final boolean vectoresDeAtlas;
 
+    /** Mantiene el modo local de RF-34: la consulta se vectoriza con el servicio local. */
     public HistorialService(
             HistorialRepository repositorio,
             EmbeddingsService embeddings,
             ConversacionMemoriaService memoria,
             HistorialProperties propiedades,
+            Clock reloj,
+            ZoneId zonaHoraria
+    ) {
+        this(repositorio, embeddings, memoria, propiedades, MemoriaProperties.porOmision(), reloj, zonaHoraria);
+    }
+
+    /** Toma el origen del vector de {@code wellmart.memoria.modo-vector} (RF-64). */
+    @Autowired
+    public HistorialService(
+            HistorialRepository repositorio,
+            EmbeddingsService embeddings,
+            ConversacionMemoriaService memoria,
+            HistorialProperties propiedades,
+            MemoriaProperties memoriaProperties,
             Clock reloj,
             ZoneId zonaHoraria
     ) {
@@ -61,6 +81,7 @@ public class HistorialService {
         this.propiedades = propiedades;
         this.reloj = reloj;
         this.zonaHoraria = zonaHoraria;
+        this.vectoresDeAtlas = memoriaProperties.vectoresDeAtlas();
     }
 
     public PaginaConversaciones listar(long clienteId, OrdenHistorial orden, int pagina, int tamano) {
@@ -80,6 +101,7 @@ public class HistorialService {
 
     /**
      * Busca por título. Si los vectores fallan, no cambia el tipo: deja el aviso y una página vacía.
+     * En el modo {@code atlas-auto-embed} envía la consulta en NFC y Atlas calcula su vector.
      */
     public ResultadoBusqueda buscar(long clienteId, String consulta, TipoBusqueda tipo, int pagina, int tamano) {
         int tamanoSeguro = tamanoValido(tamano);
@@ -90,19 +112,9 @@ public class HistorialService {
         Instant ahora = Instant.now(reloj);
         String texto = consulta.trim();
         try {
-            List<FilaHistorial> encontradas = switch (modalidad) {
-                case TEXTO -> repositorio.buscarTexto(clienteId, texto, propiedades.limiteBusqueda(), ahora);
-                case SEMANTICA -> repositorio.buscarSemantica(
-                        clienteId, embeddings.vectorizarPregunta(texto), propiedades.limiteBusqueda(), ahora);
-                case HIBRIDA -> repositorio.buscarHibrida(
-                        clienteId,
-                        texto,
-                        embeddings.vectorizarPregunta(texto),
-                        propiedades.limiteBusqueda(),
-                        propiedades.porBusquedaHibrida(),
-                        propiedades.puntajeMinimo(),
-                        ahora);
-            };
+            List<FilaHistorial> encontradas = vectoresDeAtlas && modalidad != TipoBusqueda.TEXTO
+                    ? buscarConAtlas(clienteId, Normalizer.normalize(texto, Normalizer.Form.NFC), modalidad, ahora)
+                    : buscarConVectorLocal(clienteId, texto, modalidad, ahora);
             List<FilaHistorial> admitidas = admitir(encontradas, modalidad);
             log.info("Búsqueda de historial: tipo={}, resultados={}.", modalidad.codigo(), admitidas.size());
             return new ResultadoBusqueda(paginar(admitidas, pagina, tamanoSeguro, true), null);
@@ -110,6 +122,37 @@ public class HistorialService {
             log.warn("El historial no pudo usar vectores (tipo={}, codigo={}).", modalidad.codigo(), ex.codigo());
             return new ResultadoBusqueda(vacia(tamanoSeguro, true), AVISO_VECTORES);
         }
+    }
+
+    /** Texto, o semántica e híbrida con el vector local de la consulta (RF-34). */
+    private List<FilaHistorial> buscarConVectorLocal(long clienteId, String texto, TipoBusqueda modalidad, Instant ahora) {
+        return switch (modalidad) {
+            case TEXTO -> repositorio.buscarTexto(clienteId, texto, propiedades.limiteBusqueda(), ahora);
+            case SEMANTICA -> repositorio.buscarSemantica(
+                    clienteId, embeddings.vectorizarPregunta(texto), propiedades.limiteBusqueda(), ahora);
+            case HIBRIDA -> repositorio.buscarHibrida(
+                    clienteId,
+                    texto,
+                    embeddings.vectorizarPregunta(texto),
+                    propiedades.limiteBusqueda(),
+                    propiedades.porBusquedaHibrida(),
+                    propiedades.puntajeMinimo(),
+                    ahora);
+        };
+    }
+
+    /** Semántica e híbrida sobre {@code session_autoembed_index}: no se llama al servicio local de vectores. */
+    private List<FilaHistorial> buscarConAtlas(long clienteId, String texto, TipoBusqueda modalidad, Instant ahora) {
+        if (modalidad == TipoBusqueda.SEMANTICA) {
+            return repositorio.buscarSemanticaTexto(clienteId, texto, propiedades.limiteBusqueda(), ahora);
+        }
+        return repositorio.buscarHibridaTexto(
+                clienteId,
+                texto,
+                propiedades.limiteBusqueda(),
+                propiedades.porBusquedaHibrida(),
+                propiedades.puntajeMinimo(),
+                ahora);
     }
 
     public java.util.Optional<LecturaConversacion> abrir(String conversacionId, long clienteId) {

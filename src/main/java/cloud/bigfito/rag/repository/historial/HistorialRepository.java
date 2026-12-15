@@ -30,6 +30,27 @@ public interface HistorialRepository {
             Instant ahora
     );
 
+    /**
+     * Como {@link #buscarSemantica}, pero envía el texto de la consulta al índice {@code autoEmbed}
+     * de Atlas, que calcula el vector (RF-64). Un fallo del proveedor de Atlas lanza
+     * {@link cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings}.
+     */
+    List<FilaHistorial> buscarSemanticaTexto(long clienteId, String consulta, int limite, Instant ahora);
+
+    /**
+     * Como {@link #buscarHibrida}, pero la rama semántica envía el texto de la consulta al índice
+     * {@code autoEmbed} de Atlas (RF-64). Un fallo del proveedor de Atlas lanza
+     * {@link cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings}.
+     */
+    List<FilaHistorial> buscarHibridaTexto(
+            long clienteId,
+            String consulta,
+            int limite,
+            int porBusqueda,
+            double puntajeMinimoSemantico,
+            Instant ahora
+    );
+
     Optional<FilaHistorial> buscarVigente(String conversacionId, long clienteId, Instant ahora);
 
     List<EventoRastro> eventos(String conversacionId, Instant ahora);

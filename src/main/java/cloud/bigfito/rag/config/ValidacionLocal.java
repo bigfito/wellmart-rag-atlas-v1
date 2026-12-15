@@ -31,6 +31,10 @@ class ValidacionLocal {
             if (!"local".equalsIgnoreCase(entorno.getProperty("wellmart.busqueda.modo-vector", "local"))) {
                 throw new IllegalStateException("El perfil local requiere wellmart.busqueda.modo-vector=local.");
             }
+            if (!"local".equalsIgnoreCase(entorno.getProperty("wellmart.memoria.modo-vector", "local"))) {
+                throw new IllegalStateException("El perfil local requiere wellmart.memoria.modo-vector=local. "
+                        + "Los títulos y las memorias del cliente usan los vectores locales de voyage-4-nano.");
+            }
         };
     }
 

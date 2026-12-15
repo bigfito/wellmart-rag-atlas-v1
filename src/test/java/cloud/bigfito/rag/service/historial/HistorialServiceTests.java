@@ -6,7 +6,9 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
+import cloud.bigfito.rag.config.busqueda.BusquedaProperties.ModoVector;
 import cloud.bigfito.rag.config.historial.HistorialProperties;
+import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
 import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings.Codigo;
@@ -27,9 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,6 +43,9 @@ class HistorialServiceTests {
 
     private static final long CLIENTE = 920001L;
     private static final Instant AHORA = Instant.parse("2026-12-11T18:00:00Z");
+    /** «devolución» escrita con o + U+0301 (forma descompuesta). */
+    private static final String DEVOLUCION_NFD = "devolucio\u0301n";
+    private static final String DEVOLUCION_NFC = "devoluci\u00f3n";
 
     @Mock
     private HistorialRepository repositorio;
@@ -167,6 +176,116 @@ class HistorialServiceTests {
 
         assertThat(resultado.pagina().total()).isEqualTo(100);
         assertThat(resultado.pagina().elementos().getFirst().id()).isEqualTo("hist-0");
+    }
+
+    @Test
+    @DisplayName("en atlas la semántica envía el texto en NFC y no llama al servicio local aunque esté caído")
+    void enAtlasLaSemanticaEnviaElTextoEnNfcSinLlamarAlServicioLocal() {
+        servicioLocalCaido();
+        when(repositorio.buscarSemanticaTexto(CLIENTE, DEVOLUCION_NFC, 100, AHORA)).thenReturn(List.of(
+                fila("hist-alta", "Alta", 0.90d, false, 0.90d),
+                fila("hist-baja", "Baja", 0.40d, false, 0.40d)
+        ));
+
+        var resultado = servicio(ModoVector.ATLAS_AUTO_EMBED)
+                .buscar(CLIENTE, "  " + DEVOLUCION_NFD + " ", TipoBusqueda.SEMANTICA, 1, 50);
+
+        assertThat(DEVOLUCION_NFD).isNotEqualTo(DEVOLUCION_NFC);
+        assertThat(resultado.avisoVectores()).isNull();
+        assertThat(resultado.pagina().elementos()).extracting(r -> r.id()).containsExactly("hist-alta");
+        verify(repositorio).buscarSemanticaTexto(CLIENTE, DEVOLUCION_NFC, 100, AHORA);
+        verify(repositorio, never()).buscarSemantica(anyLong(), any(), anyInt(), any());
+        verifyNoInteractions(embeddings);
+    }
+
+    @Test
+    @DisplayName("en atlas la híbrida usa el índice autoEmbed con los mismos límites y el puntaje mínimo")
+    void enAtlasLaHibridaUsaElIndiceAutoEmbed() {
+        servicioLocalCaido();
+        when(repositorio.buscarHibridaTexto(CLIENTE, DEVOLUCION_NFC, 100, 100, 0.66d, AHORA)).thenReturn(List.of(
+                fila("hist-texto", "Por palabras", 0.30d, true, 0.10d),
+                fila("hist-cerca", "Por sentido", 0.80d, false, 0.80d),
+                fila("hist-lejos", "Sin relación", 0.20d, false, 0.20d)
+        ));
+
+        var resultado = servicio(ModoVector.ATLAS_AUTO_EMBED)
+                .buscar(CLIENTE, DEVOLUCION_NFD, TipoBusqueda.HIBRIDA, 1, 50);
+
+        assertThat(resultado.pagina().elementos()).extracting(r -> r.id())
+                .containsExactly("hist-cerca", "hist-texto");
+        verify(repositorio, never()).buscarHibrida(anyLong(), any(), any(), anyInt(), anyInt(), anyDouble(), any());
+        verifyNoInteractions(embeddings);
+    }
+
+    @Test
+    @DisplayName("en atlas un fallo del proveedor deja el aviso de vectores sin cambiar el tipo")
+    void enAtlasUnFalloDelProveedorDejaElAviso() {
+        servicioLocalCaido();
+        when(repositorio.buscarHibridaTexto(anyLong(), anyString(), anyInt(), anyInt(), anyDouble(), any()))
+                .thenThrow(new ExcepcionEmbeddings(Codigo.SERVICIO_NO_DISPONIBLE, "voyage-4 no respondió"));
+        when(repositorio.buscarSemanticaTexto(anyLong(), anyString(), anyInt(), any()))
+                .thenThrow(new ExcepcionEmbeddings(Codigo.SERVICIO_NO_DISPONIBLE, "voyage-4 no respondió"));
+        HistorialService atlas = servicio(ModoVector.ATLAS_AUTO_EMBED);
+
+        for (TipoBusqueda tipo : List.of(TipoBusqueda.HIBRIDA, TipoBusqueda.SEMANTICA)) {
+            var resultado = atlas.buscar(CLIENTE, "envío", tipo, 1, 50);
+
+            assertThat(resultado.avisoVectores()).isEqualTo(HistorialService.AVISO_VECTORES);
+            assertThat(resultado.pagina().busqueda()).isTrue();
+            assertThat(resultado.pagina().elementos()).isEmpty();
+        }
+        verify(repositorio, never()).buscarTexto(anyLong(), any(), anyInt(), any());
+        verifyNoInteractions(embeddings);
+    }
+
+    @Test
+    @DisplayName("en atlas la búsqueda de texto no cambia")
+    void enAtlasLaBusquedaDeTextoNoCambia() {
+        when(repositorio.buscarTexto(CLIENTE, "pedido", 100, AHORA))
+                .thenReturn(List.of(fila("hist-a", "Pedido", 1.0d, true, 0.0d)));
+
+        var resultado = servicio(ModoVector.ATLAS_AUTO_EMBED).buscar(CLIENTE, "pedido", TipoBusqueda.TEXTO, 1, 50);
+
+        assertThat(resultado.pagina().elementos()).extracting(r -> r.id()).containsExactly("hist-a");
+        verifyNoInteractions(embeddings);
+    }
+
+    @Test
+    @DisplayName("el modo local explícito sigue vectorizando la consulta y no usa los métodos de texto")
+    void elModoLocalSigueVectorizandoLaConsulta() {
+        when(embeddings.vectorizarPregunta("envío")).thenReturn(List.of(0.2d));
+        when(repositorio.buscarSemantica(eq(CLIENTE), eq(List.of(0.2d)), eq(100), eq(AHORA)))
+                .thenReturn(List.of(fila("hist-cerca", "Por sentido", 0.80d, false, 0.80d)));
+        when(repositorio.buscarHibrida(eq(CLIENTE), eq("envío"), eq(List.of(0.2d)), eq(100), eq(100), eq(0.66d), eq(AHORA)))
+                .thenReturn(List.of(fila("hist-cerca", "Por sentido", 0.80d, false, 0.80d)));
+        HistorialService local = servicio(ModoVector.LOCAL);
+
+        assertThat(local.buscar(CLIENTE, "envío", TipoBusqueda.SEMANTICA, 1, 50).pagina().total()).isEqualTo(1);
+        assertThat(local.buscar(CLIENTE, "envío", TipoBusqueda.HIBRIDA, 1, 50).pagina().total()).isEqualTo(1);
+
+        verify(embeddings, org.mockito.Mockito.times(2)).vectorizarPregunta("envío");
+        verify(repositorio, never()).buscarSemanticaTexto(anyLong(), any(), anyInt(), any());
+        verify(repositorio, never()).buscarHibridaTexto(anyLong(), any(), anyInt(), anyInt(), anyDouble(), any());
+    }
+
+    private HistorialService servicio(ModoVector modo) {
+        return new HistorialService(
+                repositorio,
+                embeddings,
+                memoria,
+                new HistorialProperties(50, 100, 100, 0.66d),
+                new MemoriaProperties(20, 10, 30, 120, modo),
+                Clock.fixed(AHORA, ZoneId.of("America/Mexico_City")),
+                ZoneId.of("America/Mexico_City")
+        );
+    }
+
+    /** El doble del servicio local falla: en atlas no debe recibir ninguna llamada. */
+    private void servicioLocalCaido() {
+        lenient().when(embeddings.vectorizarPregunta(any()))
+                .thenThrow(new ExcepcionEmbeddings(Codigo.SERVICIO_NO_DISPONIBLE, "servicio local caído"));
+        lenient().when(embeddings.vectorizarDocumento(any()))
+                .thenThrow(new ExcepcionEmbeddings(Codigo.SERVICIO_NO_DISPONIBLE, "servicio local caído"));
     }
 
     private static FilaHistorial fila(String id, String titulo, double puntaje, boolean porTexto, double semantico) {

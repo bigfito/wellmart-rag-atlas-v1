@@ -206,6 +206,8 @@ const vectorPolicyAtlas = {
 
 #### Subfase B — Historial y memoria (`04-memoria-colecciones-e-indices.js`, solo si se aprueba Subfase B)
 
+> **Ejecución.** La Subfase B se ejecutó con índices nuevos, `session_autoembed_index` y `memory_autoembed_index`, en lugar de transformar `session_vector_index` y `memory_vector_index`. Las decisiones, las mediciones y las fases pendientes están en [SUBFASE-B-PLAN.md](SUBFASE-B-PLAN.md).
+
 ```javascript
 const vectorSesionAtlas = {
   fields: [
@@ -358,6 +360,9 @@ Secuencia histórica del piloto y del traslado completado. No repitas la carga e
   5. **Recalibración de umbral (`RF-08`):** Medir los puntajes de `$vectorSearch` para las 10 preguntas de `verificar_mongodb.py` frente a 10 preguntas ajenas a Wellmart, fijando `wellmart.copiloto.umbral-relevancia.semantica` y `.hibrida` en `application-atlas.yml`.
 
 ### Fase 3 — Piloto Subfase B: evaluación separada de historial (`RF-30`) y memoria (`RF-04`)
+
+> **Ejecución.** Esta fase se ejecutó con el [plan de la Subfase B](SUBFASE-B-PLAN.md), con índices `autoEmbed` nuevos en lugar de los de la actividad 2. Su registro contiene la aprobación, la medición de los umbrales y la creación de los índices en `wellmart`.
+
 - **Actividades:**
   1. Validar la aprobación de privacidad/DPA sobre `session.metadata.title` y `customer_memory.content` antes de habilitar `autoEmbed` en ambos.
   2. Solo tras aprobar el tratamiento, configurar `session_vector_index` (`metadata.title`) y `memory_vector_index` (`content`) con `autoEmbed` (`voyage-4`) en Atlas.

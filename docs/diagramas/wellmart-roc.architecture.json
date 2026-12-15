@@ -259,7 +259,8 @@
       "id": "embeddings",
       "type": "cloud",
       "label": "Títulos y memorias",
-      "sublabel": "voyage-4-nano · local",
+      "sublabel": "Atlas · autoEmbed · voyage-4",
+      "tag": "local · voyage-4-nano",
       "pos": [
         654,
         40
@@ -786,7 +787,7 @@
       "items": [
         "El M10 aloja las seis colecciones de wellmart. USUARIO autentica al operador antes de la consulta.",
         "En faq y policy, autoEmbed usa voyage-4 al indexar content y al consultar con texto.",
-        "Los títulos y las memorias conservan vectores locales de 1024 dimensiones."
+        "Los títulos y las memorias también usan autoEmbed con voyage-4 (Subfase B)."
       ]
     },
     {

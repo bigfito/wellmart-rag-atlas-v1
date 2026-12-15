@@ -12,6 +12,7 @@ import cloud.bigfito.rag.model.memoriacliente.IdentificadorCliente;
 import cloud.bigfito.rag.model.memoriacliente.MemoriaCliente;
 import cloud.bigfito.rag.model.memoriacliente.NuevaMemoria;
 import cloud.bigfito.rag.model.memoriacliente.TipoMemoria;
+import cloud.bigfito.rag.repository.ConsultaAutoEmbed;
 import com.mongodb.ErrorCategory;
 import com.mongodb.MongoCommandException;
 import com.mongodb.MongoWriteException;
@@ -34,13 +35,16 @@ import org.springframework.stereotype.Repository;
 /**
  * Implementación de {@link MemoriaClienteRepository} sobre {@code customer_memory}, con
  * documentos del driver para respetar el validador cerrado: sin {@code _class}, con
- * {@code customer_id} de 64 bits y vectores de tipo {@code double}.
+ * {@code customer_id} de 64 bits y vectores de tipo {@code double}. Una memoria sin vector se guarda
+ * sin {@code memory_embedding}, porque en Atlas lo genera el índice {@code autoEmbed} (RF-64).
  */
 @Repository
 public class MongoMemoriaClienteRepository implements MemoriaClienteRepository {
 
     public static final String COLECCION = "customer_memory";
     static final String INDICE_VECTORIAL = "memory_vector_index";
+    static final String INDICE_AUTO_EMBED = "memory_autoembed_index";
+    static final int CANDIDATOS_MINIMOS = 100;
     static final int MAXIMO_LISTA = 50;
     private static final int CODIGO_LLAVE_DUPLICADA = 11000;
 
@@ -71,12 +75,16 @@ public class MongoMemoriaClienteRepository implements MemoriaClienteRepository {
                 .append("last_used_at", momento)
                 .append("expires_at", Date.from(caducidad(ahora)));
         List<Double> vector = List.copyOf(memoria.vector());
+        boolean conVector = !vector.isEmpty();
 
         if (memoria.tipo() == TipoMemoria.RESUMEN) {
-            coleccion().insertOne(new Document("_id", memoria.id())
+            Document resumen = new Document("_id", memoria.id())
                     .append("content", memoria.contenido())
-                    .append("metadata", metadata)
-                    .append("memory_embedding", vector));
+                    .append("metadata", metadata);
+            if (conVector) {
+                resumen.append("memory_embedding", vector);
+            }
+            coleccion().insertOne(resumen);
             log.info("Resumen de conversación guardado en la memoria del cliente (memoria={}).", memoria.id());
             return memoria.id();
         }
@@ -86,9 +94,10 @@ public class MongoMemoriaClienteRepository implements MemoriaClienteRepository {
                 Filters.eq("metadata.customer_id", clienteId),
                 Filters.eq("metadata.kind", TipoMemoria.DATO.codigo()),
                 Filters.eq("metadata.key", memoria.clave().codigo()));
+        // Sin vector, el anterior se borra: describiría un contenido que ya no existe (RF-64, D3).
         Bson cambio = Updates.combine(
                 Updates.set("content", memoria.contenido()),
-                Updates.set("memory_embedding", vector),
+                conVector ? Updates.set("memory_embedding", vector) : Updates.unset("memory_embedding"),
                 Updates.set("metadata", metadata),
                 Updates.setOnInsert("_id", memoria.id()));
 
@@ -121,22 +130,56 @@ public class MongoMemoriaClienteRepository implements MemoriaClienteRepository {
     @Override
     public List<MemoriaCliente> buscarRelevantes(Long clienteId, List<Double> vectorPregunta, int limite, Instant ahora) {
         Long id = IdentificadorCliente.validar(clienteId);
-        Date momento = Date.from(ahora);
-        Document filtroVigente = new Document("$and", List.of(
-                new Document("metadata.customer_id", id),
-                new Document("metadata.expires_at", new Document("$gt", momento))));
-        List<Document> etapas = List.of(
+        return agregar(pipelineRelevantes(id, vectorPregunta, limite, Date.from(ahora)));
+    }
+
+    @Override
+    public List<MemoriaCliente> buscarRelevantesTexto(Long clienteId, String pregunta, int limite, Instant ahora) {
+        Long id = IdentificadorCliente.validar(clienteId);
+        List<Document> etapas = pipelineRelevantesTexto(id, pregunta, limite, Date.from(ahora));
+        return ConsultaAutoEmbed.ejecutar(() -> agregar(etapas),
+                "No se pudo vectorizar la pregunta en Atlas para buscar las memorias del cliente.");
+    }
+
+    static List<Document> pipelineRelevantes(Long id, List<Double> vectorPregunta, int limite, Date momento) {
+        return List.of(
                 new Document("$vectorSearch", new Document("index", INDICE_VECTORIAL)
                         .append("path", "memory_embedding")
                         .append("queryVector", vectorPregunta)
                         .append("exact", true)
                         .append("limit", limite)
-                        .append("filter", filtroVigente)),
-                new Document("$match", new Document("metadata.customer_id", id)
-                        .append("metadata.expires_at", new Document("$gt", momento))),
+                        .append("filter", filtroVigente(id, momento))),
+                coincidenciaVigente(id, momento),
                 new Document("$set", new Document("score", new Document("$meta", "vectorSearchScore"))),
                 new Document("$project", new Document("memory_embedding", 0)));
+    }
 
+    // RF-64 (D2): ANN sin "exact"; cada cliente tiene pocas memorias, así que 100 candidatos las cubren.
+    static List<Document> pipelineRelevantesTexto(Long id, String pregunta, int limite, Date momento) {
+        return List.of(
+                new Document("$vectorSearch", new Document("index", INDICE_AUTO_EMBED)
+                        .append("path", "content")
+                        .append("query", new Document("text", pregunta))
+                        .append("numCandidates", Math.max(CANDIDATOS_MINIMOS, limite))
+                        .append("limit", limite)
+                        .append("filter", filtroVigente(id, momento))),
+                coincidenciaVigente(id, momento),
+                new Document("$set", new Document("score", new Document("$meta", "vectorSearchScore"))),
+                new Document("$project", new Document("memory_embedding", 0)));
+    }
+
+    private static Document filtroVigente(Long id, Date momento) {
+        return new Document("$and", List.of(
+                new Document("metadata.customer_id", id),
+                new Document("metadata.expires_at", new Document("$gt", momento))));
+    }
+
+    private static Document coincidenciaVigente(Long id, Date momento) {
+        return new Document("$match", new Document("metadata.customer_id", id)
+                .append("metadata.expires_at", new Document("$gt", momento)));
+    }
+
+    private List<MemoriaCliente> agregar(List<Document> etapas) {
         List<MemoriaCliente> memorias = new ArrayList<>();
         for (Document doc : coleccion().aggregate(etapas)) {
             memorias.add(aMemoria(doc));
