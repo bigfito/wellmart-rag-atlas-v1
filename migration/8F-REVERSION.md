@@ -2,7 +2,7 @@
 
 **14 de diciembre de 2026 · Opción B · Etapa cerrada**
 
-El responsable aprobó el [cierre de 8E](8E-EVALUACION.md) y el inicio de esta etapa. El objetivo es demostrar que el estado posterior a la primera copia puede volver a MongoDB Community con los vectores locales necesarios. La aplicación habitual conserva su configuración. No se ha autorizado el corte.
+El responsable aprobó el [cierre de 8E](8E-EVALUACION.md) y el inicio de esta etapa. El objetivo es demostrar que el estado de Atlas tras los cambios simulados puede volver a MongoDB Community con los vectores locales necesarios. La aplicación habitual conserva su configuración. No se ha autorizado el corte.
 
 **Cierre de 8F aprobado el 14 de diciembre de 2026.** El responsable aceptó los resultados y autorizó la [preparación de 8G](8G-PREPARACION.md). El traslado definitivo permanece sujeto a autorización expresa.
 
@@ -21,7 +21,7 @@ flowchart LR
 
 | Responsable | Entrega | Criterio de aceptación |
 |---|---|---|
-| Frente 1 | [Captura y conciliación](respaldo.py) | Detectar cambios entre lecturas y diferencias por identificador, tipo BSON y valor en las seis colecciones. |
+| Frente 1 | [Captura y conciliación](inventario.py) | Detectar cambios entre lecturas y diferencias por identificador, tipo BSON y valor en las seis colecciones. |
 | Frente 2 | [Rehidratación](rehidratar_locales.py) | Generar vectores de 1024 componentes desde el texto vigente. Preservar los vectores operativos válidos. Excluir operadores y eventos. |
 | Frente 3 | [Integridad](integridad.py) | Verificar identidad, secuencias y versiones, aislamiento, vigencia y dimensiones. |
 | Coordinación | [Retorno transaccional](ensayo_reversion.py) y [escenario de integración](tests/escenario_reversion.py) | Verificar la restauración con MongoDB, búsqueda local, permisos y la aplicación. Confirmar que un rechazo del validador no deja escrituras parciales. |
@@ -63,7 +63,7 @@ La [referencia local](OLA-8-AVANCE.md#recuperación-y-relevancia) utiliza las mi
 1. Mantener la opción B de 8D. Los vectores de títulos y memorias permanecen bajo cálculo local. Solo el conocimiento usa `autoEmbed` en Atlas.
 2. Antes de la ventana de traslado, repetir el inventario de ambos entornos. La lectura de 8D registró 12 operadores, cuatro sesiones, 22 eventos y una memoria locales. Son referencias históricas sujetas a cambios y caducidad.
 3. Acordar la ventana de suspensión de escrituras y el presupuesto específico de las verificaciones posteriores. Confirmar que los accesos se limitan al clúster previsto y que la aplicación conserva sus permisos mínimos.
-4. En el corte autorizado, proteger las dos copias previas, sincronizar el estado final y conciliarlo. Si hay diferencias sin explicar o no se puede verificar la restauración, detener el cambio de perfil y mantener el entorno actual.
+4. En el corte autorizado, suspender las escrituras, comparar las lecturas actuales en memoria y conciliar el resultado de la sincronización. Si hay diferencias sin explicar, detener el cambio de perfil y mantener el entorno actual.
 
 La [conciliación de costos](8E-EVALUACION.md#comparación-operativa-y-presupuesto) se mantiene como seguimiento administrativo. Se conserva el límite incremental de 5 USD para la ola. En 8F no se aprovisionaron recursos de nube. El informe de facturación determinará el consumo incremental de las lecturas del piloto.
 
@@ -94,4 +94,4 @@ def verificar_retorno(cliente_local, corpus, puerto_embeddings):
 
 El [escenario](tests/escenario_reversion.py) agrega una FAQ temporal, la elimina y edita una FAQ y una sección. Introduce un operador ficticio, una sesión, un turno de dos eventos y una memoria. Omite los vectores operativos para probar su regeneración. La prueba de rechazo quita el nombre del operador antes de restaurar y comprueba que MongoDB rechace la transacción por esquema. A continuación corrige el operador y repite la operación. Las pruebas unitarias también cubren el caso de vectores operativos válidos que deben permanecer intactos.
 
-El [procedimiento de migración](MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios) exige además un respaldo duradero, cifrado y fuera del repositorio en un corte real. La doble lectura en memoria detecta diferencias observables y requiere detener escrituras. Si la caducidad altera el inventario, se debe conciliar el cambio antes de reintentar.
+El [procedimiento de migración](MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios) mantiene el origen local disponible y compara los datos vigentes de ambos extremos en memoria. La doble lectura en memoria detecta diferencias observables y requiere detener escrituras. Si la caducidad altera el inventario, se debe conciliar el cambio antes de reintentar.

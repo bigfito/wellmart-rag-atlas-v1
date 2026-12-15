@@ -11,7 +11,7 @@ from pymongo.write_concern import WriteConcern
 
 from migration.aceptacion_traslado import aceptar
 from migration.preparacion_traslado import Instantanea, _COLECCIONES, _OPERATIVAS, planificar
-from migration.respaldo import _contenido, capturar
+from migration.inventario import _contenido, capturar
 
 _LOG = logging.getLogger(__name__)
 
@@ -33,9 +33,9 @@ def _verificar_identidad(destino: Database) -> None:
     _validar_host_remoto(destino)
 
 
-def _comprobar(actual: Instantanea, respaldo: Instantanea) -> None:
-    if _contenido(actual) != _contenido(respaldo):
-        raise ValueError("El inventario cambió desde el respaldo.")
+def _comprobar(actual: Instantanea, inicial: Instantanea) -> None:
+    if _contenido(actual) != _contenido(inicial):
+        raise ValueError("El inventario cambió durante la sincronización.")
 
 
 def _insertar(
@@ -58,14 +58,13 @@ def _insertar(
 def sincronizar(
     origen: Database,
     destino: Database,
-    respaldo_local: Instantanea,
-    respaldo_atlas: Instantanea,
     *,
     aplicar: bool = False,
 ) -> dict[str, int]:
     """Devuelve altas por colección. Solo aplica el lote con autorización explícita del llamador.
 
-    El llamador verifica el M10, la URI SRV con TLS, los permisos y ambos respaldos autenticados.
+    El llamador verifica el M10, la URI SRV con TLS, los permisos y las identidades.
+    Las lecturas estables permanecen en memoria durante esta ejecución.
     Mantener ambos extremos sin otros escritores hasta finalizar la aceptación. Si falla la
     confirmación o el cotejo posterior, conciliar el estado efectivo antes de cualquier reintento.
     """
@@ -80,8 +79,6 @@ def sincronizar(
             _verificar_identidad(destino)
         local = capturar(origen)
         atlas = capturar(destino)
-        _comprobar(local, respaldo_local)
-        _comprobar(atlas, respaldo_atlas)
         altas = planificar(local, atlas, datetime.now(UTC))
         conteos = {nombre: len(altas[nombre]) for nombre in _OPERATIVAS}
         if aplicar and any(conteos.values()):
@@ -93,7 +90,7 @@ def sincronizar(
     except PyMongoError:
         raise RuntimeError(f"Fallo de MongoDB en {fase}. Conciliar ambos extremos antes de reintentar.") from None
     except (BSONError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
-        raise ValueError(f"Control fallido en {fase}. Revisar identidad, respaldos e inventarios.") from None
+        raise ValueError(f"Control fallido en {fase}. Revisar identidad e inventarios.") from None
 
     _LOG.info("RF-64. %s con %d altas operativas.", "Sincronización" if aplicar else "Plan", sum(conteos.values()))
     return conteos

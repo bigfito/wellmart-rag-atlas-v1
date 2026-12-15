@@ -195,16 +195,20 @@ El responsable aprobó el cierre de 8F el 14 de diciembre de 2026 y autorizó ex
 
 ## 8G Preparación del traslado
 
-La [preparación de 8G](8G-PREPARACION.md) incluyó dos archivos cifrados temporales y un ensayo transaccional en una réplica local en memoria. El inventario mostró 314 documentos de conocimiento coincidentes y 39 altas operativas previstas. Se conciliaron 353 documentos en el laboratorio. No hubo escrituras en Atlas ni cambios de perfil. Se requiere autorización posterior para el corte.
+La [preparación de 8G](8G-PREPARACION.md) incluyó un ensayo transaccional en una réplica local en memoria. El inventario mostró 314 documentos de conocimiento coincidentes y 39 altas operativas previstas. Se conciliaron 353 documentos en el laboratorio. No hubo escrituras en Atlas ni cambios de perfil. Se requiere autorización posterior para el corte.
 
 Pasaron 56/56 pruebas de migración en Python y 1089/1089 pruebas Java. La [prevalidación de Spring Boot](8G-CONFIGURACION.md) no sustituye la comprobación de identidades y privilegios con las cuentas definitivas.
 
 ### Preparación operativa de 8G
 
-El [ensayo entre réplicas](8G-OPERACION.md) comprobó la transacción, el rechazo de identidades y archivos incorrectos, el fallo sin escrituras parciales y una segunda planificación sin altas. Se preparó la [verificación de 8H](8H-VERIFICACION.md). Pasaron 90 pruebas de migración y 1094 Java, incluidas las 33 de configuración. No se activó el perfil de corte ni se transfirieron registros operativos al M10.
+El [ensayo entre réplicas](8G-OPERACION.md) comprobó la transacción, el rechazo de identidades incorrectas, el fallo sin escrituras parciales y una segunda planificación sin altas. Se preparó la [verificación de 8H](8H-VERIFICACION.md). Pasaron 90 pruebas de migración y 1094 Java, incluidas las 33 de configuración. No se activó el perfil de corte ni se transfirieron registros operativos al M10.
+
+### Ajuste de alcance de 8G · versión 0.57
+
+El responsable retiró las copias de seguridad del alcance del laboratorio. Se eliminó el paso de generación de archivos cifrados y custodia de claves. La herramienta compara las lecturas de ambas bases en memoria. Pasaron **82/82** pruebas de migración en el entorno aislado sin conexión a los servidores.
 
 ## Pendientes para el corte
 
 1. Para la siguiente ejecución, habilitar solo las cuentas necesarias, restringirlas al M10 y aplicar los [permisos de RF-64](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Mantener la identidad administrativa fuera de Spring Boot.
-2. Acordar la custodia de las claves y las copias finales, repetir inventarios y conciliar identificadores, relaciones, versiones y fechas de caducidad. Obtener autorización expresa antes de detener escrituras.
+2. Repetir inventarios y conciliar identificadores, relaciones, versiones y fechas de caducidad. Obtener autorización expresa antes de detener escrituras.
 3. Registrar el costo incremental cuando Atlas publique las partidas. La conciliación se mantiene como tarea administrativa y no bloquea 8F. Acordar la ventana de corte y el presupuesto de la verificación posterior antes de migrar.

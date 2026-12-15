@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 from bson import Int64, ObjectId
 from pymongo.errors import OperationFailure
 
-from migration.respaldo import capturar, conciliar
+from migration.inventario import capturar, conciliar
 
 
 def _muestra():

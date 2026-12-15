@@ -5,14 +5,11 @@ import os
 import secrets
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from pymongo.errors import OperationFailure
 
 from migration import traslado
-from migration.tests.test_integridad import _muestra
 
 _HOST = "piloto.ejemplo.mongodb.net"
 
@@ -35,8 +32,6 @@ class InterfazTests(unittest.TestCase):
             "MONGO_PORT": "27187",
             "WELLMART_LOCAL_PASSWORD": secrets.token_hex(),
             "WELLMART_MIGRACION_PASSWORD": secrets.token_hex(),
-            "WELLMART_CLAVE_LOCAL": secrets.token_hex(32),
-            "WELLMART_CLAVE_ATLAS": secrets.token_hex(32),
         }
         self.enterContext(patch.dict(os.environ, entorno))
         self.crear = self.enterContext(patch.object(traslado, "MongoClient"))
@@ -45,16 +40,23 @@ class InterfazTests(unittest.TestCase):
         with patch.object(traslado, "ejecutar", return_value={"session": 0}) as llamada:
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(traslado.main([]), 0)
-            llamada.assert_called_once_with("plan", None, False)
+            llamada.assert_called_once_with("plan", confirmar=False)
 
-    def test_aplicar_requiere_confirmacion_completa_y_carpeta(self):
+    def test_aplicar_requiere_confirmacion_completa(self):
         for args in (["aplicar"], ["plan", "--confirmar-corte"], ["aplicar", "--confirmar"]):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 traslado.main(args)
         with self.assertRaises(ValueError):
-            traslado.ejecutar("aplicar", None, True)
+            traslado.ejecutar("aplicar")
         with self.assertRaises(ValueError):
-            traslado.ejecutar("aplicar", Path("ejemplo"), 1)
+            traslado.ejecutar("aplicar", confirmar=1)
+        self.crear.assert_not_called()
+
+    def test_rechaza_opciones_retiradas_antes_de_conectar(self):
+        for args in (["respaldar"], ["aplicar", "--confirmar-corte", "--carpeta", "datos"]):
+            with self.subTest(args=args), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                traslado.main(args)
+            self.assertEqual(error.exception.code, 2)
         self.crear.assert_not_called()
 
     def test_no_admite_uri_ni_otro_dominio_como_host(self):
@@ -63,7 +65,7 @@ class InterfazTests(unittest.TestCase):
                      "db..mongodb.net", "db.mongodb.net.", "-db.mongodb.net"):
             with self.subTest(host=host), patch.dict(os.environ, WELLMART_ATLAS_HOST=host):
                 with self.assertRaises(ValueError):
-                    traslado.ejecutar("plan", None)
+                    traslado.ejecutar("plan")
         self.crear.assert_not_called()
 
     def test_conecta_con_cuentas_independientes_y_tls(self):
@@ -93,38 +95,41 @@ class InterfazTests(unittest.TestCase):
         base = MagicMock()
         base.command.return_value = {"authInfo": {"authenticatedUsers": [{"db": "admin", "user": "otra"}]}}
         with patch.object(traslado, "_conectar", return_value=(base, MagicMock())), \
-             patch.object(traslado, "capturar") as leer, self.assertRaises(ValueError):
-            traslado.ejecutar("plan", None)
+             patch.object(traslado, "sincronizar") as leer, self.assertRaises(ValueError):
+            traslado.ejecutar("plan")
         leer.assert_not_called()
 
-    def test_archivos_vinculados_a_host_y_puerto(self):
-        datos = _muestra()
-        with TemporaryDirectory() as tmp, patch.object(traslado, "capturar", return_value=datos):
-            args = (Path(tmp), _HOST, 27187)
-            traslado._archivos(*args, True, None, None)
-            self.assertEqual(traslado._archivos(*args, False, None, None), (datos, datos))
-            with self.assertRaises(ValueError):
-                traslado._archivos(*args, True, None, None)
-            for host, puerto in (("otro.mongodb.net", 27187), (_HOST, 27017)):
-                with self.assertRaises(ValueError):
-                    traslado._archivos(Path(tmp), host, puerto, False, None, None)
+    def test_aplicacion_confirmada_usa_solo_las_conexiones(self):
+        origen, atlas = MagicMock(), MagicMock()
+        with patch.object(traslado, "_conectar", return_value=(origen, atlas)), \
+             patch.object(traslado, "_identidades") as identidades, \
+             patch.object(traslado, "verificar_indices") as indices, \
+             patch.object(traslado, "sincronizar", return_value={"session": 2}) as sincronizar, \
+             redirect_stdout(io.StringIO()):
+            self.assertEqual(traslado.main(["aplicar", "--confirmar-corte"]), 0)
+            identidades.assert_called_once_with(origen, atlas)
+            indices.assert_called_once_with(atlas)
+            sincronizar.assert_called_once_with(origen, atlas, aplicar=True)
 
-    def test_rechaza_claves_repetidas_antes_de_crear_copias(self):
-        with TemporaryDirectory() as tmp, patch.dict(os.environ,
-                WELLMART_CLAVE_ATLAS=os.environ["WELLMART_CLAVE_LOCAL"]), self.assertRaises(ValueError):
-            traslado._archivos(Path(tmp), _HOST, 27187, True, None, None)
+    def test_plan_no_habilita_escrituras(self):
+        origen, atlas = MagicMock(), MagicMock()
+        with patch.object(traslado, "_conectar", return_value=(origen, atlas)), \
+             patch.object(traslado, "_identidades"), patch.object(traslado, "verificar_indices"), \
+             patch.object(traslado, "sincronizar") as sincronizar:
+            traslado.ejecutar("plan")
+            sincronizar.assert_called_once_with(origen, atlas, aplicar=False)
 
     def test_verificacion_no_invoca_sincronizacion(self):
         with patch.object(traslado, "_conectar", return_value=(MagicMock(), MagicMock())), \
              patch.object(traslado, "_identidades"), patch.object(traslado, "verificar", return_value={}), \
              patch.object(traslado, "sincronizar") as escribir:
-            self.assertEqual(traslado.ejecutar("verificar", None), {})
+            self.assertEqual(traslado.ejecutar("verificar"), {})
             escribir.assert_not_called()
 
     def test_fallo_de_driver_no_expone_mensajes(self):
         salida = io.StringIO()
         self.crear.side_effect = OperationFailure("contenido privado")
         with redirect_stderr(salida):
-            self.assertEqual(traslado.main(["aplicar", "--carpeta", "externa", "--confirmar-corte"]), 1)
+            self.assertEqual(traslado.main(["aplicar", "--confirmar-corte"]), 1)
         self.assertNotIn("privado", salida.getvalue())
         self.assertIn("detenidas", salida.getvalue())

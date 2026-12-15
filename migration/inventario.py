@@ -1,7 +1,7 @@
 """RF-64. Captura de solo lectura para el ensayo de retorno con PyMongo 4.
 
 El origen debe estar sin escrituras. Dos lecturas detectan diferencias observables,
-pero no sustituyen un respaldo durable ni evitan cambios posteriores o transitorios.
+pero no evitan cambios posteriores o transitorios.
 El llamador conserva las copias en memoria y suministra la base ya autenticada.
 """
 

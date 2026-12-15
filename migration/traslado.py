@@ -6,16 +6,12 @@ import os
 import re
 import sys
 from contextlib import ExitStack
-from datetime import UTC, datetime
-from pathlib import Path
 
 from pymongo import MongoClient
 from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
-from migration.archivo_cifrado import guardar, recuperar
-from migration.preparacion_traslado import Instantanea, _COLECCIONES, _OPERATIVAS, planificar
-from migration.respaldo import _contenido, capturar
+from migration.preparacion_traslado import _COLECCIONES, _OPERATIVAS
 from migration.sincronizacion_atlas import sincronizar
 from migration.verificacion_posterior import verificar, verificar_indices
 
@@ -82,36 +78,12 @@ def _identidades(local: Database, atlas: Database) -> None:
         raise ValueError("Réplica de origen incorrecta.")
 
 
-def _archivos(
-    carpeta: Path, host: str, puerto: int, crear: bool, local: Database, atlas: Database
-) -> tuple[Instantanea, Instantanea]:
-    claves = [bytes.fromhex(_variable(f"WELLMART_CLAVE_{n}")) for n in ("LOCAL", "ATLAS")]
-    if claves[0] == claves[1] or any(len(k) != 32 for k in claves):
-        raise ValueError("Se requieren dos claves independientes de 32 bytes.")
-    rutas = [carpeta / "local.bson.enc", carpeta / "atlas.bson.enc"]
-    if crear and any(p.exists() for p in rutas):
-        raise ValueError("Usa una carpeta nueva para el par de respaldos.")
-    archivos = zip(rutas, claves, (f"local:{puerto}", f"atlas:{host}"), (local, atlas), strict=True)
-    copias = []
-    for ruta, clave, contexto, base in archivos:
-        if crear:
-            inicial = capturar(base)
-            guardar(ruta, inicial, clave, contexto)
-        copia = recuperar(ruta, clave, contexto)
-        if crear and _contenido(inicial) != _contenido(copia):
-            raise ValueError("El contenido recuperado difiere de la captura.")
-        copias.append(copia)
-    return copias[0], copias[1]
-
-
-def ejecutar(modo: str, carpeta: Path | None, confirmar: bool = False) -> dict[str, int]:
-    """Solo devuelve recuentos. Requiere suspensión de escrituras para respaldar y aplicar."""
-    if modo not in ("plan", "respaldar", "aplicar", "verificar"):
+def ejecutar(modo: str, *, confirmar: bool = False) -> dict[str, int]:
+    """Solo devuelve recuentos. Mantener las escrituras suspendidas al aplicar y verificar."""
+    if modo not in ("plan", "aplicar", "verificar"):
         raise ValueError("Modo de operación incorrecto.")
     if type(confirmar) is not bool or (modo == "aplicar") != confirmar:
         raise ValueError("Confirmación de corte ausente o fuera de contexto.")
-    if (modo in ("respaldar", "aplicar")) != (carpeta is not None):
-        raise ValueError("Revisa la carpeta de los respaldos.")
     host, puerto = _destinos()
     with ExitStack() as pila:
         origen, destino = _conectar(pila, host, puerto)
@@ -119,24 +91,19 @@ def ejecutar(modo: str, carpeta: Path | None, confirmar: bool = False) -> dict[s
         if modo == "verificar":
             return verificar(origen, destino)
         verificar_indices(destino)
-        if modo == "plan":
-            altas = planificar(capturar(origen), capturar(destino), datetime.now(UTC))
-            return {n: len(docs) for n, docs in altas.items()}
-        local, atlas = _archivos(carpeta, host, puerto, modo == "respaldar", origen, destino)
-        return sincronizar(origen, destino, local, atlas, aplicar=modo == "aplicar")
+        return sincronizar(origen, destino, aplicar=modo == "aplicar")
 
 
 def main(argv: list[str] | None = None) -> int:
     """Lee la configuración del proceso. Las credenciales nunca son argumentos."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("modo", choices=("plan", "respaldar", "aplicar", "verificar"), nargs="?", default="plan")
-    parser.add_argument("--carpeta", type=Path, help="Directorio privado externo de la ventana actual.")
+    parser.add_argument("modo", choices=("plan", "aplicar", "verificar"), nargs="?", default="plan")
     parser.add_argument("--confirmar-corte", action="store_true", help="Solo con el corte ya autorizado.")
     args = parser.parse_args(argv)
     if args.confirmar_corte != (args.modo == "aplicar"):
         parser.error("El modo aplicar exige --confirmar-corte. Ningún otro modo admite esa opción.")
     try:
-        totales = ejecutar(args.modo, args.carpeta, args.confirmar_corte)
+        totales = ejecutar(args.modo, confirmar=args.confirmar_corte)
     except (ValueError, OSError, KeyError, TypeError, RuntimeError, PyMongoError):
         # Los errores nativos pueden incluir URI, rutas privadas o documentos completos.
         print(f"Control de {args.modo} fallido. Revisa configuración, permisos, índices y capturas.", file=sys.stderr)

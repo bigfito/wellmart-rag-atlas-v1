@@ -17,7 +17,7 @@ La [verificación de solo lectura](verificacion_posterior.py) recibe clientes di
 
 - `verificar_indices(atlas)` exige siete índices de búsqueda consultables y en estado `READY`. Verifica `autoEmbed` de texto con `voyage-4` sobre `content` en FAQ y políticas. Los vectores de títulos y memorias conservan 1024 dimensiones y similitud coseno. Rechaza índices de búsqueda adicionales y verifica tres índices TTL sin filtros parciales y con caducidad absoluta. El estado de los índices no acredita la actualización del último documento.
 - `verificar(local, atlas)` exige dos lecturas coincidentes de cada base, repite el control de índices y aplica la [aceptación de la opción B](aceptacion_traslado.py). Retorna únicamente los seis conteos conciliados. Mantener suspendidas las escrituras, pues la lectura doble no congela el origen ni detiene la caducidad automática.
-- Si una comprobación falla, detener la aceptación. Conciliar las diferencias antes de repetir la lectura. Conservar el origen y los respaldos previstos en el [plan de reversión](MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
+- Si una comprobación falla, detener la aceptación. Conciliar las diferencias antes de repetir la lectura. Mantener disponible el origen local según el [plan de reversión](MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
 
 ## Evidencia independiente de RF-41
 

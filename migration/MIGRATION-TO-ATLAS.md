@@ -76,7 +76,7 @@ El 14 de diciembre de 2026 se realizó una inspección de solo lectura con `mong
 | **Soporte de `$rankFusion`** | Comprobado en vivo: el motor `8.0.40` reconoce `$rankFusion` y valida sus subpipelines (`$search` / `$vectorSearch`, código `Location9191100`) | Confirma disponibilidad sintáctica de la búsqueda híbrida nativa (`RF-23`) en el clúster aprovisionado. |
 | **Latencia WAN (RTT `ping`)** | 5 muestras desde el entorno local hacia `GCP CENTRAL_US`: **mín 52 ms, promedio 66 ms, máx 120 ms** (120 ms en frío; **52–54 ms** estables en caliente) | Viable para el piloto desde `America/Mexico_City`; refuerza ajustar `TiemposMongo` en el perfil `atlas` (`10s / 5s / 20s`). |
 | **Usuarios y red** | Validar la lista de acceso y los permisos en el entorno privado del piloto. | Reservar la identidad de aprovisionamiento para `01`, `04`, `08` y `CARGA_MONGODB_URI`. La aplicación debe usar un rol de mínimo privilegio. |
-| **Herramientas** | Usar un contenedor desechable para `mongosh` y los respaldos cuando no haya instalación local. | Inyectar la URI desde el gestor de secretos sin registrarla en archivos ni argumentos. |
+| **Herramientas** | Usar un contenedor desechable para `mongosh` cuando no haya instalación local. | Inyectar la URI desde el gestor de secretos sin registrarla en archivos ni argumentos. |
 
 ### 1.4 Resultados de la micro-prueba empírica en Atlas (`M0`, `8.0.40`)
 
@@ -389,8 +389,8 @@ La opción B tiene un [procedimiento de operación](8G-OPERACION.md) separado de
 
 **Procedimiento de corte definitivo con autorización expresa**
 1. Detener temporalmente la instancia única de Spring Boot (`RF-36`) para congelar escrituras.
-2. Tomar respaldo completo local (`mongodump`) de la base `wellmart` y exportar `USUARIO`, `session`, `session_event` y `customer_memory`.
-3. Comparar la instantánea local con las seis colecciones de `wellmart` del M10 utilizadas en el piloto. Conciliar las diferencias y sincronizar en esa misma base con los validadores e índices previstos. Conservar una copia previa y evitar el borrado general del destino. Conservar identificadores, tipos BSON, vigencias y contenido actual de origen. Para la opción A excluir los vectores manuales de los campos automatizados. Para la B conservar los vectores locales requeridos en memoria e historial. Usar la carga canónica en el destino vacío solo si se ha demostrado que los textos y metadatos de origen coinciden exactamente con los PDF. Detener el corte si hay diferencias sin conciliar.
+2. Mantener ambos extremos sin otros escritores. Ejecutar `plan` con las identidades y permisos de [8G](8G-OPERACION.md). Comparar las seis colecciones de `wellmart` en memoria. Resolver cualquier diferencia de contenido, baja o caducidad antes de seguir. El laboratorio excluye las copias de seguridad y la custodia de claves de respaldo.
+3. Con el plan revisado y el corte autorizado, ejecutar `aplicar --confirmar-corte`. La herramienta recalcula las altas y las inserta en una transacción de Atlas. Conserva los identificadores, tipos BSON, vigencias y vectores operativos de la opción B. No modifica el conocimiento ni actualiza o elimina documentos. Ejecutar `verificar` antes de habilitar el servicio. Ante un resultado incierto, detenerse y conciliar ambas bases.
 4. Verificar la [configuración efectiva](8G-CONFIGURACION.md) y suministrar la URI de aplicación (`MONGODB_URI`) al activar `SPRING_PROFILES_ACTIVE=atlas`. Reservar `MONGODB_ALTA_URI` para un proceso separado de alta con `atlas,seed` solo cuando proceda. La migración de los operadores existentes no requiere ejecutar el alta.
 5. **Controles tras el corte.** Con el verificador adaptado y el destino confirmado, ejecutar `python knowledge-base/carga/verificar_mongodb.py --skip-repeat`. Cotejar el inventario, los permisos, la vigencia, la interfaz y `10-eliminar-datos-cliente.js` en modo conteo. Ejecutar las pruebas de escritura y las 30 preguntas de RF-41 sobre una copia aislada del estado migrado con presupuesto autorizado. Conservar intactos los volúmenes locales para la reversión.
 
@@ -398,18 +398,12 @@ La opción B tiene un [procedimiento de operación](8G-OPERACION.md) separado de
 
 ## 5. Estrategia de reversión al entorno local sin pérdida de cambios
 
-El [ensayo de 8F](8F-REVERSION.md) sigue la opción B. Los documentos de conocimiento de Atlas carecen de los vectores manuales que exige Community. Cargarlos directamente en las colecciones locales provoca un rechazo del validador. El regreso requiere reconstruir esos campos y mantener los textos y metadatos vigentes, incluidos los que hayan cambiado después de la primera copia.
+El [ensayo de 8F](8F-REVERSION.md) comprobó la vuelta a Community con las dos bases disponibles. El objetivo es conservar los cambios al volver. Si se pierde el acceso a los datos actuales, el proyecto no garantiza su recuperación.
 
-Para cumplir el requisito de `RF-64` (*"ensayar el regreso al entorno local manteniendo los cambios posteriores a la copia"*), se define el siguiente protocolo sin pérdida de datos:
-
-1. **Congelar escrituras:** Detener la aplicación Spring Boot apuntando a Atlas.
-2. **Respaldar el estado vivo de Atlas.** Ejecutar `mongodump` de la base `wellmart` en Atlas hacia un directorio privado y cifrado fuera del repositorio (especialmente `USUARIO`, `session`, `session_event`, `customer_memory`, y `faq`/`policy` si hubo ediciones). Si las herramientas no están instaladas, usar un contenedor desechable de MongoDB Database Tools. Obtener las credenciales mediante un canal seguro sin incluirlas en los argumentos, registros ni archivos del proyecto.
-3. **Preparar una restauración aislada.** Conservar intacto el respaldo anterior. Crear una instancia local vacía con validadores e índices de Community y los servicios de búsqueda y embeddings. Restaurar las versiones exportadas de `faq` y `policy`, regenerando sus vectores locales a partir del contenido vigente. No recargar desde los PDF sobre datos recuperados. Comparar también los identificadores eliminados y los vencimientos para evitar reintroducir datos borrados.
-4. **Reconstruir y conciliar.** Usar [la captura](respaldo.py), [la rehidratación local](rehidratar_locales.py) y [los controles de integridad](integridad.py). La [restauración del ensayo](ensayo_reversion.py) realiza inserciones en una sola transacción sobre una réplica local vacía en puerto alternativo. Rechaza destinos poblados. Ante un resultado incierto, verificar el inventario antes de reintentar.
-   - En `faq` y `policy`, generar vectores desde `content` con el modelo local, normalización NFC, el prefijo de documento, recorte a 1024 componentes y norma L2 unitaria.
-   - En `session` con título y `customer_memory`, conservar los vectores locales válidos de la opción B. Reconstruir los ausentes o inválidos a partir de `metadata.title` o `content`. La validez numérica por sí sola no garantiza que un vector corresponda a un texto editado. Confirmar que cada modificación operativa actualizó su vector.
-   - Preservar sin transformación los campos de `USUARIO` y `session_event`. Verificar identificadores, tipos BSON, fechas UTC, orden de eventos, versiones y pertenencia al operador y cliente.
-5. **Verificación y reconexión local.** Comprobar la integridad y el orden de los eventos, la memoria, los permisos y las ediciones contra el inventario de retorno. Esperar a que los 7 índices locales de `mongot` estén en estado `READY` y `queryable: true`. Verificar con `--skip-repeat` y conciliar diferencias con los PDF sin recargar. Una vez validada la restauración, reconfigurar las URI del perfil local, retirar las variables de Atlas y comprobar la aplicación antes de reanudar escrituras.
+1. **Detener las escrituras y comparar.** Conservar el origen local. Comparar los [inventarios en memoria](inventario.py) de las seis colecciones. Identificar también bajas y vencimientos para evitar reintroducir datos eliminados.
+2. **Sin cambios pendientes.** Si se confirma la equivalencia de ambos estados según la opción B, validar el entorno local antes de reabrirlo.
+3. **Con cambios posteriores.** Mantener la aplicación detenida y conciliar contra los datos vigentes de Atlas antes de volver. El [ensayo de retorno](ensayo_reversion.py) solo admite una réplica local vacía en puerto alternativo. No sobrescribir la base original. Usar la [rehidratación local](rehidratar_locales.py) para regenerar los vectores de FAQ y políticas a partir de los textos vigentes. Comprobar los vectores de títulos y memoria y reconstruir los ausentes o inválidos. Confirmar que las ediciones de texto se reflejan en los vectores. Si falta información para conciliar, detener el regreso.
+4. **Validar y reconectar.** Comprobar [integridad](integridad.py), identificadores, tipos BSON, fechas UTC, versiones, orden de eventos, pertenencia al operador y cliente, permisos y memoria. Esperar a que los siete índices locales de `mongot` estén en estado `READY` y `queryable: true`. Verificar con `--skip-repeat` sin recargar los PDF. Retirar las variables de Atlas, configurar el perfil local y comprobar la aplicación antes de reanudar escrituras.
 
 ---
 
@@ -457,6 +451,6 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 - [x] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) aprobado por el responsable el 14 de diciembre de 2026, con la conciliación de cargos diferida a seguimiento administrativo.
 - [ ] Registrar la conciliación administrativa del incremento atribuible al piloto en cuanto haya partidas de facturación. Límite acumulado de 5 USD en Atlas.
 - [x] [Ensayo de reversión local](8F-REVERSION.md) con el corpus del M10 y cambios posteriores simulados en una réplica desechable. Se conciliaron las seis colecciones y se comprobó la reversión de una transacción rechazada.
-- [x] [Preparación de 8G](8G-PREPARACION.md) verificada en laboratorio con recuperación de archivos cifrados y conciliación de 353 documentos.
+- [x] [Preparación de 8G](8G-PREPARACION.md) verificada en laboratorio con conciliación de 353 documentos.
 - [x] Se ensayó la transacción de altas con dos réplicas locales y se prepararon los controles de configuración, índices y evidencia de RF-41.
 - [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.

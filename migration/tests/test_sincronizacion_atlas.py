@@ -43,7 +43,7 @@ class SincronizacionAtlasTests(unittest.TestCase):
             self.destino[n].find.side_effect = [self.atlas[n], self.final[n]]
 
     def ejecutar(self, **opciones):
-        return sincronizar(self.origen, self.destino, self.local, self.atlas, **opciones)
+        return sincronizar(self.origen, self.destino, **opciones)
 
     def sin_escrituras(self):
         for db in (self.origen, self.destino):
@@ -98,7 +98,7 @@ class SincronizacionAtlasTests(unittest.TestCase):
         self.captura.assert_not_called()
         self.sin_escrituras()
 
-    def test_respaldo_desactualizado_impide_iniciar_la_transaccion(self):
+    def test_diferencia_de_conocimiento_impide_iniciar_la_transaccion(self):
         for extremo in (0, 1):
             actuales = [deepcopy(self.local), deepcopy(self.atlas)]
             actuales[extremo]["faq"][0]["content"] = "edición posterior"

@@ -8,7 +8,7 @@ from bson import Int64, ObjectId
 from pymongo.database import Database
 
 from migration.ensayo_reversion import RechazoDeEsquema, ensayar
-from migration.respaldo import capturar, conciliar
+from migration.inventario import capturar, conciliar
 
 _TESTIGO = token_hex(16)
 _COLECCIONES = ("faq", "policy", "USUARIO", "session", "session_event", "customer_memory")

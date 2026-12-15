@@ -3,13 +3,12 @@
 import unittest
 from copy import deepcopy
 from datetime import timedelta
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from bson import BSON
 from pymongo.errors import OperationFailure
 
-from migration.preparacion_traslado import ensayar_archivos, planificar
+from migration.preparacion_traslado import ensayar_altas, planificar
 from migration.tests.test_aceptacion_traslado import _destino
 from migration.tests.test_integridad import AHORA, _muestra
 
@@ -22,16 +21,6 @@ def _laboratorio():
     db.command.return_value = {"setName": "rs0"}
     db.__getitem__.side_effect = {n: MagicMock() for n in _muestra()}.__getitem__
     return db
-
-
-def _ensayo(db):
-    return ensayar_archivos(
-        db,
-        archivo_local=Path("local.enc"),
-        archivo_atlas=Path("atlas.enc"),
-        clave_local=bytes(32),
-        clave_atlas=bytes(32),
-    )
 
 
 class PreparacionTests(unittest.TestCase):
@@ -80,8 +69,7 @@ class PreparacionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             planificar(self.local, self.atlas, AHORA)
 
-    @patch("migration.preparacion_traslado.recuperar")
-    def test_rechaza_destino_real_antes_de_abrir_archivos(self, abrir):
+    def test_rechaza_destino_real_antes_de_escribir(self):
         for nombre, directa, host, puerto, replica in [
             ("wellmart", True, "127.0.0.1", 27187, "rs0"),
             ("wellmart_prueba", True, "ejemplo.invalid", 27187, "rs0"),
@@ -95,34 +83,29 @@ class PreparacionTests(unittest.TestCase):
             db.client.address = (host, puerto)
             db.command.return_value = {"setName": replica}
             with self.assertRaises(ValueError):
-                _ensayo(db)
+                ensayar_altas(db, local=self.local, atlas=self.atlas)
             db.client.start_session.assert_not_called()
-        abrir.assert_not_called()
 
     @patch("migration.preparacion_traslado.datetime")
-    @patch("migration.preparacion_traslado.recuperar")
-    def test_si_el_laboratorio_cambio_no_hay_escrituras(self, abrir, reloj):
+    def test_si_el_laboratorio_cambio_no_hay_escrituras(self, reloj):
         reloj.now.return_value = AHORA
-        abrir.side_effect = [self.local, self.atlas]
         db = _laboratorio()
         for n, filas in self.final.items():
             db[n].find.return_value = filas
         with self.assertRaisesRegex(ValueError, "difiere"):
-            _ensayo(db)
+            ensayar_altas(db, local=self.local, atlas=self.atlas)
         for n in self.final:
             db[n].insert_many.assert_not_called()
 
     @patch("migration.preparacion_traslado.datetime")
-    @patch("migration.preparacion_traslado.recuperar")
-    def test_error_de_escritura_interrumpe_el_lote_y_oculta_detalles(self, abrir, reloj):
+    def test_error_de_escritura_interrumpe_el_lote_y_oculta_detalles(self, reloj):
         reloj.now.return_value = AHORA
-        abrir.side_effect = [self.local, self.atlas]
         db = _laboratorio()
         for n, filas in self.atlas.items():
             db[n].find.return_value = filas
         db["session"].insert_many.side_effect = OperationFailure("texto privado")
         with self.assertRaises(RuntimeError) as fallo:
-            _ensayo(db)
+            ensayar_altas(db, local=self.local, atlas=self.atlas)
         self.assertNotIn("privado", str(fallo.exception))
         sesion = db.client.start_session.return_value.__enter__.return_value
         db["USUARIO"].insert_many.assert_called_once_with(self.local["USUARIO"], ordered=True, session=sesion)

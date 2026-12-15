@@ -1,6 +1,6 @@
 # Operar el laboratorio local de Wellmart ROC
 
-Esta guía cubre el [entorno de referencia v1.0.2](estabilizacion-v1.0.2/README.md) y la documentación v0.56. Para preparar un equipo nuevo sigue el [README](../README.md). Para consultar parámetros, estados HTTP o eventos de un turno usa los [contratos MVC y SSE](contratos-aplicacion.md).
+Esta guía cubre el [entorno de referencia v1.0.2](estabilizacion-v1.0.2/README.md) y la documentación v0.57. Para preparar un equipo nuevo sigue el [README](../README.md). Para consultar parámetros, estados HTTP o eventos de un turno usa los [contratos MVC y SSE](contratos-aplicacion.md).
 
 ## Antes de una demostración
 
@@ -32,7 +32,7 @@ El aislamiento de RF-47 es una condición operativa. El nombre configurable por 
 
 El [registro](../src/main/resources/application.yml) se escribe en `target/logs/wellmart-rag.log`. Antes de una limpieza, conserva fuera del repositorio solo las evidencias necesarias, sin datos personales ni credenciales. Para comunicar un fallo usa la revisión, la hora, la etapa, la categoría de error y el resultado de la comprobación. No copies la pregunta del cliente ni el contenido del perfil de depuración.
 
-Para detener la aplicación usa la consola o la configuración de ejecución que la inició. En una copia de uso exclusivo ejecuta `docker compose down` desde su raíz, sin borrar volúmenes. Confirma con `docker compose ps -a` y comprueba que se liberó el puerto de la aplicación. Mantén los directorios de datos y el volumen de secretos para la siguiente sesión. La parada de contenedores no sustituye un respaldo.
+Para detener la aplicación usa la consola o la configuración de ejecución que la inició. En una copia de uso exclusivo ejecuta `docker compose down` desde su raíz, sin borrar volúmenes. Confirma con `docker compose ps -a` y comprueba que se liberó el puerto de la aplicación. Mantén los directorios de datos y el volumen de secretos para la siguiente sesión.
 
 ## Decisiones vigentes y alcance de los diagramas
 

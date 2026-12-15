@@ -2,14 +2,12 @@
 
 import logging
 from datetime import UTC, datetime
-from pathlib import Path
 
 from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
 from migration.aceptacion_traslado import aceptar
-from migration.archivo_cifrado import recuperar
-from migration.respaldo import _contenido, _indexar, capturar
+from migration.inventario import _contenido, _indexar, capturar
 
 _LOG = logging.getLogger(__name__)
 _OPERATIVAS = ("USUARIO", "session", "session_event", "customer_memory")
@@ -49,28 +47,18 @@ def _validar_laboratorio(destino: Database) -> None:
         raise ValueError("Réplica de ensayo incorrecta.")
 
 
-def ensayar_archivos(
-    destino: Database,
-    *,
-    archivo_local: Path,
-    archivo_atlas: Path,
-    clave_local: bytes,
-    clave_atlas: bytes,
-) -> dict[str, int]:
-    """Recupera dos respaldos y ensaya las altas solo en una copia local del piloto.
+def ensayar_altas(destino: Database, *, local: Instantanea, atlas: Instantanea) -> dict[str, int]:
+    """Ensaya las altas con inventarios en memoria y un destino local desechable.
 
-    El destino debe haberse preparado con los validadores y el inventario de Atlas,
-    sin otros escritores. No se habilita ninguna ruta de escritura en el M10.
+    El laboratorio debe tener los validadores y el inventario del piloto, sin otros escritores.
     """
     try:
         _validar_laboratorio(destino)
-        local = recuperar(archivo_local, clave_local, "local")
-        atlas = recuperar(archivo_atlas, clave_atlas, "atlas")
         altas = planificar(local, atlas, datetime.now(UTC))
         with destino.client.start_session() as sesion, sesion.start_transaction():
             actual = {n: list(destino[n].find({}, session=sesion)) for n in _COLECCIONES}
             if _contenido(actual) != _contenido(atlas):
-                raise ValueError("El laboratorio difiere del respaldo de destino.")
+                raise ValueError("El laboratorio difiere del inventario de destino.")
             for nombre, filas in altas.items():
                 if filas:
                     destino[nombre].insert_many(filas, ordered=True, session=sesion)

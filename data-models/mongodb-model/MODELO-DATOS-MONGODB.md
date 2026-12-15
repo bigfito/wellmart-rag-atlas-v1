@@ -356,7 +356,7 @@ canales y 48 no restringen el origen: un filtro por igualdad simple las dejaría
 El script `03` elimina y recrea la base de prueba. Confirmar que `WELLMART_PRUEBA_DB`
 designa una base desechable y exclusiva (por omisión `wellmart_prueba`) y usar `wellmart_pruebas`.
 La carga canónica reemplaza documentos de `faq` y `policy` y elimina los identificadores
-ajenos al corpus. Respaldar el destino y comprobarlo antes de cargar. Para verificar
+ajenos al corpus. Confirmar que se puede reemplazar el contenido del destino antes de cargar. Para verificar
 sin una segunda carga, usar `verificar_mongodb.py --skip-repeat`. La prueba completa de
 repetibilidad requiere una copia aislada.
 

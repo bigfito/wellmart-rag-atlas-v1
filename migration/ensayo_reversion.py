@@ -8,7 +8,7 @@ from pymongo.errors import BulkWriteError, PyMongoError
 
 from migration.integridad import validar
 from migration.rehidratar_locales import rehidratar
-from migration.respaldo import capturar, conciliar
+from migration.inventario import capturar, conciliar
 
 _LOG = logging.getLogger(__name__)
 _INDICES = {

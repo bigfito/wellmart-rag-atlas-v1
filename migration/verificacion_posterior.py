@@ -10,7 +10,7 @@ from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
 from migration.aceptacion_traslado import aceptar
-from migration.respaldo import _COLECCIONES, capturar
+from migration.inventario import _COLECCIONES, capturar
 
 _LOG = logging.getLogger(__name__)
 _TTL = {
