@@ -2,7 +2,7 @@
 
 **14 de diciembre de 2026.** El trabajo de 8A y 8B se inició en `codex/roc8-atlas` a partir de `4b03e76`. La [referencia local v1.0.2](../docs/estabilizacion-v1.0.2/README.md) sigue vigente. La [ficha de RF-64](../docs/rf-64-mongodb-atlas.md) define los criterios de cierre.
 
-**8F cerrada y 8G en preparación.** El responsable aprobó el informe de 8E el 14 de diciembre de 2026. La conciliación de cargos queda como seguimiento administrativo con un límite de 5 USD para Atlas. En la [corrida de RF-41 con Claude](8E-EVALUACION.md) se aprobaron 28/30 casos y los nueve críticos, sin citas no vigentes. Tras corregir las dos abstenciones, la simulación pasó 30/30 tanto en local como en Atlas. La [repetición dirigida con Claude](8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) aprobó Q06, Q13 y Q19. RF-64 sigue en curso con modo local por omisión.
+**Ola 8 cerrada.** El [corte y la verificación de 8H](8H-VERIFICACION.md#resultado-del-corte) conciliaron 366 documentos en Atlas. RF-41 pasó de 28/30 en [8E](8E-EVALUACION.md) a 30/30 en 8H. Los apartados siguientes documentan el estado de cada etapa en su fecha.
 
 ## 8A · Destino y límites
 
@@ -227,7 +227,7 @@ Pasaron **90/90 pruebas de migración**, incluidas ocho de [plan con conector](t
 
 ### Ensayo aislado de los tres modos
 
-El responsable aprobó extender la [lectura de índices del conector](8G-OPERACION.md#índices-de-búsqueda-con-el-conector) a `aplicar` y `verificar`, manteniendo los permisos por colección. Pasaron **97/97** pruebas de migración, incluidas 15 de la interfaz con el conector. La autorización del corte sigue pendiente.
+El responsable aprobó extender la [lectura de índices del conector](8G-OPERACION.md#índices-de-búsqueda-con-el-conector) a `aplicar` y `verificar`, manteniendo los permisos por colección. Pasaron **97/97** pruebas de migración, incluidas 15 de la interfaz con el conector. En ese momento aún no se había autorizado el corte.
 
 El 14 de diciembre de 2026 se ensayaron los tres modos sobre dos réplicas de un nodo de MongoDB Community 9.0.8, con almacenamiento en memoria y sin red externa. Se usaron documentos e índices de búsqueda sintéticos. Las conexiones se dirigieron a los dos puertos internos del laboratorio y se sustituyó solo allí la comprobación del host remoto por una de identidad de la réplica local. La autenticación, los permisos de la cuenta de migración, las consultas de TTL, las transacciones y el cotejo de datos se probaron con MongoDB. No hubo conexiones al M10 ni al entorno habitual.
 
@@ -241,8 +241,6 @@ El 14 de diciembre de 2026 se ensayaron los tres modos sobre dos réplicas de un
 | Aplicación y verificación con lecturas nuevas | Se insertaron 5 documentos y se conciliaron los 7 en las seis colecciones. |
 | Segunda aplicación y nuevo plan | Cero altas y ningún duplicado. |
 
-## Pendientes para el corte
+## Cierre de 8G y 8H
 
-1. Confirmar la ventana, el origen y la configuración efectiva. Volver a comprobar las cuentas y los permisos mínimos. Obtener una lectura nueva de los índices mediante el conector en cada ejecución.
-2. Repetir inventarios y conciliar identificadores, relaciones, versiones y fechas de caducidad. Obtener autorización expresa antes de detener escrituras.
-3. Registrar el costo incremental cuando Atlas publique las partidas. La conciliación se mantiene como tarea administrativa y no bloquea 8F. Acordar la ventana de corte y el presupuesto de la verificación posterior antes de migrar.
+El responsable autorizó la ventana de mantenimiento, el traslado definitivo y la evaluación posterior. Se confirmaron las cuentas y se aplicaron las 52 altas previstas en una transacción. La aplicación usa Atlas. El [informe de 8H](8H-VERIFICACION.md) recoge las comprobaciones, el retiro del usuario temporal a cargo del responsable y la conciliación administrativa de costos aún pendiente.

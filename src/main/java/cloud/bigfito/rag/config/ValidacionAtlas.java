@@ -20,6 +20,9 @@ class ValidacionAtlas {
     @Bean
     static BeanFactoryPostProcessor validarDestinoAtlas(Environment entorno) {
         return fabrica -> {
+            if (entorno.matchesProfiles("local")) {
+                throw new IllegalStateException("Los perfiles local y atlas son excluyentes.");
+            }
             String host = propiedad(entorno, "WELLMART_ATLAS_HOST");
             if (host != null) {
                 validarCorte(entorno, host);

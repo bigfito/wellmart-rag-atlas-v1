@@ -1,10 +1,10 @@
 # RF-64 · Preparación del traslado a MongoDB Atlas
 
-**14 de diciembre de 2026 · 8G en preparación · Corte pendiente de autorización**
+**Ensayo previo del 14 de diciembre de 2026.** El [informe de 8H](8H-VERIFICACION.md#resultado-del-corte) documenta el corte posterior.
 
-El responsable aprobó el cierre del [ensayo de reversión de 8F](8F-REVERSION.md) y autorizó preparar 8G. La aplicación habitual conserva su perfil y sus conexiones. El M10 se consultó en modo de lectura. Todo el ensayo de escritura se realizó en una réplica local desechable.
+El responsable aprobó el cierre del [ensayo de reversión de 8F](8F-REVERSION.md) y autorizó preparar 8G. Durante el ensayo la aplicación habitual conservó su perfil y sus conexiones. El M10 se consultó en modo de lectura. Todo el ensayo de escritura se realizó en una réplica local desechable.
 
-La [guía operativa de 8G](8G-OPERACION.md) documenta el segundo ensayo entre réplicas independientes y los controles para el corte futuro. La [aceptación de 8H](8H-VERIFICACION.md) está preparada y pendiente de ejecución.
+La [guía operativa de 8G](8G-OPERACION.md) documenta el segundo ensayo entre réplicas independientes y los controles previos al corte. La [aceptación de 8H](8H-VERIFICACION.md) se completó tras la migración.
 
 El [plan posterior de solo lectura](OLA-8-AVANCE.md#plan-de-solo-lectura-del-14-de-diciembre-de-2026) calculó 52 altas. La tabla siguiente corresponde al ensayo inicial.
 

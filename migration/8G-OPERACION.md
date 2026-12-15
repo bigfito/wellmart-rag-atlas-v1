@@ -1,6 +1,6 @@
 # RF-64 · Operación preparada para el traslado
 
-**14 de diciembre de 2026. Corte pendiente de autorización expresa.** Se preparó el procedimiento para la opción B en la rama `codex/roc8-atlas`. La ejecución de preparación utilizó dos réplicas locales desechables. El M10 y la aplicación habitual conservaron su estado.
+**Procedimiento ensayado el 14 de diciembre de 2026.** Tras el ensayo entre réplicas se autorizó y ejecutó el [corte a Atlas](8H-VERIFICACION.md#resultado-del-corte). El procedimiento se conserva como referencia para una futura ventana autorizada.
 
 El alcance de RF-64 en la versión 0.57 excluye las copias de seguridad. La herramienta compara las dos bases en memoria durante cada ejecución. No se necesita elegir carpeta, generar archivos ni custodiar claves de respaldo.
 
@@ -10,7 +10,7 @@ El alcance de RF-64 en la versión 0.57 excluye las copias de seguridad. La herr
 |---|---|---|
 | Sincronización | [Herramienta de traslado](traslado.py) y [transacción de altas](sincronizacion_atlas.py) | El modo por omisión planifica. Solo permite altas operativas al aplicar. Comprueba ambas capturas y rechaza conflictos. |
 | Configuración | [Control de Spring Boot](8G-CONFIGURACION.md) | El host explícito activa la comprobación del destino, las identidades, TLS, la base y el modo vectorial. Se conserva la configuración del piloto cuando falta ese valor. |
-| Aceptación | [Guía de 8H](8H-VERIFICACION.md) y [verificador](verificacion_posterior.py) | Comprueba inventarios, índices de búsqueda, caducidades y evidencia de RF-41. La evaluación posterior al traslado sigue pendiente. |
+| Aceptación | [Guía de 8H](8H-VERIFICACION.md) y [verificador](verificacion_posterior.py) | Comprueba inventarios, índices de búsqueda, caducidades y evidencia de RF-41. La evaluación posterior aprobó los 30 casos. |
 
 ## Ensayo de la operación
 

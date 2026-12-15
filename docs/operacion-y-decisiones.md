@@ -1,6 +1,6 @@
 # Operar el laboratorio local de Wellmart ROC
 
-Esta guía cubre el [entorno de referencia v1.0.2](estabilizacion-v1.0.2/README.md) y la documentación v0.57. Para preparar un equipo nuevo sigue el [README](../README.md). Para consultar parámetros, estados HTTP o eventos de un turno usa los [contratos MVC y SSE](contratos-aplicacion.md).
+Esta guía cubre el [entorno de referencia v1.0.2](estabilizacion-v1.0.2/README.md) y el [corte a Atlas](../migration/8H-VERIFICACION.md#resultado-del-corte) de la versión 0.58. Para preparar un equipo nuevo sigue el [README](../README.md). Para consultar parámetros, estados HTTP o eventos de un turno usa los [contratos MVC y SSE](contratos-aplicacion.md).
 
 ## Antes de una demostración
 

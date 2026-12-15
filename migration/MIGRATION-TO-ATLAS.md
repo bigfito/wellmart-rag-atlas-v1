@@ -2,7 +2,7 @@
 
 **RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
-**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y [8F](8F-REVERSION.md). La [preparación de 8G](8G-PREPARACION.md) se ensayó en una réplica local aislada. El [procedimiento de operación](8G-OPERACION.md) se comprobó entre dos réplicas desechables. El seguimiento de costos continúa por separado. El traslado operativo está pendiente. La microprueba en M0 de la sección 1.4 es histórica.
+**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y [8F](8F-REVERSION.md). La [preparación de 8G](8G-PREPARACION.md) se ensayó en una réplica local aislada. El [procedimiento de operación](8G-OPERACION.md) se comprobó entre dos réplicas desechables. El seguimiento de costos continúa por separado. El [corte y la evaluación posterior](8H-VERIFICACION.md#resultado-del-corte) cerraron RF-64 el 14 de diciembre de 2026. La microprueba en M0 de la sección 1.4 es histórica.
 
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
@@ -455,4 +455,4 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 - [x] [Ensayo de reversión local](8F-REVERSION.md) con el corpus del M10 y cambios posteriores simulados en una réplica desechable. Se conciliaron las seis colecciones y se comprobó la reversión de una transacción rechazada.
 - [x] [Preparación de 8G](8G-PREPARACION.md) verificada en laboratorio con conciliación de 353 documentos.
 - [x] Se ensayó la transacción de altas con dos réplicas locales y se prepararon los controles de configuración, índices y evidencia de RF-41.
-- [ ] Se migraron las seis colecciones a Atlas con la opción A o B y se repitieron satisfactoriamente las comprobaciones tras el corte.
+- [x] Se conciliaron las seis colecciones con la opción B y pasaron los [controles posteriores al corte](8H-VERIFICACION.md#resultado-del-corte).

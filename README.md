@@ -23,7 +23,7 @@ PostgreSQL. Recuerda la conversación en curso y lo que un operador aprobó guar
 cada cliente. Cuando explica una política o una FAQ, cita la fuente vigente.
 
 > [!NOTE]
-> Wellmart Care Stores es una empresa ficticia. Este proyecto académico y de laboratorio utiliza datos sintéticos y se ejecuta en local. El acceso desde otros entornos (RF-40) es opcional y no está previsto implementarlo.
+> Wellmart Care Stores es una empresa ficticia. Este proyecto académico usa datos sintéticos. La aplicación y PostgreSQL se ejecutan en local. MongoDB Atlas es el destino operativo desde el [corte de la ola 8](migration/8H-VERIFICACION.md#resultado-del-corte). El acceso desde otros entornos (RF-40) es opcional y no está previsto implementarlo.
 > Consulta los [resultados de pruebas](#-resultados-de-pruebas) y el
 > [estado del proyecto](#-estado-del-proyecto).
 
@@ -45,6 +45,8 @@ cada cliente. Cuando explica una política o una FAQ, cita la fuente vigente.
 14. [Notas y limitaciones](#️-notas-y-limitaciones)
 
 ## 🏗️ Arquitectura
+
+Los diagramas muestran el laboratorio local. En el perfil `atlas`, el M10 aloja las seis colecciones, ejecuta las búsquedas y genera los vectores de FAQ y políticas. El servidor local de embeddings sigue atendiendo títulos y memorias.
 
 <p align="center">
   <img src="docs/img/arquitectura.png" alt="Diagrama de arquitectura de Wellmart ROC" width="100%">
@@ -117,11 +119,12 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | 🤖 | Spring AI | 2.1.0 | Orquestación del agente, herramientas y memoria |
 | 🖼️ | Thymeleaf | 3.1.7 | Pantallas del operador |
 | 📦 | Apache Maven | 3.10.3 | Compilación, fijado con Maven Wrapper |
-| 🥬 | MongoDB Community Server | 9.0.8 | Documentos, vectores y memoria |
+| 🥬 | MongoDB Atlas | M10 | Base operativa `wellmart`, Search y Vector Search |
+| 🥬 | MongoDB Community Server | 9.0.8 | Laboratorio local |
 | 🔎 | MongoDB Search (mongot) | 1.79.1 | `$search` y `$vectorSearch` |
 | 🐘 | PostgreSQL | 18.7 | Pedidos de tienda y de e-commerce |
 | ✨ | Claude Opus 5.5 | `claude-opus-5-5` | Modelo de lenguaje |
-| 🧭 | Voyage AI | `voyage-4-nano` | Embeddings en local, en el desarrollo y en la demo |
+| 🧭 | Voyage AI | `voyage-4` y `voyage-4-nano` | El primero para `autoEmbed` en Atlas, el segundo para los vectores locales |
 | 🦙 | llama.cpp | `server-b13151` | Ejecuta `voyage-4-nano` en Docker, sin llave de API |
 | 🐳 | Docker Compose | — | Entorno local |
 
@@ -931,13 +934,31 @@ también el caso de un cliente sin pedidos.
 
 ### ▶️ Cómo arrancar la aplicación
 
+Spring Boot dispone de dos perfiles de MongoDB. Selecciona uno por ejecución. El arranque rechaza `local` y `atlas` juntos.
+
+#### MongoDB Atlas · entorno operativo
+
+Desde la raíz del proyecto en Windows, con Docker Desktop activo y el `.env` local preparado, ejecuta el [lanzador](scripts/iniciar-atlas.ps1).
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1
+```
+
+El lanzador compila la aplicación, levanta solo `postgres`, `fechas` y `embeddings` y activa `atlas` para la base `wellmart`. Comprueba el destino que muestra antes de introducir la contraseña de `wellmart_app`. Se solicita en cada inicio y se entrega al proceso Java sin guardarla en archivos ni argumentos. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
+
+En un equipo nuevo, indica el nombre DNS del clúster con `-HostAtlas`, en `WELLMART_ATLAS_HOST` o en `%LOCALAPPDATA%\WellmartROC\atlas-host.txt`, en ese orden de prioridad. Escribe solo el DNS, sin URI ni credenciales. Para usar IntelliJ con Atlas se necesitan también las [variables y el directorio aislado](migration/8G-CONFIGURACION.md#perfiles-de-ejecución). Evita guardar contraseñas en las configuraciones del IDE.
+
+#### MongoDB Community · laboratorio local
+
+Sin un perfil activo, Spring Boot utiliza `local`. En IntelliJ también puedes escribir `local` en **Active profiles**. Este entorno usa sus propios datos. Para volver a operar con Community después de escribir en Atlas, primero [concilia los cambios](migration/MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
+
 Para reanudar una instalación ya preparada, levanta los cinco servicios y arranca la
 aplicación en la interfaz local. Para usar Compass Web, incluye también `compass` en
 el primer comando.
 
 ```powershell
 docker compose up -d --wait mongod mongot postgres fechas embeddings
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
 ```
 
 Abre http://127.0.0.1:8081/home. Para detener la aplicación en esa terminal usa
@@ -966,7 +987,7 @@ de datos.
   consultas de MongoTemplate y las peticiones al modelo. Úsalo solo con datos sintéticos:
 
   ```powershell
-  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,dev"
   ```
 
 ### 🔐 Acceso
@@ -1010,7 +1031,7 @@ Para dar de alta o actualizar los operadores de ejemplo:
 2. Ejecuta el alta indicando el perfil `seed` y la ruta del archivo:
 
    ```powershell
-   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=seed" "-Dspring-boot.run.arguments=--wellmart.acceso.alta.archivo=$env:TEMP\operadores-wellmart.json"
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,seed" "-Dspring-boot.run.arguments=--wellmart.acceso.alta.archivo=$env:TEMP\operadores-wellmart.json"
    ```
 
 3. Borra el archivo temporal de contraseñas al terminar:
@@ -1190,12 +1211,13 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 
 | Entorno | Pruebas aprobadas | Evidencia |
 |---|---|---|
-| Copia local aislada | **1094/1094** Java en 92 clases, **58/58** JavaScript y **11/11** Python | [Regresión de 8G](migration/8G-PREPARACION.md#reproducción) |
+| Regresión de 8H | **1101/1101** Java en 93 clases y **97/97** Python de migración | [Cierre de RF-64](migration/8H-VERIFICACION.md#configuración-y-cierre) |
+| Laboratorio de 8G | **58/58** JavaScript y **11/11** Python de carga | [Regresión de 8G](migration/8G-PREPARACION.md#reproducción) |
 | MongoDB Atlas M10 | **92/92** casos Java seleccionados y **122/122** comprobaciones de MongoDB | [Permisos, historial y memoria en 8D](migration/OLA-8-AVANCE.md#8d-roles-y-datos-operativos) |
 
-La [preparación operativa de 8G](migration/8G-OPERACION.md) pasó **97/97** pruebas de migración en Python con la lectura separada de índices de RF-64, incluidas las 30 del [ensayo de reversión de 8F](migration/8F-REVERSION.md). En 8F se verificaron además **13/13** casos Java de integración en la réplica restaurada. Los [tres modos con el conector](migration/OLA-8-AVANCE.md#ensayo-aislado-de-los-tres-modos) se probaron en un laboratorio aislado. El corte hacia Atlas sigue pendiente de autorización. La [verificación de 8H](migration/8H-VERIFICACION.md) está preparada para después del traslado.
+La [verificación posterior al corte](migration/8H-VERIFICACION.md#resultado-del-corte) concilió 366 documentos en las seis colecciones. Pasaron **61/61** pruebas de integración y fallos en una copia aislada. RF-41 con Claude Opus 5.5 aprobó **30/30** preguntas con recuperación en Atlas, incluidas las nueve críticas, sin citas no vigentes.
 
-Los recuentos de distintos entornos se solapan. La [evaluación de RF-41 en Atlas con Claude](migration/8E-EVALUACION.md) aprobó 28/30 preguntas, incluidas las nueve críticas, sin citas no vigentes. Tras corregir Q13 y Q19, la simulación pasó 30/30 en local y en Atlas. La [prueba dirigida con Claude](migration/8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) pasó 3/3 (Q06, Q13 y Q19).
+Los recuentos de distintos entornos se solapan. La [evaluación anterior de RF-41 en Atlas con Claude](migration/8E-EVALUACION.md) aprobó 28/30 preguntas, incluidas las nueve críticas, sin citas no vigentes. Tras corregir Q13 y Q19, la simulación pasó 30/30 en local y en Atlas. La [prueba dirigida con Claude](migration/8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55) pasó 3/3 (Q06, Q13 y Q19).
 
 ### Referencia local v1.0.2
 
@@ -1274,8 +1296,8 @@ Q06 y Q22.
 ## 📋 Estado del proyecto
 
 La [matriz de trazabilidad](docs/matriz-trazabilidad.md) registra **68 requerimientos**
-(63 cerrados, 2 unidos y 3 aprobados). De los aprobados, **RF-64 es el único obligatorio
-pendiente de cierre**. La [ola 8](migration/OLA-8-AVANCE.md) está en curso y conserva PostgreSQL 18 en local.
+(64 cerrados, 2 unidos y 2 opcionales aprobados). La [ola 8](migration/OLA-8-AVANCE.md)
+cerró con el traslado a MongoDB Atlas. PostgreSQL 18 permanece en local.
 
 RF-40 (acceso remoto) y [RF-68](docs/matriz-trazabilidad.md#rf-68-migración-opcional-a-cloud-sql)
 (Cloud SQL) son opcionales y quedan fuera del plan de trabajo.
@@ -1304,7 +1326,7 @@ $\color{#C26337}{\textsf{En curso}}$
 | 🟢 | [Ensayo funcional de 7D](docs/informe-7cd.md) y [ocho consultas de Compass Web](docs/compass-7d.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ola 6 · [Actividad del agente (RF-63)](docs/rf-63-actividad-agente.md) y [criterios de identificación (RF-65)](docs/rf-65-criterios-horizontales.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ola 7 · [Fuentes de la consulta (RF-66)](docs/rf-66-fuentes-consulta.md) y [cliente identificado (RF-67)](docs/rf-67-cliente-identificado.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟠 | Ola 8 · [Migración a MongoDB Atlas (RF-64)](docs/rf-64-mongodb-atlas.md) | $\color{#C26337}{\textsf{En curso}}$ |
+| 🟢 | Ola 8 · [Migración a MongoDB Atlas (RF-64)](docs/rf-64-mongodb-atlas.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 
 ## ⚠️ Notas y limitaciones
 

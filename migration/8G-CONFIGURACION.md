@@ -1,18 +1,20 @@
 # RF-64 · 8G · Preparación de la configuración de Spring Boot
 
-La opción B mantiene el cálculo local de vectores de títulos y memorias. Atlas genera los de las FAQ y las políticas. Este control se ejecuta antes de solicitar el corte. No activa la aplicación ni modifica el clúster.
+La opción B mantiene el cálculo local de vectores de títulos y memorias. Atlas genera los de las FAQ y las políticas. El [corte de 8H](8H-VERIFICACION.md#resultado-del-corte) se completó. Este control permite repetir la validación de perfiles. No activa la aplicación ni modifica el clúster.
 
 ## Comprobación sin conexión
 
 Desde la raíz, con el repositorio local de Maven preparado, ejecutar en PowerShell
 
 ```powershell
-.\mvnw.cmd -o "-Dtest=PreparacionTrasladoAtlasTests,ValidacionAtlasTests,WellmartPropertiesTests" test
+.\mvnw.cmd -o "-Dtest=PerfilesMongoTests,PreparacionTrasladoAtlasTests,ValidacionAtlasTests,WellmartPropertiesTests" test
 ```
 
-Las [diez pruebas de preparación](../src/test/java/cloud/bigfito/rag/config/PreparacionTrasladoAtlasTests.java) cargan los YAML base y Atlas en contextos de prueba sin importar archivos de credenciales ni consultar DNS. Comprueban el enlace de las propiedades, la separación de las URI de aplicación y alta, la ausencia de los componentes de alta en el perfil normal y el rechazo de una URI insegura o de una URI de alta ausente con `seed`. El resultado conjunto fue **33/33**. Incluye casos de host vacío o mal formado, sufijos DNS engañosos, cuentas cruzadas, URI de alta heredada y sobrescrituras de TLS, base de datos y modo vectorial. El ejercicio no verifica las cuentas del M10.
+Las [diez pruebas de preparación](../src/test/java/cloud/bigfito/rag/config/PreparacionTrasladoAtlasTests.java) cargan los YAML base y Atlas en contextos de prueba sin importar archivos de credenciales ni consultar DNS. Comprueban el enlace de las propiedades, la separación de las URI de aplicación y alta, la ausencia de los componentes de alta en el perfil normal y el rechazo de una URI insegura o de una URI de alta ausente con `seed`. Con los siete casos de [selección de perfil](../src/test/java/cloud/bigfito/rag/config/PerfilesMongoTests.java), el resultado conjunto fue **40/40**. Incluye casos de host vacío o mal formado, sufijos DNS engañosos, cuentas cruzadas, URI de alta heredada y sobrescrituras de TLS, base de datos y modo vectorial. El ejercicio no verifica las cuentas del M10.
 
-## Configuración preparada para el corte
+## Perfiles de ejecución
+
+El [lanzador](../scripts/iniciar-atlas.ps1) selecciona `atlas` y pide la contraseña de `wellmart_app` en cada inicio. El perfil `local` usa Community en el laboratorio y se activa por omisión si se inicia la aplicación sin elegir un perfil. Rechaza servidores remotos. Activar ambos perfiles a la vez detiene el arranque. Consulta las [instrucciones de arranque](../README.md#️-cómo-arrancar-la-aplicación).
 
 Para la ejecución autorizada exigir `WELLMART_ATLAS_HOST` en el entorno del proceso. El valor se obtiene del M10 confirmado por el responsable. Solo se admite el nombre DNS del servidor SRV, sin esquema, usuario, puerto, ruta ni parámetros. No publicarlo en el repositorio. El perfil `atlas` valida el nombre exacto sin distinguir mayúsculas, exige `wellmart_app` en la URI principal y verifica la base, TLS y el modo de búsqueda. Un host vacío o mal formado detiene el arranque. Si se omite la variable, se mantiene el comportamiento del piloto, por lo que su ausencia impide dar el visto bueno al corte. El perfil local conserva su comportamiento.
 
