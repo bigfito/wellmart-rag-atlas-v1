@@ -68,7 +68,7 @@ Compara las posiciones de cada rama en `detalle`. El [repositorio de búsqueda](
 ### Preguntas para discutir con el equipo
 
 - **Atención.** ¿Qué comprobarías antes de prometer un reembolso? Abre la sección 4 para revisar el estado del producto y las exclusiones.
-- **Arquitectura.** ¿Quién decide qué pedido puede leer el modelo? El servidor proporciona el cliente identificado y ejecuta consultas de solo lectura en PostgreSQL. Spring AI coordina las llamadas. Esta aplicación no implementa LangGraph, solicitado en el reto.
+- **Arquitectura.** ¿Quién decide qué pedido puede leer el modelo? El servidor proporciona el cliente identificado y ejecuta consultas de solo lectura en PostgreSQL. Spring AI coordina las llamadas. Esta aplicación no implementa LangGraph, solicitado en el reto. El motivo está en la [decisión D6](operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph).
 - **Datos.** ¿Qué mejora la búsqueda híbrida? En [8H](../migration/8H-VERIFICACION.md), entre 19 preguntas con referencia, la fuente apareció en los tres primeros lugares en 14 casos con texto, 17 con semántica y 18 con híbrida. La semántica obtuvo el mejor rango recíproco medio. Revisa Q06 antes de extrapolar.
 - **Evaluación.** ¿Cómo pudo aprobar el sistema 30 de 30? Esa prueba calificó respuestas finales del banco sintético. La recuperación se midió por separado sobre 19 preguntas con referencia. Las escrituras del ensayo quedaron aisladas. Las cifras describen esa corrida y requieren validación con nuevos casos.
 
@@ -265,7 +265,8 @@ Aclara que Wellmart es una empresa ficticia y que el laboratorio académico se e
 
 | Perfil | Pregunta | Respuesta breve |
 |---|---|---|
-| Arquitectura | ¿Por qué Spring AI? | El flujo sigue una secuencia con un ciclo acotado de herramientas. El estado se conserva en MongoDB. |
+| Arquitectura | ¿Por qué Spring AI y no LangGraph? | No se eligió por ser superior. Daba el mejor equilibrio entre capacidades, integración con Java y Spring Boot, simplicidad y mantenibilidad. El flujo sigue una secuencia con un ciclo acotado de herramientas y el estado se conserva en MongoDB. LangGraph aporta orquestación avanzada y coordinación de varios agentes, que este caso no requería inicialmente ([D6](operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph)). |
+| Arquitectura | ¿Por qué MongoDB Atlas? | El sistema combina flexibilidad documental, persistencia de contexto y recuperación semántica. Atlas guarda conversaciones, memorias, FAQ y políticas, y las recupera por palabras clave y por similitud en la misma plataforma. Eso reduce componentes y se integra con Spring Boot y Spring AI. Los pedidos siguen en PostgreSQL ([D7](operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento)). |
 | Arquitectura | ¿Qué cambia al ajustar la búsqueda? | `$vectorSearch` considera 200 candidatos. Cada rama aporta hasta 20 resultados a `$rankFusion`, con igual peso. El chat envía hasta cinco fuentes por lista al modelo. El umbral de conocimiento para semántica e híbrida es 0,66 en el laboratorio y 0,667 en Atlas. Una memoria pertinente también puede habilitar la respuesta. |
 | Arquitectura | ¿Cuánto tardó y costó? | La mediana de RF-41 en 7B fue 13,2 s por pregunta, incluida la evaluación. El contador de 7B estimó 3,97 USD para RF-41 y 0,87 USD para RF-42. Son referencias históricas. |
 | Administración de datos | ¿Cómo se filtra y caduca la información? | La búsqueda de memoria filtra por cliente y vigencia. Las conversaciones caducan tras 30 días sin actividad y las memorias tras 12 meses sin uso verificado. |
@@ -277,7 +278,7 @@ Aclara que Wellmart es una empresa ficticia y que el laboratorio académico se e
 | Pregunta | Respuesta y comprobación |
 |---|---|
 | ¿Qué ocurriría si cambiara el modelo de embeddings? | Habría que validar las dimensiones, volver a vectorizar el corpus y repetir la evaluación. Las consultas y los documentos se representan en el mismo espacio vectorial. |
-| ¿Por qué se consultan dos motores? | PostgreSQL conserva los pedidos de origen. MongoDB mantiene documentos, índices, eventos y memoria. La herramienta de pedido solo accede a vistas de lectura. |
+| ¿Por qué se consultan dos motores? | PostgreSQL conserva los pedidos de origen. MongoDB mantiene documentos, índices, eventos y memoria. La herramienta de pedido solo accede a vistas de lectura. PostgreSQL también muestra cómo el modelo decide, por su razonamiento, que necesita una herramienta externa para responder ([D1](operacion-y-decisiones.md#d1--postgresql-como-herramienta-del-agente)). |
 | ¿Puede tardar en desaparecer un documento caducado? | La limpieza por TTL es asíncrona. Las lecturas validan la fecha para excluir los datos vencidos mientras se completa la limpieza. |
 | ¿Cómo se comprueba que nadie inventó una respuesta? | Se abre la sección citada y se separan las condiciones de la política de los datos del pedido. El verificador y la evaluación ayudan a detectar errores. La operadora debe comprobar cualquier excepción antes de comunicarla. |
 | ¿Qué se proyecta si falla la consulta de pedido? | Se muestra el aviso técnico y se conserva el folio en el contexto de atención. Un fallo de servicio no demuestra pérdida, inexistencia ni titularidad. |

@@ -100,6 +100,12 @@ la base de conocimiento.
 
 ### 🐘 Por qué los pedidos siguen en PostgreSQL
 
+La intención es dar una pequeña noción de cómo trabaja un agente. A partir de la consulta
+del cliente, el modelo razona y determina si necesita una herramienta externa para
+responder. PostgreSQL es esa herramienta adicional
+([decisión D1](docs/operacion-y-decisiones.md#d1--postgresql-como-herramienta-del-agente)).
+Además:
+
 1. **Es su sistema de origen.** Los escriben el punto de venta y el comercio electrónico. El
    copiloto solo los lee: no hay una segunda copia que mantener al día.
 2. **Separación de datos de contacto.** Las herramientas de pedidos omiten nombre, correo,
@@ -117,10 +123,10 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 |:-:|---|---|---|
 | ☕ | Java | 25 | Lenguaje de la aplicación |
 | 🍃 | Spring Boot | 4.2.0 | Backend web, con Tomcat 11.0.27 embebido |
-| 🤖 | Spring AI | 2.1.0 | Orquestación del agente, herramientas y memoria |
+| 🤖 | Spring AI | 2.1.0 | Orquestación del agente, herramientas y memoria. [Por qué no LangGraph](docs/operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) |
 | 🖼️ | Thymeleaf | 3.1.7 | Pantallas del operador |
 | 📦 | Apache Maven | 3.10.3 | Compilación, fijado con Maven Wrapper |
-| 🥬 | MongoDB Atlas | M10 | Base operativa `wellmart`, Search y Vector Search |
+| 🥬 | MongoDB Atlas | M10 | Base operativa `wellmart`, Search y Vector Search. [Por qué Atlas](docs/operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento) |
 | 🥬 | MongoDB Community Server | 9.0.8 | Laboratorio local |
 | 🔎 | MongoDB Search (mongot) | 1.79.1 | `$search` y `$vectorSearch` en el laboratorio local |
 | 🐘 | PostgreSQL | 18.7 | Pedidos de tienda y de e-commerce |
