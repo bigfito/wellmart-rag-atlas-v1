@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 a B5 terminadas · B6 autorizada, pendiente de ejecutar**
+**Propuesta · 14 de diciembre de 2026 · B0 a B5 terminadas · B6: ensayo conforme, falta aplicar en `wellmart`**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -125,3 +125,14 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
 
   La copia quedó detenida con `docker compose down`. Sus datos siguen en `trabajo-atlas-embeddings/data/` y su volumen de secretos en Docker. El laboratorio de `main` no se tocó. Con esto B5 queda completa, salvo la ejecución de la aplicación entera en modo `atlas-auto-embed` contra Atlas, que se hará en B8.
 - **B6 · 15 de diciembre de 2026 · preparación.** El responsable autorizó B6. Como el conector no cambia validadores, el script `04` se aplica con [aplicar_subfase_b.ps1](aplicar_subfase_b.ps1): pide la URI de una cuenta de aprovisionamiento sin mostrarla, rechaza las cuentas `wellmart_app`, `wellmart_alta` y `wellmart_pruebas` y cualquier host que no sea de Atlas, y ejecuta `mongosh` en un contenedor desechable. Sin parámetros actúa sobre `wellmart_prueba`; con `-Base wellmart` pide una confirmación escrita. El script `04` ya no reenvía un índice cuando Atlas solo le agregó valores por omisión, como `numPartitions`, de modo que `session_text_index` no se reconstruye. Orden previsto: ensayo en `wellmart_prueba`, verificación de solo lectura con el conector, aplicación en `wellmart` y nueva verificación.
+- **B6 · 15 de diciembre de 2026 · ensayo en `wellmart_prueba`.** El responsable ejecutó `aplicar_subfase_b.ps1` sin parámetros. Verificación con el conector:
+
+  | Comprobación | Resultado |
+  |---|---|
+  | Colecciones | `session`, `session_event` y `customer_memory`. El script creó `session_event`, que no existía. |
+  | Índices normales | Los nueve del script: tres por colección, incluidos los TTL. |
+  | Índices de búsqueda | `session_text_index`, `session_autoembed_index` y `memory_autoembed_index` en `READY`, con la definición esperada. El script no creó `session_vector_index` ni `memory_vector_index`. |
+  | Validador de `customer_memory` | Acepta una memoria sin `memory_embedding`. Rechaza un vector de 3 dimensiones y un campo fuera del modelo. |
+  | Búsqueda | La memoria sin vector, con `customer_id` de 64 bits, se encuentra con la consulta del código (puntaje 0,83). |
+
+  El documento de prueba se borró. Es la primera ejecución del script `04` en modo `atlas_autoembed` contra Atlas.
