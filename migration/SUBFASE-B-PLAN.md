@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · Pendiente de aprobación**
+**Propuesta · 14 de diciembre de 2026 · B0 aprobada · En curso: B1**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -72,3 +72,8 @@ E1 y E4 son independientes. E2 empieza después de B2, y E3 empieza después de 
 ## Fuera de alcance
 
 Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `local`, el servicio `embeddings` y la carga del corpus.
+
+## Registro
+
+- **B0 · 14 de diciembre de 2026.** El responsable aprobó la fase B0: los títulos de las conversaciones y las memorias aprobadas pueden enviarse a Voyage a través de Atlas, y se autoriza el consumo de tokens de Automated Embedding. No se pidió enmascarar los folios `WM-####` en los títulos, así que se guardan como hasta ahora. Los datos siguen siendo sintéticos.
+- **B1 · 14 de diciembre de 2026.** Inician E1 y E4 en las ramas `subfase-b/e1-script-memoria` y `subfase-b/e4-medicion`.
