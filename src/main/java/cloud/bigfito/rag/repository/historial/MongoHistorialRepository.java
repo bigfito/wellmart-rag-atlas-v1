@@ -12,6 +12,7 @@ import cloud.bigfito.rag.model.conversacion.rastro.EventoRastro;
 import cloud.bigfito.rag.model.historial.FilaHistorial;
 import cloud.bigfito.rag.model.historial.PaginaCruda;
 import cloud.bigfito.rag.model.historial.PaginasHistorial;
+import cloud.bigfito.rag.repository.ConsultaAutoEmbed;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Projections;
@@ -27,6 +28,8 @@ import org.springframework.stereotype.Repository;
  * Traducción a Java de {@code sesionesDeCliente}, {@code busquedaTextoDeHistorial},
  * {@code busquedaSemanticaDeHistorial} y {@code busquedaHibridaDeHistorial}.
  * El filtro de cliente y vigencia va dentro de la búsqueda y otra vez en {@code $match}.
+ * Las variantes {@code ...Texto} (RF-64) envían el texto al índice {@code autoEmbed} de Atlas en lugar
+ * de un vector local.
  */
 @Repository
 public class MongoHistorialRepository implements HistorialRepository {
@@ -34,6 +37,10 @@ public class MongoHistorialRepository implements HistorialRepository {
     static final String COLECCION = "session";
     static final String INDICE_TEXTO = "session_text_index";
     static final String INDICE_VECTOR = "session_vector_index";
+    static final String INDICE_AUTO_EMBED = "session_autoembed_index";
+    static final int CANDIDATOS_MINIMOS = 100;
+    private static final String MENSAJE_PROVEEDOR =
+            "No se pudo vectorizar la consulta en Atlas. Prueba la búsqueda de texto.";
 
     private final MongoTemplate mongoTemplate;
 
@@ -88,6 +95,26 @@ public class MongoHistorialRepository implements HistorialRepository {
                 pipelineHibrida(clienteId, consulta, vector, limite, porBusqueda, puntajeMinimoSemantico, Date.from(ahora)),
                 ModoPuntaje.HIBRIDA
         );
+    }
+
+    @Override
+    public List<FilaHistorial> buscarSemanticaTexto(long clienteId, String consulta, int limite, Instant ahora) {
+        List<Document> etapas = pipelineSemanticaTexto(clienteId, consulta, limite, Date.from(ahora));
+        return ConsultaAutoEmbed.ejecutar(() -> agregar(etapas, ModoPuntaje.SEMANTICA), MENSAJE_PROVEEDOR);
+    }
+
+    @Override
+    public List<FilaHistorial> buscarHibridaTexto(
+            long clienteId,
+            String consulta,
+            int limite,
+            int porBusqueda,
+            double puntajeMinimoSemantico,
+            Instant ahora
+    ) {
+        List<Document> etapas = pipelineHibridaTexto(
+                clienteId, consulta, limite, porBusqueda, puntajeMinimoSemantico, Date.from(ahora));
+        return ConsultaAutoEmbed.ejecutar(() -> agregar(etapas, ModoPuntaje.HIBRIDA), MENSAJE_PROVEEDOR);
     }
 
     @Override
@@ -153,6 +180,13 @@ public class MongoHistorialRepository implements HistorialRepository {
         return etapas;
     }
 
+    static List<Document> pipelineSemanticaTexto(long clienteId, String consulta, int limite, Date ahora) {
+        List<Document> etapas = new ArrayList<>();
+        etapas.add(etapaAutoEmbed(clienteId, consulta, limite, ahora));
+        etapas.addAll(cierre(clienteId, ahora, "vectorSearchScore"));
+        return etapas;
+    }
+
     static List<Document> pipelineHibrida(
             long clienteId,
             String consulta,
@@ -162,8 +196,34 @@ public class MongoHistorialRepository implements HistorialRepository {
             double puntajeMinimoSemantico,
             Date ahora
     ) {
+        return fusion(clienteId, consulta, etapaVectorial(clienteId, vector, porBusqueda, ahora),
+                limite, porBusqueda, puntajeMinimoSemantico, ahora);
+    }
+
+    static List<Document> pipelineHibridaTexto(
+            long clienteId,
+            String consulta,
+            int limite,
+            int porBusqueda,
+            double puntajeMinimoSemantico,
+            Date ahora
+    ) {
+        return fusion(clienteId, consulta, etapaAutoEmbed(clienteId, consulta, porBusqueda, ahora),
+                limite, porBusqueda, puntajeMinimoSemantico, ahora);
+    }
+
+    /** Fusión por rangos de la rama semántica recibida con la de texto, con el mismo cierre para ambos modos. */
+    private static List<Document> fusion(
+            long clienteId,
+            String consulta,
+            Document etapaSemantica,
+            int limite,
+            int porBusqueda,
+            double puntajeMinimoSemantico,
+            Date ahora
+    ) {
         Document pipelines = new Document()
-                .append("semantica", List.of(etapaVectorial(clienteId, vector, porBusqueda, ahora)))
+                .append("semantica", List.of(etapaSemantica))
                 .append("texto", List.of(etapaTexto(clienteId, consulta, ahora), new Document("$limit", porBusqueda)));
         Document rankFusion = new Document("$rankFusion", new Document()
                 .append("input", new Document("pipelines", pipelines))
@@ -233,10 +293,25 @@ public class MongoHistorialRepository implements HistorialRepository {
                 .append("queryVector", vector)
                 .append("exact", true)
                 .append("limit", limite)
-                .append("filter", new Document("$and", List.of(
-                        new Document("metadata.customer_id", clienteId),
-                        new Document("expires_at", new Document("$gt", ahora))
-                ))));
+                .append("filter", filtroVectorial(clienteId, ahora)));
+    }
+
+    // RF-64 (D2): ANN sin "exact"; cada cliente tiene pocas sesiones, así que 100 candidatos las cubren.
+    private static Document etapaAutoEmbed(long clienteId, String consulta, int limite, Date ahora) {
+        return new Document("$vectorSearch", new Document()
+                .append("index", INDICE_AUTO_EMBED)
+                .append("path", "metadata.title")
+                .append("query", new Document("text", consulta))
+                .append("numCandidates", Math.max(CANDIDATOS_MINIMOS, limite))
+                .append("limit", limite)
+                .append("filter", filtroVectorial(clienteId, ahora)));
+    }
+
+    private static Document filtroVectorial(long clienteId, Date ahora) {
+        return new Document("$and", List.of(
+                new Document("metadata.customer_id", clienteId),
+                new Document("expires_at", new Document("$gt", ahora))
+        ));
     }
 
     private static List<Document> cierre(long clienteId, Date ahora, String metaPuntaje) {

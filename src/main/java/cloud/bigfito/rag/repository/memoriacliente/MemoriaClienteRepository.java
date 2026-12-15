@@ -19,7 +19,8 @@ public interface MemoriaClienteRepository {
     /**
      * Guarda una memoria aprobada. Un dato con una clave existente reemplaza al anterior en una
      * sola operación; si dos operadores guardan a la vez, el que choca con el índice único
-     * reintenta una vez.
+     * reintenta una vez. Sin vector (modo {@code autoEmbed} de Atlas) no se escribe
+     * {@code memory_embedding} y, si se reemplaza un dato, se borra el vector anterior.
      *
      * @return el identificador del documento guardado
      */
@@ -31,6 +32,14 @@ public interface MemoriaClienteRepository {
      * con {@code $match}. Recuperar una memoria no la renueva.
      */
     List<MemoriaCliente> buscarRelevantes(Long clienteId, List<Double> vectorPregunta, int limite, Instant ahora);
+
+    /**
+     * Como {@link #buscarRelevantes}, pero envía el texto de la pregunta al índice {@code autoEmbed}
+     * de Atlas, que calcula el vector (RF-64). Búsqueda aproximada con al menos 100 candidatos, con
+     * el mismo filtro por cliente y vigencia. Un fallo del proveedor de Atlas lanza
+     * {@link cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings}.
+     */
+    List<MemoriaCliente> buscarRelevantesTexto(Long clienteId, String pregunta, int limite, Instant ahora);
 
     /**
      * Renueva a 12 meses las memorias vigentes del cliente que se usaron en una respuesta.
