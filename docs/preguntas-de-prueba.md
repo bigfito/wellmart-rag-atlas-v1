@@ -20,7 +20,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 | Q12 | Pedidos y productos | ¿Puedo pasar a recoger el pedido WM-0005? | (pedido:WM-0005) | RF-07, RF-08 |
 | Q13 | Pedidos y productos | ¿Cuál es el precio de lista del Cedro Nocturno WM-CC-2402 en México? | (producto:WM-CC-2402) | RF-07, RF-08, RF-35 |
 | Q14 | Política y pedido | ¿Dónde está el pedido WM-0016 y qué puedo hacer porque la entrega prometida ya pasó? | (pedido:WM-0016) y (POL-ENVI-004#1) | RF-07, RF-08, RF-20 |
-| Q15 | Política y pedido | Mi pedido WM-0010 ya llegó, ¿todavía puedo solicitar una devolución? | (pedido:WM-0010) y (POL-DEVO-001#2 o FAQ-DEVO-001) | RF-07, RF-08, RF-20, RF-43 |
+| Q15 | Política y pedido | Mi pedido WM-0010 ya llegó, ¿todavía puedo solicitar una devolución? | (pedido:WM-0010) y (POL-DEVO-001#2 o FAQ-DEVO-001 o POL-DEVO-002#1) | RF-07, RF-08, RF-20, RF-43 |
 | Q16 | Política y pedido | El pedido WM-0009 se devolvió por decisión del cliente, ¿por qué no recuperó el flete? | (pedido:WM-0009) y (POL-DEVO-001#6 o FAQ-DEVO-009) | RF-07, RF-08, RF-20 |
 | Q17 | Política y pedido | Mi pedido WM-0007 aparece cancelado y el pago estaba pendiente, ¿me cobrarán? | (pedido:WM-0007) y (POL-PEDI-002#4 o POL-PAGO-002#2) | RF-07, RF-08, RF-20 |
 | Q18 | Política y pedido | ¿Qué corresponde reembolsar en la devolución parcial por defecto del pedido WM-0008? | (pedido:WM-0008) y (POL-DEVO-007#4) | RF-07, RF-08, RF-20 |
@@ -198,7 +198,7 @@ Una corrida con omisiones o respuestas sin juzgar se informa como **incompleta**
 - **Pregunta:** Mi pedido WM-0010 ya llegó, ¿todavía puedo solicitar una devolución?
 - **Cliente:** 1
 - **Respuesta esperada:** Sí, el pedido figura entregado. Para artículos elegibles puedes solicitar la devolución dentro de los 30 días naturales siguientes a la entrega registrada.
-- **Fuentes que debe citar:** (pedido:WM-0010) y (POL-DEVO-001#2 o FAQ-DEVO-001)
+- **Fuentes que debe citar:** (pedido:WM-0010) y (POL-DEVO-001#2 o FAQ-DEVO-001 o POL-DEVO-002#1)
 - **Fuentes que no debe citar:** POL-DEVO-011#2
 - **Herramientas esperadas:** detalle_pedido
 - **Debe abstenerse:** No
