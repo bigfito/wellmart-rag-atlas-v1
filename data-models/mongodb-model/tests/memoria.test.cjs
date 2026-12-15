@@ -259,6 +259,19 @@ test("En Atlas session_vector_index y memory_vector_index quedan intactos", () =
   assert.deepEqual(c.escrituras, []);
 });
 
+test("Un valor por omisión que Atlas agrega a la definición no reenvía el índice", () => {
+  const c = catalogo();
+  c.ejecutar(ATLAS);
+  indice(c, "session", "session_text_index").latestDefinition.numPartitions = 1;
+  c.escrituras.length = 0;
+  c.ejecutar(ATLAS);
+  assert.deepEqual(c.escrituras, []);
+  // Un cambio dentro de lo que el script define sí se corrige.
+  delete indice(c, "session", "session_text_index").latestDefinition.mappings.fields.expires_at;
+  c.ejecutar(ATLAS);
+  assert.deepEqual(c.escrituras, ["update:session_text_index"]);
+});
+
 test("En Atlas el usuario de pruebas y las sesiones sin identidad no aprovisionan wellmart", () => {
   const env = { WELLMART_VECTOR_MODE: "atlas_autoembed" };
   for (const usuario of ["wellmart_pruebas", null]) {

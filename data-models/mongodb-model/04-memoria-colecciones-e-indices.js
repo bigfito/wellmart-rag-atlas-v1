@@ -311,13 +311,19 @@ function mismaDefinicionDeMemoria(actual, esperada) {
     && claves.every((k) => mismaDefinicionDeMemoria(actual[k], esperada[k]));
 }
 
+// Atlas agrega a la definición guardada valores por omisión que el script no envía
+// (por ejemplo, numPartitions). Solo se comparan las propiedades que el script define.
+function definicionVigente(actual, esperada) {
+  return !!actual && Object.keys(esperada).every((k) => mismaDefinicionDeMemoria(actual[k], esperada[k]));
+}
+
 // Si el índice ya tiene la misma definición no se vuelve a enviar: así una segunda
 // ejecución no reconstruye el índice ni vuelve a calcular vectores en Atlas.
 function asegurarIndiceDeMemoria(coleccion, nombre, tipo, definicion) {
   const actual = coleccion.getSearchIndexes().find((i) => i.name === nombre);
   if (!actual) {
     coleccion.createSearchIndex(nombre, tipo, definicion);
-  } else if (!mismaDefinicionDeMemoria(actual.latestDefinition, definicion)) {
+  } else if (!definicionVigente(actual.latestDefinition, definicion)) {
     coleccion.updateSearchIndex(nombre, definicion);
   }
 }
