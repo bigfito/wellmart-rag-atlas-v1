@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0, B1 y B2 terminadas · Siguiente: B3 (encargo E2)**
+**Propuesta · 14 de diciembre de 2026 · B0 a B3 terminadas · Siguiente: B4 (encargo E3)**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -94,3 +94,4 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
   **Diferencias con lo planeado.** El conector no ejecuta `mongosh` ni la herramienta de E4, así que las colecciones se crearon sin validadores y los índices con la misma definición que usa el script `04` en modo Atlas. Se insertaron los mismos casos de E4 con los campos que leen los índices. El retraso se midió con un solo sondeo por colección, con una resolución de unos 5 s. El script `04` en modo Atlas y `medicion_subfase_b.py` siguen sin ejecutarse contra Atlas. El consumo no se leyó de la facturación: fueron unos 40 textos cortos indexados y unas 85 consultas, del orden de 2 000 tokens.
 
   **Estado de `wellmart_prueba`.** Quedan las colecciones `session` y `customer_memory`, vacías, con `session_autoembed_index` y `memory_autoembed_index`, para el ensayo de B5. La base `wellmart` no se modificó.
+- **B3 · 15 de diciembre de 2026.** E2 revisado e integrado en `atlas-embeddings`. `HistorialRepository` tiene `buscarSemanticaTexto` y `buscarHibridaTexto`, y `MemoriaClienteRepository` tiene `buscarRelevantesTexto`. Las tres consultan los índices `autoEmbed` con `query.text` y ANN. Una memoria con vector vacío se guarda sin `memory_embedding`, y al reemplazar un dato se borra el vector anterior. La detección de fallos del proveedor está en `repository/ConsultaAutoEmbed`. Los métodos existentes no cambian. `mvnw test`: 1112 pruebas, sin fallos (11 nuevas). Para E3: los repositorios no normalizan a NFC, y el servicio guarda sin vector pasando un vector vacío en `NuevaMemoria`.
