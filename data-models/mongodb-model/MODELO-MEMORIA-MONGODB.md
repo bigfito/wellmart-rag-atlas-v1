@@ -7,6 +7,8 @@ La base de conocimiento (`faq` y `policy`) está en
 [MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.md). Los operadores, en
 [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md).
 
+Los títulos y recuerdos usan `voyage-4-nano` incluso cuando sus documentos e índices residen en Atlas. El traspaso conservó `title_embedding` y `memory_embedding`. Los mensajes de `session_event` quedan fuera de los índices vectoriales. Véase [RF-64](../../docs/rf-64-mongodb-atlas.md).
+
 ## El requerimiento y dónde se cumple
 
 > El asistente debería recordar la conversación actual, conservar información útil sobre el
@@ -331,7 +333,7 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 |---|---|:-:|---|
 | `_id` | texto | sí | |
 | `content` | texto | sí | Lo que se recuerda, en una frase. De él se calcula el vector |
-| `memory_embedding` | arreglo de 1024 números | sí | `voyage-4-nano`, calculado sobre `content` con el prefijo de documento (`Represent the document for retrieval: `), igual que la base de conocimiento |
+| `memory_embedding` | arreglo de 1024 números | sí | `voyage-4-nano`, calculado sobre `content` con el prefijo de documento (`Represent the document for retrieval: `), en ambos perfiles. En Atlas, el conocimiento se vectoriza por separado con `autoEmbed` |
 | `metadata.customer_id` | entero largo | sí | `cliente_id` de PostgreSQL, mayor que cero |
 | `metadata.kind` | texto | sí | `fact`: dato o preferencia. `summary`: resumen de una conversación |
 | `metadata.key` | texto | solo en `fact` | Qué dato es, por ejemplo `return_preference`. Uno por cliente |

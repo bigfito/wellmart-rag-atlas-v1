@@ -61,8 +61,7 @@ sus conversaciones siguen hasta que caducan.
 | `wellmart_alta` | Leer, agregar y modificar | El alta de operadores (perfil `seed`) |
 | Un administrador | Todo | Crear la colección y borrar operadores |
 
-La aplicación no puede cambiar contraseñas. Por eso el alta corre aparte, con
-`wellmart_alta`, cuya cadena de conexión está en `MONGODB_ALTA_URI` de `.env`.
+La aplicación habitual solo lee `USUARIO`. El alta utiliza `wellmart_alta` en un proceso separado. En Atlas se combina `atlas,seed` con `MONGODB_ATLAS_ALTA_URI`. En Community se usa `local,seed` con `MONGODB_ALTA_URI`. Nunca suministres la credencial de alta de Atlas al proceso habitual. Consulta la [configuración por perfil](../../migration/8G-CONFIGURACION.md#perfiles-de-ejecución).
 
 ## Scripts
 

@@ -1,8 +1,13 @@
 # Modelo de datos de MongoDB — base de conocimiento de Wellmart ROC
 
-Base `wellmart`. Dos colecciones: `faq` y `policy`. Cada documento lleva su texto, sus
-metadatos y un vector calculado con `voyage-4-nano`. Sobre cada colección hay un índice vectorial
-y un índice de texto, que sostienen los tres tipos de búsqueda de RF-23.
+La base `wellmart` organiza el conocimiento en `faq` y `policy`. Cada colección tiene un índice de texto y otro vectorial. El perfil de ejecución determina dónde se calcula el vector para las búsquedas semántica e híbrida.
+
+| Perfil | Documento de conocimiento | Indexación y consulta |
+|---|---|---|
+| `atlas` (predeterminado) | `_id`, `content` y `metadata` | Atlas genera los vectores de `content` con `autoEmbed` y `voyage-4`. La consulta envía `query.text`. |
+| `local` (laboratorio) | Los campos anteriores más `faq_embedding` o `policy_embedding` | El servicio local calcula vectores de 1024 dimensiones con `voyage-4-nano`. La consulta envía `queryVector`. |
+
+Los títulos y recuerdos usan el servicio local en ambos perfiles, según la [opción B de RF-64](../../docs/rf-64-mongodb-atlas.md).
 
 Este documento cubre solo la base de conocimiento. La memoria de corto y de largo plazo
 (RF-03 y RF-04) está en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) y los
@@ -15,9 +20,9 @@ operadores que inician sesión, en [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADO
 | Colecciones | `faq` y `policy`. Las fichas de producto no se cargan: las FAQs de producto ya contienen su información. |
 | Un documento de `faq` | Una pregunta frecuente. Hoy son 87. |
 | Un documento de `policy` | Una sección de una política. Hoy son 227, de 55 políticas. |
-| Forma del documento | La del almacén de vectores de Spring AI: `content`, `metadata` y el vector. |
-| Vector | `faq_embedding` y `policy_embedding`. `voyage-4-nano`, 1024 dimensiones, en local y en la demo. No usa llave de API. |
-| Similitud | Coseno, sin cuantización. Son unos 300 documentos. |
+| Forma del documento | La [carga](../../knowledge-base/carga/cargar_mongodb.js) crea un documento por identificador según el modo seleccionado. |
+| Vector | En Atlas lo administra el índice. El laboratorio lo guarda en el documento. |
+| Similitud | En el laboratorio se usa coseno sin cuantización. En Atlas la definición de `autoEmbed` especifica texto, campo y modelo. |
 | Filtros | Estado, categoría, producto, categoría de producto, canal y origen de la compra. Idioma y mercado no son filtros: tienen un solo valor (`es` y `global`). |
 | Búsqueda | Texto, semántica e híbrida con rank fusion. Resultados en dos listas, una por colección. |
 | Documentos no vigentes | Se cargan y el filtro de estado los excluye de toda búsqueda. |
@@ -25,12 +30,11 @@ operadores que inician sesión, en [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADO
 
 ## Forma del documento
 
-Spring AI guarda cada documento en tres partes:
+Además de `_id`, el cargador escribe los campos siguientes.
 
 - **`content`**: el texto. De él se calcula el vector y es lo que recibe el modelo de lenguaje.
 - **`metadata`**: todos los demás campos, anidados.
-- **el vector**: en la raíz, en el campo que se configure. Se comprobó en el JAR de Spring AI
-  2.1.0 que el almacén escribe el vector en esa ruta.
+- **Vector explícito** solo en el laboratorio. Los ejemplos JSON de esta guía corresponden a ese perfil. En Atlas se omite el campo de vector manual.
 
 Por eso los campos se consultan con el prefijo `metadata.`, por ejemplo `metadata.status`.
 
@@ -44,9 +48,9 @@ agrega por omisión: quien escriba en estas colecciones desde Java debe hacerlo 
 
 ## Cómo se calcula un vector
 
-Los calcula `voyage-4-nano`, el modelo de pesos abiertos de Voyage AI, en el contenedor
-`embeddings` (llama.cpp). Es el mismo en local y en la demo. MongoDB guarda los vectores
-y los busca. Este es el contrato:
+En Atlas la indexación y la consulta del conocimiento se realizan en el motor. El [repositorio Java](../../src/main/java/cloud/bigfito/rag/repository/busqueda/MongoConocimientoBusquedaRepository.java) envía el texto a la etapa vectorial. Los dos perfiles comparten el filtro de vigencia.
+
+El siguiente contrato de RF-34 se aplica al servicio local `embeddings` (llama.cpp). Cubre el conocimiento del laboratorio y, en ambos perfiles, los títulos y recuerdos.
 
 | Paso | Qué se hace |
 |---|---|
@@ -60,27 +64,22 @@ Reglas que se derivan:
 
 - El componente de embeddings de la aplicación vectoriza un documento o una pregunta, y es
   el único que antepone el prefijo (RF-34).
-- Una base se carga y se consulta con el mismo modelo. La carga (`knowledge-base/carga/`) ya
-  sigue este contrato.
+- Cada índice debe usar el mismo modelo al indexar y consultar. Dos índices distintos pueden usar modelos distintos.
 
 ### Evolución y regeneración de vectores
 
-En esta versión existe un único modelo activo en toda la base (`MongoDB/voyage-4-nano-GGUF:Q8_0`
-servido por `llama.cpp`, 1024 dimensiones y similitud coseno); no conviven vectores de distintos
-modelos a la vez. Los validadores `$jsonSchema` de `faq`, `policy` y `customer_memory` son
-cerrados (`additionalProperties: false`), por lo que la configuración del modelo se gobierna a
-nivel de despliegue (`docker-compose.yml` y `application.yml`) y no como campo repetido en cada
-documento.
+Los validadores son cerrados. Los índices de conocimiento en Atlas fijan el modelo sobre `content`. Si se cambia ese modelo, hay que reindexar y comprobar la recuperación antes de aceptar consultas. Los vectores manuales de memoria e historial no dependen de ese índice.
 
-Si en una versión futura cambia el modelo, la cuantización, el prefijo o la dimensión:
+Para cambiar el modelo local, su cuantización, prefijo o dimensión, trabajar primero sobre un laboratorio aislado y regenerar los campos afectados.
 
 1. Actualizar el modelo del servicio `embeddings` (y, si cambia la dimensión, la constante de
    `01-colecciones-e-indices.js` y `04-memoria-colecciones-e-indices.js`).
-2. Regenerar `faq` y `policy` ejecutando `python knowledge-base\carga\cargar_base_conocimiento.py`,
+2. Solo en Community, regenerar `faq` y `policy` ejecutando `python knowledge-base\carga\cargar_base_conocimiento.py`,
    que vuelve a vectorizar el corpus desde los PDF y reemplaza cada documento por `_id`.
 3. Re-vectorizar `customer_memory` leyendo `content` de cada memoria vigente con el prefijo de
    documento (`Represent the document for retrieval: `) y actualizando `memory_embedding` antes
    de habilitar consultas con el modelo nuevo.
+4. Regenerar también `session.title_embedding` a partir de los títulos existentes y comprobar la búsqueda de historial.
 
 ## Colección `faq`
 
@@ -91,7 +90,7 @@ reemplaza el documento y no lo duplica.
 |---|---|---|:-:|---|
 | `_id` | ID | texto | sí | `FAQ-DEVO-009` |
 | `content` | — | texto | sí | Pregunta, preguntas alternativas y respuesta, una por línea |
-| `faq_embedding` | — | arreglo de 1024 números | sí | Vector de `content` |
+| `faq_embedding` | — | arreglo de 1024 números | solo local | Vector de `content`. Se omite en Atlas. |
 | `metadata.faq_id` | ID | texto | sí | Igual que `_id` |
 | `metadata.category` | Categoría | texto | sí | `product`, `purchase`, `returns`, `discounts`, `loyalty` |
 | `metadata.subcategory` | Subcategoría | texto | sí | |
@@ -161,7 +160,7 @@ el número de sección: `POL-DEVO-002#5`.
 |---|---|---|:-:|---|
 | `_id` | — | texto | sí | `policy_id`, `#` y número de sección |
 | `content` | — | texto | sí | Nombre de la política, título de la sección y texto de la sección, uno por línea |
-| `policy_embedding` | — | arreglo de 1024 números | sí | Vector de `content` |
+| `policy_embedding` | — | arreglo de 1024 números | solo local | Vector de `content`. Se omite en Atlas. |
 | `metadata.policy_id` | ID de política | texto | sí | |
 | `metadata.policy_name` | Nombre | texto | sí | |
 | `metadata.policy_type` | Tipo | texto | sí | `policy`, `terms`, `promotion`, `operational` |
@@ -289,8 +288,8 @@ Los crea [01-colecciones-e-indices.js](01-colecciones-e-indices.js).
 
 | Índice | Vector | Campos de filtro |
 |---|---|---|
-| `faq_vector_index` | `faq_embedding`, 1024, coseno | `status`, `category`, `product_name` |
-| `policy_vector_index` | `policy_embedding`, 1024, coseno | `status`, `category`, `product_category`, `channel`, `purchase_origin` |
+| `faq_vector_index` | Atlas usa `content` con `autoEmbed`. Local usa `faq_embedding`, 1024 dimensiones, coseno. | `status`, `category`, `product_name` |
+| `policy_vector_index` | Atlas usa `content` con `autoEmbed`. Local usa `policy_embedding`, 1024 dimensiones, coseno. | `status`, `category`, `product_category`, `channel`, `purchase_origin` |
 
 **Índices de texto** (`search`), con el analizador `lucene.spanish`
 
@@ -305,19 +304,18 @@ sirven para filtrar y para encontrar un documento por su identificador completo.
 **Validadores.** Las dos colecciones tienen un validador `$jsonSchema` en modo estricto.
 Rechaza un documento sin sus campos obligatorios, con un valor fuera de su lista, con un
 campo que no esté en el modelo, con un opcional vacío, con una FAQ de ámbito `producto` sin
-producto (o con producto sin serlo) o con un vector que no tenga 1024 dimensiones. Un vector de otro tamaño se guardaría sin error, pero
-el índice vectorial lo ignoraría y el documento dejaría de aparecer.
+producto (o con producto sin serlo) o con un vector manual de longitud incorrecta. La definición local exige ese vector. En el modo `atlas_autoembed` el validador deja de exigirlo y el cargador lo omite.
 
 ## Los tres tipos de búsqueda
 
 Las consultas están en [02-consultas-busqueda.js](02-consultas-busqueda.js). Cada búsqueda se
 ejecuta por separado en `faq` y en `policy`, y el operador ve dos listas.
 
-| Tipo | Etapa de MongoDB | Qué recibe | Calcula un vector |
-|---|---|---|:-:|
-| Texto | `$search` | Las palabras de la consulta | no |
-| Semántica | `$vectorSearch` | El vector de la consulta | sí |
-| Híbrida | `$rankFusion` sobre las dos anteriores | Palabras y vector | sí |
+| Tipo | Etapa de MongoDB | Atlas | Laboratorio local |
+|---|---|---|---|
+| Texto | `$search` | Palabras | Palabras |
+| Semántica | `$vectorSearch` | Texto en `query.text` | Vector en `queryVector` |
+| Híbrida | `$rankFusion` | Texto para ambas ramas | Palabras y vector |
 
 - **Texto.** Busca las palabras en `content` y, en `faq`, también en palabras clave y
   condiciones. Si la consulta es un identificador completo, ese documento sale primero:
@@ -355,10 +353,10 @@ canales y 48 no restringen el origen: un filtro por igualdad simple las dejaría
 
 El script `03` elimina y recrea la base de prueba. Confirmar que `WELLMART_PRUEBA_DB`
 designa una base desechable y exclusiva (por omisión `wellmart_prueba`) y usar `wellmart_pruebas`.
-La carga canónica reemplaza documentos de `faq` y `policy` y elimina los identificadores
+La carga del laboratorio local reemplaza documentos de `faq` y `policy` y elimina los identificadores
 ajenos al corpus. Confirmar que se puede reemplazar el contenido del destino antes de cargar. Para verificar
 sin una segunda carga, usar `verificar_mongodb.py --skip-repeat`. La prueba completa de
-repetibilidad requiere una copia aislada.
+repetibilidad requiere una copia aislada. En Atlas la carga inicial de `wellmart` exige ambas colecciones vacías. El [traslado](../../migration/8H-VERIFICACION.md) ya terminó. No repitas la carga sobre la base operativa.
 
 | Archivo | Qué hace |
 |---|---|
@@ -368,24 +366,11 @@ repetibilidad requiere una copia aislada.
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
 | [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. [Fuente editable](../../docs/diagramas/modelo-documental.erd.json) |
 
-```text
-mongosh "<uri>" 01-colecciones-e-indices.js
-mongosh "<uri>" 03-prueba-indices.js
-```
-
-`01` toma la base de la variable de entorno `WELLMART_DB`; por omisión es `wellmart`.
-
-**Usuarios.** `01` y la carga crean colecciones, validadores e índices: los ejecuta un
-administrador. `03` corre con `wellmart_pruebas`, que solo tiene permisos (`readWrite` y
-`dbAdmin`) sobre la base desechable. La aplicación usa `wellmart_app`, que en estas dos
-colecciones solo puede leer. `07` crea los usuarios; las contraseñas llegan por
-variables de entorno:
-
-```text
-WELLMART_APP_PASSWORD=... WELLMART_PRUEBAS_PASSWORD=... WELLMART_ALTA_PASSWORD=... mongosh "<uri de administrador>" 07-usuarios-y-roles.js
-```
+Los scripts de laboratorio se ejecutan con las identidades separadas del [procedimiento local](../../README.md#-modelo-de-datos-en-mongodb). `01` usa `WELLMART_DB` y toma `wellmart` por omisión. `03` usa `wellmart_pruebas` en la base desechable. `07` requiere administración local. En Atlas usa los [roles del proyecto](../../migration/MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Evita poner credenciales en argumentos.
 
 ## Qué está comprobado y qué no
+
+En Atlas, el [informe de 8H](../../migration/8H-VERIFICACION.md) verifica los 314 documentos de conocimiento y la recuperación por las tres modalidades.
 
 Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
 

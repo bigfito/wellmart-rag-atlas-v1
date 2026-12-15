@@ -63,7 +63,7 @@ uv pip install --python target/venv8f/Scripts/python.exe -r migration/requiremen
 target/venv8f/Scripts/python.exe -B -m unittest discover -s migration/tests
 ```
 
-La suite vigente pasó **97/97** pruebas de migración, incluidas las 30 de 8F. En el ensayo original de la [preparación operativa](8G-OPERACION.md) pasaron también **1094/1094** pruebas Java en 92 clases, **58/58** pruebas JavaScript y **11/11** de carga en Python. Las 33 pruebas dirigidas de configuración forman parte de la regresión Java.
+La suite de migración pasó **97/97** pruebas de migración, incluidas las 30 de 8F. En el ensayo original de la [preparación operativa](8G-OPERACION.md) pasaron también **1094/1094** pruebas Java en 92 clases, **58/58** pruebas JavaScript y **11/11** de carga en Python. Las 33 pruebas dirigidas de configuración forman parte de la regresión Java.
 
 Para repetir la integración, preparar una réplica local desechable `rs0` con conexión directa a `127.0.0.1`, puerto alternativo y fechas UTC conscientes. En `wellmart_prueba` crear las seis colecciones con los validadores de la opción B y cargar el estado inicial del piloto. Usar un laboratorio aislado sin otros escritores. La función recibe la base de ensayo y dos inventarios en memoria, cada uno con una lista de documentos por colección.
 

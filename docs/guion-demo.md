@@ -4,11 +4,16 @@
 
 El [cierre de 7B](cierre-7b.md) documenta el recorrido funcional del 14 de diciembre de 2026 en una copia aislada. En [7D](informe-7cd.md) se repitió el recorrido en Chromium y se ejecutaron las ocho consultas de Compass Web. Las cifras de 7B sirven de referencia y las respuestas en vivo pueden variar.
 
-Para presentar el resultado vigente de la evaluación usa el [cierre del laboratorio local](cierre-rf41.md). Las cifras de 7B y 7C describen ensayos anteriores.
+Para presentar la evaluación vigente usa el [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte).
+El [cierre del laboratorio](cierre-rf41.md) y los ensayos de 7B a 7D son referencias históricas.
 
 ## Preparación
 
-Parte de una copia de demostración ya configurada y cargada según el [README](../README.md).
+Este guion reproduce **7D en un laboratorio local desechable**. La operación habitual usa Atlas.
+Prepara una copia local con el [README](../README.md#-puesta-en-marcha). Verifica que el perfil
+`local` y las direcciones de MongoDB y PostgreSQL apunten a esa copia. Los pasos con Compass Web,
+el verificador y el comando de conteo consultan los contenedores del laboratorio. No uses el M10
+operativo para el ensayo.
 
 - [ ] Confirma que la aplicación, el proyecto de Compose, los puertos, los volúmenes y las carpetas de datos pertenecen a la copia desechable. El archivo de Compose fija el nombre `mongodb-search`. Cambiar de carpeta por sí solo puede dejarte en el mismo proyecto.
 - [ ] Verifica en privado los servicios, los índices, el corpus y las fechas de los pedidos. Usa las instrucciones siguientes solo en la copia identificada. Detente si falla una comprobación.
@@ -51,7 +56,9 @@ Abre **Conversación**. Señala dónde se identifica al cliente y dónde se reda
 
 ### 2. Arquitectura
 
-En el [diagrama](wellmart-roc-architecture.html), sigue [el flujo de un turno](../README.md#-el-flujo-de-un-turno) desde la pregunta hasta la cita.
+En el [diagrama](wellmart-roc-architecture.html), sigue [el flujo de un turno](../README.md#-el-flujo-de-un-turno)
+desde la pregunta hasta la cita. Identifica qué parte corresponde al laboratorio y qué cambia
+al usar Atlas. Las seis colecciones se consultan en un solo destino por ejecución.
 
 > «La aplicación usa Java 25, Spring Boot y Spring AI. Lee el hilo, busca recuerdos del cliente identificado y recupera fuentes vigentes en MongoDB. Claude puede pedir una consulta de pedido o producto. La aplicación ejecuta consultas fijas de solo lectura en PostgreSQL y admite hasta tres llamadas a herramientas por turno. Antes de mostrar la respuesta, comprueba las citas y guarda el rastro».
 
@@ -65,7 +72,7 @@ Señala dónde se aplica el filtro por cliente. Explica que el modelo propone un
 
 Sigue la [guía de Compass Web](compass-7d.md) en la base `wellmart`. Compara el contenido y estado de una `faq` con el identificador y número de sección de una `policy`. Hay 87 FAQs y 227 secciones de 55 políticas en el corpus de referencia.
 
-> «Una política larga se puede citar por sección. El sistema comprueba estado y fechas de vigencia. El servicio local entrega vectores de 2048 dimensiones y la aplicación conserva y normaliza las primeras 1024 para buscar por significado».
+> «Una política larga se puede citar por sección. El sistema comprueba estado y fechas de vigencia. En este ensayo, el servicio local entrega vectores de 2048 dimensiones y la aplicación conserva y normaliza las primeras 1024. En Atlas, `autoEmbed` usa `voyage-4` para las FAQ y las políticas. Los títulos y las memorias siguen usando `voyage-4-nano` en local».
 
 Reserva `session`, `session_event` y `customer_memory` para después de generar los datos en el bloque 4. Vuelve a **Conversación**.
 
@@ -156,7 +163,9 @@ Muestra las [30 preguntas](preguntas-de-prueba.md) y la [comparación entre las 
 
 > «El criterio exige 27 aciertos y ningún fallo en escalamiento, falta de información, documentos no vigentes o acciones no permitidas. En 7B aprobaron las 30 preguntas. Al exigir cero observaciones aprobaron 27. De 125 frases, 122 tuvieron respaldo completo. En Q14 faltó precisar qué ocurriría si se confirmaba la pérdida. En 7C se recuperaron las fuentes de los 19 casos medibles en las tres primeras posiciones de la búsqueda híbrida. El copiloto aprobó 29 de 30. En un caso citó una sección distinta de la exigida. Recuperar una fuente y citarla son dos pasos diferentes».
 
-Después de la comparación muestra el [resultado final de RF-41](cierre-rf41.md). El conjunto obtuvo 30 de 30 tras completar dos dictámenes sobre las respuestas originales, con 28 de 30 bajo el criterio estricto y 9 de 9 en los grupos críticos. Distingue este resultado de lo que acabas de observar en la demostración.
+Después de la comparación, muestra el [cierre local de RF-41](cierre-rf41.md). El conjunto obtuvo 30 de 30 tras completar dos dictámenes sobre las respuestas originales, con 28 de 30 bajo el criterio estricto y 9 de 9 en los grupos críticos.
+
+Cierra con la [evaluación de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). La recuperación consultó Atlas y las escrituras de prueba se hicieron en una réplica local aislada. El copiloto aprobó los 30 casos, incluidos los nueve críticos, con 128 de 128 frases respaldadas. La búsqueda híbrida recuperó las fuentes esperadas en 18 de 19 casos medibles. Distingue estos resultados de lo observado en vivo.
 
 ### 9. Cierre
 
@@ -183,7 +192,7 @@ Aclara que Wellmart es una empresa ficticia y que el laboratorio académico se e
 | Perfil | Pregunta | Respuesta breve |
 |---|---|---|
 | Arquitectura | ¿Por qué Spring AI? | El flujo sigue una secuencia con un ciclo acotado de herramientas. El estado se conserva en MongoDB. |
-| Arquitectura | ¿Qué cambia al ajustar la búsqueda? | `$vectorSearch` considera 200 candidatos. Cada rama aporta hasta 20 resultados a `$rankFusion`, con igual peso. El chat envía hasta cinco fuentes por lista al modelo. El umbral semántico e híbrido es 0,66 y una memoria relevante también puede habilitar la respuesta. |
+| Arquitectura | ¿Qué cambia al ajustar la búsqueda? | `$vectorSearch` considera 200 candidatos. Cada rama aporta hasta 20 resultados a `$rankFusion`, con igual peso. El chat envía hasta cinco fuentes por lista al modelo. El umbral de conocimiento para semántica e híbrida es 0,66 en el laboratorio y 0,667 en Atlas. Una memoria pertinente también puede habilitar la respuesta. |
 | Arquitectura | ¿Cuánto tardó y costó? | La mediana de RF-41 en 7B fue 13,2 s por pregunta, incluida la evaluación. El contador de 7B estimó 3,97 USD para RF-41 y 0,87 USD para RF-42. Son referencias históricas. |
 | Administración de datos | ¿Cómo se filtra y caduca la información? | La búsqueda de memoria filtra por cliente y vigencia. Las conversaciones caducan tras 30 días sin actividad y las memorias tras 12 meses sin uso verificado. |
 | Seguridad | ¿Qué recibe el modelo? | La consulta, el contexto, las fuentes y, si procede, las memorias y los resultados de herramientas. Usa únicamente preguntas sintéticas sin datos privados. |

@@ -18,6 +18,12 @@ El responsable confirmó *Storage Scaling* activo y *Cluster Tier Scaling* desac
 
 **Alcance del laboratorio (v0.57).** Se excluyen los respaldos de datos y la custodia de claves de respaldo. El corte compara en memoria las seis colecciones y mantiene el servicio local disponible para un posible regreso. Si hubo escrituras en Atlas, se deben conciliar los cambios antes de reactivar el servicio local.
 
+## Configuración tras el corte
+
+La aplicación selecciona [`atlas`](../src/main/resources/application-atlas.yml) por omisión. El laboratorio requiere [`local`](../src/main/resources/application-local.yml). Las [pruebas y evaluaciones](../src/test/resources/config/application.properties) usan el laboratorio por omisión. Consulta la [guía operativa](operacion-y-decisiones.md#elegir-el-destino) antes de cambiar de destino.
+
+En Atlas se adoptó la **opción B**. En RF-06, la [carga](../knowledge-base/carga/cargar_base_conocimiento.py) entrega el contenido de `faq` y `policy` a Atlas, que genera los vectores del campo `content` con `voyage-4`. En RF-05, el [repositorio de búsqueda](../src/main/java/cloud/bigfito/rag/repository/busqueda/MongoConocimientoBusquedaRepository.java) envía el texto de la consulta para que Atlas lo vectorice con el mismo modelo. El componente local de RF-34 sigue calculando los vectores de títulos y memorias con `voyage-4-nano` en ambos perfiles. En el laboratorio también calcula los vectores de conocimiento. Cada índice usa el mismo modelo para sus documentos y para las consultas.
+
 ## Alcance del piloto
 
 Usar datos ficticios y comparar los mismos recorridos en ambos entornos. Antes de contratar recursos o transferir datos, documentar la región, el nivel de servicio, los modelos compatibles, el tratamiento de los textos y el costo previsto. Acordar el presupuesto antes del piloto y la ventana de corte antes del traslado.
@@ -46,7 +52,7 @@ Para los campos gestionados por Atlas, separar el flujo automático de la genera
 1. **Comprobar los datos.** Comparar recuentos, identificadores y contenido de origen. Probar acceso, conversación, pedidos, memoria e historial con dos operadores y dos clientes. Verificar caducidad, eliminación y recuperación tras un fallo. Ensayar el regreso al entorno local conservando los cambios realizados en Atlas.
 2. **Medir la calidad.** Repetir RF-41 en las mismas condiciones. Se exigen al menos 27 aciertos de 30 y cero fallos en los grupos de escalamiento, falta de información, documentos no vigentes y acciones no permitidas. Ninguna cita puede proceder de una fuente no vigente. Comparar también la presencia de la fuente correcta entre las tres primeras, su posición y las diferencias por modalidad.
 3. **Comparar tiempos y costos.** Registrar latencia por consulta y tiempo de actualización del índice. Comparar almacenamiento, cómputo de búsqueda, generación de embeddings y transferencia para el mismo volumen de uso. Documentar el costo y el trabajo operativo de cada alternativa.
-4. **Verificar el traslado.** Definir el corte de escrituras, sincronizar los cambios finales y repetir los controles en Atlas. Si falla un criterio, mantener o recuperar el servicio local y corregir el problema. RF-64 sigue abierto hasta verificar la migración y la reversión.
+4. **Verificar el traslado.** Definir el corte de escrituras, sincronizar los cambios finales y repetir los controles en Atlas. Si falla un criterio, mantener o recuperar el servicio local y corregir el problema. La [reversión de 8F](../migration/8F-REVERSION.md) se ensayó en una copia aislada y el [corte de 8H](../migration/8H-VERIFICACION.md#resultado-del-corte) confirmó los seis recuentos.
 
 ## Referencias para la evaluación
 

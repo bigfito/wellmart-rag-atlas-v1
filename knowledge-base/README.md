@@ -88,18 +88,20 @@ completa, incluidas las eliminaciones, y comparará los resultados.
 
 ### Preparar el corpus para Atlas sin subir datos
 
-El [registro de RF-64](../migration/OLA-8-AVANCE.md) indica el estado del piloto. La carga inicial en Atlas ya se ejecutó. Evita repetirla sobre `wellmart`.
+El [registro de RF-64](../migration/OLA-8-AVANCE.md) documenta el traslado a Atlas. La carga inicial en Atlas ya se ejecutó. Evita repetirla sobre `wellmart`.
 Para comprobar la extracción en un proceso independiente, desde la raíz del repositorio:
 
 ```powershell
 python -B -c "import os, runpy, sys; os.environ['CARGA_EMBEDDINGS']='atlas_autoembed'; sys.path.insert(0, 'knowledge-base/carga'); runpy.run_module('preparar_documentos', run_name='__main__')"
 ```
 
-La preparación regenera los archivos intermedios de `knowledge-base/.carga/` sin vectores manuales. Espera 87 FAQ y 227 secciones. Este paso no crea índices ni ejecuta consultas. Los índices de `content` en Atlas serán los responsables de generar los embeddings con `voyage-4`.
+La preparación regenera los archivos intermedios de `knowledge-base/.carga/` sin vectores manuales. Espera 87 FAQ y 227 secciones. Este paso no crea índices ni ejecuta consultas. Los índices de `content` en Atlas generan los embeddings con `voyage-4`.
 
 En modo `atlas_autoembed`, la carga inicial solo admite `faq` y `policy` vacías en `wellmart`. La verificación de esa base exige `--skip-repeat`. Reservar la repetición y los cambios de prueba para `wellmart_prueba` con permisos limitados a esa base.
 
 ### Cargar otro servidor de MongoDB
+
+Los perfiles de Spring y las variables de la aplicación no seleccionan el servidor de los scripts Python. Los pasos siguientes se limitan a un destino de laboratorio autorizado. Para Atlas, el ejemplo exige `atlas_autoembed` y una base desechable exclusiva, aunque sea el mismo clúster.
 
 Para otro servidor, configura las variables en el entorno del proceso mediante un gestor
 de secretos. Evita escribir la URI con credenciales en el historial de comandos.
@@ -113,20 +115,18 @@ de secretos. Evita escribir la URI con credenciales en el historial de comandos.
 
 ```powershell
 if (-not $env:CARGA_MONGODB_URI) { throw 'Falta la URI de destino.' }
+if ($env:WELLMART_DB -ne 'wellmart_prueba') { throw 'Reserva wellmart_prueba para este ensayo.' }
+if ($env:CARGA_MONGODB_URI -match 'mongodb\.net' -and $env:CARGA_EMBEDDINGS -ne 'atlas_autoembed') {
+    throw 'Comprueba el modo de carga de Atlas.'
+}
 python knowledge-base\carga\cargar_base_conocimiento.py
 if ($LASTEXITCODE -ne 0) { throw 'Falló la carga.' }
 python knowledge-base\carga\verificar_mongodb.py --skip-repeat
 ```
 
-Con `CARGA_MONGODB_URI`, `mongosh` se ejecuta en un contenedor desechable de la misma
-imagen de MongoDB. El servicio `embeddings` debe estar levantado con el proveedor local.
-La carga y las consultas del verificador deben usar el mismo modelo. La aplicación Java
-local sigue usando `voyage-4-nano`. No mezcles sus consultas con vectores de otro modelo
-aunque tengan la misma dimensión. Consulta el [modelo documental](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md).
+Con `CARGA_MONGODB_URI`, `mongosh` se ejecuta en un contenedor desechable. El proveedor `local` requiere el servicio `embeddings` para cargar y consultar. Con `atlas_autoembed` la consulta de conocimiento envía texto al índice de Atlas. La dimensión por sí sola no garantiza compatibilidad entre modelos. Consulta el [modelo documental](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md) y las [comprobaciones posteriores al traslado](../migration/8H-VERIFICACION.md).
 
-El camino con `CARGA_MONGODB_URI` se probó contra un MongoDB local distinto del proyecto.
-
-Para detener los servicios al terminar conservando los datos cargados:
+En un laboratorio independiente puedes detener estos servicios al terminar. Si Atlas comparte el servicio de embeddings para títulos y memorias, déjalo activo.
 
 ```powershell
 docker compose stop mongod mongot embeddings

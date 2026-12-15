@@ -1,11 +1,15 @@
-# Contratos de la aplicación local
+# Contratos de Wellmart ROC
 
-Esta guía describe las 30 rutas MVC del laboratorio `v1.0.1` y los dos envíos que
+Esta guía describe las 30 rutas MVC de Wellmart ROC y los dos envíos que
 gestiona Spring Security. El navegador usa formularios y vistas HTML de Thymeleaf,
 con JSON y eventos del servidor (SSE) para seguir un turno. Las entradas de las tablas
 son parámetros de formulario o de consulta, excepto los segmentos entre llaves y las
-cabeceras indicadas. Los ejemplos de configuración corresponden a
-[`application.yml`](../src/main/resources/application.yml).
+cabeceras indicadas. Los dos perfiles mantienen el mismo contrato HTTP.
+
+La [configuración común](../src/main/resources/application.yml) selecciona
+[`atlas`](../src/main/resources/application-atlas.yml) por omisión. Para usar
+Community selecciona [`local`](../src/main/resources/application-local.yml).
+Las [pruebas](../src/test/resources/config/application.properties) usan el laboratorio por omisión.
 
 ## Acceso y sesión
 
@@ -127,11 +131,14 @@ y [HistorialControllerTests](../src/test/java/cloud/bigfito/rag/controller/histo
 2. Las intenciones de cortesía, capacidades y aclaración se pueden resolver localmente
    sin buscar políticas o FAQs. Lo mismo ocurre al pedir un recuerdo sin turnos previos
    en la conversación. La lectura de memoria puede haberse realizado antes.
-3. Para el conocimiento se filtra la vigencia. El umbral semántico configurado es 0,66
-   tanto en búsqueda semántica como híbrida. Si la pregunta original no alcanza el
-   umbral y la contextualizada sí, hace falta detectar seguimiento para aceptar esa señal. También
-   cuentan las memorias útiles y los recuerdos con historia. Sin fuentes, disponer
-   de herramientas puede permitir continuar.
+3. Solo se usan fuentes vigentes. En búsqueda semántica e híbrida, el umbral de
+   relevancia documental es **0,667 en Atlas** y **0,66 en local**. La híbrida evalúa
+   el puntaje semántico de la fuente. Si solo la pregunta contextualizada alcanza
+   el umbral, hace falta detectar seguimiento para aceptar esa señal. También cuentan
+   las memorias útiles, los recuerdos con historia y la consulta que coincide con el
+   identificador de una fuente o documento vigente recuperado. La consulta de precio
+   por SKU o de la guía del pedido anterior puede continuar mediante herramientas
+   aunque el puntaje documental sea insuficiente. Véanse los [casos de 8E](../migration/8E-EVALUACION.md#prueba-dirigida-con-claude-opus-55).
 4. Las herramientas de [pedidos](../src/main/java/cloud/bigfito/rag/service/copiloto/herramientas/PedidoHerramientas.java)
    y [productos](../src/main/java/cloud/bigfito/rag/service/copiloto/herramientas/ProductoHerramientas.java)
    comparten un máximo configurado de tres llamadas por turno. El cliente de un pedido

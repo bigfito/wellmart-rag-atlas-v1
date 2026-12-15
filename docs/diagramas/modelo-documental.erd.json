@@ -10,6 +10,10 @@
       "legend.erd.pk": "Identificador del documento",
       "legend.erd.fk": "Referencia a otra colección",
       "legend.erd.uk": "Índice único"
+    },
+    "repository": {
+      "url": "https://github.com/bigfito/wellmart-roc.git",
+      "revision": "16b89d386ff9f7d329014ef931d0585574ff82da"
     }
   },
   "layout": {
@@ -32,11 +36,11 @@
         },
         {
           "name": "content",
-          "type": "string"
+          "type": "string · autoEmbed en Atlas"
         },
         {
           "name": "faq_embedding",
-          "type": "double[1024]"
+          "type": "double[1024] · solo local"
         },
         {
           "name": "metadata.faq_id",
@@ -108,6 +112,23 @@
           "name": "metadata.status",
           "type": "string"
         }
+      ],
+      "sources": [
+        {
+          "path": "data-models/mongodb-model/01-colecciones-e-indices.js",
+          "line": 60,
+          "end_line": 101
+        },
+        {
+          "path": "data-models/mongodb-model/01-colecciones-e-indices.js",
+          "line": 158,
+          "end_line": 185
+        },
+        {
+          "path": "knowledge-base/carga/preparar_documentos.py",
+          "line": 201,
+          "end_line": 221
+        }
       ]
     },
     {
@@ -124,11 +145,11 @@
         },
         {
           "name": "content",
-          "type": "string"
+          "type": "string · autoEmbed en Atlas"
         },
         {
           "name": "policy_embedding",
-          "type": "double[1024]"
+          "type": "double[1024] · solo local"
         },
         {
           "name": "metadata.policy_id",
@@ -238,6 +259,23 @@
           "name": "metadata.status",
           "type": "string"
         }
+      ],
+      "sources": [
+        {
+          "path": "data-models/mongodb-model/01-colecciones-e-indices.js",
+          "line": 108,
+          "end_line": 155
+        },
+        {
+          "path": "data-models/mongodb-model/01-colecciones-e-indices.js",
+          "line": 158,
+          "end_line": 185
+        },
+        {
+          "path": "knowledge-base/carga/preparar_documentos.py",
+          "line": 201,
+          "end_line": 221
+        }
       ]
     }
   ],
@@ -258,32 +296,26 @@
   "cards": [
     {
       "dot": "emerald",
-      "title": "Forma del documento",
+      "title": "Perfil atlas · predeterminado",
       "items": [
-        "content: el texto del que se calcula el vector",
-        "metadata: los demás campos, anidados",
-        "El vector va en la raíz: familia voyage-4, 1024 dimensiones",
-        "Un tipo con ? es opcional: sin valor, el campo no se escribe. Las fechas son texto AAAA-MM-DD"
+        "El índice autoEmbed genera vectores de voyage-4 a partir de content. La aplicación consulta con texto.",
+        "La carga omite faq_embedding y policy_embedding. Las dos filas marcadas como solo local describen el laboratorio."
       ]
     },
     {
       "dot": "violet",
-      "title": "Índices por colección",
+      "title": "Perfil local · Community",
       "items": [
-        "Vectorial: coseno, con filtros por estado, categoría, producto, canal y origen",
-        "Texto: analizador en español sobre content",
-        "policy: policy_id + section_number es único",
-        "El validador es cerrado: rechaza campos fuera del modelo"
+        "La carga añade el vector de voyage-4-nano en la raíz del documento. Cada vector tiene 1024 dimensiones.",
+        "Los campos con ? son opcionales. Las fechas se guardan como texto AAAA-MM-DD. Cada sección combina policy_id y section_number en un índice único."
       ]
     },
     {
       "dot": "amber",
-      "title": "Búsqueda (RF-23)",
+      "title": "Recuperación y vigencia",
       "items": [
-        "Texto con $search, semántica con $vectorSearch",
-        "Híbrida con $rankFusion, dentro de cada colección",
-        "Solo aparecen documentos vigentes: activo en faq, active en policy",
-        "La relación no es una clave foránea: son listas de identificadores"
+        "$search usa texto y $vectorSearch busca por significado. La modalidad híbrida combina los resultados con $rankFusion por colección.",
+        "El copiloto usa FAQ con estado activo y políticas con estado active. Las referencias entre documentos son listas de identificadores."
       ]
     }
   ]

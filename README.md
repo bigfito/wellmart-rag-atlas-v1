@@ -6,8 +6,8 @@
   <img alt="Java 25" src="https://img.shields.io/badge/Java-25-863E26?logo=openjdk&logoColor=white">
   <img alt="Spring Boot 4.2.0" src="https://img.shields.io/badge/Spring_Boot-4.2.0-4B7D5C?logo=springboot&logoColor=white">
   <img alt="Spring AI 2.1.0" src="https://img.shields.io/badge/Spring_AI-2.1.0-697E4E?logo=spring&logoColor=white">
-  <img alt="MongoDB 9.0.8" src="https://img.shields.io/badge/MongoDB-9.0.8-39654A?logo=mongodb&logoColor=white">
-  <img alt="MongoDB Search 1.79.1" src="https://img.shields.io/badge/MongoDB_Search-1.79.1-2D523D?logo=mongodb&logoColor=white">
+  <img alt="MongoDB Atlas M10" src="https://img.shields.io/badge/MongoDB_Atlas-M10-39654A?logo=mongodb&logoColor=white">
+  <img alt="MongoDB Community 9.0.8 en laboratorio" src="https://img.shields.io/badge/Community_local-9.0.8-39654A?logo=mongodb&logoColor=white">
   <img alt="PostgreSQL 18.7" src="https://img.shields.io/badge/PostgreSQL-18.7-294F72?logo=postgresql&logoColor=white">
   <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-5B7FA4?logo=docker&logoColor=white">
   <img alt="Claude Opus 5.5" src="https://img.shields.io/badge/LLM-Claude_Opus_5.5-A74E2D">
@@ -46,7 +46,7 @@ cada cliente. Cuando explica una política o una FAQ, cita la fuente vigente.
 
 ## 🏗️ Arquitectura
 
-Los diagramas muestran el laboratorio local. En el perfil `atlas`, el M10 aloja las seis colecciones, ejecuta las búsquedas y genera los vectores de FAQ y políticas. El servidor local de embeddings sigue atendiendo títulos y memorias.
+El perfil predeterminado **`atlas`** usa el M10 para las seis colecciones y las búsquedas de texto, semánticas e híbridas. El perfil opcional **`local`** usa MongoDB Community y `mongot` en Docker. Cada perfil trabaja con su propia base `wellmart`. El cambio de perfil requiere reiniciar y no sincroniza datos.
 
 <p align="center">
   <img src="docs/img/arquitectura.png" alt="Diagrama de arquitectura de Wellmart ROC" width="100%">
@@ -102,8 +102,9 @@ la base de conocimiento.
 
 1. **Es su sistema de origen.** Los escriben el punto de venta y el comercio electrónico. El
    copiloto solo los lee: no hay una segunda copia que mantener al día.
-2. **Menos datos personales en movimiento.** Nombre, correo, teléfono y dirección no se
-   copian a MongoDB ni se envían al modelo.
+2. **Separación de datos de contacto.** Las herramientas de pedidos omiten nombre, correo,
+   teléfono y dirección. El texto libre de la consulta se guarda en la conversación y puede
+   enviarse al modelo. Evita introducir esos datos en el chat.
 3. **MongoDB guarda lo que es propio del copiloto:** el conocimiento que se busca por
    significado y la memoria. Ahí están las cinco capacidades que pide la demo.
 
@@ -121,7 +122,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | 📦 | Apache Maven | 3.10.3 | Compilación, fijado con Maven Wrapper |
 | 🥬 | MongoDB Atlas | M10 | Base operativa `wellmart`, Search y Vector Search |
 | 🥬 | MongoDB Community Server | 9.0.8 | Laboratorio local |
-| 🔎 | MongoDB Search (mongot) | 1.79.1 | `$search` y `$vectorSearch` |
+| 🔎 | MongoDB Search (mongot) | 1.79.1 | `$search` y `$vectorSearch` en el laboratorio local |
 | 🐘 | PostgreSQL | 18.7 | Pedidos de tienda y de e-commerce |
 | ✨ | Claude Opus 5.5 | `claude-opus-5-5` | Modelo de lenguaje |
 | 🧭 | Voyage AI | `voyage-4` y `voyage-4-nano` | El primero para `autoEmbed` en Atlas, el segundo para los vectores locales |
@@ -136,12 +137,12 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 ├── 🔑 .env.example            plantilla de variables; cópiala a .env
 ├── 📦 pom.xml · mvnw          proyecto Maven con wrapper
 ├── ⚙️ config/                 mongod.conf y mongot.conf
-├── 📜 scripts/                mongod-init.js, verificar-entorno.ps1 y eliminar-datos-cliente.ps1
+├── 📜 scripts/                arranque de Atlas, inicio de mongod, verificación y borrado local
 ├── 📘 docs/                   requerimientos, reglas y arquitectura
 ├── 🗄️ data-models/            modelos de datos de PostgreSQL y de MongoDB
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
 ├── 🧪 frontend-mockups/       maquetas y estados de diseño
-├── ☁️ migration/              documentación y plan de migración a MongoDB Atlas
+├── ☁️ migration/              plan, herramientas, pruebas y resultados de la migración a Atlas
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
 └── 💾 data/                   datos locales: mongo/, mongot/, postgres/ y embeddings/ (no se versionan)
@@ -154,15 +155,19 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | 🥬 [`data-models/mongodb-model/`](data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](data-models/mongodb-model/MODELO-DATOS-MONGODB.md), de la [memoria](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](knowledge-base/) | [Hoja de hechos](knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
 | 🎨 [`branding/`](branding/) | [BRANDING.md](branding/BRANDING.md): colores, tipografía, componentes y variables CSS |
-| ☕ [`src/main/resources/`](src/main/resources/) | `application.yml`, 55 PDF en `policies/` y 5 PDF en `faqs/` |
+| ☕ [`src/main/resources/`](src/main/resources/) | Configuración común y perfiles `atlas` y `local`, 55 PDF en `policies/` y 5 PDF en `faqs/` |
 | ☕ [`src/main/java/`](src/main/java/cloud/bigfito/rag/) | Paquete `cloud.bigfito.rag`, organizado por capas: `config`, `controller`, `service`, `repository` y `model` |
 
 Consulta la [guía de operación y decisiones](docs/operacion-y-decisiones.md) para
 identificar el entorno, diagnosticar un fallo y detener el laboratorio. La
-[auditoría documental](docs/auditoria-documental/DOCUMENTATION_AUDIT_REPORT.md)
+[auditoría documental de v1.1.0](docs/auditoria-documental/v1.1.0/DOCUMENTATION_AUDIT_REPORT.md)
 distingue las pruebas repetidas de los resultados históricos.
 
 ## 🚀 Puesta en marcha
+
+Si el M10 ya contiene los datos de Wellmart, ve a [Arranque con Atlas](#mongodb-atlas--entorno-operativo).
+Si necesitas preparar PostgreSQL en un equipo nuevo, configura primero `.env`, levanta
+`postgres` y sigue la [instalación de pedidos](#-datos-de-pedidos-en-postgresql) en una base vacía.
 
 Los pasos siguientes preparan una **instalación nueva del laboratorio local** en Windows desde la raíz del
 repositorio. Necesitas Docker Desktop con Compose, Java 25 (JDK), Python 3.13 para cargar el
@@ -241,7 +246,7 @@ healthcheck solo comprueba que el nodo siga siendo primario.
 
 ### ✅ Comprobar el entorno
 
-Antes de ejecutar RF-47, confirma que las pruebas 03, 06 y 09 pueden borrar la base
+RF-47 verifica los servicios locales de Compose. No comprueba el clúster de Atlas. Antes de ejecutarlo, confirma que las pruebas 03, 06 y 09 pueden borrar la base
 desechable `wellmart_prueba` al inicio y al final. Si has configurado `WELLMART_PRUEBA_DB`
 en el contenedor, comprueba que identifique exclusivamente una base desechable. Detente
 ante cualquier duda. Ejecuta el verificador desde la raíz y sin otra prueba de integración
@@ -277,10 +282,14 @@ Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
 
 ### 🗑️ Eliminar los datos de un cliente
 
-RF-33 se ejecuta como administrador, sin preguntas interactivas y desde cualquier carpeta. El primer
-comando solo cuenta memorias, conversaciones y eventos; el segundo los borra cuando el número de
-confirmación coincide exactamente. Valores vacíos, cero, negativos, decimales o texto se rechazan
-antes de conectarse a MongoDB.
+El script de RF-33 opera sobre el contenedor **`mongod` de Community** con permisos de
+administración. La selección del perfil de Spring no redirige esta operación a Atlas.
+En [8H](migration/8H-VERIFICACION.md#controles-de-servicio-y-aislamiento) se verificó el conteo en Atlas y se probó el borrado en una copia desechable.
+
+Ejecuta los comandos por separado desde la raíz del laboratorio. El primero cuenta memorias,
+conversaciones y eventos. El segundo los borra sin preguntas interactivas si la confirmación
+coincide exactamente con el cliente. Comprueba el destino y el recuento antes de confirmar.
+Se rechazan valores vacíos, cero, negativos, decimales o texto antes de conectar.
 
 ```powershell
 .\scripts\eliminar-datos-cliente.ps1 -ClienteId 930001
@@ -319,7 +328,9 @@ El perfil `evaluacion` ofrece cuatro modos. Ejecuta solo el que necesites.
   muestra las solicitudes previstas y el costo estimado.
 - `rejuzgar` pide al juez que evalúe de nuevo las respuestas guardadas de la última corrida real.
 
-Para repetir la evaluación local sin llamadas de pago, ejecuta los dos modos siguientes.
+Para repetir la evaluación local sin llamadas a Claude, usa una copia de laboratorio aislada.
+Comprueba que no haya un perfil de Atlas ni una URI remota en el entorno del proceso.
+Los casos de memoria pueden escribir datos de prueba. Ejecuta los dos modos por separado.
 
 ```powershell
 .\mvnw.cmd -Pevaluacion verify
@@ -356,6 +367,10 @@ modelo, precios y fecha de consulta están en `src/test/resources/evaluacion/con
 
 ## 🔌 Servicios y conexiones
 
+La tabla muestra los servicios de Compose. Con Atlas solo hacen falta `postgres`, `fechas` y
+`embeddings`. El laboratorio añade `mongod`, `mongot` y la inicialización `mongo-secrets`.
+Compass Web es opcional y consulta el MongoDB del laboratorio.
+
 | | Servicio | Imagen | Acceso desde el host |
 |:-:|---|---|---|
 | 🥬 | `mongod` | `mongodb/mongodb-community-server:9.0.8-ubi9` | `127.0.0.1:27017` |
@@ -366,7 +381,7 @@ modelo, precios y fecha de consulta están en `src/test/resources/evaluacion/con
 | 🔐 | `mongo-secrets` | igual que `mongod`; se ejecuta una vez | — |
 | 📅 | `fechas` | igual que `postgres`; revisa cada hora | — |
 
-**MongoDB**, con mongosh, para administrar:
+**MongoDB Community.** Ejemplo de conexión administrativa con mongosh en el laboratorio.
 
 ```text
 mongodb://admin:<contraseña>@127.0.0.1:27017/?authSource=admin&directConnection=true
@@ -393,8 +408,10 @@ La base, el usuario y la contraseña salen de `POSTGRES_DB`, `POSTGRES_USER` y
 
 ### 🧮 Embeddings en local
 
-El servicio `embeddings` calcula los vectores en tu equipo con **`voyage-4-nano`**, el modelo
-de pesos abiertos de Voyage AI (licencia Apache 2.0). No necesita llave de API.
+El servicio `embeddings` calcula vectores con **`voyage-4-nano`** en tu equipo sin llave de API.
+En ambos perfiles se usa para los títulos de conversación y la memoria del cliente. En el
+laboratorio también vectoriza FAQ y políticas. Con el perfil `atlas`, el índice de conocimiento
+usa **`voyage-4`** mediante `autoEmbed` para los documentos y las consultas.
 
 1. Levanta el servicio. La primera vez descarga el modelo, de 374 MB, a `./data/embeddings`:
 
@@ -438,7 +455,9 @@ otra, `control_fechas`, es auxiliar y el diagrama no la dibuja. Los datos son si
 - 📈 **Un volumen determinista** hasta llegar a 200 clientes y 1,000 pedidos en 7 países.
 - 🔒 **Un rol de solo lectura**, `wellmart_copilot`, que solo puede leer vistas.
 
-Para cargarlos, con los valores de `.env.example`:
+Para una instalación nueva, usa los nombres de base y usuario de `.env.example`. Los ejemplos
+de alta muestran marcadores. Mantén las contraseñas fuera del historial de comandos,
+las capturas y los registros. Antes de ejecutar cada paso confirma el destino.
 
 1. Copia los scripts al contenedor:
 
@@ -509,8 +528,12 @@ La base `wellmart` tiene seis colecciones. Dos guardan la **base de conocimiento
   <img src="docs/img/modelo-mongodb.png" alt="Diagrama de las colecciones faq y policy" width="75%">
 </p>
 
-Cada documento guarda su texto en `content`, sus metadatos en `metadata` y un vector de 1024
-dimensiones de `voyage-4-nano`. En los catálogos, el operador puede elegir entre tres tipos de búsqueda.
+Cada documento guarda el texto en `content` y sus metadatos en `metadata`. En Atlas,
+`autoEmbed` indexa `content` con `voyage-4` y recibe el texto de la consulta en `query.text`.
+En Community, la carga guarda un vector de 1024 dimensiones generado con `voyage-4-nano`
+y la aplicación envía el vector de la consulta en `queryVector`.
+
+Los catálogos ofrecen tres tipos de búsqueda.
 
 1. 🔤 **Texto**, con `$search` y un analizador en español: encuentra palabras y códigos exactos.
 2. 🧭 **Semántica**, con `$vectorSearch`: encuentra por significado, aunque cambien las palabras.
@@ -531,9 +554,10 @@ Las tres dejan fuera los documentos no vigentes. El detalle está en
 2. 🧠 **Memoria del cliente.** El copiloto propone qué recordar y **el operador lo aprueba**.
    Se recupera por significado, filtrando siempre por el cliente, y caduca a los 12 meses sin
    uso.
-3. 🔒 **Privacidad.** No se guardan datos de salud, de pago ni de contacto, y todo lo de un
-   cliente se puede borrar cuando lo pida. Las herramientas del modelo no devuelven datos
-   personales, así que tampoco llegan a la bitácora.
+3. 🔒 **Privacidad.** El filtro de memoria del cliente revisa los textos propuestos antes de
+   guardarlos y el operador confirma la decisión. Las herramientas omiten datos de contacto.
+   El hilo conserva lo escrito por el operador. No introduzcas datos personales, de salud o
+   de pago en la consulta.
 
 El detalle está en
 [MODELO-MEMORIA-MONGODB.md](data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md).
@@ -549,6 +573,7 @@ Su relación con la memoria aparece en el diagrama de arriba. El detalle está e
 
 ### ▶️ Crear las colecciones y probarlas
 
+Estos pasos corresponden al **laboratorio local**. Para Atlas, consulta el [plan de migración](migration/MIGRATION-TO-ATLAS.md).
 Con `mongod` y `mongot` levantados, reserva `wellmart_prueba` para los pasos 5 a 7.
 Cada script informa su propio total. Continúa solo si termina con el mensaje
 `Todas las comprobaciones pasaron`.
@@ -595,17 +620,20 @@ Cada script informa su propio total. Continúa solo si termina con el mensaje
    docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 09-prueba-operadores.js'
    ```
 
-8. Crea los usuarios de MongoDB: el de la aplicación, el de las pruebas y el del alta de
-   operadores, cada uno con su contraseña. La de `wellmart_app` es la que va en `MONGODB_URI`
-   de `.env`, y la de `wellmart_alta`, en `MONGODB_ALTA_URI`:
+8. Crea los usuarios locales de MongoDB con contraseñas distintas. Usa la de `wellmart_app`
+   en `MONGODB_URI` y la de `wellmart_alta` en `MONGODB_ALTA_URI`. Los marcadores de la
+   orden representan valores privados. Evita escribirlos en el historial de la terminal.
 
    ```powershell
    docker compose exec -e WELLMART_APP_PASSWORD="<contraseña>" -e WELLMART_PRUEBAS_PASSWORD="<otra contraseña>" -e WELLMART_ALTA_PASSWORD="<otra más>" mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 07-usuarios-y-roles.js'
    ```
 
-9. Confirma el destino antes de cargar. El script sincroniza `faq` y `policy` en
-   `wellmart`, reemplaza documentos y elimina los que no están en el corpus. Para
-   comprobar una carga existente sin repetirla, consulta la
+9. Confirma el destino antes de cargar. El [ejecutor de mongosh](knowledge-base/carga/mongosh_runner.py)
+   elige la conexión independientemente del perfil de Spring. Para este recorrido, comprueba
+   que el proceso no tenga definidas `CARGA_MONGODB_URI`, `WELLMART_DB`,
+   `CARGA_EMBEDDINGS` ni `WELLMART_VECTOR_MODE`. El destino por omisión es `wellmart`
+   en el contenedor `mongod`. La carga reemplaza FAQ y políticas y elimina documentos ausentes
+   del corpus. Para verificar una carga existente sin repetirla, consulta la
    [guía del verificador](knowledge-base/README.md) y utiliza `--skip-repeat`.
 
    Carga la base de conocimiento: 87 FAQs y 227 secciones de políticas, con sus vectores.
@@ -653,7 +681,7 @@ Para cambiar el corpus se edita el texto fuente, nunca el PDF. Con Java 25 y Pyt
    python knowledge-base\verificar_corpus.py
    ```
 
-4. Comprueba el destino y conserva los cambios locales antes de sincronizar MongoDB. Se reemplazan las FAQ y las políticas y se eliminan los documentos que falten en el corpus.
+4. Comprueba el [destino de la carga](#️-crear-las-colecciones-y-probarlas) antes de sincronizar MongoDB. Se reemplazan las FAQ y las políticas y se eliminan los documentos que falten en el corpus.
 
    ```powershell
    python knowledge-base\carga\cargar_base_conocimiento.py
@@ -706,9 +734,10 @@ estos archivos hay que reiniciar la aplicación con los recursos actualizados.
   el servidor sigue trabajando y **Reintentar recuperación** permite consultar la misma
   ejecución. El [contrato SSE](docs/rf-63-actividad-agente.md#eventos-del-servidor) detalla
   los eventos, la retención y la recuperación.
-- 🧮 **Componente único de vectores** (`VoyageLocalEmbeddingsService`) contra el servicio
-  local `embeddings` (`http://127.0.0.1:8082/v1/embeddings`): normalización Unicode NFC,
-  prefijo de documento o de consulta, recorte de 2048 a 1024 dimensiones y normalización L2.
+- 🧮 **Vectores según el destino.** Para conocimiento, Atlas recibe texto y genera los vectores
+  con `autoEmbed`. Community usa `VoyageLocalEmbeddingsService`, que ambos perfiles necesitan
+  para títulos y memorias. El [servicio local](#-embeddings-en-local) aplica NFC, prefijos de
+  consulta o documento, recorte a 1024 dimensiones y normalización L2.
 - 🔎 **Tres tipos de búsqueda** (`MongoConocimientoBusquedaRepository` y
   `BusquedaConocimientoService`) sobre `faq` y `policy` por separado: **Texto** (`$search`,
   sin calcular vectores), **Semántica** (`$vectorSearch`) e **Híbrida** (`$rankFusion`).
@@ -726,9 +755,10 @@ estos archivos hay que reiniciar la aplicación con los recursos actualizados.
   - **Umbral de relevancia.** En consultas documentales, el servidor evalúa la pregunta
     y, si procede, el contexto. Una memoria útil o una petición de recordar con historial
     pueden justificar la llamada. Sin fuentes, también cuenta la disponibilidad de herramientas.
-    En semántica e híbrida se aplica el umbral `0.66` al puntaje semántico. La búsqueda
-    por texto usa otra escala y carece de este umbral. La [calibración del umbral](src/main/resources/application.yml#L89-L96)
-    del 11 de diciembre de 2026 documenta cómo se eligió el valor.
+    Para conocimiento, la semántica y la híbrida usan el puntaje semántico con un umbral de
+    **0,667 en [Atlas](src/main/resources/application-atlas.yml)** y **0,66 en el
+    [laboratorio](src/main/resources/application.yml#L81-L89)**. La híbrida combina las posiciones
+    para ordenar los resultados. La búsqueda por texto usa otra escala y carece de este umbral.
   - **Cita textual por frase.** Claude entrega la respuesta frase por frase. Cada frase de
     política o de FAQ trae su fuente y una frase copiada de ella, de al menos tres palabras;
     si la frase copiada no está en la fuente, la frase se quita. Las frases de enlace no
@@ -876,10 +906,16 @@ dirección del servicio.
 | PostgreSQL | Con cliente elegido: «No pudimos consultar los datos del cliente en este momento. La selección se conserva.» Al identificar, solo si no hay cliente en pantalla: «No pudimos consultar los clientes en este momento. Inténtalo de nuevo.» Al confirmar otro cliente: «No pudimos confirmar ese cliente. Vuelve a identificarlo.» | La selección no se quita ni se cambia por la que falló. |
 | Embeddings | «No pude usar la búsqueda de vectores. La búsqueda de texto sigue disponible. No cambié el tipo que elegiste.» y el botón «Buscar en texto». | La consulta, el tipo elegido y, si los turnos se leen, esos turnos con su rastro. |
 
-Tiempos máximos: Claude, 60 s (`wellmart.copiloto.tiempo-maximo`). MongoDB, 3 s para elegir
-servidor, 3 s para conectar y 15 s de lectura (`TiemposMongo`). PostgreSQL, 3 s para obtener
-una conexión del pool. Embeddings, 15 s de conexión y de lectura
-(`wellmart.embeddings.tiempo-maximo`).
+En MongoDB, `TiemposMongo` aplica límites distintos según el perfil.
+
+| Perfil | Selección de servidor | Conexión | Lectura |
+|---|---:|---:|---:|
+| [`atlas`](src/main/resources/application-atlas.yml) | 10 s | 5 s | 20 s |
+| [`local`](src/main/resources/application.yml#L38-L42) | 3 s | 3 s | 15 s |
+
+Claude dispone de 60 s (`wellmart.copiloto.tiempo-maximo`). PostgreSQL espera hasta 3 s para
+obtener una conexión del pool. El servicio de vectores local permite 15 s de conexión y
+de lectura (`wellmart.embeddings.tiempo-maximo`).
 
 Un fallo no previsto usa `templates/error.html`. El título es «No pudimos completar la
 acción» y el texto es «Ocurrió un problema inesperado. Vuelve a la conversación e inténtalo
@@ -938,7 +974,22 @@ también el caso de un cliente sin pedidos.
 
 #### MongoDB Atlas · entorno operativo
 
-En IntelliJ, usa la raíz del proyecto como **Working directory** y deja **Active profiles** vacío o escribe `atlas`. Conserva la plantilla de [`.env.example`](.env.example) en tu `.env` privado.
+Desde la raíz, prepara un `.env` privado con la [plantilla](.env.example), sin sobrescribir uno existente.
+Necesitas un clúster con [las seis colecciones, los índices y los permisos de RF-64](migration/MIGRATION-TO-ATLAS.md),
+un operador y acceso al M10 desde tu equipo. La aplicación también requiere PostgreSQL 18
+con el esquema de pedidos y el rol de lectura `wellmart_copilot`. Configura
+`POSTGRES_COPILOT_PASSWORD` y `ANTHROPIC_API_KEY`. El lanzador y el IDE usan los datos
+ya cargados. El arranque no migra los documentos ni crea operadores.
+
+En IntelliJ, usa la raíz del proyecto como **Working directory**, deja **Active profiles**
+vacío o escribe `atlas` y añade `--server.address=127.0.0.1` en **Program arguments**.
+Antes de ejecutar `WellmartRagApplication`, levanta las dependencias locales.
+
+```powershell
+docker compose up -d --wait postgres fechas embeddings
+```
+
+Comprueba las variables del [perfil de Atlas](src/main/resources/application-atlas.yml) en tu `.env`.
 
 | Variable de Atlas | Valor esperado |
 |---|---|
@@ -997,7 +1048,7 @@ de datos.
   consultas de MongoTemplate y las peticiones al modelo. Úsalo solo con datos sintéticos:
 
   ```powershell
-  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,dev"
+  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,dev" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
   ```
 
 ### 🔐 Acceso
@@ -1006,10 +1057,10 @@ Todas las pantallas y rutas de la aplicación, salvo `/login` y los recursos est
 (`/css/**`, `/js/**` y `/assets/**`), exigen una sesión activa de operador:
 
 - 👤 **Autenticación sobre `USUARIO`.** La pantalla `/login` valida credenciales con Spring
-  Security (`formLogin`, BCrypt costo 12) leyendo la colección `USUARIO` con el usuario de solo
-  lectura `wellmart_app` y normalizando el nombre de usuario (`trim` y minúsculas). La barra
-  superior muestra el `displayName` del operador, la navegación de las cuatro áreas y el cierre
-  de sesión (`POST /logout` con CSRF).
+  Security (formulario y BCrypt con costo 12). El usuario `wellmart_app` tiene permiso
+  de lectura sobre la colección `USUARIO`. El servidor quita espacios al inicio y al final
+  del nombre y lo convierte a minúsculas. La barra superior muestra el `displayName`
+  del operador, la navegación de las cinco áreas y el cierre de sesión (`POST /logout` con CSRF).
 - 🍪 **Sesión y bloqueo temporal.** Al iniciar sesión rota el identificador `JSESSIONID`
   (`HttpOnly`, `SameSite=Lax`, y `Secure` con `wellmart.acceso.cookie-segura=true`) con
   vencimiento tras **8 horas** de inactividad (`server.servlet.session.timeout: 8h`). El control
@@ -1018,13 +1069,14 @@ Todas las pantallas y rutas de la aplicación, salvo `/login` y los recursos est
   correcto reinicia esa pareja y los usuarios inexistentes se cuentan igual), y **20** fallos
   desde una misma IP en una ventana de **15 minutos** bloquean toda la IP durante **15 minutos**
   (`/login?locked`, sin reiniciarse por un acceso correcto).
-- 🌱 **Alta de operadores con el perfil `seed`.** No se ejecuta en un arranque normal ni levanta
-  el servidor web: lee un archivo JSON ubicado **fuera del repositorio**, se conecta con
-  `MONGODB_ALTA_URI` (`wellmart_alta`), valida cada contraseña (mínimo 12 caracteres y máximo
-  72 bytes en UTF-8), guarda `passwordHash` con BCrypt costo 12 sin `_class`, inserta o
-  actualiza sin duplicar y termina solo.
+- 🌱 **Alta de operadores.** Combina `seed` con un perfil de MongoDB. El proceso se ejecuta
+  por separado sin levantar el servidor web. Lee un JSON **fuera del repositorio** y usa
+  `wellmart_alta` con `MONGODB_ALTA_URI` en `local,seed` o con `MONGODB_ATLAS_ALTA_URI`
+  en `atlas,seed`. Esta última URI se reserva al proceso de alta. El servidor valida cada
+  contraseña (mínimo 12 caracteres y máximo 72 bytes en UTF-8), guarda `passwordHash` con
+  BCrypt de costo 12 sin `_class`, inserta o actualiza sin duplicar y termina.
 
-Para dar de alta o actualizar los operadores de ejemplo:
+Para dar de alta o actualizar operadores de ejemplo en el **laboratorio local**, sigue estos pasos.
 
 1. Crea el archivo JSON fuera del repositorio, por ejemplo en
    `$env:TEMP\operadores-wellmart.json`, con contraseñas propias de al menos 12 caracteres:
@@ -1038,7 +1090,7 @@ Para dar de alta o actualizar los operadores de ejemplo:
    ]
    ```
 
-2. Ejecuta el alta indicando el perfil `seed` y la ruta del archivo:
+2. Selecciona `local,seed` e indica la ruta del archivo.
 
    ```powershell
    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,seed" "-Dspring-boot.run.arguments=--wellmart.acceso.alta.archivo=$env:TEMP\operadores-wellmart.json"
@@ -1125,7 +1177,7 @@ Una consulta general nunca lee ni escribe esa colección.
 - 🔍 **Recuperar.** Cada turno con cliente busca sus memorias vigentes más cercanas a la pregunta
   con `$vectorSearch` exacta (`exact: true`, máximo `wellmart.memoria-cliente.maximo-resultados: 5`),
   filtrada por `customer_id` y `expires_at` dentro de la búsqueda y otra vez con `$match`. Solo se
-  usan las que alcanzan `puntaje-minimo: 0.66`. La [calibración del umbral](src/main/resources/application.yml#L124-L129)
+  usan las que alcanzan `puntaje-minimo: 0.66`. La [calibración del umbral](src/main/resources/application.yml#L113-L122)
   se hizo con vectores reales. Si la búsqueda falla, el turno sigue sin memorias.
   El paso `long_term_memory` queda en `metadata.steps` con su estado (`ok`, `empty` o
   `error`) y su cuenta.
@@ -1205,7 +1257,9 @@ Una consulta general nunca lee ni escribe esa colección.
 
 ## 🔎 Probar MongoDB Search
 
-Desde mongosh o desde el shell de Compass Web:
+Solo en un **laboratorio Community desechable**, abre mongosh o el shell de Compass Web
+con permisos de escritura en una base `demo` vacía. El ejemplo crea un documento y un índice.
+Comprueba que estás conectado al contenedor local antes de ejecutarlo.
 
 ```js
 use demo
@@ -1218,6 +1272,14 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 ## 🧪 Resultados de pruebas
 
 Las pruebas y evaluaciones con las [propiedades de prueba](src/test/resources/config/application.properties) usan el laboratorio local por omisión. Esa configuración queda fuera del JAR de la aplicación.
+
+### Versión estable v1.1.0
+
+La [regresión de v1.1.0](docs/auditoria-documental/v1.1.0/DOCUMENTATION_AUDIT_REPORT.md#16-resultados-de-validación)
+se ejecutó en una copia aislada de `16b89d3` sin `.env`. Pasaron **1101/1101** pruebas Java
+en 93 clases, **58/58** JavaScript, **11/11** de carga y **97/97** de migración en Python.
+PDFBox verificó los **60 PDF** del corpus sin errores. Los resultados con Atlas y Claude
+que siguen corresponden a los ensayos de la ola 8.
 
 ### Ola 8 · 14 de diciembre de 2026
 
@@ -1253,22 +1315,24 @@ La [referencia de rendimiento](docs/estabilizacion-v1.0.2/README.md#rendimiento-
 
 ### Calidad de la búsqueda y de las respuestas
 
-**RF-41 en v1.0.2.** Se completaron **30/30 preguntas en simulación** con recuperación
-real de fuentes y sin llamadas a Claude. De esas preguntas, 19 tienen referencias
-documentales que permiten medir la búsqueda. Recall@3 exige que aparezca una fuente
-de cada grupo esperado entre los tres primeros resultados. MRR da más peso a las
-fuentes que aparecen primero.
+La [evaluación de 8H](migration/8H-VERIFICACION.md#rf-41-después-del-corte) recuperó
+FAQ y políticas del M10 y aisló las escrituras de prueba en una réplica local.
+**RF-41 en v1.0.2** completó **30/30 preguntas en simulación** con recuperación real
+de fuentes y sin llamadas a Claude. En ambas evaluaciones, 19 preguntas tienen referencias
+documentales. Recall@3 exige una fuente de cada grupo esperado entre los tres primeros
+resultados. MRR da más peso a las fuentes que aparecen primero.
 
-| Modalidad | [Recall@3 de RF-41](docs/estabilizacion-v1.0.2/README.md#calidad-y-recuperación) | MRR |
-|---|---:|---:|
-| Texto | 14/19 (73,68 %) | 0,5132 |
-| Semántica | 17/19 (89,47 %) | 0,7412 |
-| Híbrida | 19/19 (100 %) | 0,8026 |
+| Modalidad | [Recall@3 local](docs/estabilizacion-v1.0.2/README.md#calidad-y-recuperación) | MRR local | [Recall@3 Atlas](migration/8H-VERIFICACION.md#rf-41-después-del-corte) | MRR Atlas |
+|---|---:|---:|---:|---:|
+| Texto | 14/19 | 0,5132 | 14/19 | 0,5132 |
+| Semántica | 17/19 | 0,7412 | 17/19 | 0,7982 |
+| Híbrida | 19/19 | 0,8026 | 18/19 | 0,7368 |
 
 El [verificador de MongoDB](knowledge-base/carga/verificar_mongodb.py) usa otras diez
-preguntas y acepta cualquier identificador con uno de los prefijos esperados. Obtuvo
-**8/10** por texto, **10/10** en semántica y **9/10** en híbrida. Las dos últimas
-modalidades exigen al menos nueve aciertos. Texto se informa sin umbral.
+preguntas y acepta identificadores con los prefijos esperados. En texto, semántica e híbrida,
+respectivamente, obtuvo **8/10, 10/10 y 9/10** en el laboratorio de v1.0.2 y **8/10, 9/10 y
+9/10** en [Atlas durante 8H](migration/8H-VERIFICACION.md#controles-de-servicio-y-aislamiento).
+Las dos últimas modalidades exigen al menos nueve aciertos. Texto se informa sin umbral.
 
 **Evaluación anterior con Claude.** El [cierre de RF-41](docs/cierre-rf41.md) sobre
 `b9b36be` consolidó **30/30 aciertos** tras completar dos dictámenes sobre las respuestas
@@ -1291,8 +1355,19 @@ Q06 y Q22.
    python -B -m unittest discover -s knowledge-base/carga/tests
    ```
 
-3. **Integración.** Usa una copia aislada con las dos bases de datos, el corpus, los roles,
-   los operadores y las fechas al día. Ejecuta una sola integración a la vez. El perfil
+3. **Migración en Python.** Las pruebas de [traslado y reversión](migration/8G-PREPARACION.md#reproducción)
+   se ejecutan sin iniciar el traslado. Con Python 3.13 y `uv`, prepara el entorno una sola vez
+   y después ejecuta la suite.
+
+   ```powershell
+   uv venv --python 3.13 target/venv8f
+   uv pip install --python target/venv8f/Scripts/python.exe -r migration/requirements.txt
+   target/venv8f/Scripts/python.exe -B -m unittest discover -s migration/tests
+   ```
+
+4. **Integración local.** Usa una copia aislada con las dos bases de datos, el corpus, los roles,
+   los operadores y las fechas al día. Confirma que el perfil de Spring y las conexiones no
+   apunten al M10 operativo. Ejecuta una sola integración a la vez. El perfil Maven
    `integracion` también ejecuta las pruebas de Java del punto 1. Al actualizar la tabla,
    usa los totales de pruebas ejecutadas que informan Surefire y Failsafe en la misma
    corrida. Conserva la fecha, la versión y el enlace a sus evidencias.
@@ -1314,13 +1389,10 @@ cerró con el traslado a MongoDB Atlas. PostgreSQL 18 permanece en local.
 RF-40 (acceso remoto) y [RF-68](docs/matriz-trazabilidad.md#rf-68-migración-opcional-a-cloud-sql)
 (Cloud SQL) son opcionales y quedan fuera del plan de trabajo.
 
-$\color{#4B7D5C}{\textsf{Listo}}$ ·
-$\color{#C26337}{\textsf{En curso}}$
-
 | | Entregable | Estado |
 |:-:|---|---|
 | 🟢 | Entorno local con Docker Compose | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | [Documento base](docs/wellmart-mongodb-rag-v1.docx) y requerimientos RF-01 a RF-68 | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | [Documento base v0.59](docs/wellmart-mongodb-rag-v1.docx) y requerimientos RF-01 a RF-68 | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Diagrama de arquitectura | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo relacional y datos de PostgreSQL | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Modelo de datos de MongoDB: base de conocimiento, memoria y operadores | $\color{#4B7D5C}{\textsf{Listo}}$ |
@@ -1333,7 +1405,7 @@ $\color{#C26337}{\textsf{En curso}}$
 | 🟢 | Interfaz del operador, con rastro, escalamiento y avisos de fallos | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Conversación, conexión, cierre, identidad, memoria e identificación del cliente (RF-51 a RF-57). [Verificación de 7A](docs/pruebas-7a/progreso/INDICE.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Menú, catálogos y enlaces entre fichas (RF-58 a RF-62). [Matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
-| 🟢 | [Cierre de RF-41 con Claude](docs/cierre-rf41.md) y [resultados por caso](docs/resultados-rf41-final.csv) | $\color{#4B7D5C}{\textsf{Listo}}$ |
+| 🟢 | RF-41 con Claude en [Atlas](migration/8H-VERIFICACION.md#rf-41-después-del-corte) y en el [laboratorio](docs/cierre-rf41.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Guion de la demostración](docs/guion-demo.md) y [matriz de trazabilidad](docs/matriz-trazabilidad.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | [Ensayo funcional de 7D](docs/informe-7cd.md) y [ocho consultas de Compass Web](docs/compass-7d.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
 | 🟢 | Ola 6 · [Actividad del agente (RF-63)](docs/rf-63-actividad-agente.md) y [criterios de identificación (RF-65)](docs/rf-65-criterios-horizontales.md) | $\color{#4B7D5C}{\textsf{Listo}}$ |
@@ -1343,14 +1415,13 @@ $\color{#C26337}{\textsf{En curso}}$
 ## ⚠️ Notas y limitaciones
 
 > [!WARNING]
-> Este entorno es solo para desarrollo local. No hay TLS entre `mongod` y `mongot`, y los
+> Las notas de Docker y Compass Web corresponden al laboratorio local. No hay TLS entre `mongod` y `mongot`. Los
 > puertos de Compose se publican en `127.0.0.1`. El gRPC de mongot (27028) no se publica.
 > La aplicación Java se ejecuta fuera de Compose. Usa `--server.address=127.0.0.1`
 > como en el arranque indicado para limitar la escucha al equipo local.
 
-1. **MongoDB Search requiere el servidor 8.3 o posterior.** La tabla oficial de
-   compatibilidad solo certifica 8.3 de forma explícita. Esta combinación (9.0.8 con mongot
-   1.79.1) se probó en local con `$search` y `$vectorSearch`.
+1. **Versiones del laboratorio.** La combinación probada en local fue MongoDB Community
+   Server 9.0.8 con `mongot` 1.79.1. El clúster M10 usa los servicios de búsqueda de Atlas.
 2. **Compass Web no es oficial.** Es un port comunitario de Compass que funciona en el
    navegador. Permite explorar datos, hacer agregaciones y usar el shell. La sección "Search
    and Vector Search" de la pestaña Indexes no funciona con MongoDB Community:

@@ -292,26 +292,26 @@ atlas customDbRoles create wellmart_alta `
   --privilege FIND@wellmart.USUARIO --privilege INSERT@wellmart.USUARIO --privilege UPDATE@wellmart.USUARIO
 ```
 
-Crear las tres identidades desde el panel de Atlas y asignarles los roles de la tabla anterior. Gestionar las credenciales en un gestor de secretos y evitar pasarlas como argumentos o registrarlas en el historial.
+En operación permanecen `wellmart_app` y `wellmart_alta`. Las identidades de prueba y migración son temporales y solo se aprovisionan para el procedimiento correspondiente. Gestionar las credenciales en un gestor de secretos y evitar pasarlas como argumentos o registrarlas en el historial.
 
 ### 3.5 Cambios acotados en la aplicación Java y en la carga Python
 
-La arquitectura propuesta aísla completamente la ruta de Atlas de la ruta local (`RF-34`), de modo que cambiar entre ambos entornos dependa de un perfil de Spring (`atlas`) y variables de entorno inyectadas en tiempo de ejecución.
+La versión estable utiliza la opción B. Las propuestas de la opción A para historial y memoria se conservan como alternativas de diseño. La [guía de configuración](8G-CONFIGURACION.md#perfiles-de-ejecución) recoge los perfiles efectivos.
 
-#### A. Configuración (`src/main/resources/application.yml` y nuevo `application-atlas.yml`)
+#### A. Configuración por perfil
 
-En 8D se probó la opción B. Solo la búsqueda de conocimiento utiliza el modo configurable. Los modos de historial y memoria que se indican abajo son propuestas para la opción A.
+| Propiedad | `atlas` por omisión | `local` explícito |
+|---|---|---|
+| Conexión de aplicación | `MONGODB_ATLAS_URI` | `MONGODB_URI` |
+| `wellmart.busqueda.modo-vector` | `atlas-auto-embed` | `local` |
+| Selección de servidor, conexión y lectura | 10 s, 5 s y 20 s | 3 s, 3 s y 15 s |
+| Umbrales de conocimiento semántico e híbrido | 0,667 | 0,66 |
 
-- `wellmart.busqueda.modo-vector`: `local` (omisión) | `atlas-auto-embed`
-- `wellmart.historial.modo-vector`: `local` (omisión) | `atlas-auto-embed`
-- `wellmart.memoria-cliente.modo-vector`: `local` (omisión) | `atlas-auto-embed`
-
-En el perfil `atlas` (`src/main/resources/application-atlas.yml`):
-- `wellmart.busqueda.modo-vector: atlas-auto-embed` (activo desde Subfase A; `historial` y `memoria-cliente` permanecen en `local` hasta aprobar Subfase B).
-- `wellmart.mongodb.seleccion-servidor: 10s`, `conexion: 5s`, `lectura: 20s` (consumidos por `TiemposMongo`).
-- Sobreescritura de umbrales recalibrados en el piloto (`wellmart.copiloto.umbral-relevancia.semantica`, `.hibrida`, y eventualmente `historial.puntaje-minimo` y `memoria-cliente.puntaje-minimo`).
+El modo vectorial configurable corresponde solo a las colecciones de conocimiento. Los títulos y las memorias usan el proveedor local de RF-34 en los dos perfiles. La [configuración base](../src/main/resources/application.yml) y las variantes [Atlas](../src/main/resources/application-atlas.yml) y [Community](../src/main/resources/application-local.yml) determinan los valores efectivos.
 
 #### B. Componentes Java
+
+Esta tabla recoge el diseño inicial. Solo se aplicó la subfase A. La columna de la subfase B describe la alternativa descartada de vectorización automática de títulos y recuerdos. Véanse la [implementación verificada](OLA-8-AVANCE.md) y las [pruebas de 8H](8H-VERIFICACION.md).
 
 | Componente | Cambio en Subfase A (`faq` y `policy`) | Cambio en Subfase B (`session` y `customer_memory`) |
 |---|---|---|
@@ -333,6 +333,8 @@ En el perfil `atlas` (`src/main/resources/application-atlas.yml`):
 ---
 
 ## 4. Plan de ejecución por fases
+
+Secuencia histórica del piloto y del traslado completado. No repitas la carga en la base operativa. Para arrancar la aplicación usa la [guía de operación](../docs/operacion-y-decisiones.md).
 
 ### Fase 0 — Congelación de línea base local y autorización previa
 - **Actividades:**
