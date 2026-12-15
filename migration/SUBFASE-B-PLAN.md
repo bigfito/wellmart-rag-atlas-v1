@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 a B6 terminadas · Siguiente: B7 (encargo E5)**
+**Propuesta · 14 de diciembre de 2026 · B0 a B7 terminadas · Siguiente: B8, pendiente de autorización**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -147,3 +147,4 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
   | Búsqueda por significado | Los 6 títulos y las 2 memorias existentes aparecen en los índices nuevos. Una pregunta sobre envíos a domicilio, filtrada por cliente y vigencia, devuelve los tres títulos de envíos con puntajes de 0,78 a 0,79; los demás quedan bajo 0,72 |
 
   `main` sigue usando los índices actuales y no cambió. Desde este momento Atlas vectoriza los títulos y memorias que cree `main`. No se tomó un recuento justo antes de la aplicación; la comparación es contra el corte de 8H.
+- **B7 · 15 de diciembre de 2026.** E5 revisado e integrado en `atlas-embeddings`. Actualiza `README.md`, `MODELO-MEMORIA-MONGODB.md`, `rf-64-mongodb-atlas.md`, `operacion-y-decisiones.md`, `matriz-trazabilidad.md`, dos notas de ejecución en `MIGRATION-TO-ATLAS.md` y el JSON del diagrama de arquitectura. Los documentos describen el perfil `atlas` con el modo activo, que es como quedará en B8: hasta entonces, `application-atlas.yml` mantiene comentadas las tres propiedades. El perfil `local` y los documentos históricos de la ola 8 no cambian. Quedan por regenerar el HTML y la imagen del diagrama a partir del JSON, y el lanzador `iniciar-atlas.ps1` sigue levantando `embeddings`, que el perfil `atlas` ya no usará.
