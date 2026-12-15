@@ -12,6 +12,7 @@ from pymongo.write_concern import WriteConcern
 from migration.aceptacion_traslado import aceptar
 from migration.preparacion_traslado import Instantanea, _COLECCIONES, _OPERATIVAS, planificar
 from migration.inventario import _contenido, capturar
+from migration.verificacion_posterior import exigir_vigencia
 
 _LOG = logging.getLogger(__name__)
 
@@ -39,13 +40,16 @@ def _comprobar(actual: Instantanea, inicial: Instantanea) -> None:
 
 
 def _insertar(
-    origen: Database, destino: Database, local: Instantanea, atlas: Instantanea, altas: Instantanea
+    origen: Database, destino: Database, local: Instantanea, atlas: Instantanea, altas: Instantanea,
+    inicio_indices: datetime | None,
 ) -> None:
     with destino.client.start_session() as sesion, sesion.start_transaction(
         read_concern=ReadConcern("snapshot"), write_concern=WriteConcern("majority")
     ):
         previo = {n: list(destino[n].find({}, session=sesion)) for n in _COLECCIONES}
         _comprobar(previo, atlas)
+        if inicio_indices is not None:
+            exigir_vigencia(inicio_indices)
         for nombre in _OPERATIVAS:
             if altas[nombre]:
                 destino[nombre].insert_many(altas[nombre], ordered=True, session=sesion)
@@ -53,6 +57,9 @@ def _insertar(
         # La sesión de Atlas no incluye la réplica local. Comprobar también su estado antes de confirmar.
         _comprobar(capturar(origen), local)
         aceptar(local, posterior, datetime.now(UTC))
+        # Si la lectura caducó durante el lote, salir con error antes de confirmar.
+        if inicio_indices is not None:
+            exigir_vigencia(inicio_indices)
 
 
 def sincronizar(
@@ -60,10 +67,12 @@ def sincronizar(
     destino: Database,
     *,
     aplicar: bool = False,
+    inicio_indices: datetime | None = None,
 ) -> dict[str, int]:
     """Devuelve altas por colección. Solo aplica el lote con autorización explícita del llamador.
 
     El llamador verifica el M10, la URI SRV con TLS, los permisos y las identidades.
+    Si usa el conector, pasa el inicio de la lectura validada para controlar su vigencia.
     Las lecturas estables permanecen en memoria durante esta ejecución.
     Mantener ambos extremos sin otros escritores hasta finalizar la aceptación. Si falla la
     confirmación o el cotejo posterior, conciliar el estado efectivo antes de cualquier reintento.
@@ -81,9 +90,11 @@ def sincronizar(
         atlas = capturar(destino)
         altas = planificar(local, atlas, datetime.now(UTC))
         conteos = {nombre: len(altas[nombre]) for nombre in _OPERATIVAS}
+        if inicio_indices is not None:
+            exigir_vigencia(inicio_indices)
         if aplicar and any(conteos.values()):
             fase = "transacción o confirmación"
-            _insertar(origen, destino, local, atlas, altas)
+            _insertar(origen, destino, local, atlas, altas, inicio_indices)
             fase = "aceptación posterior"
             _comprobar(capturar(origen), local)
             aceptar(local, capturar(destino), datetime.now(UTC))

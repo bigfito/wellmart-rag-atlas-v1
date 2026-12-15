@@ -209,7 +209,7 @@ El responsable retiró las copias de seguridad del alcance del laboratorio. Se e
 
 ### Plan de solo lectura del 14 de diciembre de 2026
 
-El comando `python -B -m migration.traslado plan --indices-atlas-stdin` terminó con código 0. El responsable aprobó la [lectura separada de los índices de búsqueda](8G-OPERACION.md#índices-de-búsqueda-durante-la-planificación) exclusivamente para planificar. La lectura del conector comenzó a las 18:48 CST (00:48 UTC del 15 de diciembre). Se comprobó el identificador del clúster y el destino SRV. Las tres identidades conservaron sus roles por colección y su restricción al M10.
+El comando `python -B -m migration.traslado plan --indices-atlas-stdin` terminó con código 0. En esa primera ejecución el responsable aprobó la [lectura separada de los índices de búsqueda](8G-OPERACION.md#índices-de-búsqueda-con-el-conector) exclusivamente para planificar. La lectura del conector comenzó a las 18:48 CST (00:48 UTC del 15 de diciembre). Se comprobó el identificador del clúster y el destino SRV. Las tres identidades conservaron sus roles por colección y su restricción al M10.
 
 | Colección | Local | Atlas antes y después | Altas previstas |
 |---|---:|---:|---:|
@@ -223,10 +223,26 @@ El comando `python -B -m migration.traslado plan --indices-atlas-stdin` terminó
 
 Las 52 altas son una previsión actualizada del ensayo de 39. Coincidieron los 314 documentos de conocimiento según la opción B. Se comprobaron siete índices de búsqueda con el conector y tres índices TTL con la cuenta temporal. Se leyó el origen detenido desde una réplica efímera en memoria, con el directorio original montado en solo lectura. Se retiraron la réplica y su red. No cambiaron los tamaños ni las fechas de los archivos de origen. No hubo escrituras en Atlas ni activación del perfil de corte.
 
-Pasaron **90/90 pruebas de migración**, incluidas ocho de [plan con conector](tests/test_plan_conector.py). Se mantienen los controles de autorización y de lectura directa para las demás operaciones.
+Pasaron **90/90 pruebas de migración**, incluidas ocho de [plan con conector](tests/test_plan_conector.py). En esa versión, aplicar y verificar aún requerían la lectura directa.
+
+### Ensayo aislado de los tres modos
+
+El responsable aprobó extender la [lectura de índices del conector](8G-OPERACION.md#índices-de-búsqueda-con-el-conector) a `aplicar` y `verificar`, manteniendo los permisos por colección. Pasaron **97/97** pruebas de migración, incluidas 15 de la interfaz con el conector. La autorización del corte sigue pendiente.
+
+El 14 de diciembre de 2026 se ensayaron los tres modos sobre dos réplicas de un nodo de MongoDB Community 9.0.8, con almacenamiento en memoria y sin red externa. Se usaron documentos e índices de búsqueda sintéticos. Las conexiones se dirigieron a los dos puertos internos del laboratorio y se sustituyó solo allí la comprobación del host remoto por una de identidad de la réplica local. La autenticación, los permisos de la cuenta de migración, las consultas de TTL, las transacciones y el cotejo de datos se probaron con MongoDB. No hubo conexiones al M10 ni al entorno habitual.
+
+| Control | Resultado |
+|---|---|
+| Plan inicial | 7 documentos en origen, 2 en destino y 5 altas previstas. |
+| Verificación antes de insertar | Rechazó el destino incompleto. |
+| Índice de búsqueda no consultable | Detuvo la operación sin insertar. |
+| Rechazo de eventos por el validador | La transacción revirtió todas las altas del lote. |
+| Lectura vencida dentro de la transacción | Se simuló un avance de seis minutos antes de confirmar. Solo quedaron los 2 documentos iniciales. |
+| Aplicación y verificación con lecturas nuevas | Se insertaron 5 documentos y se conciliaron los 7 en las seis colecciones. |
+| Segunda aplicación y nuevo plan | Cero altas y ningún duplicado. |
 
 ## Pendientes para el corte
 
-1. Resolver el error 13 de `$listSearchIndexes` en las rutas directas de `aplicar` y `verificar` antes de abrir una ventana de mantenimiento. El plan separado no habilita ninguna de ellas. Mantener los permisos mínimos y comprobarlos de nuevo al iniciar la ventana.
+1. Confirmar la ventana, el origen y la configuración efectiva. Volver a comprobar las cuentas y los permisos mínimos. Obtener una lectura nueva de los índices mediante el conector en cada ejecución.
 2. Repetir inventarios y conciliar identificadores, relaciones, versiones y fechas de caducidad. Obtener autorización expresa antes de detener escrituras.
 3. Registrar el costo incremental cuando Atlas publique las partidas. La conciliación se mantiene como tarea administrativa y no bloquea 8F. Acordar la ventana de corte y el presupuesto de la verificación posterior antes de migrar.

@@ -17,7 +17,7 @@ from migration.verificacion_posterior import (
     AccesoBusquedaDenegado,
     verificar,
     verificar_indices,
-    verificar_indices_plan,
+    verificar_indices_conector,
 )
 
 _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+mongodb\.net")
@@ -89,19 +89,18 @@ def ejecutar(modo: str, *, confirmar: bool = False, indices_atlas: dict | None =
         raise ValueError("Modo de operación incorrecto.")
     if type(confirmar) is not bool or (modo == "aplicar") != confirmar:
         raise ValueError("Confirmación de corte ausente o fuera de contexto.")
-    if indices_atlas is not None and modo != "plan":
-        raise ValueError("La lectura del conector solo se admite para plan.")
     host, puerto = _destinos()
     with ExitStack() as pila:
         origen, destino = _conectar(pila, host, puerto)
         _identidades(origen, destino)
         if modo == "verificar":
-            return verificar(origen, destino)
-        if indices_atlas is not None:
-            verificar_indices_plan(destino, host, indices_atlas)
-        else:
+            return verificar(origen, destino, host=host, indices_atlas=indices_atlas)
+        if indices_atlas is None:
             verificar_indices(destino)
-        return sincronizar(origen, destino, aplicar=modo == "aplicar")
+            return sincronizar(origen, destino, aplicar=modo == "aplicar")
+
+        inicio = verificar_indices_conector(destino, host, indices_atlas)
+        return sincronizar(origen, destino, aplicar=modo == "aplicar", inicio_indices=inicio)
 
 
 def _sin_duplicados(pares: list[tuple]) -> dict:
@@ -117,12 +116,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("modo", choices=("plan", "aplicar", "verificar"), nargs="?", default="plan")
     parser.add_argument("--confirmar-corte", action="store_true", help="Solo con el corte ya autorizado.")
     parser.add_argument("--indices-atlas-stdin", action="store_true",
-                        help="Solo plan. Recibe por entrada estándar la lectura JSON actual del conector de Atlas.")
+                        help="Usa una lectura JSON nueva del conector de Atlas por entrada estándar.")
     args = parser.parse_args(argv)
     if args.confirmar_corte != (args.modo == "aplicar"):
         parser.error("El modo aplicar exige --confirmar-corte. Ningún otro modo admite esa opción.")
-    if args.indices_atlas_stdin and args.modo != "plan":
-        parser.error("--indices-atlas-stdin solo es válido para plan.")
     try:
         if args.indices_atlas_stdin:
             try:
@@ -132,13 +129,12 @@ def main(argv: list[str] | None = None) -> int:
             except (ValueError, RecursionError):
                 print("Lectura JSON de índices inválida.", file=sys.stderr)
                 return 1
-            totales = ejecutar("plan", indices_atlas=lectura)
+            totales = ejecutar(args.modo, confirmar=args.confirmar_corte, indices_atlas=lectura)
         else:
             totales = ejecutar(args.modo, confirmar=args.confirmar_corte)
     except AccesoBusquedaDenegado:
         print("MongoDB denegó $listSearchIndexes (13). Operación detenida.", file=sys.stderr)
-        if args.modo == "plan":
-            print("Para plan puedes usar --indices-atlas-stdin con una lectura actual del conector.", file=sys.stderr)
+        print("Usa --indices-atlas-stdin con una lectura actual del conector de Atlas.", file=sys.stderr)
         return 1
     except (ValueError, OSError, KeyError, TypeError, RuntimeError, PyMongoError):
         # Los errores nativos pueden incluir URI, rutas privadas o documentos completos.

@@ -93,13 +93,20 @@ def verificar_indices(atlas: Database) -> dict[str, int]:
     return {"busqueda": sum(1 + bool(i[0]) for i in _BUSQUEDA.values()), "ttl": len(_TTL)}
 
 
-def verificar_indices_plan(atlas: Database, host: str, lectura: dict) -> None:
-    """Solo para plan. El operador obtiene los índices del conector y PyMongo comprueba los TTL."""
+def exigir_vigencia(inicio: datetime) -> None:
+    """Rechaza lecturas futuras o de más de cinco minutos."""
+    _exigir(timedelta(0) <= datetime.now(UTC) - inicio <= timedelta(minutes=5),
+            "Se requiere una lectura actual del conector de Atlas.")
+
+
+def verificar_indices_conector(atlas: Database, host: str, lectura: dict) -> datetime:
+    """Valida la lectura de búsqueda del conector y los TTL en vivo. Devuelve el inicio UTC."""
     try:
-        _exigir(atlas.name == lectura["database"] == "wellmart" and lectura["host"] == host,
+        _exigir(host and atlas.name == lectura["database"] == "wellmart" and lectura["host"] == host,
                 "La lectura de Atlas no corresponde al destino.")
         inicio = datetime.fromisoformat(lectura["inicioUtc"])
         _exigir(inicio.utcoffset() == timedelta(0), "Se requiere la hora UTC de la lectura.")
+        exigir_vigencia(inicio)
         colecciones = lectura["colecciones"]
         _exigir(isinstance(colecciones, dict) and set(colecciones) == set(_COLECCIONES),
                 "La lectura debe incluir exactamente las seis colecciones.")
@@ -110,21 +117,29 @@ def verificar_indices_plan(atlas: Database, host: str, lectura: dict) -> None:
             _exigir(type(cantidad) is int and cantidad == len(indices), "Recuento de índices inconsistente.")
             _validar_busqueda(nombre, indices)
             _validar_ttl(atlas, nombre)
-        _exigir(timedelta(0) <= datetime.now(UTC) - inicio <= timedelta(minutes=5),
-                "Se requiere una lectura actual del conector de Atlas.")
+        exigir_vigencia(inicio)
+        return inicio
     except (PyMongoError, KeyError, TypeError, AttributeError, IndexError, ValueError, OverflowError):
         raise ValueError("Revisa destino, hora, índices del conector y caducidades en Atlas.") from None
 
 
-def verificar(local: Database, atlas: Database) -> dict[str, int]:
+def verificar(
+    local: Database, atlas: Database, *, host: str = "", indices_atlas: dict | None = None
+) -> dict[str, int]:
     """Coteja dos bases wellmart con escrituras detenidas. No crea ni modifica recursos."""
     try:
         _exigir(local.name == atlas.name == "wellmart" and local.client is not atlas.client,
                 "Se requieren dos clientes separados y la base wellmart.")
+        inicio = None
+        if indices_atlas is not None:
+            inicio = verificar_indices_conector(atlas, host, indices_atlas)
         origen = capturar(local)
         destino = capturar(atlas)
-        verificar_indices(atlas)
+        if indices_atlas is None:
+            verificar_indices(atlas)
         totales = aceptar(origen, destino, datetime.now(UTC))
+        if inicio is not None:
+            exigir_vigencia(inicio)
     except (PyMongoError, KeyError, TypeError, AttributeError, IndexError):
         raise ValueError("No fue posible verificar los datos y los índices con la cuenta de lectura.") from None
     _LOG.info("Verificados seis inventarios, siete índices de búsqueda y tres caducidades.")
