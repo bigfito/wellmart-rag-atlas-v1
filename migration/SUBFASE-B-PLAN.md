@@ -161,3 +161,4 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
   **Sin cubrir en el recorrido.** El registro no muestra ninguna búsqueda en el historial desde la aplicación. La consulta equivalente se comprobó con el conector.
 
   **Observación.** El título nuevo combina dos temas (envíos y estado de pedidos) y quedó apenas por encima del umbral de 0,72. Los títulos de un solo tema obtuvieron de 0,75 a 0,76 con la misma pregunta. La medición de B2 usó títulos de un solo tema; conviene vigilar este umbral con títulos compuestos.
+- **Pendientes posteriores a B8 · 15 de diciembre de 2026.** Se regeneraron el [HTML del diagrama](../docs/wellmart-roc-architecture.html) y su [imagen](../docs/img/arquitectura.png) a partir del JSON actualizado en B7. La generación pasó las comprobaciones automáticas de la herramienta; la imagen conserva el tamaño de la anterior. Siguen pendientes la prueba en pantalla de la búsqueda del historial y la fase B9.
