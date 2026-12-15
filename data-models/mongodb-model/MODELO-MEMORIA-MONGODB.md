@@ -7,7 +7,7 @@ La base de conocimiento (`faq` y `policy`) está en
 [MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.md). Los operadores, en
 [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md).
 
-En el laboratorio, los títulos y recuerdos usan vectores locales de `voyage-4-nano`. En el perfil `atlas`, con `wellmart.memoria.modo-vector: atlas-auto-embed`, Atlas los vectoriza con `voyage-4` mediante `autoEmbed` ([Subfase B](../../migration/SUBFASE-B-PLAN.md)). El traspaso conservó `title_embedding` y `memory_embedding`. Siguen en `wellmart` hasta la fase B9 de ese plan, pero el modo Atlas no los usa. Los mensajes de `session_event` quedan fuera de los índices vectoriales. Véase [RF-64](../../docs/rf-64-mongodb-atlas.md).
+En el laboratorio, los títulos y recuerdos usan vectores locales de `voyage-4-nano`. En el perfil `atlas`, con `wellmart.memoria.modo-vector: atlas-auto-embed`, Atlas los vectoriza con `voyage-4` mediante `autoEmbed` ([Subfase B](../../migration/SUBFASE-B-PLAN.md)). El traspaso de la ola 8 conservó `title_embedding` y `memory_embedding`. La fase B9 de ese plan los retiró de `wellmart` el 15 de diciembre de 2026, junto con los índices `session_vector_index` y `memory_vector_index`. Los mensajes de `session_event` quedan fuera de los índices vectoriales. Véase [RF-64](../../docs/rf-64-mongodb-atlas.md).
 
 ## El requerimiento y dónde se cumple
 
@@ -454,8 +454,8 @@ Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.
 | `customer_memory` | `memory_vector_index`: vectorial, 1024, coseno, filtros `customer_id`, `kind` y `expires_at` | Recuperar memorias vigentes del cliente por significado |
 
 En Atlas, `WELLMART_VECTOR_MODE=atlas_autoembed` crea dos índices `autoEmbed` con `voyage-4`, sin
-tocar `session_vector_index` ni `memory_vector_index`. Esos dos siguen en `wellmart` hasta la
-fase B9 de la [Subfase B](../../migration/SUBFASE-B-PLAN.md).
+tocar `session_vector_index` ni `memory_vector_index`. La fase B9 de la
+[Subfase B](../../migration/SUBFASE-B-PLAN.md) retiró esos dos de `wellmart`; el laboratorio local los conserva.
 
 | Colección | Índice | Para qué |
 |---|---|---|

@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**15 de diciembre de 2026 · B0 a B8 terminadas · `main` fusionada en local, sin publicar · Pendiente: B9**
+**15 de diciembre de 2026 · Subfase B terminada: fases B0 a B9**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -162,3 +162,16 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
 
   **Observación.** El título nuevo combina dos temas (envíos y estado de pedidos) y quedó apenas por encima del umbral de 0,72. Los títulos de un solo tema obtuvieron de 0,75 a 0,76 con la misma pregunta. La medición de B2 usó títulos de un solo tema; conviene vigilar este umbral con títulos compuestos.
 - **Pendientes posteriores a B8 · 15 de diciembre de 2026.** Se regeneraron el [HTML del diagrama](../docs/wellmart-roc-architecture.html) y su [imagen](../docs/img/arquitectura.png) a partir del JSON actualizado en B7. La generación pasó las comprobaciones automáticas de la herramienta; la imagen conserva el tamaño de la anterior. Siguen pendientes la prueba en pantalla de la búsqueda del historial y la fase B9.
+- **Prueba del historial · 15 de diciembre de 2026.** El responsable buscó en el historial desde la aplicación. El registro muestra una búsqueda semántica y una híbrida con 4 resultados cada una, sin errores ni avisos.
+- **B9 · 15 de diciembre de 2026.** El responsable autorizó la retirada después de esa prueba. Se ejecutó con el conector sobre `wellmart`.
+
+  | Operación | Resultado |
+  |---|---|
+  | Borrar `session_vector_index` y `memory_vector_index` | Borrados |
+  | Quitar `title_embedding` de `session` | 6 documentos modificados; no queda ninguno con ese campo |
+  | Quitar `memory_embedding` de `customer_memory` | 2 documentos modificados; no queda ninguno con ese campo |
+  | Recuentos antes y después | Iguales: `faq` 87, `policy` 227, `USUARIO` 12, `session` 7, `session_event` 38 y `customer_memory` 3 |
+  | Índices restantes | `session_text_index`, `session_autoembed_index` y `memory_autoembed_index` en `READY`; los índices normales, sin cambios |
+  | Búsqueda tras la retirada | Los títulos y las memorias del cliente 1 se recuperan con los mismos puntajes que antes |
+
+  Desde B9, volver al modo `local` en el perfil `atlas` exige recrear los dos índices vectoriales y reconstruir los vectores con `rehidratar_locales.py`. El laboratorio local conserva sus índices y vectores.
