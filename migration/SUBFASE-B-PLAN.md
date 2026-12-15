@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 a B3 terminadas · Siguiente: B4 (encargo E3)**
+**Propuesta · 14 de diciembre de 2026 · B0 a B4 terminadas · Siguiente: B5 (regresión en la rama)**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -95,3 +95,5 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
 
   **Estado de `wellmart_prueba`.** Quedan las colecciones `session` y `customer_memory`, vacías, con `session_autoembed_index` y `memory_autoembed_index`, para el ensayo de B5. La base `wellmart` no se modificó.
 - **B3 · 15 de diciembre de 2026.** E2 revisado e integrado en `atlas-embeddings`. `HistorialRepository` tiene `buscarSemanticaTexto` y `buscarHibridaTexto`, y `MemoriaClienteRepository` tiene `buscarRelevantesTexto`. Las tres consultan los índices `autoEmbed` con `query.text` y ANN. Una memoria con vector vacío se guarda sin `memory_embedding`, y al reemplazar un dato se borra el vector anterior. La detección de fallos del proveedor está en `repository/ConsultaAutoEmbed`. Los métodos existentes no cambian. `mvnw test`: 1112 pruebas, sin fallos (11 nuevas). Para E3: los repositorios no normalizan a NFC, y el servicio guarda sin vector pasando un vector vacío en `NuevaMemoria`.
+- **B4 · 15 de diciembre de 2026.** E3 revisado e integrado en `atlas-embeddings`. `MemoriaProperties` tiene `modoVector` (`wellmart.memoria.modo-vector`, `local` por omisión). En `atlas-auto-embed`, `HistorialService`, `MemoriaClienteService` y `ConversacionMemoriaService` no llaman a `EmbeddingsService`: envían la consulta en NFC a los métodos `...Texto`, guardan la memoria con vector vacío y el título sin vector. `ValidacionLocal` rechaza ese modo en el perfil `local`. El modo y los umbrales 0,72 y 0,68 quedan comentados en `application-atlas.yml` hasta B8, y deben activarse a la vez. `mvnw test`: 1128 pruebas, sin fallos (16 nuevas).
+- **Pendiente para B5.** `ValidacionAtlas` solo deja arrancar el perfil `atlas` con la base `wellmart`, así que la aplicación de la rama no puede apuntar a `wellmart_prueba` sin un cambio o una prueba dedicada. Falta comprobar en Atlas que la búsqueda híbrida del historial recibe el puntaje semántico de la rama `autoEmbed` dentro de `$rankFusion`; para eso hace falta `session_text_index` en `wellmart_prueba`.
