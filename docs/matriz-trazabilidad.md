@@ -9,6 +9,14 @@ Consulta los [contratos de la aplicación](contratos-aplicacion.md), la
 y la [trazabilidad de la auditoría anterior](auditoria-documental/DOCUMENTATION_TRACEABILITY.md).
 Los cortes de las olas anteriores conservan la versión y los resultados de cada corrida.
 
+## RF-41 después de la Subfase B de RF-64
+
+Las [pruebas del evaluador](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionSpringConfigTests.java)
+verifican el aislamiento de la base temporal. Las [pruebas de memoria](../src/test/java/cloud/bigfito/rag/evaluacion/MemoriasEvaluacionTests.java)
+cubren la preparación de Q20 y Q21. Ambos casos pasaron con memoria vectorizada por Atlas.
+La [reevaluación del banco](../migration/RF41-SUBFASE-B.md) quedó incompleta por Q30,
+que pasó en un reintento dirigido. Se conserva el fallo de citas de Q15 y el cierre histórico de 8H.
+
 ## Estabilización local previa a la migración a Atlas
 
 La [evidencia de v1.0.2](estabilizacion-v1.0.2/README.md) reúne las comprobaciones sobre

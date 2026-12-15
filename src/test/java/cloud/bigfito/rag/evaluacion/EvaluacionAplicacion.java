@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import cloud.bigfito.rag.WellmartRagApplication;
+import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
@@ -104,6 +105,7 @@ public final class EvaluacionAplicacion {
                 .properties("server.port=0")
                 .sources(EvaluacionSpringConfig.class)
                 .run(args)) {
+            EvaluacionSpringConfig.comprobarBase(context.getEnvironment(), context.getBean(MongoTemplate.class));
             if (modo.equals("recuperacion")) {
                 ejecutarRecuperacion(context, conjunto, configuracion);
             } else {
@@ -113,7 +115,9 @@ public final class EvaluacionAplicacion {
                 if (Boolean.getBoolean("evaluacion.rejuzgar")) {
                     ejecutarRejuego(context, configuracion, seleccion, limite);
                 } else {
-                    ejecutarFlujo(context, conjunto, configuracion, seleccion, modo, completa || modo.equals("simulado"), limite);
+                    boolean bancoCompleto = completa
+                            || (modo.equals("simulado") && seleccion.size() == conjunto.preguntas().size());
+                    ejecutarFlujo(context, conjunto, configuracion, seleccion, modo, bancoCompleto, limite);
                 }
             }
         }
@@ -237,6 +241,7 @@ public final class EvaluacionAplicacion {
         ConversacionMemoriaService memoria = context.getBean(ConversacionMemoriaService.class);
         MemoriaClienteRepository memoriaClienteRepository = context.getBean(MemoriaClienteRepository.class);
         MemoriaClienteService memoriaClienteService = context.getBean(MemoriaClienteService.class);
+        MemoriaProperties modoMemoria = context.getBean(MemoriaProperties.class);
         EmbeddingsService embeddingsService = context.getBean(EmbeddingsService.class);
         MongoTemplate mongo = context.getBean(MongoTemplate.class);
         ChatModelMedidor medidor = (ChatModelMedidor) context.getBean(ChatModel.class);
@@ -270,7 +275,8 @@ public final class EvaluacionAplicacion {
                     memoria.asegurarConversacionConIdReservado(conversacionId, "eval.calidad", p.clienteId());
                     prepararTurnosPrevios(conjunto, copiloto, memoria, p, conversacionId, simulado);
                     RecuperacionMemorias memoriasSemilla = prepararMemorias(
-                            p, conversacionId, memoriaClienteRepository, memoriaClienteService, embeddingsService, clock);
+                            p, conversacionId, memoriaClienteRepository, memoriaClienteService,
+                            modoMemoria, embeddingsService, clock);
                     if (!memoriasRecuperadas(p, memoriasSemilla)) {
                         String motivo = "la memoria de prueba no se recuperó" + puntajesMemorias(memoriasSemilla);
                         EvaluadorRespuesta.Resultado incompleta = new EvaluadorRespuesta.Resultado(
@@ -587,20 +593,24 @@ public final class EvaluacionAplicacion {
         return seleccion.subList(Math.min(indiceActual + 1, seleccion.size()), seleccion.size());
     }
 
-    private static RecuperacionMemorias prepararMemorias(
+    // RF-41 necesita los identificadores fijos del banco para cotejar las citas de Q20 y Q21.
+    static RecuperacionMemorias prepararMemorias(
             ConjuntoPreguntas.Pregunta p,
             String conversacionId,
             MemoriaClienteRepository repositorio,
             MemoriaClienteService servicio,
+            MemoriaProperties modoMemoria,
             EmbeddingsService embeddings,
             Clock clock
     ) throws InterruptedException {
         for (ConjuntoPreguntas.MemoriaSemilla semilla : p.memorias()) {
             ClaveMemoria clave = semilla.clave() == null ? null
                     : ClaveMemoria.desdeCodigo(semilla.clave()).orElseThrow();
+            List<Double> vector = modoMemoria.vectoresDeAtlas()
+                    ? List.of() : embeddings.vectorizarDocumento(semilla.contenido());
             repositorio.guardar(new NuevaMemoria(
                     semilla.id(), p.clienteId(), TipoMemoria.desdeCodigo(semilla.tipo()), clave,
-                    semilla.contenido(), embeddings.vectorizarDocumento(semilla.contenido()),
+                    semilla.contenido(), vector,
                     conversacionId, "eval.calidad"), Instant.now(clock));
         }
         RecuperacionMemorias recuperacion = RecuperacionMemorias.consultaGeneral();

@@ -337,6 +337,29 @@ Los casos de memoria pueden escribir datos de prueba. Ejecuta los dos modos por 
 .\mvnw.cmd -Pevaluacion "-Devaluacion.modo=simulado" verify
 ```
 
+**Evaluación aislada en Atlas.** Usa una copia sin el `.env` de la aplicación y un proceso
+separado. El [evaluador](src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionSpringConfig.java)
+selecciona exclusivamente `wellmart_rf41` con el perfil `atlas`. Antes de preparar los datos
+comprueba que la base esté vacía y que la cuenta temporal del mismo nombre tenga permisos
+solo en ella. Prepara el corpus sintético, los índices de búsqueda, las colecciones de memoria
+y el acceso de lectura a los pedidos de laboratorio. El perfil normal de la aplicación
+conserva su destino `wellmart`.
+
+Para RF-41 selecciona explícitamente `SPRING_PROFILES_ACTIVE=atlas` y proporciona
+`RF41_ATLAS_HOST` al proceso. Inyecta en memoria `MONGODB_ATLAS_URI` con la cuenta de prueba,
+sin nombre de base en la ruta y con las opciones `/?authSource=admin&tls=true`.
+Mantén fuera de ese proceso `WELLMART_ATLAS_HOST` y las credenciales operativas de MongoDB.
+Los casos Q20 y Q21 preparan una preferencia y un resumen con identificadores sintéticos fijos.
+En Atlas se guarda el texto para que lo vectorice el índice. El umbral de memoria es 0,68.
+En el laboratorio local se mantiene la generación de vectores en la aplicación.
+Comprueba primero ambos casos en modo simulado y revisa sus aciertos y citas.
+La selección parcial queda como `incompleto` en el resultado global. Al terminar,
+retira exclusivamente los recursos temporales de la evaluación.
+
+```powershell
+.\mvnw.cmd -Pevaluacion "-Devaluacion.modo=simulado" "-Devaluacion.ids=Q20,Q21" verify
+```
+
 > [!WARNING]
 > Los modos `real` y `rejuzgar` generan cargos. El límite se aplica al costo estimado.
 > Cada ejemplo es independiente. Ejecuta solo el que corresponda al presupuesto autorizado.
@@ -1288,6 +1311,19 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 ## 🧪 Resultados de pruebas
 
 Las pruebas y evaluaciones con las [propiedades de prueba](src/test/resources/config/application.properties) usan el laboratorio local por omisión. Esa configuración queda fuera del JAR de la aplicación.
+
+### Verificación de RF-41 posterior a v1.2.0
+
+En la [evaluación con memoria vectorizada por Atlas](migration/RF41-SUBFASE-B.md),
+Q20 y Q21 recuperaron y citaron las memorias correctas. La corrida quedó incompleta
+con **28/30**. Q15 omitió una referencia exigida y Q30 pasó en un reintento separado.
+El balance combinado fue de **29/30 y 9/9 críticos**. Sigue pendiente una corrida
+completa aprobada con esta configuración.
+
+El 15 de diciembre de 2026 pasaron **1142/1142** pruebas Java unitarias y web en 95 clases
+con `mvnw verify`. Esta ejecución incluye las pruebas del aislamiento del evaluador y
+de la preparación de memorias en Atlas. Las cifras de integración, Node y Python
+de la versión estable se conservan en la tabla siguiente.
 
 ### Versión estable v1.2.0
 

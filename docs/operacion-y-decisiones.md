@@ -62,6 +62,21 @@ El siguiente registro resume decisiones acreditadas en el repositorio. Las refer
 
 El [diagrama de arquitectura](wellmart-roc-architecture.html) representa un turno que consulta al modelo. El saludo, los turnos resueltos en local y el canal de actividad tienen recorridos diferentes. En los diagramas de datos, los campos y las relaciones dibujados son una selección. Para los validadores y restricciones completos consulta los scripts enlazados en cada modelo.
 
+### Seguimiento del umbral del historial en Atlas
+
+El 15 de diciembre de 2026 se mantuvo el mínimo de **0,70** para los títulos. Se recalcularon los resultados de [B2](../migration/b2-puntajes.csv) y de la [medición con títulos de dos temas](../migration/umbral-historial-dos-temas.csv) comparando cada puntaje con el mínimo inclusivo. Los datos son sintéticos.
+
+| Tipo de consulta | Títulos de un tema | Títulos de dos temas |
+|---|---:|---:|
+| Paráfrasis válidas | 20/20 | 20/20 |
+| Búsquedas cortas válidas | 10/10 | 9/10 |
+| Ajenas al comercio | 0/20 | 0/20 |
+| Cercanas al comercio sin coincidencia esperada | 2/15 | 0/15 |
+
+Estas fracciones indican cuántas consultas alcanzaron el umbral semántico. El término corto «puntos Aura» quedó por debajo con un título de dos temas. La búsqueda híbrida lo recuperó por texto. Para la decisión y los otros valores ensayados, consulta el [registro de la Subfase B](../migration/SUBFASE-B-PLAN.md#registro).
+
+Queda pendiente contrastar el valor con el uso real. En las revisiones del historial, distinguir la modalidad, la longitud de la consulta y si el título trata uno o varios temas. Contar por separado los resultados irrelevantes y las conversaciones esperadas que faltan. Conservar solo agregados, sin preguntas, títulos, identificadores ni datos de clientes. Antes de ajustar el umbral, comparar ambos errores sobre los mismos casos. RF-41 evalúa las respuestas del copiloto y la memoria del cliente, cuyo umbral en Atlas es **0,68**. El historial requiere una medición distinta.
+
 ### Fuentes editables de los diagramas
 
 | Diagrama | Fuente editable | Vista interactiva |
