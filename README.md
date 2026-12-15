@@ -1319,10 +1319,13 @@ Q20 y Q21 recuperaron y citaron las memorias correctas. La corrida quedó incomp
 con **28/30**. Q15 omitió una referencia exigida y Q30 pasó en un reintento separado.
 El balance combinado fue de **29/30 y 9/9 críticos**. Sigue pendiente una corrida
 completa aprobada con esta configuración.
+La revisión posterior identificó la causa de ambos casos. En Q15 el banco acepta ahora
+la política específica de compras en línea. En Q30 el proveedor del modelo rechazó la consulta.
 
-El 15 de diciembre de 2026 pasaron **1142/1142** pruebas Java unitarias y web en 95 clases
-con `mvnw verify`. Esta ejecución incluye las pruebas del aislamiento del evaluador y
-de la preparación de memorias en Atlas. Las cifras de integración, Node y Python
+El 15 de diciembre de 2026 pasaron **1153/1153** pruebas Java unitarias y web en 96 clases
+con `mvnw test`. Esta ejecución incluye las pruebas del aislamiento del evaluador, de la
+preparación de memorias en Atlas y de la evidencia que el informe conserva cuando
+el modelo falla. Las cifras de integración, Node y Python
 de la versión estable se conservan en la tabla siguiente.
 
 ### Versión estable v1.2.0

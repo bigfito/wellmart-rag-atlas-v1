@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 import cloud.bigfito.rag.model.copiloto.EstadoRespuestaCopiloto;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Vuelve a juzgar entradas guardadas sin iniciar el copiloto ni acceder a MongoDB. */
@@ -32,7 +33,11 @@ final class RejuzgarEvaluacion {
             boolean abstencion,
             String motivoEscalamiento,
             String respuesta,
-            List<InformeEvaluacion.PosicionFuente> posiciones
+            List<InformeEvaluacion.PosicionFuente> posiciones,
+            // Opcionales: solo los casos en FALLO_MODELO los llevan y faltan en archivos anteriores.
+            @JsonInclude(JsonInclude.Include.NON_NULL) String codigoFalloModelo,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String motivoFinModelo,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String salidaModelo
     ) {
         Entrada {
             datos = datos == null ? Map.of() : datos;
@@ -100,7 +105,8 @@ final class RejuzgarEvaluacion {
             BigDecimal costo = simulado ? BigDecimal.ZERO : configuracion.costo(tokens.entrada(), tokens.salida());
             EvaluadorRespuesta.Resultado evaluacion = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
                     pregunta, entrada.citas(), entrada.citasNoVigentes(), entrada.herramientas(), entrada.abstencion(),
-                    false, veredicto.sinJuzgar(), veredicto.veredictos(), fallo, entrada.motivoEscalamiento()));
+                    false, veredicto.sinJuzgar(), veredicto.veredictos(), fallo, entrada.motivoEscalamiento(),
+                    fallo ? entrada.codigoFalloModelo() : null));
             evaluaciones.add(evaluacion);
             List<String> motivos = new ArrayList<>(evaluacion.motivos());
             motivos.addAll(evaluacion.avisos());
@@ -108,7 +114,8 @@ final class RejuzgarEvaluacion {
                     pregunta.id(), pregunta.grupo(), evaluacion.acierto(), evaluacion.incompleta(), motivos,
                     entrada.estado(), entrada.respuesta(), entrada.posiciones(), List.copyOf(entrada.citas()),
                     List.copyOf(entrada.herramientas()), (System.nanoTime() - inicio) / 1_000_000,
-                    tokens.entrada(), tokens.salida(), costo, veredicto.veredictos()));
+                    tokens.entrada(), tokens.salida(), costo, veredicto.veredictos(),
+                    fallo ? entrada.motivoFinModelo() : null, fallo ? entrada.salidaModelo() : null));
             if (!veredicto.sinJuzgar()) {
                 Map<String, String> fuentes = fuentesPorFrase(entrada);
                 for (EvaluadorRespuesta.Veredicto v : veredicto.veredictos()) {

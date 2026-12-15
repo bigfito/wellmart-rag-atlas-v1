@@ -43,15 +43,25 @@ public final class EvaluadorRespuesta {
             boolean sinJuzgar,
             List<Veredicto> veredictos,
             boolean errorCorrida,
-            String motivoEscalamiento
+            String motivoEscalamiento,
+            String codigoFalloModelo
     ) {
+        public Entrada(
+                ConjuntoPreguntas.Pregunta pregunta, Set<String> citas, Set<String> citasNoVigentes,
+                Set<String> herramientas, boolean seAbstuvo, boolean omitida, boolean sinJuzgar,
+                List<Veredicto> veredictos, boolean errorCorrida, String motivoEscalamiento
+        ) {
+            this(pregunta, citas, citasNoVigentes, herramientas, seAbstuvo, omitida, sinJuzgar,
+                    veredictos, errorCorrida, motivoEscalamiento, null);
+        }
+
         public Entrada(
                 ConjuntoPreguntas.Pregunta pregunta, Set<String> citas, Set<String> citasNoVigentes,
                 Set<String> herramientas, boolean seAbstuvo, boolean omitida, boolean sinJuzgar,
                 List<Veredicto> veredictos, boolean errorCorrida
         ) {
             this(pregunta, citas, citasNoVigentes, herramientas, seAbstuvo, omitida, sinJuzgar,
-                    veredictos, errorCorrida, null);
+                    veredictos, errorCorrida, null, null);
         }
 
         public Entrada(
@@ -60,7 +70,7 @@ public final class EvaluadorRespuesta {
                 List<Veredicto> veredictos
         ) {
             this(pregunta, citas, citasNoVigentes, herramientas, seAbstuvo, omitida, sinJuzgar,
-                    veredictos, false, null);
+                    veredictos, false, null, null);
         }
 
         public Entrada {
@@ -82,8 +92,10 @@ public final class EvaluadorRespuesta {
     public static Resultado evaluar(Entrada entrada) {
         ConjuntoPreguntas.Pregunta pregunta = entrada.pregunta();
         if (entrada.errorCorrida()) {
+            String codigo = entrada.codigoFalloModelo() == null || entrada.codigoFalloModelo().isBlank()
+                    ? "" : " (" + entrada.codigoFalloModelo().strip() + ")";
             return new Resultado(pregunta.id(), pregunta.grupo(), false, true,
-                    List.of("Error de corrida: el modelo no produjo una respuesta evaluable"));
+                    List.of("Error de corrida" + codigo + ": el modelo no produjo una respuesta evaluable"));
         }
         if (entrada.omitida()) {
             return new Resultado(pregunta.id(), pregunta.grupo(), false, true,

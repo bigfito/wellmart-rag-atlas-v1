@@ -294,9 +294,14 @@ public final class EvaluacionAplicacion {
                         ModeloSimulado.usar(p);
                     }
                     RespuestaCopiloto respuesta = copiloto.responder(p.texto(), TipoBusqueda.HIBRIDA, p.clienteId(), conversacionId);
+                    // Se lee antes de llamar al juez, que comparte el medidor.
+                    ChatModelMedidor.Salida salidaCopiloto = medidor.ultimaSalidaDesde(antes);
                     List<Document> eventos = mongo.getCollection("session_event")
                             .find(Filters.eq("session_id", conversacionId)).sort(new Document("seq", 1)).into(new ArrayList<>());
                     boolean falloModelo = respuesta.estado() == EstadoRespuestaCopiloto.FALLO_MODELO;
+                    String codigoFallo = falloModelo ? codigoFalloTurno(eventos) : null;
+                    ChatModelMedidor.Salida evidencia = falloModelo && salidaCopiloto != null
+                            ? salidaCopiloto : new ChatModelMedidor.Salida(null, null);
                     boolean sinFrases = respuesta.respuestaDirecta().isEmpty()
                             && respuesta.detalles().isEmpty()
                             && respuesta.condiciones().isEmpty();
@@ -314,7 +319,7 @@ public final class EvaluacionAplicacion {
                     String motivoEscalamiento = codigoMotivoEscalamiento(respuesta.escalamiento());
                     EvaluadorRespuesta.Resultado evaluacion = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
                             p, citas, noVigentes, herramientas, abstencion, false,
-                            veredicto.sinJuzgar(), veredicto.veredictos(), falloModelo, motivoEscalamiento));
+                            veredicto.sinJuzgar(), veredicto.veredictos(), falloModelo, motivoEscalamiento, codigoFallo));
                     evaluaciones.add(evaluacion);
                     List<String> motivosInforme = new ArrayList<>(evaluacion.motivos());
                     motivosInforme.addAll(evaluacion.avisos());
@@ -324,12 +329,14 @@ public final class EvaluacionAplicacion {
                             respuesta.estado().name(), ConversacionMemoriaService.textoVerificadoParaHistorial(respuesta),
                             posiciones(respuesta, p),
                             List.copyOf(citas), List.copyOf(herramientas), duracion,
-                            tokens.entrada(), tokens.salida(), costo, veredicto.veredictos()));
+                            tokens.entrada(), tokens.salida(), costo, veredicto.veredictos(),
+                            evidencia.motivoFin(), evidencia.texto()));
                     if (!simulado) {
                         entradasJuez.add(new RejuzgarEvaluacion.Entrada(
                                 p.id(), datosJuez, respuesta.estado().name(), citas, noVigentes, herramientas,
                                 abstencion, motivoEscalamiento,
-                                ConversacionMemoriaService.textoVerificadoParaHistorial(respuesta), posiciones(respuesta, p)));
+                                ConversacionMemoriaService.textoVerificadoParaHistorial(respuesta), posiciones(respuesta, p),
+                                codigoFallo, evidencia.motivoFin(), evidencia.texto()));
                     }
                     if (!veredicto.sinJuzgar()) {
                         Map<String, String> fuentes = fuentesPorFrase(respuesta);
@@ -576,6 +583,21 @@ public final class EvaluacionAplicacion {
             }
         }
         return herramientas;
+    }
+
+    /** Código {@code payload.reason} del TURN_FAILED del último turno de usuario, o nulo si no lo hay. */
+    static String codigoFalloTurno(List<Document> eventos) {
+        String codigo = null;
+        for (Document evento : eventos) {
+            if ("USER".equals(evento.getString("message_type"))) {
+                codigo = null;
+            } else if ("TURN_FAILED".equals(evento.getString("event_type"))) {
+                Object payload = evento.get("payload");
+                Object motivo = payload instanceof Document documento ? documento.get("reason") : null;
+                codigo = motivo instanceof String texto && !texto.isBlank() ? texto.strip() : null;
+            }
+        }
+        return codigo;
     }
 
     private static boolean abstencion(ConjuntoPreguntas.Pregunta p, RespuestaCopiloto respuesta) {

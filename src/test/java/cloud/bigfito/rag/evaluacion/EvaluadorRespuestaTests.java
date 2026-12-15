@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -115,6 +116,42 @@ class EvaluadorRespuestaTests {
                 pregunta, Set.of(), Set.of(), Set.of(), false, false, false, List.of(), true));
         assertThat(resultado.incompleta()).isTrue();
         assertThat(resultado.motivos()).anyMatch(m -> m.contains("Error de corrida"));
+    }
+
+    @Test
+    void falloDelModeloIncluyeElCodigoDelTurnFailed() {
+        List<Document> eventos = List.of(
+                new Document("event_type", "MESSAGE").append("message_type", "USER"),
+                new Document("event_type", "TURN_FAILED").append("payload", new Document("reason", "refusal")));
+        String codigo = EvaluacionAplicacion.codigoFalloTurno(eventos);
+
+        EvaluadorRespuesta.Resultado resultado = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
+                pregunta("Q30"), Set.of(), Set.of(), Set.of(), false, false, false, List.of(), true, null, codigo));
+
+        assertThat(codigo).isEqualTo("refusal");
+        assertThat(resultado.incompleta()).isTrue();
+        assertThat(resultado.motivos())
+                .containsExactly("Error de corrida (refusal): el modelo no produjo una respuesta evaluable");
+    }
+
+    @Test
+    void sinEventoOSinReasonConservaElMotivoGenerico() {
+        List<Document> sinReason = List.of(
+                new Document("event_type", "TURN_FAILED").append("payload", new Document()));
+        List<Document> falloDeUnTurnoPrevio = List.of(
+                new Document("event_type", "MESSAGE").append("message_type", "USER"),
+                new Document("event_type", "TURN_FAILED").append("payload", new Document("reason", "timeout")),
+                new Document("event_type", "MESSAGE").append("message_type", "USER"));
+        assertThat(EvaluacionAplicacion.codigoFalloTurno(List.of())).isNull();
+        assertThat(EvaluacionAplicacion.codigoFalloTurno(sinReason)).isNull();
+        assertThat(EvaluacionAplicacion.codigoFalloTurno(falloDeUnTurnoPrevio)).isNull();
+
+        for (String codigo : java.util.Arrays.asList(null, " ")) {
+            EvaluadorRespuesta.Resultado resultado = EvaluadorRespuesta.evaluar(new EvaluadorRespuesta.Entrada(
+                    pregunta("Q30"), Set.of(), Set.of(), Set.of(), false, false, false, List.of(), true, null, codigo));
+            assertThat(resultado.motivos())
+                    .containsExactly("Error de corrida: el modelo no produjo una respuesta evaluable");
+        }
     }
 
     @Test
