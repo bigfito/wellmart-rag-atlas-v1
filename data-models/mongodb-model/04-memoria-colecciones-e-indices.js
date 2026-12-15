@@ -4,6 +4,9 @@
 //   mongosh "<uri>" 04-memoria-colecciones-e-indices.js
 //
 // La base se toma de la variable de entorno WELLMART_DB (por omisión, "wellmart").
+// WELLMART_VECTOR_MODE=atlas_autoembed (Subfase B, solo Atlas) agrega dos índices
+// autoEmbed nuevos sobre metadata.title y content, y deja de exigir los vectores
+// locales. session_vector_index y memory_vector_index no se tocan en ese modo.
 //
 //   session          una conversación (corto plazo, RF-03) y su título, que se busca
 //                    por texto, por significado o de las dos formas (RF-30)
@@ -15,8 +18,27 @@
 // session y de session_event quedan abiertos, porque ahí Spring AI agrega sus
 // propias marcas (por ejemplo, las de una compactación).
 
-const NOMBRE_BASE_MEMORIA = process.env.WELLMART_DB || "wellmart";
+const MODO_VECTOR = process.env.WELLMART_VECTOR_MODE ?? "local";
+if (!["local", "atlas_autoembed"].includes(MODO_VECTOR)) {
+  throw new Error("WELLMART_VECTOR_MODE debe ser local o atlas_autoembed.");
+}
+const AUTO_EMBED = MODO_VECTOR === "atlas_autoembed";
+const MODELO_AUTO_EMBED = process.env.WELLMART_AUTOEMBED_MODEL ?? "voyage-4";
+// En local se conserva el comportamiento anterior; en Atlas, como en 01, una base vacía se rechaza.
+const NOMBRE_BASE_MEMORIA = AUTO_EMBED ? process.env.WELLMART_DB ?? "wellmart" : process.env.WELLMART_DB || "wellmart";
+if (AUTO_EMBED && !["wellmart", "wellmart_prueba"].includes(NOMBRE_BASE_MEMORIA)) {
+  throw new Error("WELLMART_DB debe ser wellmart o wellmart_prueba en Atlas.");
+}
+if (AUTO_EMBED && MODELO_AUTO_EMBED !== "voyage-4") {
+  throw new Error("WELLMART_AUTOEMBED_MODEL solo admite voyage-4.");
+}
 const baseMemoria = db.getSiblingDB(NOMBRE_BASE_MEMORIA);
+if (AUTO_EMBED && NOMBRE_BASE_MEMORIA === "wellmart") {
+  const usuarios = baseMemoria.runCommand({ connectionStatus: 1 }).authInfo?.authenticatedUsers;
+  if (!usuarios?.length || usuarios.some((u) => u.user === "wellmart_pruebas")) {
+    throw new Error("Se requiere una identidad de aprovisionamiento para wellmart.");
+  }
+}
 
 // El mismo modelo y la misma dimensión que faq y policy.
 const DIMENSIONES_MEMORIA = 1024;
@@ -35,6 +57,7 @@ const validadorSession = {
       event_version: { bsonType: "long", minimum: 0, description: "Sube en cada escritura a la bitácora" },
       last_seq: { bsonType: "long", minimum: 0, description: "Último número de orden entregado" },
       // Solo cuando la conversación ya tiene título: se guardan juntos (ponerTitulo).
+      // En atlas_autoembed sigue admitido, pero Atlas calcula el vector de metadata.title.
       title_embedding: {
         bsonType: "array",
         minItems: DIMENSIONES_MEMORIA,
@@ -138,7 +161,8 @@ const validadorSessionEvent = {
 const validadorCustomerMemory = {
   $jsonSchema: {
     bsonType: "object",
-    required: ["_id", "content", "metadata", "memory_embedding"],
+    // En atlas_autoembed el vector local se admite, pero no se exige (D8).
+    required: AUTO_EMBED ? ["_id", "content", "metadata"] : ["_id", "content", "metadata", "memory_embedding"],
     additionalProperties: false,
     properties: {
       _id: { bsonType: "string", minLength: 1 },
@@ -259,20 +283,59 @@ const vectorMemoria = {
   ],
 };
 
+// Subfase B (D7): índices nuevos en los que Atlas calcula el vector a partir del texto.
+// Tienen los mismos filtros que los índices vectoriales locales.
+const vectorSesionAtlas = {
+  fields: [
+    { type: "autoEmbed", modality: "text", path: "metadata.title", model: MODELO_AUTO_EMBED },
+    { type: "filter", path: "metadata.customer_id" },
+    { type: "filter", path: "expires_at" },
+  ],
+};
+
+const vectorMemoriaAtlas = {
+  fields: [
+    { type: "autoEmbed", modality: "text", path: "content", model: MODELO_AUTO_EMBED },
+    { type: "filter", path: "metadata.customer_id" },
+    { type: "filter", path: "metadata.kind" },
+    { type: "filter", path: "metadata.expires_at" },
+  ],
+};
+
+// El orden de las propiedades no importa; el de los arreglos (campos del índice) sí.
+function mismaDefinicionDeMemoria(actual, esperada) {
+  if (actual === esperada) return true;
+  if (!actual || !esperada || typeof actual !== "object" || typeof esperada !== "object") return false;
+  const claves = Object.keys(esperada);
+  return Array.isArray(actual) === Array.isArray(esperada) && Object.keys(actual).length === claves.length
+    && claves.every((k) => mismaDefinicionDeMemoria(actual[k], esperada[k]));
+}
+
+// Si el índice ya tiene la misma definición no se vuelve a enviar: así una segunda
+// ejecución no reconstruye el índice ni vuelve a calcular vectores en Atlas.
 function asegurarIndiceDeMemoria(coleccion, nombre, tipo, definicion) {
-  if (coleccion.getSearchIndexes().some((i) => i.name === nombre)) {
-    coleccion.updateSearchIndex(nombre, definicion);
-  } else {
+  const actual = coleccion.getSearchIndexes().find((i) => i.name === nombre);
+  if (!actual) {
     coleccion.createSearchIndex(nombre, tipo, definicion);
+  } else if (!mismaDefinicionDeMemoria(actual.latestDefinition, definicion)) {
+    coleccion.updateSearchIndex(nombre, definicion);
   }
 }
 
 asegurarIndiceDeMemoria(baseMemoria.session, "session_text_index", "search", textoSesion);
-asegurarIndiceDeMemoria(baseMemoria.session, "session_vector_index", "vectorSearch", vectorSesion);
-asegurarIndiceDeMemoria(baseMemoria.customer_memory, "memory_vector_index", "vectorSearch", vectorMemoria);
+if (AUTO_EMBED) {
+  // session_vector_index y memory_vector_index siguen como están: main los usa hasta B9.
+  asegurarIndiceDeMemoria(baseMemoria.session, "session_autoembed_index", "vectorSearch", vectorSesionAtlas);
+  asegurarIndiceDeMemoria(baseMemoria.customer_memory, "memory_autoembed_index", "vectorSearch", vectorMemoriaAtlas);
+} else {
+  asegurarIndiceDeMemoria(baseMemoria.session, "session_vector_index", "vectorSearch", vectorSesion);
+  asegurarIndiceDeMemoria(baseMemoria.customer_memory, "memory_vector_index", "vectorSearch", vectorMemoria);
+}
 
-// Los índices de búsqueda se construyen en segundo plano.
-const INDICES_DE_MEMORIA = { session: ["session_text_index", "session_vector_index"], customer_memory: ["memory_vector_index"] };
+// Los índices de búsqueda se construyen en segundo plano. Solo cuentan los del modo.
+const INDICES_DE_MEMORIA = AUTO_EMBED
+  ? { session: ["session_text_index", "session_autoembed_index"], customer_memory: ["memory_autoembed_index"] }
+  : { session: ["session_text_index", "session_vector_index"], customer_memory: ["memory_vector_index"] };
 function indicesDeMemoriaListos() {
   return Object.keys(INDICES_DE_MEMORIA).every((c) => {
     const ix = baseMemoria.getCollection(c).getSearchIndexes();
@@ -285,6 +348,6 @@ for (let i = 0; i < 90 && !indiceDeMemoriaListo; i++) {
   if (!indiceDeMemoriaListo) sleep(2000);
 }
 
-print("Base: " + NOMBRE_BASE_MEMORIA);
+print("Base: " + NOMBRE_BASE_MEMORIA + " (modo vectorial: " + MODO_VECTOR + ")");
 print("Colecciones de memoria: " + baseMemoria.getCollectionNames().filter((n) => ["session", "session_event", "customer_memory"].includes(n)).sort().join(", "));
 print("Índices de búsqueda de memoria consultables: " + (indiceDeMemoriaListo ? "sí" : "todavía no; vuelve a revisar con getSearchIndexes()"));
