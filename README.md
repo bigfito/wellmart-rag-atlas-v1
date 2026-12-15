@@ -125,7 +125,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | 🔎 | MongoDB Search (mongot) | 1.79.1 | `$search` y `$vectorSearch` en el laboratorio local |
 | 🐘 | PostgreSQL | 18.7 | Pedidos de tienda y de e-commerce |
 | ✨ | Claude Opus 5.5 | `claude-opus-5-5` | Modelo de lenguaje |
-| 🧭 | Voyage AI | `voyage-4` y `voyage-4-nano` | El primero para `autoEmbed` en Atlas, el segundo para los vectores locales |
+| 🧭 | Voyage AI | `voyage-4` y `voyage-4-nano` | El primero para `autoEmbed` en Atlas (conocimiento, títulos y memorias), el segundo para los vectores locales del laboratorio |
 | 🦙 | llama.cpp | `server-b13151` | Ejecuta `voyage-4-nano` en Docker, sin llave de API |
 | 🐳 | Docker Compose | — | Entorno local |
 
@@ -367,8 +367,9 @@ modelo, precios y fecha de consulta están en `src/test/resources/evaluacion/con
 
 ## 🔌 Servicios y conexiones
 
-La tabla muestra los servicios de Compose. Con Atlas solo hacen falta `postgres`, `fechas` y
-`embeddings`. El laboratorio añade `mongod`, `mongot` y la inicialización `mongo-secrets`.
+La tabla muestra los servicios de Compose. Con Atlas solo hacen falta `postgres` y `fechas`.
+El lanzador de Atlas también levanta `embeddings`, que solo se usa si los títulos y las
+memorias vuelven al modo `local`. El laboratorio añade `mongod`, `mongot` y la inicialización `mongo-secrets`.
 Compass Web es opcional y consulta el MongoDB del laboratorio.
 
 | | Servicio | Imagen | Acceso desde el host |
@@ -409,9 +410,10 @@ La base, el usuario y la contraseña salen de `POSTGRES_DB`, `POSTGRES_USER` y
 ### 🧮 Embeddings en local
 
 El servicio `embeddings` calcula vectores con **`voyage-4-nano`** en tu equipo sin llave de API.
-En ambos perfiles se usa para los títulos de conversación y la memoria del cliente. En el
-laboratorio también vectoriza FAQ y políticas. Con el perfil `atlas`, el índice de conocimiento
-usa **`voyage-4`** mediante `autoEmbed` para los documentos y las consultas.
+En el laboratorio vectoriza FAQ, políticas, títulos de conversación y memorias del cliente.
+Con el perfil `atlas`, Atlas genera todos esos vectores con **`voyage-4`** mediante `autoEmbed`,
+para los documentos y para las consultas, y la aplicación no llama a este servicio. Solo lo
+necesita si `wellmart.memoria.modo-vector` vuelve a `local`.
 
 1. Levanta el servicio. La primera vez descarga el modelo, de 374 MB, a `./data/embeddings`:
 
@@ -734,9 +736,10 @@ estos archivos hay que reiniciar la aplicación con los recursos actualizados.
   el servidor sigue trabajando y **Reintentar recuperación** permite consultar la misma
   ejecución. El [contrato SSE](docs/rf-63-actividad-agente.md#eventos-del-servidor) detalla
   los eventos, la retención y la recuperación.
-- 🧮 **Vectores según el destino.** Para conocimiento, Atlas recibe texto y genera los vectores
-  con `autoEmbed`. Community usa `VoyageLocalEmbeddingsService`, que ambos perfiles necesitan
-  para títulos y memorias. El [servicio local](#-embeddings-en-local) aplica NFC, prefijos de
+- 🧮 **Vectores según el destino.** En Atlas, la aplicación envía texto y Atlas genera los vectores
+  con `autoEmbed`: los de conocimiento con `wellmart.busqueda.modo-vector` y los de títulos y
+  memorias con `wellmart.memoria.modo-vector`, los dos en `atlas-auto-embed`. Community usa
+  `VoyageLocalEmbeddingsService` para todos los vectores. El [servicio local](#-embeddings-en-local) aplica NFC, prefijos de
   consulta o documento, recorte a 1024 dimensiones y normalización L2.
 - 🔎 **Tres tipos de búsqueda** (`MongoConocimientoBusquedaRepository` y
   `BusquedaConocimientoService`) sobre `faq` y `policy` por separado: **Texto** (`$search`,
@@ -822,6 +825,10 @@ La búsqueda por título usa Texto, Semántica o Híbrida. La pregunta se vector
 pregunta. La semántica y la parte semántica de la híbrida exigen el puntaje mínimo de
 `wellmart.historial.puntaje-minimo` (0.69, medido el 11 dic 2026). Con ese valor, 2 de
 las 20 frases del mismo sentido y 2 de las 15 cercanas al comercio quedan del lado equivocado.
+En el perfil `atlas`, la aplicación envía la pregunta como texto a `session_autoembed_index`
+y Atlas la vectoriza con `voyage-4`. Ahí el umbral es 0.72 (medido el 15 dic 2026): pasan
+las 20 frases del mismo sentido y ninguna ajena ni cercana al comercio
+([Subfase B](migration/SUBFASE-B-PLAN.md#registro)).
 Si los vectores fallan, la página lo dice y ofrece texto, sin cambiar el tipo. «Este cliente no tiene
 conversaciones» y «La búsqueda no encontró ninguna conversación» son mensajes distintos.
 
@@ -989,6 +996,9 @@ Antes de ejecutar `WellmartRagApplication`, levanta las dependencias locales.
 docker compose up -d --wait postgres fechas embeddings
 ```
 
+Con `wellmart.memoria.modo-vector: atlas-auto-embed`, la aplicación no llama a `embeddings`.
+Solo hace falta si los títulos y las memorias vuelven al modo `local`.
+
 Comprueba las variables del [perfil de Atlas](src/main/resources/application-atlas.yml) en tu `.env`.
 
 | Variable de Atlas | Valor esperado |
@@ -1007,7 +1017,7 @@ Para evitar guardar la contraseña, deja `MONGODB_ATLAS_PASSWORD` vacía y ejecu
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1
 ```
 
-El lanzador compila la aplicación y levanta `postgres`, `fechas` y `embeddings`. Si la plantilla necesita la contraseña, la solicita sin mostrarla. En ese diálogo escríbela sin codificar. El lanzador la codifica para el proceso Java sin modificar el archivo. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
+El lanzador compila la aplicación y levanta `postgres`, `fechas` y `embeddings`; este último solo se usa en el modo `local` de títulos y memorias. Si la plantilla necesita la contraseña, la solicita sin mostrarla. En ese diálogo escríbela sin codificar. El lanzador la codifica para el proceso Java sin modificar el archivo. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
 
 #### MongoDB Community · laboratorio local
 
@@ -1136,7 +1146,8 @@ sobrevive a reinicios de la aplicación:
 - 🏷️ **Título vectorizado una sola vez.** En la primera pregunta se asigna `metadata.title`
   (recortado a `wellmart.memoria.longitud-maxima-titulo: 120`) y su vector de documento de 1024
   dimensiones `title_embedding` calculado con `EmbeddingsService` (`RF-34`). Si el servicio de
-  vectores falla, la conversación continúa y guarda el título sin vector.
+  vectores falla, la conversación continúa y guarda el título sin vector. En el perfil `atlas`
+  se guarda solo el título y Atlas calcula su vector en `session_autoembed_index`.
 - 💬 **Registro verificado por turno, contexto limpio y privacidad (`RF-08`, `RF-20` y `RF-28`).**
   `SessionMemoryAdvisor` inyecta la vista activa —quitando al leer el razonamiento firmado de
   turnos anteriores sin alterar la bitácora y conservándolo dentro de las rondas de herramientas
@@ -1178,7 +1189,9 @@ Una consulta general nunca lee ni escribe esa colección.
   con `$vectorSearch` exacta (`exact: true`, máximo `wellmart.memoria-cliente.maximo-resultados: 5`),
   filtrada por `customer_id` y `expires_at` dentro de la búsqueda y otra vez con `$match`. Solo se
   usan las que alcanzan `puntaje-minimo: 0.66`. La [calibración del umbral](src/main/resources/application.yml#L113-L122)
-  se hizo con vectores reales. Si la búsqueda falla, el turno sigue sin memorias.
+  se hizo con vectores reales. En el perfil `atlas`, la pregunta va como texto a
+  `memory_autoembed_index`, Atlas la vectoriza con `voyage-4`, la búsqueda es aproximada con al
+  menos 100 candidatos y el umbral es 0.68. Si la búsqueda falla, el turno sigue sin memorias.
   El paso `long_term_memory` queda en `metadata.steps` con su estado (`ok`, `empty` o
   `error`) y su cuenta.
 - 🧾 **Usar.** Las memorias van al modelo como datos, nunca como instrucciones, con referencias
@@ -1219,7 +1232,9 @@ Una consulta general nunca lee ni escribe esa colección.
   con el mismo `turn_id` y `payload.decision` (`approved` o `discarded`), que nunca se envía al
   modelo. Repetir la petición no duplica nada. Un dato con una clave existente reemplaza al anterior
   en un solo `findOneAndUpdate`, y ante el error 11000 se reintenta una vez. Si el servicio de
-  vectores falla, no se guarda nada y la propuesta sigue pendiente.
+  vectores falla, no se guarda nada y la propuesta sigue pendiente. En el perfil `atlas`, la
+  memoria se guarda sin `memory_embedding`, se borra el vector local del dato reemplazado y la
+  memoria no aparece en la búsqueda hasta que Atlas la indexa.
 - 🏁 **Desconectar agente (RF-53).** Al pulsar el botón, `POST /home/desconectar` registra
   la despedida y deja los mensajes a la vista. Si el modelo falla, se usa una despedida fija.
   Si hay un turno en curso, la petición recibe **HTTP 409**. Si falla el registro de la
