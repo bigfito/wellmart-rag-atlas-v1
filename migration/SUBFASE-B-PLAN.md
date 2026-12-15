@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 a B5 terminadas · B6: ensayo conforme, falta aplicar en `wellmart`**
+**Propuesta · 14 de diciembre de 2026 · B0 a B6 terminadas · Siguiente: B7 (encargo E5)**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -136,3 +136,14 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
   | Búsqueda | La memoria sin vector, con `customer_id` de 64 bits, se encuentra con la consulta del código (puntaje 0,83). |
 
   El documento de prueba se borró. Es la primera ejecución del script `04` en modo `atlas_autoembed` contra Atlas.
+- **B6 · 15 de diciembre de 2026 · aplicación en `wellmart`.** El responsable ejecutó `aplicar_subfase_b.ps1 -Base wellmart`. Verificación de solo lectura con el conector:
+
+  | Comprobación | Resultado |
+  |---|---|
+  | Índices nuevos | `session_autoembed_index` y `memory_autoembed_index` en `READY`, con `autoEmbed` de `voyage-4` y los filtros esperados |
+  | Índices actuales | `session_text_index`, `session_vector_index` y `memory_vector_index` en `READY`, con la misma definición (vectores de 1024 dimensiones, coseno) |
+  | Índices normales | Los cuatro de `session` y los cuatro de `customer_memory`, sin cambios |
+  | Recuentos | `faq` 87, `policy` 227, `USUARIO` 12, `session` 6, `session_event` 32 y `customer_memory` 2: los 366 documentos del corte. Los 6 títulos y las 2 memorias conservan su vector local |
+  | Búsqueda por significado | Los 6 títulos y las 2 memorias existentes aparecen en los índices nuevos. Una pregunta sobre envíos a domicilio, filtrada por cliente y vigencia, devuelve los tres títulos de envíos con puntajes de 0,78 a 0,79; los demás quedan bajo 0,72 |
+
+  `main` sigue usando los índices actuales y no cambió. Desde este momento Atlas vectoriza los títulos y memorias que cree `main`. No se tomó un recuento justo antes de la aplicación; la comparación es contra el corte de 8H.
