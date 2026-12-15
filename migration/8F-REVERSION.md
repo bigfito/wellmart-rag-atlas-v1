@@ -65,7 +65,7 @@ La [referencia local](OLA-8-AVANCE.md#recuperación-y-relevancia) utiliza las mi
 3. Acordar la ventana de suspensión de escrituras y el presupuesto específico de las verificaciones posteriores. Confirmar que los accesos se limitan al clúster previsto y que la aplicación conserva sus permisos mínimos.
 4. En el corte autorizado, suspender las escrituras, comparar las lecturas actuales en memoria y conciliar el resultado de la sincronización. Si hay diferencias sin explicar, detener el cambio de perfil y mantener el entorno actual.
 
-La [conciliación de costos](8E-EVALUACION.md#comparación-operativa-y-presupuesto) se mantiene como seguimiento administrativo. Se conserva el límite incremental de 5 USD para la ola. En 8F no se aprovisionaron recursos de nube. El informe de facturación determinará el consumo incremental de las lecturas del piloto.
+En 8F no se aprovisionaron recursos de nube. Se mantuvo el [límite incremental de 5 USD](8E-EVALUACION.md#comparación-operativa-y-presupuesto) para la ola. El responsable descartó la conciliación de facturación en el [cierre de 8H](8H-VERIFICACION.md#configuración-y-cierre).
 
 ## Cómo reproducir las comprobaciones
 

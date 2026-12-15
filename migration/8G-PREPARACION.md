@@ -73,15 +73,15 @@ from migration.preparacion_traslado import ensayar_altas
 ensayar_altas(laboratorio, local=datos_locales, atlas=datos_piloto)
 ```
 
-## Pendientes antes de autorizar el corte
+## Controles previos al corte
 
-- [ ] Acordar una ventana de mantenimiento y el criterio para cancelar el traslado. Confirmar qué actividad y vencimientos han cambiado desde este inventario.
+- [x] Se autorizó una ventana de mantenimiento de 45 minutos y se repitió la comprobación de los datos antes del corte.
 - [x] Verificar el M10, las tres identidades y sus permisos efectivos. Se comprobó su restricción al clúster y la separación de funciones.
 - [x] Ejecutar la planificación de solo lectura con los índices de búsqueda suministrados por el conector.
 - [x] Extender la [lectura del conector](8G-OPERACION.md#índices-de-búsqueda-con-el-conector) a `aplicar` y `verificar` sin cambiar permisos. Los dos modos se ensayaron en réplicas aisladas.
-- [ ] Revisar los valores efectivos de [configuración](8G-CONFIGURACION.md) con las cuentas elegidas. No introducir credenciales de administración en Spring Boot. Las pruebas de configuración usan destinos ficticios.
-- [ ] Acordar el presupuesto de RF-41 posterior al traslado. No se usó Claude en 8G. La conciliación de cargos del piloto continúa como seguimiento administrativo con límite acumulado de 5 USD en Atlas.
-- [ ] Obtener autorización expresa para el corte. El [ensayo local](preparacion_traslado.py) sigue restringido al laboratorio. La [herramienta de operación](traslado.py) se probó en réplicas aisladas y solo calcula altas por omisión.
+- [x] Revisar los valores efectivos de [configuración](8G-CONFIGURACION.md) con las cuentas elegidas. No introducir credenciales de administración en Spring Boot. Las pruebas de configuración usan destinos ficticios.
+- [x] Se autorizó el presupuesto de RF-41 para [8H](8H-VERIFICACION.md#rf-41-después-del-corte). No se usó Claude en 8G.
+- [x] Se obtuvo autorización expresa para el corte. El [ensayo local](preparacion_traslado.py) sigue restringido al laboratorio. La [herramienta de operación](traslado.py) se probó en réplicas aisladas y solo calcula altas por omisión.
 
 Solo después de la autorización se suspenden las escrituras en ambos extremos y se repite el plan con los datos actuales. Ante diferencias de contenido, bajas, datos caducados o identidades sin conciliar, detenerse antes de modificar el destino. No borrar ni sustituir registros del M10 automáticamente.
 

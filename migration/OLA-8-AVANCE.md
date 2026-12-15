@@ -243,4 +243,4 @@ El 14 de diciembre de 2026 se ensayaron los tres modos sobre dos réplicas de un
 
 ## Cierre de 8G y 8H
 
-El responsable autorizó la ventana de mantenimiento, el traslado definitivo y la evaluación posterior. Se confirmaron las cuentas y se aplicaron las 52 altas previstas en una transacción. La aplicación usa Atlas. El [informe de 8H](8H-VERIFICACION.md) recoge las comprobaciones, el retiro del usuario temporal a cargo del responsable y la conciliación administrativa de costos aún pendiente.
+El responsable autorizó la ventana de mantenimiento, el traslado definitivo y la evaluación posterior. Se confirmaron las cuentas y se aplicaron las 52 altas previstas en una transacción. La aplicación usa Atlas. El [informe de 8H](8H-VERIFICACION.md) recoge las comprobaciones, la eliminación del usuario y del rol temporal `wellmart_migracion` y la decisión del responsable de descartar la conciliación de facturación de Atlas. La ola 8 queda sin tareas pendientes.

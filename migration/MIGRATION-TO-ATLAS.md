@@ -2,7 +2,7 @@
 
 **RF-64 · Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026**
 
-**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y [8F](8F-REVERSION.md). La [preparación de 8G](8G-PREPARACION.md) se ensayó en una réplica local aislada. El [procedimiento de operación](8G-OPERACION.md) se comprobó entre dos réplicas desechables. El seguimiento de costos continúa por separado. El [corte y la evaluación posterior](8H-VERIFICACION.md#resultado-del-corte) cerraron RF-64 el 14 de diciembre de 2026. La microprueba en M0 de la sección 1.4 es histórica.
+**Estado de implementación.** En [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se cargaron y verificaron `faq` y `policy` en el M10 con `voyage-4`. Hay seis colecciones con validadores y siete índices de búsqueda consultables. En [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se inventarió el origen y se verificaron los permisos y la integración Java con cuentas de prueba. Las cuentas se retiraron al terminar. El responsable aprobó el cierre de [8E](8E-EVALUACION.md) y [8F](8F-REVERSION.md). La [preparación de 8G](8G-PREPARACION.md) se ensayó en una réplica local aislada. El [procedimiento de operación](8G-OPERACION.md) se comprobó entre dos réplicas desechables. El [corte y la evaluación posterior](8H-VERIFICACION.md#resultado-del-corte) cerraron RF-64 el 14 de diciembre de 2026. La microprueba en M0 de la sección 1.4 es histórica.
 
 **Documentos de referencia:**
 - [MONGODB-ATLAS.md](MONGODB-ATLAS.md) — capacidades, límites, métricas y guías oficiales de MongoDB Vector Search y Automated Embedding.
@@ -273,7 +273,7 @@ La equivalencia exacta de privilegios mínimos (`RF-09`, `RF-27`, `RF-38`) queda
 | `wellmart_app` | `find` en `wellmart.faq`, `wellmart.policy`, `wellmart.USUARIO`; `find`, `insert`, `update`, `remove` en `wellmart.session`, `wellmart.session_event`, `wellmart.customer_memory`. | Cadena `MONGODB_ATLAS_URI` de la aplicación Spring Boot. No puede escribir en `faq`/`policy`, ni modificar `USUARIO`, ni alterar colecciones, validadores o índices. |
 | `wellmart_alta` | `find`, `insert`, `update` únicamente en `wellmart.USUARIO`. | Cadena `MONGODB_ATLAS_ALTA_URI` usada solo en el perfil `seed` (`AltaOperadoresSeedConfig`, `RF-38`). |
 | `wellmart_pruebas` | Roles integrados `readWrite` y `dbAdmin` restringidos únicamente a la base `wellmart_prueba`. | Scripts de humo `03`, `06` y `09` sobre base desechable (sin acceso a `wellmart`). |
-| `wellmart_migracion` temporal | `find`, `listIndexes` y `listSearchIndexes` en las seis colecciones de `wellmart`. Añadir `insert` exclusivamente a `USUARIO`, `session`, `session_event` y `customer_memory`. | Solo durante la [operación de 8G](8G-OPERACION.md) y su comprobación. Revocar al finalizar. Nunca se usa en Spring Boot. |
+| `wellmart_migracion` temporal | `find`, `listIndexes` y `listSearchIndexes` en las seis colecciones de `wellmart`. Añadir `insert` exclusivamente a `USUARIO`, `session`, `session_event` y `customer_memory`. | Usuario y rol eliminados al finalizar la verificación. La [guía de 8G](8G-OPERACION.md#identidades-y-límites) conserva sus permisos de referencia. Spring Boot no los utiliza. |
 | Usuario administrador de aprovisionamiento | `dbAdminAnyDatabase` / `atlasAdmin` temporal (credenciales gestionadas en un gestor de secretos fuera del repositorio). | Solo para ejecutar `01`, `04`, `08` y `cargar_base_conocimiento.py` vía `CARGA_MONGODB_URI`. Nunca usado por la aplicación. |
 
 Los roles `wellmart_app` y `wellmart_alta` ya se crearon en el M10 del piloto. El ejemplo de Atlas CLI sirve para reproducir la configuración en otro proyecto.
@@ -431,7 +431,7 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 
 ### Pre-piloto y arquitectura
 - [x] Referencia [v1.0.2](../docs/estabilizacion-v1.0.2/README.md) fijada en `cbe104e`, con RF-45, RF-09, verificación del corpus y RF-41 en simulación. Se conserva el [ensayo técnico de RF-42](../docs/informe-7cd.md) y la [referencia con Claude](../docs/cierre-rf41.md).
-- [x] En [8A](OLA-8-AVANCE.md) se documentaron la región, el M10 existente, el escalado de almacenamiento, el modelo `voyage-4`, el tratamiento de textos y el presupuesto estimado antes de cargar. La conciliación de cargos reales queda pendiente.
+- [x] En [8A](OLA-8-AVANCE.md) se documentaron la región, el M10 existente, el escalado de almacenamiento, el modelo `voyage-4`, el tratamiento de textos y el presupuesto estimado antes de cargar.
 - [x] PostgreSQL local con `wellmart_copilot`, eventos sin índice de búsqueda y operadores sin vectorizar. Solo se indexó texto para `autoEmbed`. Véanse [8C](OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) y [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos).
 - [x] Se verificaron en [8D](OLA-8-AVANCE.md#8d-roles-y-datos-operativos) los privilegios mínimos de `wellmart_app`, `wellmart_alta` y `wellmart_pruebas` sin guardar credenciales en el repositorio. Las cuentas del piloto se retiraron.
 
@@ -450,8 +450,8 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 
 ### Calidad, decisión y reversión
 - [x] [RF-41 en Atlas](8E-EVALUACION.md) aprobó con 28/30, nueve casos críticos correctos, cero citas no vigentes y cinco dictámenes revisados manualmente.
-- [x] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) aprobado por el responsable el 14 de diciembre de 2026, con la conciliación de cargos diferida a seguimiento administrativo.
-- [ ] Registrar la conciliación administrativa del incremento atribuible al piloto en cuanto haya partidas de facturación. Límite acumulado de 5 USD en Atlas.
+- [x] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) aprobado por el responsable el 14 de diciembre de 2026.
+- [x] Se eliminaron el usuario temporal `wellmart_migracion` y su rol personalizado. El responsable descartó el seguimiento de facturación en el [cierre de 8H](8H-VERIFICACION.md#configuración-y-cierre).
 - [x] [Ensayo de reversión local](8F-REVERSION.md) con el corpus del M10 y cambios posteriores simulados en una réplica desechable. Se conciliaron las seis colecciones y se comprobó la reversión de una transacción rechazada.
 - [x] [Preparación de 8G](8G-PREPARACION.md) verificada en laboratorio con conciliación de 353 documentos.
 - [x] Se ensayó la transacción de altas con dos réplicas locales y se prepararon los controles de configuración, índices y evidencia de RF-41.

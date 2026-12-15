@@ -36,12 +36,14 @@ La [planificación de solo lectura con el conector](OLA-8-AVANCE.md#plan-de-solo
 
 ## Identidades y límites
 
+**Estado tras el [cierre de 8H](8H-VERIFICACION.md#configuración-y-cierre).** El usuario y el rol personalizado `wellmart_migracion` se eliminaron de Atlas. La tabla conserva los permisos verificados para reconstruirlos únicamente si se autoriza otro traslado. La operación habitual utiliza `wellmart_app`.
+
 El responsable debe confirmar el host del M10 por una fuente independiente y restringir las cuentas al clúster previsto. Comprobar en el plano de administración de Atlas qué acciones admite el [rol personalizado](https://www.mongodb.com/docs/atlas/security-add-mongodb-roles/). La herramienta verifica la identidad autenticada y los privilegios efectivos mediante [connectionStatus](https://www.mongodb.com/docs/manual/reference/command/connectionstatus/). Si faltan permisos, se detectan asignaciones adicionales o la respuesta del proveedor difiere de lo previsto, detenerse y revisar el rol antes de escribir.
 
 | Identidad | Vigencia y ámbito |
 |---|---|
 | `wellmart_app` local | Lectura del origen por conexión directa a la réplica local `rs0`. La herramienta no modifica el origen. |
-| `wellmart_migracion` en Atlas | Temporal, solo en el M10. Se requieren exactamente `find`, `listIndexes` y `listSearchIndexes` sobre cada una de las seis colecciones de `wellmart`, más `insert` en `USUARIO`, `session`, `session_event` y `customer_memory`. Sin actualización, borrado ni administración. Revocar al terminar la verificación o cancelar la ventana. |
+| `wellmart_migracion` en Atlas | Temporal, solo en el M10. Se requieren exactamente `find`, `listIndexes` y `listSearchIndexes` sobre cada una de las seis colecciones de `wellmart`, más `insert` en `USUARIO`, `session`, `session_event` y `customer_memory`. Sin actualización, borrado ni administración. Al terminar la verificación o cancelar la ventana, retirar el usuario y comprobar que el rol no tiene asignaciones antes de eliminarlo. |
 | `wellmart_app` en Atlas | Aplicación habitual con el [rol de RF-09](MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). No recibe la credencial de migración. |
 | `wellmart_alta` en Atlas | Alta separada de nuevos operadores con `atlas,seed`. Para trasladar los operadores existentes no se necesita ejecutar el alta. |
 
@@ -105,4 +107,4 @@ Cada modo vuelve a leer ambas bases. El resultado de `plan` es orientativo y no 
 2. **Tras la autorización del corte.** Suspender las escrituras en ambos extremos y repetir el plan. Detenerse si hay cambios, bajas, caducidades o discrepancias sin conciliar. Mantener disponible el origen local.
 3. **Durante el traslado.** Ejecutar `aplicar` con confirmación. La transacción en Atlas usa lectura de instantánea y confirmación por mayoría. Mantener las escrituras suspendidas porque no existe una transacción común entre ambos servidores. Ante una confirmación incierta, conciliar ambas bases antes de decidir si procede otro intento.
 4. **Antes de reanudar.** Verificar los datos, el estado de los índices y la recuperación de documentos recientes. Comprobar configuración y permisos de la aplicación. Si falla un criterio, detener la apertura y seguir el [procedimiento de reversión](MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
-5. **Aceptación.** Completar [8H](8H-VERIFICACION.md) con los recorridos y la corrida real autorizada. Retirar accesos temporales. El cierre de RF-64 requiere la evidencia posterior al traslado.
+5. **Aceptación.** Completar [8H](8H-VERIFICACION.md) con los recorridos y la corrida real autorizada. Retirar la cuenta y el rol temporales según la [guía de permisos](#identidades-y-límites). El cierre de RF-64 requiere la evidencia posterior al traslado.

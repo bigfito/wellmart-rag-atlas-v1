@@ -48,7 +48,7 @@ El umbral de Atlas fue 0,667. Estos controles adicionales no garantizan que la m
 
 En una copia local se repitieron 134 pruebas de cinco clases. Pasaron las 24 de `FallosServicioTests`, 27 de `MemoriaClientePantallaTests`, 3 de `ControlCostoTests`, 7 de `BusquedaAtlasTests` y 73 de `CopilotoServiceTests`. Son un subconjunto de la regresión Java. Se inyectaron fallos de MongoDB, PostgreSQL, proveedor de vectores y modelo para verificar los avisos, la conservación de la pregunta y el rastro, la búsqueda de texto y el reintento. El clúster no se detuvo.
 
-La consola de costos no mostró cargos que permitieran separar el consumo incremental del piloto. La vista de uso de modelos indicó cero tokens en diciembre, dato insuficiente para atribuir un costo a `autoEmbed`. Se mantiene pendiente la conciliación del presupuesto acumulado de 5 USD de Atlas. Los cargos de Claude se contabilizan por separado.
+La consola de costos no mostró cargos que permitieran separar el consumo incremental del piloto. La vista de uso de modelos indicó cero tokens en diciembre, dato insuficiente para atribuir un costo a `autoEmbed`. El límite incremental autorizado para Atlas fue de 5 USD. Los cargos de Claude se contabilizan por separado.
 
 ## Evaluación de respuestas
 
@@ -172,4 +172,4 @@ La simulación no registró esperas de red. En la prueba dirigida se registró u
 
 El límite incremental de Atlas sigue en **5 USD** para toda la ola. El saldo provisional no acredita costo final cero. Cuando haya partidas, el líder técnico conciliará el cargo incremental del piloto con el desglose de Atlas y registrará cualquier desviación.
 
-**Cierre de 8E aprobado el 14 de diciembre de 2026.** El responsable del proyecto aceptó el informe comparativo y autorizó iniciar el [ensayo de 8F](8F-REVERSION.md). La conciliación de cargos queda como seguimiento administrativo independiente, con límite acumulado de 5 USD para Atlas. Se mantienen documentados el resultado de Q06 y los avisos del monitor. El cierre no autoriza el traslado operativo ni el cambio del perfil por omisión.
+**Cierre de 8E aprobado el 14 de diciembre de 2026.** El responsable del proyecto aceptó el informe comparativo y autorizó iniciar el [ensayo de 8F](8F-REVERSION.md). La conciliación de cargos se difirió en 8E y se descartó al [cerrar 8H](8H-VERIFICACION.md#configuración-y-cierre). Se mantienen documentados el resultado de Q06 y los avisos del monitor. El cierre no autoriza el traslado operativo ni el cambio del perfil por omisión.
