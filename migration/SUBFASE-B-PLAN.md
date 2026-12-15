@@ -1,6 +1,6 @@
 # RF-64 · Subfase B · Vectores de historial y memoria en Atlas
 
-**Propuesta · 14 de diciembre de 2026 · B0 a B4 terminadas · B5 parcial · Siguiente: decidir la integración local y B6**
+**Propuesta · 14 de diciembre de 2026 · B0 a B5 terminadas · Siguiente: B6, pendiente de autorización**
 
 [Plan de migración, §2.3, §2.4, §3.2 y Fase 3](MIGRATION-TO-ATLAS.md) · [Avance de la ola 8](OLA-8-AVANCE.md) · [Encargos](SUBFASE-B-ENCARGOS.md)
 
@@ -115,3 +115,12 @@ Vectorizar `session_event`, cambiar el modelo `voyage-4` o modificar el perfil `
   **Requisito de B6.** El conector de Atlas no puede cambiar validadores (`collMod`). Sin el validador del modo Atlas, `customer_memory` rechaza una memoria sin `memory_embedding` (código 121). B6 necesita ejecutar el script `04` con `mongosh` y una identidad de aprovisionamiento sobre `wellmart`.
 
   **Estado de `wellmart_prueba`.** Colecciones `session` y `customer_memory` vacías, con `session_text_index`, `session_autoembed_index` y `memory_autoembed_index`. Sin validadores.
+- **B5 · 15 de diciembre de 2026 · integración local.** Se preparó una copia desechable del laboratorio en `trabajo-atlas-embeddings/`, con el proyecto de Compose `wellmart-subfase-b`, puertos propios (MongoDB 27117, PostgreSQL 5532, embeddings 8182), datos en la carpeta `data/` de la rama y un `.env` con claves generadas para la copia. Se siguió la instalación del README: esquema, datos y rol de PostgreSQL (1000 pedidos, 50 reglas en 0), scripts `01`, `04`, `08` y `07` de MongoDB, carga del corpus (87 FAQ y 227 secciones) y alta de cuatro operadores de prueba.
+
+  | Comprobación | Resultado |
+  |---|---|
+  | `verificar-entorno.ps1` (RF-47) | `RESULTADO: OK` en las 16 etapas, incluidas las pruebas de humo 03, 06 y 09 |
+  | `mvnw verify -Pintegracion` | 1128 pruebas unitarias y **133 de 133 de integración en 18 clases**, sin fallos. La referencia de v1.0.2 era 131 en 17 clases |
+  | Script `04` de E1 | Ejecutado en modo `local` contra MongoDB Community 9.0.8, sin errores |
+
+  La copia quedó detenida con `docker compose down`. Sus datos siguen en `trabajo-atlas-embeddings/data/` y su volumen de secretos en Docker. El laboratorio de `main` no se tocó. Con esto B5 queda completa, salvo la ejecución de la aplicación entera en modo `atlas-auto-embed` contra Atlas, que se hará en B8.
