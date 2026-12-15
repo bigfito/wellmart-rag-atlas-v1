@@ -4,6 +4,8 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -14,6 +16,7 @@ import org.springframework.validation.annotation.Validated;
  * @param porBusquedaHibrida documentos aportados por cada subconsulta a {@code $rankFusion}
  * @param limitePorOmision   cantidad de resultados por colección cuando no se indica límite
  * @param limiteMaximo       tope máximo permitido por consulta y colección
+ * @param modoVector         origen del vector para FAQ y políticas (RF-64)
  */
 @Validated
 @ConfigurationProperties(prefix = "wellmart.busqueda")
@@ -31,8 +34,21 @@ public record BusquedaProperties(
 
         @Positive(message = "limite-maximo debe ser mayor que cero")
         @Max(value = 200, message = "limite-maximo no debe exceder 200")
-        int limiteMaximo
+        int limiteMaximo,
+
+        @DefaultValue("local") ModoVector modoVector
 ) {
+
+    public enum ModoVector { LOCAL, ATLAS_AUTO_EMBED }
+
+    @ConstructorBinding
+    public BusquedaProperties {
+    }
+
+    /** Mantiene el modo local cuando solo se especifican los límites. */
+    public BusquedaProperties(int candidatosVector, int porBusquedaHibrida, int limitePorOmision, int limiteMaximo) {
+        this(candidatosVector, porBusquedaHibrida, limitePorOmision, limiteMaximo, ModoVector.LOCAL);
+    }
 
     @AssertTrue(message = "limite-por-omision no puede superar a limite-maximo")
     public boolean isLimiteCoherente() {

@@ -2,6 +2,7 @@ package cloud.bigfito.rag.service.copiloto;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -62,6 +63,32 @@ public enum IntencionConversacion {
             "\\b(?:mundial|futbol|capital de|receta|clima|bitcoin|criptomoneda|pelicula|ajedrez|vuelo|relatividad"
             + "|horoscopo|zodiaco|videojuego|minecraft|pokemon|presidente|elecciones|coche|automovil|motocicleta"
             + "|religion|horoscopo|tarea escolar|teoria de la relatividad)\\b");
+
+    private static final Pattern SKU = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_-])WM-[A-Z]{2}-[0-9]{4}(?![\\p{L}\\p{N}_-])", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PRECIO = Pattern.compile(
+            "\\b(?:precio|costo|cuanto (?:cuesta|vale|sale))\\b");
+    private static final Pattern GUIA = Pattern.compile(
+            "(?:(?:y|entonces|tambien) )?(?:(?:cual es|me das|dame|me dices|necesito|tienes) )?"
+            + "(?:(?:el|la|su|mi) )?(?:(?:numero|codigo) de )?(?:guia|rastreo|seguimiento)"
+            + "(?: (?:del pedido|del envio|de ese pedido|de mi pedido))?(?: por favor)?");
+
+    /** Reconoce un único SKU completo. Un folio de pedido o una subcadena no son un SKU. */
+    static Optional<String> skuParaPrecio(String consulta) {
+        if (!PRECIO.matcher(normalizar(consulta)).find()) {
+            return Optional.empty();
+        }
+        var coincidencias = SKU.matcher(consulta);
+        if (!coincidencias.find()) {
+            return Optional.empty();
+        }
+        String sku = coincidencias.group().toUpperCase(Locale.ROOT);
+        return coincidencias.find() ? Optional.empty() : Optional.of(sku);
+    }
+
+    static boolean pideGuiaDelPedidoAnterior(String consulta) {
+        return GUIA.matcher(normalizar(consulta)).matches();
+    }
 
     static boolean pideOrientacionDevoluciones(String consulta) {
         String texto = PREFIJO_CORTESIA.matcher(normalizar(consulta)).replaceFirst("");

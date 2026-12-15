@@ -13,7 +13,12 @@ import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
 import cloud.bigfito.rag.model.busqueda.FiltrosBusqueda;
 import cloud.bigfito.rag.model.busqueda.OrigenHibrido;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
+import cloud.bigfito.rag.model.catalogo.IdentificadorFaq;
+import cloud.bigfito.rag.model.catalogo.IdentificadorPolitica;
+import cloud.bigfito.rag.model.embeddings.ExcepcionEmbeddings;
+import com.mongodb.MongoCommandException;
 import org.bson.Document;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
@@ -21,14 +26,14 @@ import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.stereotype.Repository;
 
 /**
- * Traducción directa a Java de las tres agregaciones de
- * {@code data-models/mongodb-model/02-consultas-busqueda.js} mediante {@link MongoTemplate}.
+ * Consultas de conocimiento mediante {@link MongoTemplate}. Para un identificador explícito,
+ * la búsqueda híbrida da prioridad a su coincidencia entre los candidatos de la fusión.
  */
 @Repository
 public class MongoConocimientoBusquedaRepository implements ConocimientoBusquedaRepository {
 
     private static final Pattern PATRON_SECCION_POLITICA =
-            Pattern.compile("^(POL-[A-Z]{3,4}-[0-9]{3})#([0-9]+)$");
+            Pattern.compile("^(POL-[A-Z]{3,4}-[0-9]{3})#0*([1-9][0-9]{0,9})$");
 
     // Por ejemplo, «entrega de mostrador y entrega exprés».
     private static final Pattern ESPACIOS = Pattern.compile("\\h+");
@@ -50,6 +55,7 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
     private static final int REFUERZO_FRASE = 2;
 
     private static final int NIVEL_AUTORIDAD_FAQ = 5;
+    private static final String CAMPO_AUTO_EMBED = "content";
 
     private final MongoTemplate mongoTemplate;
     private final BusquedaProperties properties;
@@ -106,6 +112,24 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
     }
 
     @Override
+    public List<ResultadoFuente> buscarSemanticaTexto(
+            ColeccionConocimiento coleccion, String consulta, FiltrosBusqueda filtros, int limite
+    ) {
+        Document vectorial = etapaAutoEmbed(coleccion, consulta, filtros, limite);
+        return ejecutarAutoEmbed(coleccion, pipelineSemantica(coleccion, vectorial), false);
+    }
+
+    @Override
+    public List<ResultadoFuente> buscarHibridaTexto(
+            ColeccionConocimiento coleccion, String consulta, FiltrosBusqueda filtros, int limite, int porRama
+    ) {
+        int porBusqueda = porRama > 0 ? porRama : properties.porBusquedaHibrida();
+        Document vectorial = etapaAutoEmbed(coleccion, consulta, filtros, porBusqueda);
+        List<Document> etapas = pipelineHibrida(coleccion, consulta, vectorial, filtros, limite, porBusqueda);
+        return ejecutarAutoEmbed(coleccion, etapas, true);
+    }
+
+    @Override
     public Optional<ResultadoFuente> buscarPoliticaPorId(String id) {
         Document doc = mongoTemplate.findById(id, Document.class, ColeccionConocimiento.POLICY.nombreColeccion());
         if (doc == null) {
@@ -134,8 +158,12 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
             FiltrosBusqueda filtros,
             int limite
     ) {
+        return pipelineSemantica(coleccion, etapaVectorial(coleccion, vectorConsulta, filtros, limite));
+    }
+
+    private List<Document> pipelineSemantica(ColeccionConocimiento coleccion, Document vectorial) {
         return List.of(
-                etapaVectorial(coleccion, vectorConsulta, filtros, limite),
+                vectorial,
                 new Document("$set", new Document("score", new Document("$meta", "vectorSearchScore"))),
                 new Document("$project", sinVector(coleccion))
         );
@@ -160,9 +188,16 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
             int porRama
     ) {
         int porBusqueda = porRama > 0 ? porRama : properties.porBusquedaHibrida();
+        Document vectorial = etapaVectorial(coleccion, vectorConsulta, filtros, porBusqueda);
+        return pipelineHibrida(coleccion, consulta, vectorial, filtros, limite, porBusqueda);
+    }
 
+    private List<Document> pipelineHibrida(
+            ColeccionConocimiento coleccion, String consulta, Document vectorial,
+            FiltrosBusqueda filtros, int limite, int porBusqueda
+    ) {
         Document pipelines = new Document()
-                .append("semantica", List.of(etapaVectorial(coleccion, vectorConsulta, filtros, porBusqueda)))
+                .append("semantica", List.of(vectorial))
                 .append("texto", List.of(
                         etapaTexto(coleccion, consulta, filtros),
                         new Document("$limit", porBusqueda)
@@ -204,6 +239,21 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
 
         Document proyeccion = new Document("detalle", 0).append(coleccion.rutaVector(), 0);
 
+        // RRF combina posiciones y pierde la magnitud del refuerzo textual. Ordenar antes
+        // del límite para no descartar el código solicitado, sin cambiar el puntaje ni los rangos.
+        Optional<Document> coincidencia = coincidenciaExacta(coleccion, consulta);
+        if (coincidencia.isPresent()) {
+            setScoreYDetalle.get("$set", Document.class).append("codigoExacto", coincidencia.get());
+            return List.of(
+                    rankFusion,
+                    setScoreYDetalle,
+                    new Document("$sort", new Document("codigoExacto", -1).append("score", -1).append("_id", 1)),
+                    new Document("$limit", limite),
+                    setOrigen,
+                    new Document("$project", proyeccion.append("codigoExacto", 0))
+            );
+        }
+
         return List.of(
                 rankFusion,
                 new Document("$limit", limite),
@@ -211,6 +261,28 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
                 setOrigen,
                 new Document("$project", proyeccion)
         );
+    }
+
+    private static Optional<Document> coincidenciaExacta(ColeccionConocimiento coleccion, String consulta) {
+        String codigo = consulta.strip().toUpperCase(Locale.ROOT);
+        if (coleccion == ColeccionConocimiento.POLICY) {
+            Matcher seccion = PATRON_SECCION_POLITICA.matcher(codigo);
+            if (esSeccionValida(seccion)) {
+                String id = seccion.group(1) + "#" + seccion.group(2);
+                return Optional.of(new Document("$eq", List.of("$_id", id)));
+            }
+            if (!IdentificadorPolitica.esValido(codigo)) {
+                return Optional.empty();
+            }
+        } else if (!IdentificadorFaq.esValido(codigo)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Document("$eq", List.of("$" + coleccion.campoIdentificador(), codigo)));
+    }
+
+    // El validador de policy exige un entero BSON de 32 bits positivo.
+    private static boolean esSeccionValida(Matcher seccion) {
+        return seccion.matches() && Long.parseLong(seccion.group(2)) <= Integer.MAX_VALUE;
     }
 
     Document filtroVectorial(ColeccionConocimiento coleccion, FiltrosBusqueda filtros) {
@@ -295,11 +367,9 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
     }
 
     private Document etapaTexto(ColeccionConocimiento coleccion, String consulta, FiltrosBusqueda filtros) {
-        String escrito = consulta.trim().toUpperCase(Locale.ROOT);
-        Matcher seccion = coleccion == ColeccionConocimiento.POLICY
-                ? PATRON_SECCION_POLITICA.matcher(escrito)
-                : null;
-        boolean esSeccion = seccion != null && seccion.matches();
+        String escrito = consulta.strip().toUpperCase(Locale.ROOT);
+        Matcher seccion = PATRON_SECCION_POLITICA.matcher(escrito);
+        boolean esSeccion = coleccion == ColeccionConocimiento.POLICY && esSeccionValida(seccion);
 
         List<Document> should = new ArrayList<>();
         should.add(new Document("text",
@@ -381,17 +451,60 @@ public class MongoConocimientoBusquedaRepository implements ConocimientoBusqueda
             FiltrosBusqueda filtros,
             int limite
     ) {
-        return new Document("$vectorSearch", new Document()
-                .append("index", coleccion.indiceVectorial())
+        return new Document("$vectorSearch", opcionesVectoriales(coleccion, filtros, limite)
                 .append("path", coleccion.rutaVector())
-                .append("queryVector", vectorConsulta)
+                .append("queryVector", vectorConsulta));
+    }
+
+    private Document etapaAutoEmbed(
+            ColeccionConocimiento coleccion, String consulta, FiltrosBusqueda filtros, int limite
+    ) {
+        return new Document("$vectorSearch", opcionesVectoriales(coleccion, filtros, limite)
+                .append("path", CAMPO_AUTO_EMBED)
+                .append("query", new Document("text", consulta)));
+    }
+
+    private Document opcionesVectoriales(ColeccionConocimiento coleccion, FiltrosBusqueda filtros, int limite) {
+        return new Document("index", coleccion.indiceVectorial())
                 .append("numCandidates", Math.max(properties.candidatosVector(), limite))
                 .append("limit", limite)
-                .append("filter", filtroVectorial(coleccion, filtros)));
+                .append("filter", filtroVectorial(coleccion, filtros));
     }
 
     private static Document sinVector(ColeccionConocimiento coleccion) {
         return new Document(coleccion.rutaVector(), 0);
+    }
+
+    private List<ResultadoFuente> ejecutarAutoEmbed(
+            ColeccionConocimiento coleccion, List<Document> etapas, boolean hibrida
+    ) {
+        try {
+            return ejecutarYMapea(coleccion, etapas, hibrida);
+        } catch (MongoCommandException | DataAccessException ex) {
+            if (!esFalloDeProveedor(ex)) {
+                throw ex;
+            }
+            throw new ExcepcionEmbeddings(ExcepcionEmbeddings.Codigo.SERVICIO_NO_DISPONIBLE,
+                    "No se pudo vectorizar la consulta en Atlas. Prueba la búsqueda de texto.", ex);
+        }
+    }
+
+    // RF-49. El código 8 (UnknownError) por sí solo no distingue un fallo de Voyage de uno de MongoDB.
+    private static boolean esFalloDeProveedor(Throwable fallo) {
+        for (Throwable causa = fallo; causa != null; causa = causa.getCause()) {
+            String mensaje = causa instanceof MongoCommandException comando
+                    ? comando.getErrorMessage() : causa.getMessage();
+            if (mensaje == null) {
+                continue;
+            }
+            String detalle = mensaje.toLowerCase(Locale.ROOT);
+            if (detalle.contains("embedding provider")
+                    || (detalle.contains("embedding") || detalle.contains("$vectorsearch"))
+                    && (detalle.contains("rate limit") || detalle.contains("quota") || detalle.contains("too many requests"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<ResultadoFuente> ejecutarYMapea(

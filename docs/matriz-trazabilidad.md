@@ -100,9 +100,9 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 ## 📖 Cómo leer la tabla
 
-- **Avance.** *Diseñado*: está en el documento base, sin código. *Construido*: el código está
+- **Avance.** *En curso* indica implementación parcial en revisión. *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.56. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.58. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 
@@ -110,8 +110,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 | Estado | Requerimientos |
 |---|---:|
-| Cerrado | 63 |
-| Aprobado, obligatorio y pendiente (RF-64) | 1 |
+| Cerrado | 64 |
 | Aprobados como opcionales, sin implementación prevista (RF-40 y RF-68) | 2 |
 | Unido a otro requerimiento | 2 |
 | **Total** | **68** |
@@ -183,7 +182,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 | RF-61 | Listar, ordenar y buscar todas las políticas | [`PoliticasController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/PoliticasController.java)<br>[`CatalogoPoliticaService`](../src/main/java/cloud/bigfito/rag/service/catalogo/CatalogoPoliticaService.java)<br>[`MongoCatalogoPoliticaRepository`](../src/main/java/cloud/bigfito/rag/repository/catalogo/MongoCatalogoPoliticaRepository.java)<br>[`politicas.html`](../src/main/resources/templates/politicas.html) | [`MongoCatalogoPoliticaRepositoryTests`](../src/test/java/cloud/bigfito/rag/repository/catalogo/MongoCatalogoPoliticaRepositoryTests.java)<br>[`CatalogoPoliticaBusquedaTests`](../src/test/java/cloud/bigfito/rag/service/catalogo/CatalogoPoliticaBusquedaTests.java)<br>[`FuentesIntegracionIT`](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) | Probado | Cerrado | Se comprobó la agrupación por política, la paginación completa y la búsqueda por texto, semántica e híbrida con filtro de vigencia. |
 | RF-62 | Ver el documento completo de una política | [`PoliticasController`](../src/main/java/cloud/bigfito/rag/controller/catalogo/PoliticasController.java)<br>[`politica-detalle.html`](../src/main/resources/templates/politica-detalle.html) | [`PoliticasControllerTests`](../src/test/java/cloud/bigfito/rag/controller/catalogo/PoliticasControllerTests.java)<br>[`TextosPoliticaTests`](../src/test/java/cloud/bigfito/rag/model/catalogo/TextosPoliticaTests.java)<br>[`FuentesIntegracionIT`](../src/test/java/cloud/bigfito/rag/FuentesIntegracionIT.java) | Probado | Cerrado | Se verificaron el detalle, el índice de secciones y el enlace desde la ficha de una FAQ. |
 | RF-63 | Actividad del agente en tiempo real. Opcional | [`ServicioEjecucionAgente`](../src/main/java/cloud/bigfito/rag/service/actividad/ServicioEjecucionAgente.java)<br>[`ConversacionController`](../src/main/java/cloud/bigfito/rag/controller/conversacion/ConversacionController.java)<br>[`chat.js`](../src/main/resources/static/js/chat.js) | [`ActividadAgenteTests`](../src/test/java/cloud/bigfito/rag/service/actividad/ActividadAgenteTests.java)<br>[`actividad-agente.test.js`](../src/test/js/actividad-agente.test.js) | Probado | Cerrado | [Contrato SSE y criterios](rf-63-actividad-agente.md). Se verificaron el aislamiento de los turnos, la cancelación y la recuperación con el servidor y la interfaz de la ola 6. |
-| RF-64 | Migrar los datos y las búsquedas de MongoDB Community Server a MongoDB Atlas | — | — | Diseñado | Aprobado | Ola 8. Obligatorio. [Ficha técnica](rf-64-mongodb-atlas.md) y [plan de migración](../migration/MIGRATION-TO-ATLAS.md). PostgreSQL local. |
+| RF-64 | Migrar los datos y las búsquedas de MongoDB Community Server a MongoDB Atlas | [Índices](../data-models/mongodb-model/01-colecciones-e-indices.js) · [Carga](../knowledge-base/carga/cargar_base_conocimiento.py) · [Perfil](../src/main/resources/application-atlas.yml) | [MongoDB](../data-models/mongodb-model/tests/conocimiento.test.cjs) · [Java](../src/test/java/cloud/bigfito/rag/repository/busqueda/BusquedaAtlasTests.java) · [Python](../knowledge-base/carga/tests/test_carga.py) | Probado | Cerrado | Ola 8. [Ficha técnica](rf-64-mongodb-atlas.md) y [avance](../migration/OLA-8-AVANCE.md). El [corte y la verificación de 8H](../migration/8H-VERIFICACION.md#resultado-del-corte) conciliaron 366 documentos, siete índices de búsqueda y tres TTL. RF-41 aprobó 30/30. [Perfiles local y atlas](../migration/8G-CONFIGURACION.md). |
 | RF-65 | Alinear en horizontal los criterios de búsqueda para identificar al cliente | [`identificar-cliente.css`](../src/main/resources/static/css/identificar-cliente.css) | [`ClienteControllerTests`](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java)<br>[`ClienteServiceTests`](../src/test/java/cloud/bigfito/rag/service/cliente/ClienteServiceTests.java) | Probado | Cerrado | [Verificación en Chromium](rf-65-criterios-horizontales.md). Se comprobó la distribución en nueve anchos con y sin JavaScript, la selección única, el teclado y el foco. |
 | RF-66 | Explicar las fuentes de la consulta y explorar las políticas y preguntas frecuentes por separado | [Panel de fuentes](../src/main/resources/templates/fragments/fuentes-consulta.html)<br>[ConversacionController](../src/main/java/cloud/bigfito/rag/controller/conversacion/ConversacionController.java)<br>[chat.js](../src/main/resources/static/js/chat.js) | [ConversacionControllerTests](../src/test/java/cloud/bigfito/rag/controller/conversacion/ConversacionControllerTests.java)<br>[Fase1IntegracionIT](../src/test/java/cloud/bigfito/rag/Fase1IntegracionIT.java)<br>[Actividad del agente](../src/test/js/actividad-agente.test.js) | Probado | Cerrado | Ola 7. [Fuentes de la consulta](rf-66-fuentes-consulta.md). El operador distingue las citas de las demás coincidencias. |
 | RF-67 | Mostrar la barra compacta del cliente identificado, propuesta B | [Perfil del cliente](../src/main/resources/templates/fragments/customer-profile.html)<br>[identificar-cliente.css](../src/main/resources/static/css/identificar-cliente.css)<br>[identificar-cliente.js](../src/main/resources/static/js/identificar-cliente.js) | [ClienteControllerTests](../src/test/java/cloud/bigfito/rag/controller/cliente/ClienteControllerTests.java) | Probado | Cerrado | Ola 7. [Barra compacta](rf-67-cliente-identificado.md). Nombre completo de hasta 100 caracteres y contacto desplegable. |
@@ -237,7 +236,9 @@ Ambos se verificaron en la aplicación local.
 
 ## Ola 8 · MongoDB Atlas
 
-[RF-64](rf-64-mongodb-atlas.md) es el único requerimiento obligatorio pendiente. La ola 8 parte de `v1.0.2` y conserva la aplicación y PostgreSQL 18 en local. Incluye migrar las seis colecciones a Atlas, generar embeddings de texto con `autoEmbed` para FAQ y políticas y verificar las búsquedas de texto completo, semántica e híbrida.
+[RF-64](rf-64-mongodb-atlas.md) cerró el 14 de diciembre de 2026. Atlas aloja las seis colecciones y genera vectores mediante `autoEmbed` para FAQ y políticas. La aplicación y PostgreSQL 18 permanecen en local.
+
+El [plan de migración](../migration/MIGRATION-TO-ATLAS.md) establece las pruebas y la reversión. En [8C](../migration/OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) se comprobaron las 87 FAQ y las 227 secciones de políticas en Atlas. En [8D](../migration/OLA-8-AVANCE.md#8d-roles-y-datos-operativos) se crearon los roles de aplicación y alta. El entorno local sigue disponible para el ensayo de reversión.
 
 ## RF-68 Migración opcional a Cloud SQL
 

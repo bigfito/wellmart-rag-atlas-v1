@@ -126,21 +126,36 @@ function etapaTexto(coleccion, consulta, filtros) {
   };
 }
 
-// Etapa $vectorSearch. vectorConsulta es el vector de la pregunta, de 1024 dimensiones
-// y calculado como consulta, no como documento. El contrato completo está en
-// MODELO-DATOS-MONGODB.md, sección "Cómo se calcula un vector".
+// Las firmas son las mismas en ambos modos. En atlas_autoembed, vectorConsulta
+// es la pregunta en texto plano, sin prefijos. En local es el vector de 1024
+// dimensiones calculado como consulta (MODELO-DATOS-MONGODB.md).
+const MODO_VECTOR_CONSULTA = process.env.WELLMART_VECTOR_MODE ?? "local";
+if (!["local", "atlas_autoembed"].includes(MODO_VECTOR_CONSULTA)) {
+  throw new Error("WELLMART_VECTOR_MODE debe ser local o atlas_autoembed.");
+}
+
 function etapaVectorial(coleccion, vectorConsulta, filtros, limite) {
   const c = CONFIG[coleccion];
-  return {
-    $vectorSearch: {
-      index: c.vector.indice,
-      path: c.vector.ruta,
-      queryVector: vectorConsulta,
-      numCandidates: CANDIDATOS,
-      limit: limite,
-      filter: filtroVectorial(coleccion, filtros),
-    },
+  const etapa = {
+    index: c.vector.indice,
+    numCandidates: Math.max(CANDIDATOS, limite),
+    limit: limite,
+    filter: filtroVectorial(coleccion, filtros),
   };
+  if (MODO_VECTOR_CONSULTA === "atlas_autoembed") {
+    if (typeof vectorConsulta !== "string" || !vectorConsulta.trim()) {
+      throw new Error("En atlas_autoembed, vectorConsulta debe ser texto no vacío.");
+    }
+    etapa.path = "content";
+    etapa.query = { text: vectorConsulta.normalize("NFC") };
+  } else {
+    if (!Array.isArray(vectorConsulta) || vectorConsulta.length !== 1024) {
+      throw new Error("En local, vectorConsulta debe ser un vector de 1024 dimensiones.");
+    }
+    etapa.path = c.vector.ruta;
+    etapa.queryVector = vectorConsulta;
+  }
+  return { $vectorSearch: etapa };
 }
 
 function sinVector(coleccion) {
@@ -172,6 +187,12 @@ function busquedaSemantica(base, coleccion, vectorConsulta, filtros, limite) {
 // "origen" dice en qué posición quedó el documento en cada búsqueda; 0 significa
 // que esa búsqueda no lo devolvió.
 function busquedaHibrida(base, coleccion, consulta, vectorConsulta, filtros, limite) {
+  // El umbral de RF-08 usa el puntaje semántico, no la posición en la fusión.
+  const detalleSemantico = {
+    $first: {
+      $filter: { input: "$detalle.details", as: "d", cond: { $eq: ["$$d.inputPipelineName", "semantica"] } },
+    },
+  };
   return base.getCollection(coleccion).aggregate([
     {
       $rankFusion: {
@@ -189,6 +210,7 @@ function busquedaHibrida(base, coleccion, consulta, vectorConsulta, filtros, lim
     { $set: { score: { $meta: "score" }, detalle: { $meta: "scoreDetails" } } },
     {
       $set: {
+        puntajeSemantico: { $let: { vars: { s: detalleSemantico }, in: { $ifNull: ["$$s.value", 0] } } },
         origen: {
           $arrayToObject: {
             $map: { input: "$detalle.details", as: "d", in: { k: "$$d.inputPipelineName", v: { $cond: [{ $isNumber: "$$d.rank" }, "$$d.rank", 0] } } },

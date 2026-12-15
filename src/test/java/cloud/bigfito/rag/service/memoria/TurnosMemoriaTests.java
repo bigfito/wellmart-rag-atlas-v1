@@ -2246,6 +2246,42 @@ class TurnosMemoriaTests {
                 .orElseThrow();
     }
 
+    @Test
+    void elSeguimientoSoloAceptaUnaReferenciaVerificadaDeUnTurnoAbierto() {
+        String id = memoriaService.asegurarConversacionActiva(null, "ana.operadora", 1L).id();
+        String referencia = """
+                {"estado":"CON_FUENTES",
+                 "respuestaDirecta":[{"texto":"Enviado","esDato":true,"etiquetaCita":"pedido:WM-0012"}],
+                 "detalles":[{"texto":"Otra frase","esDato":true,"etiquetaCita":"pedido:WM-0012"}]}
+                """;
+        guardarVistaDePedido(id, referencia);
+        assertThat(memoriaService.pedidoDelUltimoTurno(id, 1L)).contains("WM-0012");
+        assertThat(memoriaService.pedidoDelUltimoTurno(id, 2L)).isEmpty();
+        guardarVistaDePedido(id, referencia.replaceFirst("WM-0012", "WM-0020"));
+        assertThat(memoriaService.pedidoDelUltimoTurno(id, 1L)).isEmpty();
+        guardarVistaDePedido(id, referencia.replace("true", "false"));
+        assertThat(memoriaService.pedidoDelUltimoTurno(id, 1L)).isEmpty();
+        guardarVistaDePedido(id, "vista incompleta");
+        assertThat(memoriaService.pedidoDelUltimoTurno(id, 1L)).isEmpty();
+        guardarVistaDePedido(id, referencia);
+        memoriaService.registrarEventoConexionAgente(id,
+                ConversacionMemoriaService.EVENTO_AGENT_DISCONNECTED, "Adiós");
+        assertThat(memoriaService.pedidoDelUltimoTurno(id, 1L)).isEmpty();
+    }
+
+    private void guardarVistaDePedido(String id, String json) {
+        String turno = java.util.UUID.randomUUID().toString();
+        List<SessionEvent> eventos = List.of(
+                SessionEvent.builder().id(java.util.UUID.randomUUID().toString()).sessionId(id)
+                        .timestamp(RELOJ.instant()).message(new UserMessage("Mi pedido WM-0012"))
+                        .metadata("turn_id", turno).build(),
+                SessionEvent.builder().id(java.util.UUID.randomUUID().toString()).sessionId(id)
+                        .timestamp(RELOJ.instant()).message(new AssistantMessage("Pedido WM-0012"))
+                        .metadata("turn_id", turno).metadata(ConversacionMemoriaService.METADATA_UI_TURN, json)
+                        .build());
+        assertThat(sessionService.appendEvents(id, eventos, sessionService.getEventVersion(id))).isTrue();
+    }
+
     private CopilotoService crearCopiloto(ChatModel chatModel, boolean conClave, CopilotoProperties props) {
         return new CopilotoService(
                 busquedaService,

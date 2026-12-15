@@ -3,8 +3,7 @@
 Extrae los PDF de FAQs y políticas con Apache PDFBox, calcula los vectores y
 escribe los archivos intermedios en knowledge-base/.carga/.
 
-Los vectores salen de uno de dos modelos de la familia voyage-4, según la variable
-de entorno CARGA_EMBEDDINGS:
+CARGA_EMBEDDINGS selecciona cómo se generarán los vectores:
 
   local (por omisión)  voyage-4-nano en el contenedor embeddings (127.0.0.1:8082).
                        El prefijo de documento o de pregunta se antepone aquí, el
@@ -13,7 +12,7 @@ de entorno CARGA_EMBEDDINGS:
                        prefijo según input_type y entrega 1024 dimensiones con
                        output_dimension. Aquí NO se antepone ningún prefijo.
 
-En los dos casos el texto se normaliza a Unicode NFC y el vector queda con norma 1.
+  atlas_autoembed      Atlas indexa content con voyage-4. No se calculan vectores aquí.
 
 Utiliza únicamente la biblioteca estándar de Python 3.13.
 """
@@ -60,10 +59,10 @@ def normalize_and_truncate_vector(raw_vec: list[float]) -> list[float]:
 
 
 def proveedor_de_vectores() -> str:
-    """Modelo con el que se calculan los vectores: "local" o "voyage"."""
+    """Modo de generación de vectores para carga y consultas."""
     valor = os.environ.get("CARGA_EMBEDDINGS", "local").strip().lower()
-    if valor not in ("local", "voyage"):
-        raise ValueError(f"CARGA_EMBEDDINGS debe ser 'local' o 'voyage', recibido '{valor}'.")
+    if valor not in ("local", "voyage", "atlas_autoembed"):
+        raise ValueError("CARGA_EMBEDDINGS debe ser local, voyage o atlas_autoembed.")
     return valor
 
 
@@ -121,7 +120,10 @@ def embed_texts_voyage(texts: list[str], input_type: str, batch_size: int = MAX_
 
 def embed_documents(texts: list[str]) -> tuple[list[list[float]], float]:
     """Vectoriza documentos con el modelo elegido en CARGA_EMBEDDINGS."""
-    if proveedor_de_vectores() == "voyage":
+    modo = proveedor_de_vectores()
+    if modo == "atlas_autoembed":
+        raise ValueError("Atlas gestiona los vectores a partir del texto.")
+    if modo == "voyage":
         return embed_texts_voyage(texts, "document")
     return embed_texts(texts, prefix=DOC_PREFIX)
 
@@ -189,7 +191,10 @@ def embed_texts(
 
 def embed_queries(queries: list[str], endpoint: str = EMBEDDINGS_URL) -> tuple[list[list[float]], float]:
     """Vectoriza preguntas de búsqueda con el mismo modelo que los documentos."""
-    if proveedor_de_vectores() == "voyage":
+    modo = proveedor_de_vectores()
+    if modo == "atlas_autoembed":
+        raise ValueError("Atlas gestiona los vectores a partir del texto.")
+    if modo == "voyage":
         return embed_texts_voyage(queries, "query")
     return embed_texts(queries, prefix=QUERY_PREFIX, endpoint=endpoint, batch_size=MAX_BATCH_SIZE)
 
@@ -203,17 +208,16 @@ def preparar_documentos() -> dict[str, object]:
     faq_docs, policy_docs, faq_counts_by_pdf, policy_counts_by_id = extract_all_corpus_from_pdfs()
     extract_seconds = time.perf_counter() - t_extract_start
 
-    all_contents = [str(d["content"]) for d in faq_docs] + [str(d["content"]) for d in policy_docs]
-    all_vectors, vector_seconds = embed_documents(all_contents)
-
-    faq_vectors = all_vectors[: len(faq_docs)]
-    policy_vectors = all_vectors[len(faq_docs) :]
-
-    for doc, vec in zip(faq_docs, faq_vectors, strict=True):
-        doc["faq_embedding"] = vec
-
-    for doc, vec in zip(policy_docs, policy_vectors, strict=True):
-        doc["policy_embedding"] = vec
+    documentos = faq_docs + policy_docs
+    total_vectorizados = 0
+    vector_seconds = 0.0
+    if proveedor_de_vectores() != "atlas_autoembed":
+        vectores, vector_seconds = embed_documents([str(d["content"]) for d in documentos])
+        total_vectorizados = len(vectores)
+        for doc, vec in zip(faq_docs, vectores[:len(faq_docs)], strict=True):
+            doc["faq_embedding"] = vec
+        for doc, vec in zip(policy_docs, vectores[len(faq_docs):], strict=True):
+            doc["policy_embedding"] = vec
 
     INTERMEDIATE_DIR.mkdir(parents=True, exist_ok=True)
     faqs_out = INTERMEDIATE_DIR / "faqs.json"
@@ -223,13 +227,13 @@ def preparar_documentos() -> dict[str, object]:
     faqs_out.write_text(json.dumps(faq_docs, ensure_ascii=False, indent=2), encoding="utf-8")
     policies_out.write_text(json.dumps(policy_docs, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    num_batches = math.ceil(len(all_contents) / MAX_BATCH_SIZE)
+    num_batches = math.ceil(total_vectorizados / MAX_BATCH_SIZE)
     metrics = {
         "faq_count": len(faq_docs),
         "policy_section_count": len(policy_docs),
         "policy_pdf_count": len(policy_counts_by_id),
         "faq_pdf_count": len(faq_counts_by_pdf),
-        "total_documents_embedded": len(all_contents),
+        "total_documents_embedded": total_vectorizados,
         "embedding_batches": num_batches,
         "max_batch_size": MAX_BATCH_SIZE,
         "extract_seconds": round(extract_seconds, 3),

@@ -1,9 +1,15 @@
-// Carga repetible, atómica y fiel a los PDF de las colecciones faq y policy en la base wellmart.
+// Carga inicial en Atlas wellmart. Repetible en wellmart_prueba y en modo local.
 // Se ejecuta con mongosh dentro del contenedor mongod sin bypassDocumentValidation.
 
 const fs = require("fs");
 
-const NOMBRE_BASE = "wellmart";
+const NOMBRE_BASE = process.env.WELLMART_DB ?? "wellmart";
+const MODO_CARGA = process.env.WELLMART_VECTOR_MODE ?? "local";
+if (!["wellmart", "wellmart_prueba"].includes(NOMBRE_BASE) ||
+    !["local", "atlas_autoembed"].includes(MODO_CARGA)) {
+  throw new Error("Base o modo vectorial no permitido.");
+}
+const AUTOEMBED_CARGA = MODO_CARGA === "atlas_autoembed";
 const RUTA_FAQS = "/tmp/wellmart_carga/faqs.json";
 const RUTA_POLICIES = "/tmp/wellmart_carga/policies.json";
 
@@ -24,7 +30,7 @@ function prepararFaqBson(raw) {
     _id: String(raw._id),
     content: String(raw.content),
     metadata: meta,
-    faq_embedding: aVectorDoble(raw.faq_embedding, raw._id),
+    ...(AUTOEMBED_CARGA ? {} : { faq_embedding: aVectorDoble(raw.faq_embedding, raw._id) }),
   };
 }
 
@@ -39,7 +45,7 @@ function prepararPolicyBson(raw) {
     _id: String(raw._id),
     content: String(raw.content),
     metadata: meta,
-    policy_embedding: aVectorDoble(raw.policy_embedding, raw._id),
+    ...(AUTOEMBED_CARGA ? {} : { policy_embedding: aVectorDoble(raw.policy_embedding, raw._id) }),
   };
 }
 
@@ -64,34 +70,46 @@ let policyEliminados = 0;
 try {
   sesion.startTransaction();
 
-  coleccionActual = "faq";
-  for (const doc of faqs) {
-    documentoActual = doc._id;
-    const res = baseSesion.faq.replaceOne({ _id: doc._id }, doc, { upsert: true });
-    if (res.upsertedCount > 0) {
-      faqInsertados += 1;
-    } else {
-      faqReemplazados += 1;
+  if (AUTOEMBED_CARGA && NOMBRE_BASE === "wellmart") {
+    // Solo altas. Una colisión concurrente de _id debe abortar toda la transacción.
+    if (baseSesion.faq.findOne({}, { _id: 1 }) || baseSesion.policy.findOne({}, { _id: 1 })) {
+      throw new Error("La carga inicial de Atlas requiere faq y policy vacías.");
     }
-  }
-  documentoActual = "<depuración de FAQs obsoletas fuera de PDF>";
-  const delFaq = baseSesion.faq.deleteMany({ _id: { $nin: faqIds } });
-  faqEliminados = delFaq.deletedCount;
-
-  coleccionActual = "policy";
-  for (const doc of policies) {
-    documentoActual = doc._id;
-    const res = baseSesion.policy.replaceOne({ _id: doc._id }, doc, { upsert: true });
-    if (res.upsertedCount > 0) {
-      policyInsertados += 1;
-    } else {
-      policyReemplazados += 1;
+    coleccionActual = "faq";
+    baseSesion.faq.insertMany(faqs);
+    faqInsertados = faqs.length;
+    coleccionActual = "policy";
+    baseSesion.policy.insertMany(policies);
+    policyInsertados = policies.length;
+  } else {
+    coleccionActual = "faq";
+    for (const doc of faqs) {
+      documentoActual = doc._id;
+      const res = baseSesion.faq.replaceOne({ _id: doc._id }, doc, { upsert: true });
+      if (res.upsertedCount > 0) {
+        faqInsertados += 1;
+      } else {
+        faqReemplazados += 1;
+      }
     }
-  }
-  documentoActual = "<depuración de secciones de política fuera de PDF>";
-  const delPolicy = baseSesion.policy.deleteMany({ _id: { $nin: policyIds } });
-  policyEliminados = delPolicy.deletedCount;
+    documentoActual = "<depuración de FAQs obsoletas fuera de PDF>";
+    const delFaq = baseSesion.faq.deleteMany({ _id: { $nin: faqIds } });
+    faqEliminados = delFaq.deletedCount;
 
+    coleccionActual = "policy";
+    for (const doc of policies) {
+      documentoActual = doc._id;
+      const res = baseSesion.policy.replaceOne({ _id: doc._id }, doc, { upsert: true });
+      if (res.upsertedCount > 0) {
+        policyInsertados += 1;
+      } else {
+        policyReemplazados += 1;
+      }
+    }
+    documentoActual = "<depuración de secciones de política fuera de PDF>";
+    const delPolicy = baseSesion.policy.deleteMany({ _id: { $nin: policyIds } });
+    policyEliminados = delPolicy.deletedCount;
+  }
   sesion.commitTransaction();
 } catch (err) {
   try {
@@ -103,8 +121,8 @@ try {
   print("ERROR DE CARGA / VALIDACIÓN (transacción revertida, sin carga a medias):");
   print("  Colección: " + coleccionActual);
   print("  Documento: " + documentoActual);
-  print("  Motivo: " + err.message);
-  if (err.errInfo) {
+  if (!AUTOEMBED_CARGA) print("  Motivo: " + err.message);
+  if (!AUTOEMBED_CARGA && err.errInfo) {
     print("  Detalle del validador: " + JSON.stringify(err.errInfo, null, 2));
   }
   quit(1);
@@ -113,6 +131,12 @@ try {
 sesion.endSession();
 
 const base = db.getSiblingDB(NOMBRE_BASE);
+
+function sondaVectorial(campo, muestra) {
+  return AUTOEMBED_CARGA
+    ? { path: "content", query: { text: "devolución de compras en línea" } }
+    : { path: campo, queryVector: muestra };
+}
 
 function esperarIndicesSincronizados(segundosMax) {
   const esperadosFaqActivos = base.faq.countDocuments({ "metadata.status": "activo" });
@@ -159,8 +183,7 @@ function esperarIndicesSincronizados(segundosMax) {
             {
               $vectorSearch: {
                 index: "faq_vector_index",
-                path: "faq_embedding",
-                queryVector: vectorMuestraFaq,
+                ...sondaVectorial("faq_embedding", vectorMuestraFaq),
                 numCandidates: 20,
                 limit: 1,
                 filter: { "metadata.status": "activo" },
@@ -173,8 +196,7 @@ function esperarIndicesSincronizados(segundosMax) {
             {
               $vectorSearch: {
                 index: "policy_vector_index",
-                path: "policy_embedding",
-                queryVector: vectorMuestraPolicy,
+                ...sondaVectorial("policy_embedding", vectorMuestraPolicy),
                 numCandidates: 20,
                 limit: 1,
                 filter: { "metadata.status": "active" },

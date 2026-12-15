@@ -26,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -66,6 +67,27 @@ class BusquedaConocimientoServiceTests {
         verify(embeddingsService, never()).vectorizarDocumento(any());
         assertThat(resultados.faqs()).extracting(ResultadoFuente::id).containsExactly("FAQ-DESC-002");
         assertThat(resultados.politicas()).extracting(ResultadoFuente::id).containsExactly("POL-PROM-002#1");
+    }
+
+    @Test
+    void atlasNormalizaLaConsultaConservaFiltrosYDescartaFuentesNoVigentes() {
+        Clock reloj = Clock.fixed(Instant.parse("2026-12-12T03:30:00Z"), ZONA_MEXICO);
+        var atlas = new BusquedaProperties(200, 20, 5, 50, BusquedaProperties.ModoVector.ATLAS_AUTO_EMBED);
+        var servicio = new BusquedaConocimientoService(repository, embeddingsService, atlas, reloj);
+        var filtros = new FiltrosBusqueda("returns", null, null, "online", null);
+        when(repository.buscarHibridaTexto(ColeccionConocimiento.FAQ, "devolución", filtros, 3, 20))
+                .thenReturn(List.of(crearFaq("FAQ-DEVO-001", "obsoleto")));
+        when(repository.buscarHibridaTexto(ColeccionConocimiento.POLICY, "devolución", filtros, 8, 20))
+                .thenReturn(List.of(
+                        crearPolitica("POL-DEVO-001#1", "active", null, "2026-12-10"),
+                        crearPolitica("POL-DEVO-002#1", "active", null, "2026-12-11")));
+
+        ResultadosBusqueda resultado = servicio.buscar("devolucio\u0301n", TipoBusqueda.HIBRIDA, filtros, 3);
+
+        verifyNoInteractions(embeddingsService);
+        verify(repository).buscarHibridaTexto(ColeccionConocimiento.FAQ, "devolución", filtros, 3, 20);
+        assertThat(resultado.faqs()).isEmpty();
+        assertThat(resultado.politicas()).extracting(ResultadoFuente::id).containsExactly("POL-DEVO-002#1");
     }
 
     @Test

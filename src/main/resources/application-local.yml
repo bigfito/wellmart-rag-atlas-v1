@@ -1,0 +1,9 @@
+# Laboratorio con MongoDB Community y mongot. También es el perfil por omisión.
+spring:
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/wellmart?directConnection=true}
+    database: ${MONGODB_DATABASE:wellmart}
+
+wellmart:
+  busqueda:
+    modo-vector: local

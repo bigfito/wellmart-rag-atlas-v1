@@ -1,11 +1,17 @@
 // Script de verificación ejecutado con mongosh dentro del contenedor mongod.
-// Lee exclusivamente de la base wellmart en MongoDB y usa 02-consultas-busqueda.js sin reescribir consultas.
+// Lee el destino seleccionado y utiliza directamente 02-consultas-busqueda.js.
 
 const fs = require("fs");
 
 load("/tmp/wellmart_verif/02-consultas-busqueda.js");
 
-const NOMBRE_BASE = "wellmart";
+const NOMBRE_BASE = process.env.WELLMART_DB ?? "wellmart";
+const MODO_CARGA = process.env.WELLMART_VECTOR_MODE ?? "local";
+if (!["wellmart", "wellmart_prueba"].includes(NOMBRE_BASE) ||
+    !["local", "atlas_autoembed"].includes(MODO_CARGA)) {
+  throw new Error("Base o modo vectorial no permitido.");
+}
+const AUTOEMBED_CARGA = MODO_CARGA === "atlas_autoembed";
 const base = db.getSiblingDB(NOMBRE_BASE);
 
 const entrada = JSON.parse(fs.readFileSync("/tmp/wellmart_verif/entrada_verificacion.json", "utf8"));
@@ -50,6 +56,12 @@ for (const r of base.policy
 // b) Vectores: 1024 dimensiones, todos BSON double, norma L2 en [0.999, 1.001]
 // ------------------------------------------------------------------
 function auditarVectores(nombreCol, campoVec) {
+  if (AUTOEMBED_CARGA) {
+    const obsoletos = base.getCollection(nombreCol).countDocuments({
+      $or: [{ faq_embedding: { $exists: true } }, { policy_embedding: { $exists: true } }],
+    });
+    return { vectores_manuales: obsoletos };
+  }
   const noDouble = base
     .getCollection(nombreCol)
     .aggregate([
@@ -276,21 +288,18 @@ const TIEMPO_MAX_INDICES_MS = 120 * 1000;
 const INTERVALO_INDICES_MS = 1000;
 
 function leerEstadoIndices() {
-  const faqIdx = base.faq.getSearchIndexes().map((i) => ({
-    collection: "faq",
-    name: i.name,
-    type: i.type,
-    status: i.status,
-    queryable: Boolean(i.queryable),
-  }));
-  const polIdx = base.policy.getSearchIndexes().map((i) => ({
-    collection: "policy",
-    name: i.name,
-    type: i.type,
-    status: i.status,
-    queryable: Boolean(i.queryable),
-  }));
-  return [...faqIdx, ...polIdx];
+  return ["faq", "policy"].flatMap((collection) =>
+    base.getCollection(collection).getSearchIndexes().map((i) => ({
+      collection,
+      name: i.name,
+      type: i.type,
+      status: i.status,
+      queryable: i.queryable === true,
+      ...(AUTOEMBED_CARGA && i.type === "vectorSearch"
+        ? { fields: i.latestDefinition?.fields ?? [] }
+        : {}),
+    }))
+  );
 }
 
 function cuatroIndicesListos(lista) {
@@ -337,7 +346,7 @@ if (!indicesListos) {
       TIEMPO_MAX_INDICES_MS / 1000 +
       " s) esperando a que los cuatro índices de búsqueda estén en READY y consultables."
   );
-  if (ultimoErrorIndices) {
+  if (ultimoErrorIndices && !AUTOEMBED_CARGA) {
     print("  Último error al consultar getSearchIndexes(): " + ultimoErrorIndices);
   }
   print("  Estado de cada índice al agotarse el tiempo:");
@@ -398,8 +407,8 @@ function medirMs(fn) {
 }
 
 for (const item of entrada.preguntas) {
-  const vec = aVectorDoble(item.vector);
   const q = item.pregunta;
+  const vec = AUTOEMBED_CARGA ? q : aVectorDoble(item.vector);
 
   const mTxt = medirMs(() => ({
     faq: busquedaTexto(base, "faq", q, {}, 3).toArray(),
@@ -467,9 +476,9 @@ const exactaPolDevo002 = busquedaTexto(base, "policy", "POL-DEVO-002", {}, 3)
 // ------------------------------------------------------------------
 const sondasNoVigentes = [];
 for (const sonda of entrada.sondas_no_vigentes) {
-  const vec = aVectorDoble(sonda.vector);
   const col = sonda.coleccion;
   const q = sonda.consulta;
+  const vec = AUTOEMBED_CARGA ? q : aVectorDoble(sonda.vector);
 
   const rTxt = busquedaTexto(base, col, q, {}, 10).toArray();
   const rSem = busquedaSemantica(base, col, vec, {}, 10).toArray();
@@ -490,9 +499,9 @@ for (const sonda of entrada.sondas_no_vigentes) {
 // k) Efectividad de filtros sobre el corpus real (MDB-04)
 // ------------------------------------------------------------------
 const qDevo = entrada.preguntas[0];
-const vDevo = aVectorDoble(qDevo.vector);
+const vDevo = AUTOEMBED_CARGA ? qDevo.pregunta : aVectorDoble(qDevo.vector);
 const qProd = entrada.preguntas[5];
-const vProd = aVectorDoble(qProd.vector);
+const vProd = AUTOEMBED_CARGA ? qProd.pregunta : aVectorDoble(qProd.vector);
 
 function resumirDocsFiltro(arr) {
   return arr.map((d) => ({
@@ -527,6 +536,8 @@ const pruebasFiltrosReales = [
 ];
 
 const salida = {
+  database: NOMBRE_BASE,
+  vector_mode: MODO_CARGA,
   conteos: {
     total_faq: totalFaq,
     total_policy: totalPolicy,

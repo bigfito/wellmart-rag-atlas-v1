@@ -115,6 +115,7 @@ public class ConversacionMemoriaService {
             + "Tu consulta se conservó y puedes revisar las fuentes vigentes encontradas o intentarlo de nuevo.";
 
     private static final Pattern FECHA_ISO = Pattern.compile("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
+    private static final Pattern REFERENCIA_PEDIDO = Pattern.compile("pedido:WM-[0-9]{4,}");
     private static final Pattern CODIGO_DOCUMENTAL =
             Pattern.compile("^(POL-[A-Z]{3,4}-[0-9]{3}(?:#[0-9]+)?|FAQ-[A-Z]{3,4}-[0-9]{3})$",
                     Pattern.CASE_INSENSITIVE);
@@ -799,8 +800,50 @@ public class ConversacionMemoriaService {
         return vistas;
     }
 
-    private static Map<String, AcumuladorTurno> agruparTurnos(List<SessionEvent> bitacora) {
-        Map<String, AcumuladorTurno> porTurnId = new LinkedHashMap<>();
+    /**
+     * Para una pregunta de seguimiento solo se admite un folio ya verificado en la última
+     * respuesta activa del mismo cliente. No se heredan valores ni se infieren folios del texto.
+     */
+    public Optional<String> pedidoDelUltimoTurno(String conversacionId, long clienteId) {
+        Session sesion = sessionService.findById(conversacionId);
+        if (sesion == null || !coincideCliente(sesion, clienteId) || estaCerrada(conversacionId)) {
+            return Optional.empty();
+        }
+        var turnos = agruparTurnos(sessionService.getEvents(conversacionId, EventFilter.active()));
+        if (turnos.isEmpty()) {
+            return Optional.empty();
+        }
+        AcumuladorTurno ultimo = turnos.lastEntry().getValue();
+        if (ultimo.pregunta == null || ultimo.respuesta == null || ultimo.fallo != null || ultimo.cancelacion != null
+                || !ultimo.turnId.equals(ultimo.pregunta.getMetadata().get("turn_id"))
+                || !ultimo.turnId.equals(ultimo.respuesta.getMetadata().get("turn_id"))) {
+            return Optional.empty();
+        }
+        Object guardada = ultimo.respuesta.getMetadata().get(METADATA_UI_TURN);
+        if (!(guardada instanceof String json)) {
+            return Optional.empty();
+        }
+        VistaTurno vista;
+        try {
+            vista = jsonMapper.readValue(json, VistaTurno.class);
+        } catch (RuntimeException ex) {
+            return Optional.empty();
+        }
+        if (vista == null || vista.estado() != EstadoRespuestaCopiloto.CON_FUENTES) {
+            return Optional.empty();
+        }
+        List<String> pedidos = frasesDe(vista).stream()
+                .filter(Objects::nonNull)
+                .filter(VistaFrase::esDato)
+                .map(VistaFrase::etiquetaCita)
+                .filter(Objects::nonNull)
+                .filter(REFERENCIA_PEDIDO.asMatchPredicate())
+                .distinct().limit(2).toList();
+        return pedidos.size() == 1 ? Optional.of(pedidos.getFirst().substring("pedido:".length())) : Optional.empty();
+    }
+
+    private static SequencedMap<String, AcumuladorTurno> agruparTurnos(List<SessionEvent> bitacora) {
+        SequencedMap<String, AcumuladorTurno> porTurnId = new LinkedHashMap<>();
         int indiceSinTurnId = 0;
         String ultimoTurnIdAbierto = null;
         for (SessionEvent ev : bitacora) {
@@ -967,11 +1010,15 @@ public class ConversacionMemoriaService {
     public record TurnoVerificado(String pregunta, String respuesta) {
     }
 
-    private static String unirVistaFrases(VistaTurno vista) {
+    private static List<VistaFrase> frasesDe(VistaTurno vista) {
         List<VistaFrase> todas = new ArrayList<>(listaSegura(vista.respuestaDirecta()));
         todas.addAll(listaSegura(vista.detalles()));
         todas.addAll(listaSegura(vista.condiciones()));
-        return todas.stream().map(VistaFrase::texto).filter(Objects::nonNull).collect(Collectors.joining(" "));
+        return todas;
+    }
+
+    private static String unirVistaFrases(VistaTurno vista) {
+        return frasesDe(vista).stream().map(VistaFrase::texto).filter(Objects::nonNull).collect(Collectors.joining(" "));
     }
 
     private static Map<String, DecisionMemoria> decisionesDeMemoria(List<SessionEvent> bitacora) {

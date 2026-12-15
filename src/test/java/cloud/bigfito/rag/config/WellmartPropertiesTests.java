@@ -11,8 +11,10 @@ import cloud.bigfito.rag.config.embeddings.EmbeddingsProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.io.ClassPathResource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -53,6 +55,7 @@ class WellmartPropertiesTests {
             assertThat(emb.tiempoMaximo()).isEqualTo(Duration.ofSeconds(15));
 
             BusquedaProperties busq = ctx.getBean(BusquedaProperties.class);
+            assertThat(busq.modoVector()).isEqualTo(BusquedaProperties.ModoVector.LOCAL);
             assertThat(busq.candidatosVector()).isEqualTo(200);
             assertThat(busq.porBusquedaHibrida()).isEqualTo(20);
             assertThat(busq.limitePorOmision()).isEqualTo(10);
@@ -65,6 +68,29 @@ class WellmartPropertiesTests {
             Clock clock = ctx.getBean(Clock.class);
             assertThat(clock.getZone()).isEqualTo(ZoneId.of("America/Mexico_City"));
         });
+    }
+
+    @Test
+    void perfilAtlasConfiguraBusquedaYUmbralesSoloParaConocimiento() throws Exception {
+        var atlas = new YamlPropertySourceLoader()
+                .load("atlas", new ClassPathResource("application-atlas.yml")).getFirst();
+        assertThat(atlas.getProperty("spring.mongodb.uri")).isEqualTo("${MONGODB_URI}");
+        assertThat(atlas.getProperty("spring.mongodb.database")).isEqualTo("wellmart");
+        assertThat(atlas.getProperty("wellmart.mongodb.seleccion-servidor")).isEqualTo("10s");
+        assertThat(atlas.getProperty("wellmart.mongodb.conexion")).isEqualTo("5s");
+        assertThat(atlas.getProperty("wellmart.mongodb.lectura")).isEqualTo("20s");
+        assertThat(atlas.getProperty("wellmart.historial.modo-vector")).isNull();
+        assertThat(atlas.getProperty("wellmart.memoria-cliente.modo-vector")).isNull();
+        contextRunner.withInitializer(ctx -> ctx.getEnvironment().getPropertySources().addFirst(atlas))
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    assertThat(ctx.getBean(BusquedaProperties.class).modoVector())
+                            .isEqualTo(BusquedaProperties.ModoVector.ATLAS_AUTO_EMBED);
+                    var umbral = ctx.getBean(CopilotoProperties.class).umbralRelevancia();
+                    assertThat(umbral.texto()).isZero();
+                    assertThat(umbral.semantica()).isEqualTo(0.667);
+                    assertThat(umbral.hibrida()).isEqualTo(0.667);
+                });
     }
 
     @Test

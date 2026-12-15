@@ -868,6 +868,25 @@ class CopilotoServiceTests {
         );
     }
 
+    @Test
+    void elCodigoExactoSoloSuperaElUmbralSiLaSeccionCoincide() {
+        var umbral = new CopilotoProperties(5, Duration.ofSeconds(30), "medium",
+                new CopilotoProperties.UmbralRelevancia(0, 0.667, 0.667), 3);
+        buscarDevuelve(List.of(), List.of(crearPoliticaConPuntaje("POL-DEVO-002#5", 0.02, 0.55)));
+        var llamadas = new AtomicInteger();
+        ChatModel modelo = prompt -> {
+            llamadas.incrementAndGet();
+            return modeloOk(SOLO_PREGUNTA).call(prompt);
+        };
+        var servicio = crearServicio(modelo, true, umbral);
+        servicio.responder("POL-DEVO-002#6", TipoBusqueda.HIBRIDA);
+        servicio.responder("POL-DEVO-002#5 y otra cosa", TipoBusqueda.HIBRIDA);
+        assertThat(llamadas.get()).isZero();
+        servicio.responder(" pol-devo-002#5 ", TipoBusqueda.HIBRIDA);
+        servicio.responder("POL-DEVO-002", TipoBusqueda.HIBRIDA);
+        assertThat(llamadas.get()).isEqualTo(2);
+    }
+
     private static ResultadoFuente crearFaqConPuntaje(String id, double puntaje, double puntajeSemantico) {
         return new ResultadoFuente(
                 1, puntaje, id, ColeccionConocimiento.FAQ, id, null,

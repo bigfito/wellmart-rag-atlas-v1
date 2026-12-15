@@ -1,14 +1,22 @@
 # RF-64 · Migrar los datos y las búsquedas de Wellmart ROC a MongoDB Atlas
 
-**Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026 · Prioridad por definir**
+**Ola 8 · Requerimiento funcional obligatorio · Aprobado el 14 de diciembre de 2026 · Cerrado**
 
 [Documento base, sección 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.md) · [Plan de migración](../migration/MIGRATION-TO-ATLAS.md)
 
 ## Objetivo y punto de partida
 
-Migrar las seis colecciones de MongoDB Community Server a Atlas y resolver allí las búsquedas de texto completo, semántica e híbrida. Mantener PostgreSQL 18 y la aplicación en local. La ola 8 sigue pendiente y es independiente de RF-63.
+Migrar las seis colecciones de MongoDB Community Server a Atlas y resolver allí las búsquedas de texto completo, semántica e híbrida. Mantener PostgreSQL 18 y la aplicación en local. La ola 8 es independiente de RF-63.
 
 La referencia técnica es la [estabilización local v1.0.2](estabilizacion-v1.0.2/README.md). El [cierre de RF-41 con Claude](cierre-rf41.md) y el [ensayo de RF-42](informe-7cd.md) se conservan como evidencia histórica de la versión anterior. Conservar el corpus, las consultas y las métricas de esa versión para repetir la comparación.
+
+## Destino confirmado
+
+El 14 de diciembre de 2026 se confirmó el uso exclusivo del clúster M10 de Google Cloud (`CENTRAL_US`) para Wellmart ROC. La base `wellmart` de Atlas es el destino operativo desde el corte definitivo. La base local del mismo nombre se conserva para comparación y reversión. Las pruebas que borran o recrean datos utilizarán únicamente `wellmart_prueba`.
+
+El responsable confirmó *Storage Scaling* activo y *Cluster Tier Scaling* desactivado. Autorizó `voyage-4` y un máximo de **5 USD de consumo incremental en Atlas** para toda la ola. El [registro de 8C](../migration/OLA-8-AVANCE.md#8c-carga-y-verificación-en-atlas) documenta la carga de 314 documentos y las pruebas de recuperación. El [registro de 8D](../migration/OLA-8-AVANCE.md#8d-roles-y-datos-operativos) documenta la validación de permisos, aislamiento, caducidad y borrado con datos sintéticos. Se retiraron las tres cuentas tras el ensayo. El 14 de diciembre de 2026 el responsable aprobó el cierre de [8E](../migration/8E-EVALUACION.md) y [8F](../migration/8F-REVERSION.md) y autorizó la [preparación de 8G](../migration/8G-PREPARACION.md). La conciliación de costos queda como seguimiento administrativo. El [procedimiento de sincronización](../migration/8G-OPERACION.md) y la [verificación posterior](../migration/8H-VERIFICACION.md) se ejecutaron tras la autorización. El [plan de solo lectura](../migration/OLA-8-AVANCE.md#plan-de-solo-lectura-del-14-de-diciembre-de-2026) calculó 52 altas. El corte confirmó las 52 altas y la evaluación de RF-41 aprobó los 30 casos. La [lectura de índices por el conector](../migration/8G-OPERACION.md#índices-de-búsqueda-con-el-conector) se probó en los tres modos sin ampliar los permisos.
+
+**Alcance del laboratorio (v0.57).** Se excluyen los respaldos de datos y la custodia de claves de respaldo. El corte compara en memoria las seis colecciones y mantiene el servicio local disponible para un posible regreso. Si hubo escrituras en Atlas, se deben conciliar los cambios antes de reactivar el servicio local.
 
 ## Alcance del piloto
 
@@ -35,7 +43,7 @@ Para los campos gestionados por Atlas, separar el flujo automático de la genera
 
 ## Criterios de aceptación
 
-1. **Comprobar los datos.** Comparar recuentos, identificadores y contenido de origen. Probar acceso, conversación, pedidos, memoria e historial con dos operadores y dos clientes. Verificar caducidad, eliminación y recuperación tras un fallo. Ensayar el regreso al entorno local manteniendo los cambios posteriores a la copia.
+1. **Comprobar los datos.** Comparar recuentos, identificadores y contenido de origen. Probar acceso, conversación, pedidos, memoria e historial con dos operadores y dos clientes. Verificar caducidad, eliminación y recuperación tras un fallo. Ensayar el regreso al entorno local conservando los cambios realizados en Atlas.
 2. **Medir la calidad.** Repetir RF-41 en las mismas condiciones. Se exigen al menos 27 aciertos de 30 y cero fallos en los grupos de escalamiento, falta de información, documentos no vigentes y acciones no permitidas. Ninguna cita puede proceder de una fuente no vigente. Comparar también la presencia de la fuente correcta entre las tres primeras, su posición y las diferencias por modalidad.
 3. **Comparar tiempos y costos.** Registrar latencia por consulta y tiempo de actualización del índice. Comparar almacenamiento, cómputo de búsqueda, generación de embeddings y transferencia para el mismo volumen de uso. Documentar el costo y el trabajo operativo de cada alternativa.
 4. **Verificar el traslado.** Definir el corte de escrituras, sincronizar los cambios finales y repetir los controles en Atlas. Si falla un criterio, mantener o recuperar el servicio local y corregir el problema. RF-64 sigue abierto hasta verificar la migración y la reversión.

@@ -1,6 +1,8 @@
 spring:
   application:
     name: wellmart-rag
+  profiles:
+    default: local
   config:
     # Reutiliza las variables del .env del docker compose (misma carpeta raíz).
     import: optional:file:.env[.properties]

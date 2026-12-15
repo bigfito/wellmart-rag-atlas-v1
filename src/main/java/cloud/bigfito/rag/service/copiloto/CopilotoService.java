@@ -12,6 +12,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
@@ -488,7 +489,14 @@ public class CopilotoService {
         // contextualizada, se llama únicamente cuando la pregunta parece de seguimiento.
         // RF-04: una memoria del cliente que pasa su puntaje mínimo también permite llamarlo.
         double umbral = properties.umbralRelevancia().para(modalidad);
-        if (!fuentesEnviadas.isEmpty() && !debeLlamarAlModelo(evaluacion, memorias) && !recuerdoConHistoria) {
+        // La relevancia documental no mide si hay un precio o una guía en PostgreSQL.
+        // Una consulta por identificador solo tiene respaldo si coincide con una fuente vigente.
+        boolean sinRespaldo = !debeLlamarAlModelo(evaluacion, memorias) && !recuerdoConHistoria
+                && !coincideDocumento(consulta, fuentesEnviadas);
+        Optional<DatoSolicitado> dato = herramientasDisponibles() && intencion == IntencionConversacion.CONSULTA
+                ? datoSolicitado(consulta, clienteId, usarMemoria ? conversacionId : null)
+                : Optional.empty();
+        if (!fuentesEnviadas.isEmpty() && sinRespaldo && dato.isEmpty()) {
             log.info("Turno sin fuentes relevantes: puntajeSola={}, puntajeContexto={}, seguimiento={}, umbral={} (modalidad={}). No se llama al modelo.",
                     String.format(Locale.ROOT, "%.4f", evaluacion.puntajeSola()),
                     String.format(Locale.ROOT, "%.4f", evaluacion.puntajeContextualizada()),
@@ -548,6 +556,7 @@ public class CopilotoService {
                         + armarContextoMemorias(memorias)
                         + instruccionesPropuestaMemoria(clienteId)
                         + instruccionesHerramientas(clienteId)
+                        + dato.map(DatoSolicitado::instruccion).orElse("")
                         + formatoDeSalida(opcionesEsquema != null, convertidor.getFormat());
                 try (TurnoMemoriaSessionService.AmbitoTurno ambito =
                         memoriaService.abrirAmbitoTurno(conversacionId, turnId, modalidad)) {
@@ -575,6 +584,7 @@ public class CopilotoService {
                         + "=== CONSULTA DEL OPERADOR ===\n"
                         + "<consulta_operador>\n" + consulta.trim() + "\n</consulta_operador>\n"
                         + instruccionesHerramientas(clienteId)
+                        + dato.map(DatoSolicitado::instruccion).orElse("")
                         + formatoDeSalida(opcionesEsquema != null, convertidor.getFormat());
                 ChatClient.ChatClientRequestSpec solicitud = chatClient.prompt()
                         .system(sistemaBase)
@@ -720,7 +730,10 @@ public class CopilotoService {
         verificacion.descartes().forEach(motivo ->
                 log.warn("Comprobación de la respuesta (RF-08): {}.", OfuscadorRastro.limpiar(motivo)));
 
-        if (!verificacion.tieneRespaldo()) {
+        boolean faltaDato = dato.isPresent() && (sinRespaldo || fuentesEnviadas.isEmpty())
+                && verificacion.respuestaDirecta().stream().noneMatch(frase -> frase.esDato()
+                        && dato.get().referencia().equals(frase.referenciaDato()));
+        if (!verificacion.tieneRespaldo() || faltaDato) {
             ConversacionMemoriaService.comprobacionRechazada(true);
             log.warn("Respuesta descartada: {} (modalidad={}).",
                     verificacion.cifraSinRespaldo() != null
@@ -859,6 +872,31 @@ public class CopilotoService {
         }
         log.info("Herramientas usadas en el turno: {}: {} de {}.",
                 String.join(", ", registro.llamadas()), registro.llamadas().size(), maximo);
+    }
+
+    private static boolean coincideDocumento(String consulta, List<ResultadoFuente> fuentes) {
+        String codigo = consulta.strip();
+        return fuentes.stream().anyMatch(f -> codigo.equalsIgnoreCase(f.id())
+                || codigo.equalsIgnoreCase(f.documentoId()));
+    }
+
+    private record DatoSolicitado(String referencia, String instruccion) {}
+
+    private Optional<DatoSolicitado> datoSolicitado(
+            String consulta, @Nullable Long clienteId, @Nullable String conversacionId) {
+        Optional<String> sku = IntencionConversacion.skuParaPrecio(consulta);
+        if (sku.isPresent()) {
+            return Optional.of(new DatoSolicitado("producto:" + sku.get(),
+                    "Para el precio solicitado consulta precio_producto con el SKU " + sku.get()
+                    + " y el país indicado. Cita el DATO de este turno en la respuesta directa.\n"));
+        }
+        if (clienteId == null || conversacionId == null || !IntencionConversacion.pideGuiaDelPedidoAnterior(consulta)) {
+            return Optional.empty();
+        }
+        return memoriaService.pedidoDelUltimoTurno(conversacionId, clienteId)
+                .map(folio -> new DatoSolicitado("pedido:" + folio,
+                        "Para la guía vuelve a consultar detalle_pedido con el folio " + folio
+                        + ". Usa solo el resultado de este turno y cita el DATO en la respuesta directa.\n"));
     }
 
     private boolean herramientasDisponibles() {

@@ -11,7 +11,9 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import cloud.bigfito.rag.config.copiloto.CopilotoProperties;
+import cloud.bigfito.rag.config.memoria.MemoriaProperties;
 import cloud.bigfito.rag.model.busqueda.ColeccionConocimiento;
+import cloud.bigfito.rag.model.busqueda.OrigenHibrido;
 import cloud.bigfito.rag.model.busqueda.ResultadoFuente;
 import cloud.bigfito.rag.model.busqueda.ResultadosBusqueda;
 import cloud.bigfito.rag.model.busqueda.TipoBusqueda;
@@ -25,6 +27,9 @@ import cloud.bigfito.rag.service.busqueda.BusquedaConocimientoService;
 import cloud.bigfito.rag.service.copiloto.herramientas.EjecutorHerramientas;
 import cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas;
 import cloud.bigfito.rag.service.copiloto.herramientas.ProductoHerramientas;
+import cloud.bigfito.rag.service.embeddings.EmbeddingsService;
+import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
+import cloud.bigfito.rag.service.memoria.TurnoMemoriaSessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,12 +44,14 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.session.InMemorySessionRepository;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessResourceFailureException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -290,7 +297,103 @@ class CopilotoHerramientasTests {
         verifyNoInteractions(repository);
     }
 
+    private static final CopilotoProperties UMBRAL = new CopilotoProperties(
+            5, Duration.ofSeconds(30), "medium", new CopilotoProperties.UmbralRelevancia(0, 0.667, 0.667), 3);
+
+    private void conCoincidenciasDebiles() {
+        ResultadoFuente debil = new ResultadoFuente(
+                1, 0.02, "FAQ-PROD-001", ColeccionConocimiento.FAQ, "FAQ-PROD-001", null,
+                "Pregunta", null, "Texto", null, "Texto", "faq", "product", null, null, "es",
+                "2026-12-10", null, null, "activo", 5, false,
+                new OrigenHibrido(1, 1, 0.60));
+        when(busquedaService.buscar(any(), any(), anyInt()))
+                .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(debil), List.of()));
+    }
+
+    @Test
+    void precioConSkuCompletoPuedeUsarPostgresAunqueLosDocumentosSeanDebiles() {
+        conCoincidenciasDebiles();
+        when(repository.precioPorSkuYPais("WM-AB-2301", "MX")).thenReturn(Optional.of(new ProductoPrecio(
+                "WM-AB-2301", "Ejemplo", "Cuidado", "100 ml", 100, "demo", "MX", "MXN", new BigDecimal("349.00"))));
+        var servicio = servicio(contexto -> {
+            productoHerramientas.precioProducto("WM-AB-2301", "MX", contexto);
+            return jsonDato("El precio de WM-AB-2301 es 349.00 MXN.", "producto:WM-AB-2301");
+        }, UMBRAL, null);
+        var r = servicio.responder("¿Cuánto cuesta wm-ab-2301 en México?", TipoBusqueda.HIBRIDA, null);
+        assertThat(r.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(r.respuestaDirecta().getFirst().referenciaDato()).isEqualTo("producto:WM-AB-2301");
+        verify(repository).precioPorSkuYPais("WM-AB-2301", "MX");
+    }
+
+    @Test
+    void unPrecioInventadoSinConsultarLaHerramientaNoSeAceptaAunqueCoincidaElSku() {
+        conCoincidenciasDebiles();
+        var servicio = servicio(contexto -> jsonDato("Cuesta 349.00 MXN.", "producto:WM-CC-2402"), UMBRAL, null);
+        var r = servicio.responder("Precio de lista de WM-CC-2402 en México", TipoBusqueda.HIBRIDA, null);
+        assertThat(r.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void noSeAceptaPrecioDeOtroSku() {
+        conCoincidenciasDebiles();
+        when(repository.precioPorSkuYPais("SKU-001", "MX")).thenReturn(Optional.of(producto()));
+        var servicio = servicio(contexto -> {
+            productoHerramientas.precioProducto("SKU-001", "MX", contexto);
+            return jsonDato("El precio de SKU-001 es 1,250.00 MXN.", "producto:SKU-001");
+        }, UMBRAL, null);
+        var r = servicio.responder("Precio de lista de WM-CC-2402 en México", TipoBusqueda.HIBRIDA, null);
+        assertThat(r.estado()).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        verify(repository).precioPorSkuYPais("SKU-001", "MX");
+    }
+
+    @Test
+    void unCodigoAisladoOIncompletoYUnaGuiaSinContextoNoEludenElUmbral() {
+        conCoincidenciasDebiles();
+        var servicio = servicio(contexto -> { throw new AssertionError("No debía consultar al modelo"); }, UMBRAL, null);
+        for (String texto : List.of("precio WM-0016", "precio WM-CC-240", "precio WM-CC-24024",
+                "precio xWM-CC-2402", "precio WM-CC-2402-inventado", "WM-CC-2402",
+                "precio WM-CC-2402 y WM-AB-2301", "precio de bitcoin WM-CC-2402",
+                "¿Y cuál es la guía?", "¿Y cuál es la guía de turismo?", "FAQ-PROD-002")) {
+            assertThat(servicio.responder(texto, TipoBusqueda.HIBRIDA, 1L).estado())
+                    .as(texto).isEqualTo(EstadoRespuestaCopiloto.SIN_INFORMACION);
+        }
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void guiaReconsultaElUnicoPedidoVerificadoDelUltimoTurno() {
+        var repo = InMemorySessionRepository.builder().build();
+        var config = MemoriaProperties.porOmision();
+        var memoria = new ConversacionMemoriaService(new TurnoMemoriaSessionService(repo, config), repo,
+                mock(EmbeddingsService.class), config, RELOJ);
+        String id = memoria.asegurarConversacionActiva(null, "ana.operadora", 1L).id();
+        when(repository.pedidoPorFolio("WM-0010", 1L)).thenReturn(Optional.of(pedido()));
+        servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return jsonDato("El pedido WM-0010 está enviado.", "pedido:WM-0010");
+        }, UMBRAL, memoria).responder("¿Dónde está el pedido WM-0010?", TipoBusqueda.HIBRIDA, 1L, id);
+        assertThat(memoria.pedidoDelUltimoTurno(id, 1L)).contains("WM-0010");
+        assertThat(memoria.pedidoDelUltimoTurno(id, 2L)).isEmpty();
+        conCoincidenciasDebiles();
+        var copiloto = servicio(contexto -> {
+            pedidoHerramientas.detallePedido("WM-0010", contexto);
+            return jsonDato("La guía es CE-00042.", "pedido:WM-0010");
+        }, UMBRAL, memoria);
+        var r = copiloto.responder("¿Y cuál es la guía?", TipoBusqueda.HIBRIDA, 1L, id);
+        assertThat(r.estado()).isEqualTo(EstadoRespuestaCopiloto.CON_FUENTES);
+        assertThat(r.respuestaDirecta().getFirst().referenciaDato()).isEqualTo("pedido:WM-0010");
+        verify(repository, times(2)).pedidoPorFolio("WM-0010", 1L);
+        copiloto.responder("Gracias", TipoBusqueda.HIBRIDA, 1L, id);
+        assertThat(memoria.pedidoDelUltimoTurno(id, 1L)).isEmpty();
+    }
+
     private CopilotoService servicio(Function<ToolContext, String> respuestaModelo) {
+        return servicio(respuestaModelo, CopilotoProperties.basicas(5, Duration.ofSeconds(30)), null);
+    }
+
+    private CopilotoService servicio(Function<ToolContext, String> respuestaModelo, CopilotoProperties config,
+            ConversacionMemoriaService memoria) {
         ChatModel modelo = new ChatModel() {
             @Override
             public ChatResponse call(org.springframework.ai.chat.prompt.Prompt prompt) {
@@ -310,9 +413,9 @@ class CopilotoHerramientasTests {
         return new CopilotoService(
                 busquedaService,
                 ChatClient.builder(modelo).defaultOptions(ToolCallingChatOptions.builder()).build(),
-                CopilotoProperties.basicas(5, Duration.ofSeconds(30)), RELOJ, () -> true,
+                config, RELOJ, () -> true,
                 new ClassPathResource(CopilotoService.RUTA_INSTRUCCIONES),
-                pedidoHerramientas, productoHerramientas, ejecutor
+                pedidoHerramientas, productoHerramientas, ejecutor, memoria, RELOJ.getZone()
         );
     }
 
