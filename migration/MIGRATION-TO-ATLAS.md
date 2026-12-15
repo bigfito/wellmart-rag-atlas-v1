@@ -53,6 +53,8 @@ La ola 8 toma como referencia técnica la [estabilización local v1.0.2](../docs
 
 ### 1.2 Inventario actual del modelo MongoDB (`wellmart`)
 
+> Este inventario describe el punto de partida en Community, antes de RF-64. En Atlas, tras la [Subfase B](SUBFASE-B-PLAN.md#registro), no existen `title_embedding` ni `memory_embedding`, y `session_autoembed_index` y `memory_autoembed_index` sustituyen a `session_vector_index` y `memory_vector_index`.
+
 El modelo documental actual en [data-models/mongodb-model/](../data-models/mongodb-model) consta de **6 colecciones**, **14 índices regulares** (4 en `01`, 9 en `04` y 1 en `08`, sin contar los índices automáticos de `_id`) y **7 índices de búsqueda / vectoriales**, todos gobernados por validadores `$jsonSchema` en modo `strict` / `error` con `additionalProperties: false` en la raíz:
 
 | Colección | Script origen | Docs actuales | Campo vectorial actual (`double[1024]`) | Índices regulares / TTL | Índices `search` y `vectorSearch` (total: 7) | Restricciones críticas del validador `$jsonSchema` |
@@ -132,7 +134,7 @@ El diseño actual requiere **7 índices de búsqueda/vectoriales simultáneos** 
 - **Reglas estrictas de coherencia ([MONGODB-ATLAS.md](MONGODB-ATLAS.md)):**
   - Con `autoEmbed`, los vectores generados viven en la colección interna administrada por Atlas (`__mdb_internal_search`), no como arreglo `double[1024]` en el documento operativo.
   - En `$vectorSearch`, la aplicación envía **únicamente** `query: { text: ... }` contra el campo indexado con `autoEmbed`; **nunca** se mezclan `query.text` y `queryVector`, ni se comparan puntajes o vectores entre `voyage-4-nano` local y `voyage-4` de Atlas.
-  - Los umbrales calibrados hoy en [application.yml](../src/main/resources/application.yml) (`0.66` para `copiloto.umbral-relevancia`, `0.69` para `historial.puntaje-minimo` y `0.66` para `memoria-cliente.puntaje-minimo`) son específicos de `voyage-4-nano` y requieren una calibración por dominio. En 8C se fijó `0.667` en semántica e híbrida para las consultas de conocimiento del perfil `atlas`. Historial y memoria conservan el modelo y los umbrales locales.
+  - Los umbrales calibrados hoy en [application.yml](../src/main/resources/application.yml) (`0.66` para `copiloto.umbral-relevancia`, `0.69` para `historial.puntaje-minimo` y `0.66` para `memoria-cliente.puntaje-minimo`) son específicos de `voyage-4-nano` y requieren una calibración por dominio. En 8C se fijó `0.667` en semántica e híbrida para las consultas de conocimiento del perfil `atlas`. Desde la [Subfase B](SUBFASE-B-PLAN.md#registro), el perfil `atlas` usa `voyage-4` con `0.70` para el historial y `0.68` para la memoria del cliente. El perfil `local` conserva `0.69` y `0.66`.
 
 ### 2.4 Tratamiento de textos, privacidad y clasificación por colección
 
@@ -170,7 +172,7 @@ Sin embargo, uno de los criterios centrales de `RF-64` es que *"los cambios en e
   - Se conservan **intactas** todas las demás reglas estrictas: `additionalProperties: false`, patrones de `_id`, enumeraciones (`status`, `category`, `channel`, `purchase_origin`), `oneOf` de `scope`/`product_name`, enteros `int` (`version`, `authority_level`, `section_number`), booleanos y rechazo de `_class` o opcionales vacíos.
 - **En Subfase B (`session` y `customer_memory`):**
   - `validadorSession` en `04-memoria-colecciones-e-indices.js` **ya tiene `title_embedding` como opcional** (no figura en `required`), por lo que no requiere cambio estructural.
-  - Si Subfase B activa `autoEmbed` sobre `customer_memory`, cuando `WELLMART_MEMORY_VECTOR_MODE === "atlas_autoembed"`, se remueve `memory_embedding` de `validadorCustomerMemory.$jsonSchema.required`, preservando intactas la regla `oneOf` (`fact`/`key` vs `summary`), el tipo `long` para `customer_id`, `additionalProperties: false` y la exclusión de campos de contacto. El esquema exige una cadena no vacía en `content`. La protección del texto libre depende del filtro de privacidad y de la revisión del operador.
+  - Si Subfase B activa `autoEmbed` sobre `customer_memory`, cuando `WELLMART_VECTOR_MODE === "atlas_autoembed"`, se remueve `memory_embedding` de `validadorCustomerMemory.$jsonSchema.required`, preservando intactas la regla `oneOf` (`fact`/`key` vs `summary`), el tipo `long` para `customer_id`, `additionalProperties: false` y la exclusión de campos de contacto. El esquema exige una cadena no vacía en `content`. La protección del texto libre depende del filtro de privacidad y de la revisión del operador.
 
 ### 3.2 Definición de índices en Atlas (`search` y `vectorSearch`)
 
@@ -298,7 +300,7 @@ En operación permanecen `wellmart_app` y `wellmart_alta`. Las identidades de pr
 
 ### 3.5 Cambios acotados en la aplicación Java y en la carga Python
 
-La versión estable utiliza la opción B. Las propuestas de la opción A para historial y memoria se conservan como alternativas de diseño. La [guía de configuración](8G-CONFIGURACION.md#perfiles-de-ejecución) recoge los perfiles efectivos.
+El corte de 8H utilizó la opción B. Desde la [Subfase B](SUBFASE-B-PLAN.md#registro), aplicada el 15 de diciembre de 2026, Atlas vectoriza también los títulos y las memorias. Las propuestas de la opción A para historial y memoria se conservan como alternativas de diseño. La [guía de configuración](8G-CONFIGURACION.md#perfiles-de-ejecución) recoge los perfiles efectivos.
 
 #### A. Configuración por perfil
 
@@ -306,14 +308,17 @@ La versión estable utiliza la opción B. Las propuestas de la opción A para hi
 |---|---|---|
 | Conexión de aplicación | `MONGODB_ATLAS_URI` | `MONGODB_URI` |
 | `wellmart.busqueda.modo-vector` | `atlas-auto-embed` | `local` |
+| `wellmart.memoria.modo-vector` | `atlas-auto-embed` | `local` |
 | Selección de servidor, conexión y lectura | 10 s, 5 s y 20 s | 3 s, 3 s y 15 s |
 | Umbrales de conocimiento semántico e híbrido | 0,667 | 0,66 |
+| Umbral del historial por significado | 0,70 | 0,69 |
+| Umbral de la memoria del cliente | 0,68 | 0,66 |
 
-El modo vectorial configurable corresponde solo a las colecciones de conocimiento. Los títulos y las memorias usan el proveedor local de RF-34 en los dos perfiles. La [configuración base](../src/main/resources/application.yml) y las variantes [Atlas](../src/main/resources/application-atlas.yml) y [Community](../src/main/resources/application-local.yml) determinan los valores efectivos.
+`wellmart.busqueda.modo-vector` corresponde a las colecciones de conocimiento y `wellmart.memoria.modo-vector`, a los títulos y las memorias. En el perfil `local`, ambos usan el proveedor local de RF-34. La [configuración base](../src/main/resources/application.yml) y las variantes [Atlas](../src/main/resources/application-atlas.yml) y [Community](../src/main/resources/application-local.yml) determinan los valores efectivos.
 
 #### B. Componentes Java
 
-Esta tabla recoge el diseño inicial. Solo se aplicó la subfase A. La columna de la subfase B describe la alternativa descartada de vectorización automática de títulos y recuerdos. Véanse la [implementación verificada](OLA-8-AVANCE.md) y las [pruebas de 8H](8H-VERIFICACION.md).
+Esta tabla recoge el diseño inicial. En el corte de 8H solo se aplicó la subfase A. La Subfase B se aplicó después con índices nuevos (`session_autoembed_index` y `memory_autoembed_index`); su [registro](SUBFASE-B-PLAN.md#registro) describe la implementación real. La columna de la subfase B de esta tabla es la propuesta inicial. Véanse la [implementación verificada](OLA-8-AVANCE.md) y las [pruebas de 8H](8H-VERIFICACION.md).
 
 | Componente | Cambio en Subfase A (`faq` y `policy`) | Cambio en Subfase B (`session` y `customer_memory`) |
 |---|---|---|
@@ -410,7 +415,7 @@ La opción B tiene un [procedimiento de operación](8G-OPERACION.md) separado de
 El [ensayo de 8F](8F-REVERSION.md) comprobó la vuelta a Community con las dos bases disponibles. El objetivo es conservar los cambios al volver. Si se pierde el acceso a los datos actuales, el proyecto no garantiza su recuperación.
 
 1. **Detener las escrituras y comparar.** Conservar el origen local. Comparar los [inventarios en memoria](inventario.py) de las seis colecciones. Identificar también bajas y vencimientos para evitar reintroducir datos eliminados.
-2. **Sin cambios pendientes.** Si se confirma la equivalencia de ambos estados según la opción B, validar el entorno local antes de reabrirlo.
+2. **Sin cambios pendientes.** Si se confirma la equivalencia de ambos estados, validar el entorno local antes de reabrirlo. Desde la Subfase B, los títulos y las memorias creados en Atlas no tienen vector local: regenéralos en el laboratorio antes de validar la búsqueda por significado.
 3. **Con cambios posteriores.** Mantener la aplicación detenida y conciliar contra los datos vigentes de Atlas antes de volver. El [ensayo de retorno](ensayo_reversion.py) solo admite una réplica local vacía en puerto alternativo. No sobrescribir la base original. Usar la [rehidratación local](rehidratar_locales.py) para regenerar los vectores de FAQ y políticas a partir de los textos vigentes. Comprobar los vectores de títulos y memoria y reconstruir los ausentes o inválidos. Confirmar que las ediciones de texto se reflejan en los vectores. Si falta información para conciliar, detener el regreso.
 4. **Validar y reconectar.** Comprobar [integridad](integridad.py), identificadores, tipos BSON, fechas UTC, versiones, orden de eventos, pertenencia al operador y cliente, permisos y memoria. Esperar a que los siete índices locales de `mongot` estén en estado `READY` y `queryable: true`. Verificar con `--skip-repeat` sin recargar los PDF. Retirar las variables de Atlas, configurar el perfil local y comprobar la aplicación antes de reanudar escrituras.
 

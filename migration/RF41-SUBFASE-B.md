@@ -31,7 +31,7 @@ El mínimo de **0,68** corresponde a la memoria del cliente. El [umbral del hist
 
 ## Recuperación de documentos
 
-De las 30 preguntas del [banco](../src/test/resources/evaluacion/preguntas.json), 19 tienen una fuente documental de referencia. Recall@3 mide si aparece entre las primeras tres posiciones. MRR promedia el inverso de la posición de la primera referencia encontrada.
+De las 30 preguntas del [banco](../src/test/resources/evaluacion/preguntas.json), 19 tienen una fuente documental de referencia. Recall@3 mide si aparece entre las primeras tres posiciones. MRR es el promedio, por pregunta y grupo de fuentes, de `1 / mejor_posición_del_grupo`; un grupo ausente pone la pregunta a cero.
 
 | Modalidad | Aciertos en las tres primeras posiciones | MRR | Casos fuera de las tres primeras posiciones |
 |---|---:|---:|---|
@@ -39,7 +39,7 @@ De las 30 preguntas del [banco](../src/test/resources/evaluacion/preguntas.json)
 | Semántica | 17/19 | 0,7982 | Q05 y Q27 |
 | Híbrida | 18/19 | 0,7368 | Q06 |
 
-Las tres modalidades repitieron los valores de 8H. La híbrida cubrió más preguntas entre las tres primeras posiciones y la semántica obtuvo el mejor MRR.
+Las tres modalidades repitieron los valores de 8H. Se midieron antes de ampliar las fuentes de Q15; con el banco vigente pueden cambiar. La híbrida cubrió más preguntas entre las tres primeras posiciones y la semántica obtuvo el mejor MRR.
 
 ## Revisión y consumo
 

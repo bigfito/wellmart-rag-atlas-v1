@@ -32,7 +32,7 @@ El catálogo completo vive en PostgreSQL, sin vectores.
 | Conversación actual | Session Memory de Spring AI, con un almacén propio sobre MongoDB. Spring AI 2.1.0 solo trae almacén para bases SQL. |
 | Cuándo se guarda la pregunta | Antes de llamar al modelo. La respuesta se guarda al terminar. |
 | Turno que falla | Queda la pregunta y un evento `TURN_FAILED`, sin respuesta. Aprobado el 11 dic 2026. |
-| Contexto que recibe el modelo | La vista activa. Se compacta al pasar de 20 turnos y conserva los 10 más recientes, sin resumen. Aprobado el 11 dic 2026. |
+| Contexto que recibe el modelo | La vista activa. Se compacta al pasar de 20 turnos y conserva los 10 más recientes con un resumen local acotado, sin llamar al modelo. Aprobado el 11 dic 2026. |
 | Cliente de la conversación | El operador lo identifica al inicio. Una consulta general no lleva cliente y no usa memoria de largo plazo. |
 | Qué se recuerda del cliente | Datos y preferencias sueltos, y un resumen por conversación terminada. |
 | Cuándo termina una conversación | Cuando el operador pulsa «Terminar conversación». Entonces el copiloto propone el resumen. |
@@ -88,6 +88,8 @@ mínimo para mostrar un resultado se decide al probar con vectores reales: 0.69 
 
 La búsqueda usa solo el título, no el texto de todos los mensajes: es lo que el operador ve
 en la lista, y así cada conversación tiene un solo vector.
+
+Ejemplo del perfil `local`. En Atlas el documento no lleva el vector.
 
 ```json
 {
@@ -344,6 +346,8 @@ Un documento por memoria aprobada. Tiene la misma forma que `faq` y `policy`: `c
 | `metadata.last_used_at` | fecha y hora | sí | Se renueva cuando la memoria se usa en una respuesta |
 | `metadata.expires_at` | fecha y hora | sí | 12 meses después de `last_used_at` |
 
+Ejemplo del perfil `local`. En Atlas el documento no lleva el vector.
+
 ```json
 {
   "_id": "m1",
@@ -428,7 +432,8 @@ puede permanecer físicamente después de que se borre su sesión hasta que pase
 Como el monitor TTL de MongoDB corre en segundo plano (~60 s) y no borra en el milisegundo
 exacto del vencimiento, todas las operaciones de lectura y escritura de
 [05-consultas-memoria.js](05-consultas-memoria.js) exigen además `expires_at > ahora`. Así la
-aplicación nunca lee ni resucita una conversación o memoria cuyo plazo ya expiró.
+aplicación nunca lee ni resucita una conversación o memoria cuyo plazo ya expiró. Ese script y
+[06-prueba-memoria.js](06-prueba-memoria.js) implementan solo la variante del laboratorio, con vectores locales.
 
 **Datos sensibles.** La memoria de largo plazo debe excluir datos de salud y de pago. La base de datos no
 puede reconocer el significado de un texto: esta regla la aplican las reglas del agente
@@ -436,7 +441,7 @@ puede reconocer el significado de un texto: esta regla la aplican las reglas del
 
 ## Índices
 
-Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.js).
+Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.js). Los dos índices vectoriales de la tabla se crean solo en el modo `local` de `WELLMART_VECTOR_MODE`.
 
 | Colección | Índice | Para qué |
 |---|---|---|
@@ -444,14 +449,14 @@ Los crea [04-memoria-colecciones-e-indices.js](04-memoria-colecciones-e-indices.
 | `session` | `session_cliente`: `customer_id` + `created_at` | Conversaciones de un cliente; solo indexa las que tienen cliente |
 | `session` | `session_operador`: `principal_name` + `created_at` | Conversaciones de un operador |
 | `session` | `session_text_index`: de texto, español, sobre `title`; filtros `customer_id` y `expires_at` | Buscar en el historial por palabras del título |
-| `session` | `session_vector_index`: vectorial, 1024, coseno, filtros `customer_id` y `expires_at` | Buscar en el historial por el sentido del título |
+| `session` | `session_vector_index` (solo `local`): vectorial, 1024, coseno, filtros `customer_id` y `expires_at` | Buscar en el historial por el sentido del título |
 | `session_event` | `evento_orden`: `session_id` + `seq`, único | Leer la bitácora en orden e impedir dos eventos con el mismo orden |
 | `session_event` | `evento_caducidad`, TTL sobre `expires_at` | Borrar eventos vencidos por su propio índice |
 | `session_event` | `evento_compactacion`: `session_id` + `seq`, solo eventos `COMPACTION` | Encontrar la compactación más reciente, de donde parte la vista activa |
 | `customer_memory` | `memoria_caducidad`, TTL sobre `metadata.expires_at` | Borrar la memoria sin uso |
 | `customer_memory` | `memoria_dato_unico`: `customer_id` + `key`, único, solo en `fact` | Un dato por cliente y clave |
 | `customer_memory` | `memoria_cliente`: `customer_id` + `kind` + `approved_at` | Listar y borrar las memorias de un cliente |
-| `customer_memory` | `memory_vector_index`: vectorial, 1024, coseno, filtros `customer_id`, `kind` y `expires_at` | Recuperar memorias vigentes del cliente por significado |
+| `customer_memory` | `memory_vector_index` (solo `local`): vectorial, 1024, coseno, filtros `customer_id`, `kind` y `expires_at` | Recuperar memorias vigentes del cliente por significado |
 
 En Atlas, `WELLMART_VECTOR_MODE=atlas_autoembed` crea dos índices `autoEmbed` con `voyage-4`, sin
 tocar `session_vector_index` ni `memory_vector_index`. La fase B9 de la

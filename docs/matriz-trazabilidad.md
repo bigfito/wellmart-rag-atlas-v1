@@ -16,6 +16,9 @@ verifican el aislamiento de la base temporal. Las [pruebas de memoria](../src/te
 cubren la preparación de Q20 y Q21. Ambos casos pasaron con memoria vectorizada por Atlas.
 La [reevaluación del banco](../migration/RF41-SUBFASE-B.md) quedó incompleta por Q30,
 que pasó en un reintento dirigido. Se conserva el fallo de citas de Q15 y el cierre histórico de 8H.
+La revisión posterior atribuyó el primer fallo de Q30 a un rechazo del proveedor del modelo y amplió
+las fuentes aceptadas en Q15, como recoge la [revisión de referencias](revision-referencias-rf41.md).
+Sigue pendiente una corrida completa aprobada con la configuración vigente.
 
 ## Estabilización local previa a la migración a Atlas
 
@@ -111,7 +114,7 @@ Ninguna entrega se sube sin pasar estos pasos, en este orden:
 
 - **Avance.** *En curso* indica implementación parcial en revisión. *Diseñado*: está en el documento base, sin código. *Construido*: el código está
   unido, pero falta comprobar algún criterio. *Probado*: sus criterios se comprobaron.
-- **Estado.** Es el del documento base, versión 0.59. Un requerimiento pasa a *Cerrado* solo
+- **Estado.** Es el del documento base, versión 0.60. Un requerimiento pasa a *Cerrado* solo
   cuando se comprobaron sus criterios.
 - **Código y prueba.** Son los archivos principales, no todos.
 

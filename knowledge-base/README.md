@@ -126,7 +126,7 @@ python knowledge-base\carga\verificar_mongodb.py --skip-repeat
 
 Con `CARGA_MONGODB_URI`, `mongosh` se ejecuta en un contenedor desechable. El proveedor `local` requiere el servicio `embeddings` para cargar y consultar. Con `atlas_autoembed` la consulta de conocimiento envía texto al índice de Atlas. La dimensión por sí sola no garantiza compatibilidad entre modelos. Consulta el [modelo documental](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md) y las [comprobaciones posteriores al traslado](../migration/8H-VERIFICACION.md).
 
-En un laboratorio independiente puedes detener estos servicios al terminar. Si Atlas comparte el servicio de embeddings para títulos y memorias, déjalo activo.
+En un laboratorio independiente puedes detener estos servicios al terminar. En el perfil `atlas` la aplicación no usa el servicio local de vectores.
 
 ```powershell
 docker compose stop mongod mongot embeddings
