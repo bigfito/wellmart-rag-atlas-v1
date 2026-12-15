@@ -92,8 +92,8 @@ Línea base `47e6052` del 15 de diciembre de 2026. Las ubicaciones corresponden 
 | Evidencia reproducible y fuentes en conflicto | `04-memoria-colecciones-e-indices.js` 164-165 y 288-303. El diagrama documental sí usa las marcas «solo local» y «autoEmbed en Atlas». |
 | Impacto y carácter bloqueante | En el perfil por omisión esos dos campos no existen. La imagen aparece en el README y en el modelo de memoria. Condición de entrega. |
 | Recomendación y criterio de cierre | Aplicar las marcas del diagrama documental y regenerar el HTML y la imagen. |
-| Estado y confianza justificada | NEEDS_DECISION. Confianza alta. Un diagrama no se modifica sin decisión del responsable. |
-| Requisito, brecha, acción y cambio asociados | RF-64 · A-105 |
+| Estado y confianza justificada | NEEDS_DECISION al cierre de la auditoría. Confianza alta. Un diagrama no se modifica sin decisión del responsable. FIXED en el seguimiento del 15 dic 2026, con su autorización: la fuente marca `metadata.title` y `content` como «autoEmbed en Atlas» y los dos campos de vector como «solo local», y se regeneraron el HTML y la imagen. |
+| Requisito, brecha, acción y cambio asociados | RF-64 · A-105 · C-117 |
 
 ## H-108 · Imprecisiones del diagrama de arquitectura
 
@@ -105,8 +105,8 @@ Línea base `47e6052` del 15 de diciembre de 2026. Las ubicaciones corresponden 
 | Evidencia reproducible y fuentes en conflicto | En el perfil `atlas` la aplicación envía texto a `$vectorSearch` y Atlas lo vectoriza. |
 | Impacto y carácter bloqueante | Lectura imprecisa de límites y de un flujo. No bloqueante. |
 | Recomendación y criterio de cierre | Ampliar la región, actualizar la revisión y los anclajes y corregir la flecha. |
-| Estado y confianza justificada | NEEDS_DECISION. Confianza alta en los dos primeros puntos y media en la flecha. |
-| Requisito, brecha, acción y cambio asociados | RF-27 y RF-64 · A-106 |
+| Estado y confianza justificada | NEEDS_DECISION al cierre de la auditoría. Confianza alta en los dos primeros puntos y media en la flecha. FIXED en el seguimiento del 15 dic 2026, con autorización del responsable: dos regiones nuevas envuelven los pasos 5 y 7, la revisión de referencia es `4a4d6ca`, la flecha dice «vectoriza la consulta» y se regeneraron el HTML y la imagen. Al comparar cada anclaje con el código se encontraron diez desplazados, no dos, y se corrigieron todos. |
+| Requisito, brecha, acción y cambio asociados | RF-27 y RF-64 · A-106 · C-118 |
 
 ## H-109 · Decisiones vigentes sin motivo registrado
 
