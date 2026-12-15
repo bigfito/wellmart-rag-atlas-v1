@@ -24,7 +24,8 @@ wellmart:
   memoria:
     modo-vector: atlas-auto-embed
   historial:
-    puntaje-minimo: 0.72
+    # 0.70 y no 0.72: un título que mezcla dos temas puntúa unas 3 centésimas menos.
+    puntaje-minimo: 0.70
   memoria-cliente:
     puntaje-minimo: 0.68
   copiloto:

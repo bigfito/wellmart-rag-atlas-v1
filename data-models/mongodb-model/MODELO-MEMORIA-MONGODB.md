@@ -84,7 +84,7 @@ exigir después con `$match` y no devuelven el vector. Devuelven 50 resultados p
 100 como máximo, ordenados por `score`. Solo encuentran conversaciones que ya tienen título.
 La semántica siempre devuelve las más cercanas, aunque ninguna se parezca mucho: el puntaje
 mínimo para mostrar un resultado se decide al probar con vectores reales: 0.69 con
-`voyage-4-nano` y 0.72 con `voyage-4` en el perfil `atlas`.
+`voyage-4-nano` y 0.70 con `voyage-4` en el perfil `atlas`.
 
 La búsqueda usa solo el título, no el texto de todos los mensajes: es lo que el operador ve
 en la lista, y así cada conversación tiene un solo vector.

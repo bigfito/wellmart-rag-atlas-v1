@@ -51,7 +51,7 @@ class PerfilesMongoTests {
                     assertThat(env.getProperty("wellmart.busqueda.modo-vector")).isEqualTo("atlas-auto-embed");
                     // Subfase B: el perfil atlas activa a la vez el modo de títulos y memorias y sus dos umbrales.
                     assertThat(env.getProperty("wellmart.memoria.modo-vector")).isEqualTo("atlas-auto-embed");
-                    assertThat(env.getProperty("wellmart.historial.puntaje-minimo")).isEqualTo("0.72");
+                    assertThat(env.getProperty("wellmart.historial.puntaje-minimo")).isEqualTo("0.70");
                     assertThat(env.getProperty("wellmart.memoria-cliente.puntaje-minimo")).isEqualTo("0.68");
                 });
         rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=" + LOCAL);

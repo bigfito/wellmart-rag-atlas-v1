@@ -826,8 +826,9 @@ pregunta. La semántica y la parte semántica de la híbrida exigen el puntaje m
 `wellmart.historial.puntaje-minimo` (0.69, medido el 11 dic 2026). Con ese valor, 2 de
 las 20 frases del mismo sentido y 2 de las 15 cercanas al comercio quedan del lado equivocado.
 En el perfil `atlas`, la aplicación envía la pregunta como texto a `session_autoembed_index`
-y Atlas la vectoriza con `voyage-4`. Ahí el umbral es 0.72 (medido el 15 dic 2026): pasan
-las 20 frases del mismo sentido y ninguna ajena ni cercana al comercio
+y Atlas la vectoriza con `voyage-4`. Ahí el umbral es 0.70 (medido el 15 dic 2026): pasan
+las 20 frases del mismo sentido, ninguna ajena y 2 de las 15 cercanas al comercio. Con títulos
+que mezclan dos temas pasan 29 de 30 búsquedas válidas
 ([Subfase B](migration/SUBFASE-B-PLAN.md#registro)).
 Si los vectores fallan, la página lo dice y ofrece texto, sin cambiar el tipo. «Este cliente no tiene
 conversaciones» y «La búsqueda no encontró ninguna conversación» son mensajes distintos.
