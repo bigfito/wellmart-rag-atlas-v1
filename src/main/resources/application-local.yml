@@ -1,4 +1,4 @@
-# Laboratorio con MongoDB Community y mongot. También es el perfil por omisión.
+# Laboratorio con MongoDB Community y mongot. Requiere seleccionar local.
 spring:
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27017/wellmart?directConnection=true}

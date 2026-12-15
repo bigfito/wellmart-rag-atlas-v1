@@ -22,21 +22,36 @@ class PerfilesMongoTests {
                 new ConfigDataApplicationContextInitializer().initialize(ctx);
             })
             .withUserConfiguration(ValidacionLocal.class, ValidacionAtlas.class)
-            .withPropertyValues("MONGODB_URI=" + LOCAL, "MONGODB_ALTA_URI=");
+            // Leer los YAML del JAR sin la configuración de laboratorio de src/test/resources/config.
+            .withPropertyValues("spring.config.location=classpath:/", "WELLMART_ATLAS_HOST=ejemplo.mongodb.net",
+                    "MONGODB_ATLAS_ALTA_URI=", "MONGODB_URI=" + LOCAL, "MONGODB_ALTA_URI=" + LOCAL);
 
     @Test
-    void porOmisionArrancaLocal() {
-        contexto.run(ctx -> {
-            assertThat(ctx).hasNotFailed();
-            assertThat(ctx.getEnvironment().matchesProfiles("local")).isTrue();
-            assertThat(ctx.getEnvironment().getProperty("wellmart.busqueda.modo-vector")).isEqualTo("local");
-            assertThat(ctx.getEnvironment().getProperty("spring.mongodb.uri")).isEqualTo(LOCAL);
-        });
+    void porOmisionUsaAtlasSinRecurrirAlLaboratorio() {
+        contexto.withPropertyValues("MONGODB_ATLAS_URI=" + REMOTO)
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    var env = ctx.getEnvironment();
+                    assertThat(env.getActiveProfiles()).isEmpty();
+                    assertThat(env.getDefaultProfiles()).containsExactly("atlas");
+                    assertThat(env.getProperty("spring.mongodb.uri")).isEqualTo(REMOTO);
+                    assertThat(env.getProperty("spring.mongodb.database")).isEqualTo("wellmart");
+                    assertThat(env.getProperty("spring.mongodb.ssl.enabled")).isEqualTo("true");
+                    assertThat(env.getProperty("wellmart.busqueda.modo-vector")).isEqualTo("atlas-auto-embed");
+                });
+        rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=" + LOCAL);
+        rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=");
+        rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=${URI_AUSENTE_RF64}");
+        rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=" + REMOTO, "WELLMART_ATLAS_HOST=otro.mongodb.net");
+        rechazar("MONGODB_ATLAS_PASSWORD", "MONGODB_ATLAS_URI=" + REMOTO.replace("marcador-privado", ""));
+        rechazar("atlas o local", "spring.profiles.active=dev");
+        rechazar("atlas o local", "spring.profiles.active=seed");
     }
 
     @Test
     void localExplicitoAdmitePuertoAlternativo() {
-        contexto.withPropertyValues("spring.profiles.active=local", "MONGODB_URI=mongodb://127.0.0.1:27187/wellmart")
+        contexto.withPropertyValues("spring.profiles.active=local", "MONGODB_URI=mongodb://127.0.0.1:27187/wellmart",
+                        "MONGODB_ATLAS_URI=" + REMOTO)
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
                     assertThat(ctx.getEnvironment().getProperty("wellmart.busqueda.modo-vector")).isEqualTo("local");
@@ -45,12 +60,16 @@ class PerfilesMongoTests {
     }
 
     @Test
-    void atlasExplicitoCargaAutoEmbedYTls() {
-        contexto.withPropertyValues("spring.profiles.active=atlas", "MONGODB_URI=" + REMOTO,
-                "WELLMART_ATLAS_HOST=ejemplo.mongodb.net").run(ctx -> {
+    void atlasExplicitoResuelveLaPlantillaDeDotenvSinMezclarCredencialesLocales() {
+        contexto.withPropertyValues("spring.profiles.active=atlas",
+                "spring.config.additional-location=file:./.env.example[.properties]",
+                "MONGODB_ATLAS_PASSWORD=marcador-privado%2B%40%3A%25").run(ctx -> {
             assertThat(ctx).hasNotFailed();
             var env = ctx.getEnvironment();
             assertThat(env.matchesProfiles("local")).isFalse();
+            assertThat(env.getProperty("spring.mongodb.uri")).isEqualTo(
+                    "mongodb+srv://wellmart_app:marcador-privado%2B%40%3A%25@ejemplo.mongodb.net/wellmart?authSource=admin&tls=true");
+            assertThat(env.getProperty("wellmart.acceso.alta.uri")).isEmpty();
             assertThat(env.getProperty("spring.mongodb.ssl.enabled")).isEqualTo("true");
             assertThat(env.getProperty("wellmart.busqueda.modo-vector")).isEqualTo("atlas-auto-embed");
         });
@@ -65,9 +84,10 @@ class PerfilesMongoTests {
     @Test
     void localRechazaDestinoRemotoInclusoEnAlta() {
         rechazar("MONGODB_URI", "spring.profiles.active=local", "MONGODB_URI=" + REMOTO);
-        rechazar("MONGODB_URI", "MONGODB_URI=mongodb://remoto.invalid/wellmart");
+        rechazar("MONGODB_URI", "spring.profiles.active=local", "MONGODB_URI=mongodb://remoto.invalid/wellmart");
         rechazar("MONGODB_ALTA_URI", "spring.profiles.active=local,seed", "MONGODB_ALTA_URI=" + REMOTO);
-        rechazar("modo-vector", "spring.profiles.active=local", "wellmart.busqueda.modo-vector=atlas-auto-embed");
+        rechazar("modo-vector", "spring.profiles.active=local", "MONGODB_URI=" + LOCAL,
+                "wellmart.busqueda.modo-vector=atlas-auto-embed");
     }
 
     private void rechazar(String motivo, String... valores) {

@@ -41,7 +41,7 @@ class StartupLogger {
             log.warn("POSTGRES_COPILOT_PASSWORD no está definida: las consultas de pedidos fallarán.");
         }
         if (new ConnectionString(env.getProperty("spring.mongodb.uri", "mongodb://localhost")).getCredential() == null) {
-            log.warn("MONGODB_URI no lleva usuario: MongoDB rechazará las consultas.");
+            log.warn("La URI de MongoDB no lleva usuario: MongoDB rechazará las consultas.");
         }
     }
 

@@ -1,13 +1,15 @@
-# RF-64. Para el corte autorizado, inyectar WELLMART_ATLAS_HOST (solo DNS) además de MONGODB_URI.
-# Su ausencia conserva el piloto. ValidacionAtlas lee la variable sin un valor por omisión.
+# RF-64. El .env de la raíz separa las conexiones de Atlas de las de Community.
 spring:
   mongodb:
-    uri: ${MONGODB_URI}
+    uri: ${MONGODB_ATLAS_URI}
     database: wellmart
     ssl:
       enabled: true
 
 wellmart:
+  acceso:
+    alta:
+      uri: ${MONGODB_ATLAS_ALTA_URI:}
   mongodb:
     seleccion-servidor: 10s
     conexion: 5s

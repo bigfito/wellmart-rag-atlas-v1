@@ -164,7 +164,7 @@ distingue las pruebas repetidas de los resultados históricos.
 
 ## 🚀 Puesta en marcha
 
-Los pasos siguientes preparan una **instalación nueva** en Windows desde la raíz del
+Los pasos siguientes preparan una **instalación nueva del laboratorio local** en Windows desde la raíz del
 repositorio. Necesitas Docker Desktop con Compose, Java 25 (JDK), Python 3.13 para cargar el
 corpus y PowerShell. El wrapper descarga Maven. Usa Node.js para las pruebas de JavaScript.
 El primer uso requiere conexión para las descargas.
@@ -208,7 +208,7 @@ El primer uso requiere conexión para las descargas.
 4. **Prepara MongoDB.** Sigue [Crear las colecciones](#️-crear-las-colecciones-y-probarlas)
    hasta el final. Incluye los índices, las pruebas desechables, los usuarios y la carga
    de los PDF con sus vectores. Comprueba que los índices estén listos.
-5. **Prepara el acceso.** Ejecuta el alta de operadores con el perfil `seed` según
+5. **Prepara el acceso.** Ejecuta el alta de operadores con los perfiles `local,seed` según
    [Acceso](#-acceso). Después ejecuta [Comprobar el entorno](#-comprobar-el-entorno)
    y corrige cualquier fallo antes de continuar.
 6. **Verifica y arranca.** Ejecuta cada comando solo si el anterior terminó correctamente.
@@ -216,7 +216,7 @@ El primer uso requiere conexión para las descargas.
 
    ```powershell
    .\mvnw.cmd verify
-   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
    ```
 
 > [!TIP]
@@ -934,23 +934,33 @@ también el caso de un cliente sin pedidos.
 
 ### ▶️ Cómo arrancar la aplicación
 
-Spring Boot dispone de dos perfiles de MongoDB. Selecciona uno por ejecución. El arranque rechaza `local` y `atlas` juntos.
+**Atlas es el perfil predeterminado.** Al arrancar desde la raíz, Spring Boot lee el archivo `.env`. El perfil opcional `local` usa las conexiones de Community. La aplicación rechaza la combinación de ambos perfiles y exige indicar el destino si se usa `dev` o `seed`.
 
 #### MongoDB Atlas · entorno operativo
 
-Desde la raíz del proyecto en Windows, con Docker Desktop activo y el `.env` local preparado, ejecuta el [lanzador](scripts/iniciar-atlas.ps1).
+En IntelliJ, usa la raíz del proyecto como **Working directory** y deja **Active profiles** vacío o escribe `atlas`. Conserva la plantilla de [`.env.example`](.env.example) en tu `.env` privado.
+
+| Variable de Atlas | Valor esperado |
+|---|---|
+| `WELLMART_ATLAS_HOST` | DNS del clúster, sin esquema ni puerto |
+| `MONGODB_ATLAS_USERNAME` | `wellmart_app` |
+| `MONGODB_ATLAS_PASSWORD` | Contraseña codificada para la URI. Puede quedar vacía con el lanzador interactivo |
+| `MONGODB_ATLAS_URI` | Plantilla de conexión SRV que combina las tres variables anteriores con la base `wellmart`, autenticación en `admin` y TLS |
+| `MONGODB_ATLAS_ALTA_URI` | Vacía en operación normal. Solo para el proceso independiente `atlas,seed` |
+
+Al iniciar directamente desde IntelliJ, la contraseña debe estar disponible en el `.env` o en el entorno del proceso. Codifica los caracteres reservados una sola vez, por ejemplo `@` como `%40` y `%` como `%25`. Evita comillas alrededor de los valores. Si falta la contraseña, la aplicación detiene el arranque. Las variables locales `MONGODB_URI` y `MONGODB_ALTA_URI` pueden permanecer en el mismo archivo. Mantén el `.env` fuera de Git.
+
+Para evitar guardar la contraseña, deja `MONGODB_ATLAS_PASSWORD` vacía y ejecuta el [lanzador](scripts/iniciar-atlas.ps1) desde la raíz con Docker Desktop activo.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1
 ```
 
-El lanzador compila la aplicación, levanta solo `postgres`, `fechas` y `embeddings` y activa `atlas` para la base `wellmart`. Comprueba el destino que muestra antes de introducir la contraseña de `wellmart_app`. Se solicita en cada inicio y se entrega al proceso Java sin guardarla en archivos ni argumentos. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
-
-En un equipo nuevo, indica el nombre DNS del clúster con `-HostAtlas`, en `WELLMART_ATLAS_HOST` o en `%LOCALAPPDATA%\WellmartROC\atlas-host.txt`, en ese orden de prioridad. Escribe solo el DNS, sin URI ni credenciales. Para usar IntelliJ con Atlas se necesitan también las [variables y el directorio aislado](migration/8G-CONFIGURACION.md#perfiles-de-ejecución). Evita guardar contraseñas en las configuraciones del IDE.
+El lanzador compila la aplicación y levanta `postgres`, `fechas` y `embeddings`. Si la plantilla necesita la contraseña, la solicita sin mostrarla. En ese diálogo escríbela sin codificar. El lanzador la codifica para el proceso Java sin modificar el archivo. Abre http://127.0.0.1:8081/home. Usa **Ctrl+C** para detener la aplicación.
 
 #### MongoDB Community · laboratorio local
 
-Sin un perfil activo, Spring Boot utiliza `local`. En IntelliJ también puedes escribir `local` en **Active profiles**. Este entorno usa sus propios datos. Para volver a operar con Community después de escribir en Atlas, primero [concilia los cambios](migration/MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
+Para seleccionar Community en IntelliJ, escribe `local` en **Active profiles**. Este entorno usa sus propios datos. Para volver a operar con Community después de escribir en Atlas, primero [concilia los cambios](migration/MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
 
 Para reanudar una instalación ya preparada, levanta los cinco servicios y arranca la
 aplicación en la interfaz local. Para usar Compass Web, incluye también `compass` en
@@ -1206,6 +1216,8 @@ db.movies.aggregate([{ $search: { text: { query: "ocean", path: "plot" } } }])
 ```
 
 ## 🧪 Resultados de pruebas
+
+Las pruebas y evaluaciones con las [propiedades de prueba](src/test/resources/config/application.properties) usan el laboratorio local por omisión. Esa configuración queda fuera del JAR de la aplicación.
 
 ### Ola 8 · 14 de diciembre de 2026
 

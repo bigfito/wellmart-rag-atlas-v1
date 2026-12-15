@@ -27,13 +27,13 @@ class ValidacionAtlas {
             if (host != null) {
                 validarCorte(entorno, host);
             }
-            validarUri(entorno, "spring.mongodb.uri", "MONGODB_URI", host, "wellmart_app");
+            validarUri(entorno, "spring.mongodb.uri", "MONGODB_ATLAS_URI", host, "wellmart_app");
             String base = propiedad(entorno, "spring.mongodb.database");
             if ((host != null || base != null) && !"wellmart".equals(base)) {
                 throw new IllegalStateException("El perfil atlas requiere la base wellmart.");
             }
             if (entorno.matchesProfiles("seed")) {
-                validarUri(entorno, "wellmart.acceso.alta.uri", "MONGODB_ALTA_URI", host, "wellmart_alta");
+                validarUri(entorno, "wellmart.acceso.alta.uri", "MONGODB_ATLAS_ALTA_URI", host, "wellmart_alta");
             }
         };
     }
@@ -69,7 +69,7 @@ class ValidacionAtlas {
         if (!entorno.matchesProfiles("seed")) {
             String alta = propiedad(entorno, "wellmart.acceso.alta.uri");
             if (alta != null && !alta.isBlank()) {
-                throw new IllegalStateException("Reserva MONGODB_ALTA_URI para el perfil atlas,seed.");
+                throw new IllegalStateException("Reserva MONGODB_ATLAS_ALTA_URI para el perfil atlas,seed.");
             }
         }
     }
@@ -79,10 +79,13 @@ class ValidacionAtlas {
         try {
             // ConnectionString con SRV resolvería registros TXT durante la validación.
             URI uri = URI.create(entorno.getProperty(propiedad, ""));
+            if ("wellmart_app:".equals(uri.getRawUserInfo())) {
+                throw new IllegalStateException("Falta MONGODB_ATLAS_PASSWORD en MONGODB_ATLAS_URI.");
+            }
             if (host != null && (!host.equalsIgnoreCase(uri.getHost())
                     || !usuarioCorrecto(uri.getRawUserInfo(), usuario))) {
                 throw new IllegalStateException("Revisa " + variable + ". Debe usar " + usuario
-                        + " en WELLMART_ATLAS_HOST.");
+                        + " con contraseña en WELLMART_ATLAS_HOST.");
             }
             if (esDestinoAtlas(uri) && opcionesSeguras(uri.getRawQuery())) {
                 return;
@@ -95,7 +98,7 @@ class ValidacionAtlas {
     }
 
     private static boolean usuarioCorrecto(String datos, String usuario) {
-        return datos != null && (datos.equals(usuario) || datos.startsWith(usuario + ":"));
+        return datos != null && datos.startsWith(usuario + ":") && datos.length() > usuario.length() + 1;
     }
 
     private static boolean esDestinoAtlas(URI uri) {

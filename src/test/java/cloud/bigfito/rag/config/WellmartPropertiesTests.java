@@ -74,7 +74,7 @@ class WellmartPropertiesTests {
     void perfilAtlasConfiguraBusquedaYUmbralesSoloParaConocimiento() throws Exception {
         var atlas = new YamlPropertySourceLoader()
                 .load("atlas", new ClassPathResource("application-atlas.yml")).getFirst();
-        assertThat(atlas.getProperty("spring.mongodb.uri")).isEqualTo("${MONGODB_URI}");
+        assertThat(atlas.getProperty("spring.mongodb.uri")).isEqualTo("${MONGODB_ATLAS_URI}");
         assertThat(atlas.getProperty("spring.mongodb.database")).isEqualTo("wellmart");
         assertThat(atlas.getProperty("wellmart.mongodb.seleccion-servidor")).isEqualTo("10s");
         assertThat(atlas.getProperty("wellmart.mongodb.conexion")).isEqualTo("5s");

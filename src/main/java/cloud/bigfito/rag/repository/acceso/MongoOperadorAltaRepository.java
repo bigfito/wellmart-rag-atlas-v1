@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 
 /**
- * Repositorio del perfil {@code seed} que se conecta exclusivamente mediante {@code MONGODB_ALTA_URI}
+ * Repositorio del perfil {@code seed} que se conecta mediante {@code wellmart.acceso.alta.uri}
  * ({@code wellmart_alta}) y realiza operaciones {@code upsert} con documentos BSON puros para
  * respetar el esquema cerrado de {@code USUARIO} sin campo {@code _class} (RF-38).
  */
@@ -100,7 +100,7 @@ public class MongoOperadorAltaRepository implements OperadorAltaRepository {
         if (uriCruda == null || uriCruda.isBlank()) {
             throw new ExcepcionAltaOperadores(
                     Codigo.CONFIGURACION_INCOMPLETA,
-                    "Falta configurar MONGODB_ALTA_URI (wellmart.acceso.alta.uri) para ejecutar el perfil seed."
+                    "Configura MONGODB_ATLAS_ALTA_URI en Atlas o MONGODB_ALTA_URI en local para ejecutar seed."
             );
         }
 
@@ -117,7 +117,7 @@ public class MongoOperadorAltaRepository implements OperadorAltaRepository {
         if (USUARIO_SOLO_LECTURA_APP.equalsIgnoreCase(cs.getUsername())) {
             throw new ExcepcionAltaOperadores(
                     Codigo.CREDENCIALES_MONGO_NO_PERMITIDAS,
-                    "El alta de operadores debe conectarse con wellmart_alta (MONGODB_ALTA_URI), nunca con wellmart_app."
+                    "El alta de operadores debe conectarse con wellmart_alta (wellmart.acceso.alta.uri), nunca con wellmart_app."
             );
         }
 

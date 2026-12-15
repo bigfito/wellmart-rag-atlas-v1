@@ -26,7 +26,7 @@ docker compose ps
 docker compose up -d --wait
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verificar-entorno.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\eliminar-datos-cliente.ps1 -ClienteId 1
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
 ```
 
 ## Recorrido funcional

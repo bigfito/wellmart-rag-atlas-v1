@@ -41,7 +41,7 @@ class SeguridadRf09IT {
     @Value("${spring.mongodb.uri}")
     private String mongoUri;
 
-    @Value("${MONGODB_ALTA_URI}")
+    @Value("${wellmart.acceso.alta.uri}")
     private String mongoAltaUri;
 
     @Value("${spring.datasource.url}")

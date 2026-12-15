@@ -2,19 +2,10 @@ spring:
   application:
     name: wellmart-rag
   profiles:
-    default: local
+    default: atlas
   config:
     # Reutiliza las variables del .env del docker compose (misma carpeta raíz).
     import: optional:file:.env[.properties]
-  mongodb:
-    # Usuario de aplicación wellmart_app, con privilegios mínimos
-    # (data-models/mongodb-model/07-usuarios-y-roles.js). El valor por omisión no lleva
-    # credenciales: sin MONGODB_URI en .env, MongoDB rechaza las consultas.
-    uri: ${MONGODB_URI:mongodb://localhost:27017/wellmart?directConnection=true}
-    # La base no depende de la URI: con una cadena sin base, el driver usaría "test".
-    database: ${MONGODB_DATABASE:wellmart}
-    # Spring Boot 4.2 no publica tiempos del driver. La URI viene de .env.
-    # TiemposMongo aplica selección de servidor y conexión 3 s, y lectura 15 s.
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:wellmart}
     # Rol de solo lectura del copiloto (data-models/postgresql-model/03-rol-solo-lectura.sql):
@@ -171,7 +162,7 @@ logging:
     cloud.bigfito.rag: INFO
 
 ---
-# Perfil de desarrollo: `mvnw spring-boot:run -Dspring-boot.run.profiles=dev`.
+# Laboratorio con trazas: `mvnw spring-boot:run -Dspring-boot.run.profiles=local,dev`.
 # Registra el contenido de las consultas. Solo con datos sintéticos.
 spring:
   config:

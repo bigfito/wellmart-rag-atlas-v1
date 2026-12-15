@@ -12,7 +12,7 @@ import org.springframework.core.env.Environment;
 
 /** Impide usar las credenciales o el modo vectorial de Atlas en el laboratorio (RF-64). */
 @Configuration(proxyBeanMethods = false)
-@Profile("local & !atlas")
+@Profile("!atlas")
 class ValidacionLocal {
 
     private static final Set<String> HOSTS = Set.of("localhost", "127.0.0.1", "[::1]", "mongod");
@@ -20,6 +20,10 @@ class ValidacionLocal {
     @Bean
     static BeanFactoryPostProcessor validarDestinoLocal(Environment entorno) {
         return fabrica -> {
+            // Un perfil auxiliar como dev o seed desactiva el predeterminado de Spring.
+            if (!entorno.matchesProfiles("local")) {
+                throw new IllegalStateException("Selecciona atlas o local junto con los perfiles auxiliares.");
+            }
             validarUri(entorno, "spring.mongodb.uri", "MONGODB_URI");
             if (entorno.matchesProfiles("seed")) {
                 validarUri(entorno, "wellmart.acceso.alta.uri", "MONGODB_ALTA_URI");

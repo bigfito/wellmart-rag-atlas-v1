@@ -309,7 +309,7 @@ class AccesoIntegracionIT {
 
     private void ejecutarPerfilSeedReal(Path rutaJson) {
         ConfigurableApplicationContext contextoSeed = new SpringApplicationBuilder(WellmartRagApplication.class)
-                .profiles("seed")
+                .profiles("local", "seed")
                 .run(
                         "--wellmart.acceso.alta.archivo=" + rutaJson.toAbsolutePath(),
                         "--spring.ai.anthropic.api-key=clave-simulada-seed"

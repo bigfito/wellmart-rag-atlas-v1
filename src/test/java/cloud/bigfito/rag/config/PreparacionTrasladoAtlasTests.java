@@ -24,8 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PreparacionTrasladoAtlasTests {
 
     private static final String HOST = "WELLMART_ATLAS_HOST=ejemplo.mongodb.net";
-    private static final String APLICACION = "mongodb+srv://wellmart_app@ejemplo.mongodb.net/wellmart";
-    private static final String ALTA = "mongodb+srv://wellmart_alta@ejemplo.mongodb.net/wellmart?tls=true";
+    private static final String APLICACION = "mongodb+srv://wellmart_app:marcador-privado@ejemplo.mongodb.net/wellmart";
+    private static final String ALTA = "mongodb+srv://wellmart_alta:marcador-privado@ejemplo.mongodb.net/wellmart?tls=true";
 
     @TestConfiguration
     @EnableConfigurationProperties(AccesoProperties.class)
@@ -37,7 +37,7 @@ class PreparacionTrasladoAtlasTests {
                 .withUserConfiguration(WellmartConfig.class, ValidacionAtlas.class,
                         ValidationAutoConfiguration.class, PropiedadesAcceso.class)
                 .withPropertyValues("spring.profiles.active=" + perfiles,
-                        "MONGODB_URI=" + APLICACION, "MONGODB_ALTA_URI=" + alta,
+                        "MONGODB_ATLAS_URI=" + APLICACION, "MONGODB_ATLAS_ALTA_URI=" + alta,
                         "WELLMART_ALTA_ARCHIVO=", "MONGODB_DATABASE=otra",
                         "POSTGRES_COPILOT_USER=wellmart_copilot", "POSTGRES_PORT=5432", "POSTGRES_DB=wellmart")
                 .withInitializer(ctx -> {
@@ -102,14 +102,14 @@ class PreparacionTrasladoAtlasTests {
     @Test
     void rechazaAltaAusenteCuandoSeSolicitaSeed() {
         contexto("atlas,seed", "").run(ctx -> assertThat(ctx.getStartupFailure())
-                .hasMessageContaining("MONGODB_ALTA_URI").hasNoCause());
+                .hasMessageContaining("MONGODB_ATLAS_ALTA_URI").hasNoCause());
     }
 
     @Test
     void rechazaUriEfectivaInseguraAunqueElYamlActiveTls() {
         contexto("atlas", "").withPropertyValues("spring.mongodb.uri=" + APLICACION + "?tls=false")
                 .run(ctx -> assertThat(ctx.getStartupFailure())
-                        .hasMessageContaining("MONGODB_URI").hasNoCause());
+                        .hasMessageContaining("MONGODB_ATLAS_URI").hasNoCause());
     }
 
     @Test
@@ -130,25 +130,25 @@ class PreparacionTrasladoAtlasTests {
     @Test
     void rechazaOtroClusterOCuentaInclusoSiEsSrvConTls() {
         for (String uri : new String[]{ALTA, APLICACION.replace("ejemplo.", "otro.ejemplo."),
-                APLICACION.replace("app@", "app_extra@"), APLICACION.replace("wellmart_app@", ""),
-                APLICACION.replace("app@", "alta:marcador-privado@"), APLICACION + "?tls=false"}) {
-            rechazo(contexto("atlas", "").withPropertyValues(HOST, "spring.mongodb.uri=" + uri), "MONGODB_URI");
+                APLICACION.replace("app:", "app_extra:"), APLICACION.replace("wellmart_app:marcador-privado@", ""),
+                APLICACION.replace("app:", "alta:"), APLICACION + "?tls=false"}) {
+            rechazo(contexto("atlas", "").withPropertyValues(HOST, "spring.mongodb.uri=" + uri), "MONGODB_ATLAS_URI");
         }
         for (String uri : new String[]{APLICACION, ALTA.replace("ejemplo.", "otro."),
-                ALTA.replace("alta@", "app:marcador-privado@"), ALTA + "&tlsInsecure=true"}) {
-            rechazo(contexto("atlas,seed", uri).withPropertyValues(HOST), "MONGODB_ALTA_URI");
+                ALTA.replace("alta:", "app:"), ALTA + "&tlsInsecure=true"}) {
+            rechazo(contexto("atlas,seed", uri).withPropertyValues(HOST), "MONGODB_ATLAS_ALTA_URI");
         }
     }
 
     @Test
     void rechazaAltaHeredadaDeDotenvEnProcesoNormalYEnSeedSiEsLocal() {
         String local = "mongodb://wellmart_alta@localhost:27017/wellmart";
-        rechazo(contexto("atlas", local).withPropertyValues(HOST), "MONGODB_ALTA_URI");
-        rechazo(contexto("atlas,seed", local).withPropertyValues(HOST), "MONGODB_ALTA_URI");
-        rechazo(contexto("atlas", ALTA).withPropertyValues(HOST), "MONGODB_ALTA_URI");
-        contexto("atlas", local).withPropertyValues(HOST, "MONGODB_ALTA_URI=")
+        rechazo(contexto("atlas", local).withPropertyValues(HOST), "MONGODB_ATLAS_ALTA_URI");
+        rechazo(contexto("atlas,seed", local).withPropertyValues(HOST), "MONGODB_ATLAS_ALTA_URI");
+        rechazo(contexto("atlas", ALTA).withPropertyValues(HOST), "MONGODB_ATLAS_ALTA_URI");
+        contexto("atlas", local).withPropertyValues(HOST, "MONGODB_ATLAS_ALTA_URI=")
                 .run(ctx -> assertThat(ctx).hasNotFailed());
-        contexto("atlas,seed", local).withPropertyValues(HOST, "MONGODB_ALTA_URI=" + ALTA)
+        contexto("atlas,seed", local).withPropertyValues(HOST, "MONGODB_ATLAS_ALTA_URI=" + ALTA)
                 .run(ctx -> assertThat(ctx).hasNotFailed());
     }
 

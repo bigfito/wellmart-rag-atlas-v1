@@ -25,8 +25,8 @@ class ValidacionAtlasTests {
             "mongodb+srv://marcador-privado%@ejemplo.mongodb.net/"
     })
     void rechazaDestinoInvalidoParaAplicacionYAltaSinExponerLaUri(String uri) {
-        comprobarRechazo("atlas", uri, "", "MONGODB_URI");
-        comprobarRechazo("atlas,seed", SRV, uri, "MONGODB_ALTA_URI");
+        comprobarRechazo("atlas", uri, "", "MONGODB_ATLAS_URI");
+        comprobarRechazo("atlas,seed", SRV, uri, "MONGODB_ATLAS_ALTA_URI");
     }
 
     private void comprobarRechazo(String perfiles, String app, String alta, String variable) {
@@ -44,7 +44,7 @@ class ValidacionAtlasTests {
     @Test
     void rechazaVariableAusenteYBaseSobrescrita() {
         contexto.withPropertyValues("spring.profiles.active=atlas", "spring.mongodb.uri=${URI_AUSENTE_RF64}")
-                .run(ctx -> assertThat(ctx.getStartupFailure()).hasMessageContaining("MONGODB_URI").hasNoCause());
+                .run(ctx -> assertThat(ctx.getStartupFailure()).hasMessageContaining("MONGODB_ATLAS_URI").hasNoCause());
         contexto.withPropertyValues("spring.profiles.active=atlas", "spring.mongodb.uri=" + SRV,
                         "spring.mongodb.database=otra")
                 .run(ctx -> assertThat(ctx.getStartupFailure()).hasMessageContaining("base wellmart"));

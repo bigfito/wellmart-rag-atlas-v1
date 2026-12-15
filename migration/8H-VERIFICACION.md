@@ -44,7 +44,7 @@ El [desglose por pregunta](8h-rf41.csv) suma 793 590 tokens de entrada, 45 140 d
 
 ### Configuración y cierre
 
-Pasaron 97 pruebas Python de migración y 1101 pruebas Java en 93 clases, incluidas 40 de configuración. El [lanzador de Atlas](../scripts/iniciar-atlas.ps1) solicita la contraseña en cada inicio. Se comprobó el bloqueo del puerto ocupado y, con un proceso de prueba, la transmisión de credenciales ficticias. El servicio se abrió antes de añadir la exclusión mutua de perfiles. Esta validación regirá en el próximo inicio con la compilación integrada.
+Pasaron 97 pruebas Python de migración y 1101 pruebas Java en 93 clases, incluidas 40 de configuración. El [lanzador de Atlas](../scripts/iniciar-atlas.ps1) solicita la contraseña cuando falta en la plantilla del `.env` de la raíz. Se comprobó el bloqueo del puerto ocupado y, con un proceso de prueba, la transmisión de credenciales ficticias. El servicio se abrió antes de añadir la exclusión mutua de perfiles. Esta validación regirá en el próximo inicio con la compilación integrada.
 
 RF-64 queda cerrado. El responsable retirará únicamente el usuario temporal `wellmart_migracion` y conservará su rol personalizado. Queda por conciliar el incremento de Atlas cuando aparezcan las partidas de facturación. El límite de 5 USD para la ola es independiente del presupuesto de Claude.
 
