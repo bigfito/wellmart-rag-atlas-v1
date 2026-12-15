@@ -24,8 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PreparacionTrasladoAtlasTests {
 
     private static final String HOST = "WELLMART_ATLAS_HOST=ejemplo.mongodb.net";
-    private static final String APLICACION = "mongodb+srv://wellmart_app:marcador-privado@ejemplo.mongodb.net/wellmart";
-    private static final String ALTA = "mongodb+srv://wellmart_alta:marcador-privado@ejemplo.mongodb.net/wellmart?tls=true";
+    private static final String APLICACION = AtlasDePrueba.uri("wellmart_app", AtlasDePrueba.clave());
+    private static final String ALTA = AtlasDePrueba.uri("wellmart_alta", AtlasDePrueba.clave()) + "?tls=true";
 
     @TestConfiguration
     @EnableConfigurationProperties(AccesoProperties.class)
@@ -130,7 +130,7 @@ class PreparacionTrasladoAtlasTests {
     @Test
     void rechazaOtroClusterOCuentaInclusoSiEsSrvConTls() {
         for (String uri : new String[]{ALTA, APLICACION.replace("ejemplo.", "otro.ejemplo."),
-                APLICACION.replace("app:", "app_extra:"), APLICACION.replace("wellmart_app:marcador-privado@", ""),
+                APLICACION.replace("app:", "app_extra:"), "mongodb+srv://ejemplo.mongodb.net/wellmart",
                 APLICACION.replace("app:", "alta:"), APLICACION + "?tls=false"}) {
             rechazo(contexto("atlas", "").withPropertyValues(HOST, "spring.mongodb.uri=" + uri), "MONGODB_ATLAS_URI");
         }

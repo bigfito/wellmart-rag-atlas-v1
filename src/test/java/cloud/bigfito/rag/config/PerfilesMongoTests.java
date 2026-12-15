@@ -12,7 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PerfilesMongoTests {
 
     private static final String LOCAL = "mongodb://localhost:27017/wellmart?directConnection=true";
-    private static final String REMOTO = "mongodb+srv://wellmart_app:marcador-privado@ejemplo.mongodb.net/wellmart";
+    private static final String CLAVE = AtlasDePrueba.clave();
+    private static final String REMOTO = AtlasDePrueba.uri("wellmart_app", CLAVE);
 
     private final ApplicationContextRunner contexto = new ApplicationContextRunner()
             .withInitializer(ctx -> {
@@ -43,7 +44,7 @@ class PerfilesMongoTests {
         rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=");
         rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=${URI_AUSENTE_RF64}");
         rechazar("MONGODB_ATLAS_URI", "MONGODB_ATLAS_URI=" + REMOTO, "WELLMART_ATLAS_HOST=otro.mongodb.net");
-        rechazar("MONGODB_ATLAS_PASSWORD", "MONGODB_ATLAS_URI=" + REMOTO.replace("marcador-privado", ""));
+        rechazar("MONGODB_ATLAS_PASSWORD", "MONGODB_ATLAS_URI=" + AtlasDePrueba.uri("wellmart_app", ""));
         rechazar("atlas o local", "spring.profiles.active=dev");
         rechazar("atlas o local", "spring.profiles.active=seed");
     }
@@ -61,14 +62,15 @@ class PerfilesMongoTests {
 
     @Test
     void atlasExplicitoResuelveLaPlantillaDeDotenvSinMezclarCredencialesLocales() {
+        String claveCodificada = CLAVE + "%2B%40%3A%25";
         contexto.withPropertyValues("spring.profiles.active=atlas",
                 "spring.config.additional-location=file:./.env.example[.properties]",
-                "MONGODB_ATLAS_PASSWORD=marcador-privado%2B%40%3A%25").run(ctx -> {
+                "MONGODB_ATLAS_PASSWORD=" + claveCodificada).run(ctx -> {
             assertThat(ctx).hasNotFailed();
             var env = ctx.getEnvironment();
             assertThat(env.matchesProfiles("local")).isFalse();
             assertThat(env.getProperty("spring.mongodb.uri")).isEqualTo(
-                    "mongodb+srv://wellmart_app:marcador-privado%2B%40%3A%25@ejemplo.mongodb.net/wellmart?authSource=admin&tls=true");
+                    AtlasDePrueba.uri("wellmart_app", claveCodificada) + "?authSource=admin&tls=true");
             assertThat(env.getProperty("wellmart.acceso.alta.uri")).isEmpty();
             assertThat(env.getProperty("spring.mongodb.ssl.enabled")).isEqualTo("true");
             assertThat(env.getProperty("wellmart.busqueda.modo-vector")).isEqualTo("atlas-auto-embed");
@@ -94,7 +96,8 @@ class PerfilesMongoTests {
         contexto.withPropertyValues(valores).run(ctx -> {
             assertThat(ctx).hasFailed();
             assertThat(ctx.getStartupFailure()).hasMessageContaining(motivo).hasNoCause();
-            assertThat(ctx.getStartupFailure().getMessage()).doesNotContain("marcador-privado", "mongodb://");
+            assertThat(ctx.getStartupFailure().getMessage())
+                    .doesNotContain(CLAVE, "marcador-privado", "mongodb://", "mongodb+srv://");
         });
     }
 }
