@@ -4,9 +4,11 @@
 //   mongosh "<uri>" 04-memoria-colecciones-e-indices.js
 //
 // La base se toma de la variable de entorno WELLMART_DB (por omisión, "wellmart").
-// WELLMART_VECTOR_MODE=atlas_autoembed (Subfase B, solo Atlas) agrega dos índices
-// autoEmbed nuevos sobre metadata.title y content, y deja de exigir los vectores
-// locales. session_vector_index y memory_vector_index no se tocan en ese modo.
+// WELLMART_VECTOR_MODE=atlas_autoembed (Subfase B, solo Atlas) asegura
+// session_autoembed_index y memory_autoembed_index. El validador sigue admitiendo
+// title_embedding y memory_embedding por compatibilidad, pero tras B9 la aplicación
+// no los escribe: Atlas calcula el vector. Este modo no recrea session_vector_index
+// ni memory_vector_index.
 //
 //   session          una conversación (corto plazo, RF-03) y su título, que se busca
 //                    por texto, por significado o de las dos formas (RF-30)
@@ -161,7 +163,8 @@ const validadorSessionEvent = {
 const validadorCustomerMemory = {
   $jsonSchema: {
     bsonType: "object",
-    // En atlas_autoembed el vector local se admite, pero no se exige (D8).
+    // Compatibilidad del validador: en atlas_autoembed memory_embedding se admite y no se exige (D8).
+    // Tras B9 la aplicación no lo escribe; Atlas calcula el vector de content.
     required: AUTO_EMBED ? ["_id", "content", "metadata"] : ["_id", "content", "metadata", "memory_embedding"],
     additionalProperties: false,
     properties: {
@@ -330,7 +333,8 @@ function asegurarIndiceDeMemoria(coleccion, nombre, tipo, definicion) {
 
 asegurarIndiceDeMemoria(baseMemoria.session, "session_text_index", "search", textoSesion);
 if (AUTO_EMBED) {
-  // session_vector_index y memory_vector_index siguen como están: main los usa hasta B9.
+  // Tras B9 la base operativa ya no usa session_vector_index ni memory_vector_index.
+  // Este modo no los recrea ni exige los vectores locales.
   asegurarIndiceDeMemoria(baseMemoria.session, "session_autoembed_index", "vectorSearch", vectorSesionAtlas);
   asegurarIndiceDeMemoria(baseMemoria.customer_memory, "memory_autoembed_index", "vectorSearch", vectorMemoriaAtlas);
 } else {

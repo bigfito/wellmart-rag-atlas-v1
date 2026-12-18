@@ -28,10 +28,10 @@ spring:
         # límite. El valor por omisión de Spring AI (4096) puede cortar la respuesta.
         max-tokens: 16000
     vectorstore:
-      # El almacén de vectores autoconfigurado de Spring AI no se usa: maneja una sola
-      # colección y este modelo tiene cuatro con vector (faq, policy, customer_memory y el
-      # título de session), cada una con su campo de vector. Las búsquedas son agregaciones propias
-      # (data-models/mongodb-model/02-consultas-busqueda.js).
+      # Spring AI no usa su almacén de una colección. Tras B9, atlas-auto-embed calcula
+      # faq, policy, títulos y memorias. El validador admite title_embedding y
+      # memory_embedding por compatibilidad; ese modo no los escribe. El laboratorio sí.
+      # Las búsquedas son agregaciones propias (data-models/mongodb-model/02-consultas-busqueda.js).
       type: none
 
 wellmart:

@@ -1,0 +1,215 @@
+name: Integración continua
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    name: Java 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      clases: ${{ steps.surefire.outputs.clases }}
+      pruebas: ${{ steps.surefire.outputs.pruebas }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25.0.5"
+          cache: maven
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.23.0"
+      - name: Pruebas unitarias y web con informes de esta invocación
+        id: surefire
+        run: |
+          chmod +x mvnw
+          # La consola de Maven puede incluir datos de prueba. Solo se publica el total verificado.
+          if ! salida=$(node scripts/ci/exigir-surefire.mjs -- ./mvnw -B verify -Dlogging.level.org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration=OFF 2>/dev/null); then
+            echo "::error::Falló Maven o la verificación de Surefire. Reproduce el comando localmente."
+            exit 1
+          fi
+          if [[ ! "$salida" =~ ^Surefire:\ clases=[1-9][0-9]*\ pruebas=[1-9][0-9]*$ ]]; then
+            echo "::error::Resumen de Surefire inválido."
+            exit 1
+          fi
+          # Un informe inesperado o ilegible impide publicar el artefacto.
+          if ! awk 'tolower($0) ~ /using generated security password/ { exit 1 }' target/surefire-reports/*.txt; then
+            echo "::error::Informes de Surefire no aptos para publicación."
+            exit 1
+          fi
+          printf '%s\n' "$salida"
+          echo "clases=$(printf '%s\n' "$salida" | sed -n 's/.*clases=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+          echo "pruebas=$(printf '%s\n' "$salida" | sed -n 's/.*pruebas=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: success()
+        with:
+          name: surefire
+          path: target/surefire-reports/*.txt
+          retention-days: 14
+          if-no-files-found: error
+
+  node:
+    name: Node
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      archivos: ${{ steps.conteo.outputs.archivos }}
+      casos: ${{ steps.conteo.outputs.casos }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.23.0"
+      - name: Pruebas descubiertas
+        id: conteo
+        run: |
+          salida=$(node scripts/ci/ejecutar-node.mjs --plataforma linux)
+          printf '%s\n' "$salida"
+          echo "archivos=$(printf '%s\n' "$salida" | sed -n 's/.*archivos=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+          echo "casos=$(printf '%s\n' "$salida" | sed -n 's/.*casos=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+
+  python:
+    name: Python 3.13
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      corpus: ${{ steps.corpus.outputs.pruebas }}
+      migracion: ${{ steps.migracion.outputs.pruebas }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13.14"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.23.0"
+      - name: Corpus sin omisiones
+        id: corpus
+        run: |
+          salida=$(node scripts/ci/ejecutar-python.mjs corpus)
+          printf '%s\n' "$salida"
+          echo "pruebas=$(printf '%s\n' "$salida" | sed -n 's/.*pruebas=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+      - name: Migración con uv 0.13.13
+        id: migracion
+        run: |
+          python -m pip install --disable-pip-version-check uv==0.13.13
+          uv venv --python 3.13.14 target/venv-ci
+          uv pip install --python target/venv-ci/bin/python -r migration/requirements.txt
+          salida=$(node scripts/ci/ejecutar-python.mjs migracion target/venv-ci/bin/python)
+          printf '%s\n' "$salida"
+          echo "pruebas=$(printf '%s\n' "$salida" | sed -n 's/.*pruebas=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+
+  documentos:
+    name: Documentación pública
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      documentos: ${{ steps.enlaces.outputs.documentos }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.23.0"
+      - name: Enlaces, anclas e imágenes
+        id: enlaces
+        run: |
+          salida=$(node scripts/ci/verificar-enlaces.mjs)
+          printf '%s\n' "$salida"
+          echo "documentos=$(printf '%s\n' "$salida" | sed -n 's/.*"documentos":\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+
+  contratos:
+    name: Contratos PowerShell
+    runs-on: windows-2022
+    timeout-minutes: 15
+    outputs:
+      archivos: ${{ steps.conteo.outputs.archivos }}
+      casos: ${{ steps.conteo.outputs.casos }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.23.0"
+      - name: Pruebas Node que requieren Windows
+        id: conteo
+        shell: bash
+        run: |
+          salida=$(node scripts/ci/ejecutar-node.mjs --plataforma windows)
+          printf '%s\n' "$salida"
+          echo "archivos=$(printf '%s\n' "$salida" | sed -n 's/.*archivos=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+          echo "casos=$(printf '%s\n' "$salida" | sed -n 's/.*casos=\([0-9][0-9]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+      - name: Contratos sin servicios
+        shell: pwsh
+        run: ./scripts/ci/contratos.ps1
+
+  resumen:
+    name: Resumen
+    needs: [java, node, python, documentos, contratos]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Cerrar solo si todos pasaron
+        env:
+          RESULTADO_JAVA: ${{ needs.java.result }}
+          RESULTADO_NODE: ${{ needs.node.result }}
+          RESULTADO_PYTHON: ${{ needs.python.result }}
+          RESULTADO_DOCUMENTOS: ${{ needs.documentos.result }}
+          RESULTADO_CONTRATOS: ${{ needs.contratos.result }}
+          JAVA_CLASES: ${{ needs.java.outputs.clases }}
+          JAVA_PRUEBAS: ${{ needs.java.outputs.pruebas }}
+          NODE_LINUX_ARCHIVOS: ${{ needs.node.outputs.archivos }}
+          NODE_LINUX_CASOS: ${{ needs.node.outputs.casos }}
+          NODE_WINDOWS_ARCHIVOS: ${{ needs.contratos.outputs.archivos }}
+          NODE_WINDOWS_CASOS: ${{ needs.contratos.outputs.casos }}
+          PYTHON_CORPUS: ${{ needs.python.outputs.corpus }}
+          PYTHON_MIGRACION: ${{ needs.python.outputs.migracion }}
+          DOCUMENTOS: ${{ needs.documentos.outputs.documentos }}
+          SHA: ${{ github.sha }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          printf 'url=%s\nsha=%s\n' "$URL" "$SHA"
+          printf 'java_clases=%s java_pruebas=%s\n' "$JAVA_CLASES" "$JAVA_PRUEBAS"
+          printf 'node_linux_archivos=%s node_linux_casos=%s\n' "$NODE_LINUX_ARCHIVOS" "$NODE_LINUX_CASOS"
+          printf 'node_windows_archivos=%s node_windows_casos=%s\n' "$NODE_WINDOWS_ARCHIVOS" "$NODE_WINDOWS_CASOS"
+          printf 'python_corpus=%s python_migracion=%s documentos=%s\n' "$PYTHON_CORPUS" "$PYTHON_MIGRACION" "$DOCUMENTOS"
+          printf '%s=%s\n' Java "$RESULTADO_JAVA" Node "$RESULTADO_NODE" Python "$RESULTADO_PYTHON" Documentos "$RESULTADO_DOCUMENTOS" Contratos "$RESULTADO_CONTRATOS"
+          fallos=0
+          for trabajo in JAVA NODE PYTHON DOCUMENTOS CONTRATOS; do
+            variable="RESULTADO_$trabajo"
+            if [ "${!variable}" != success ]; then
+              echo "::error::$trabajo terminó en '${!variable}'"
+              fallos=1
+            fi
+          done
+          for total in JAVA_CLASES JAVA_PRUEBAS NODE_LINUX_ARCHIVOS NODE_LINUX_CASOS NODE_WINDOWS_ARCHIVOS NODE_WINDOWS_CASOS PYTHON_CORPUS PYTHON_MIGRACION DOCUMENTOS; do
+            case "${!total}" in
+              ''|*[!0-9]*|0*)
+                echo "::error::$total sin evidencia numérica positiva: '${!total}'"
+                fallos=1
+                ;;
+            esac
+          done
+          exit "$fallos"

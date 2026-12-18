@@ -3,6 +3,7 @@ package cloud.bigfito.rag.service.copiloto.herramientas;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
@@ -47,5 +48,23 @@ class FormateadorDatosHerramientaTests {
                 salida, "pedido", List.of(), Map.of("pedido:WM-0010", mapa.toString()), fuente -> true
         );
         assertThat(verificacion.tieneRespaldo()).isTrue();
+    }
+
+    @Test
+    void dosOffsetsSiguenLaZonaDelInstante() {
+        ZoneId mexico = ZoneId.of("America/Mexico_City");
+        Map<String, OffsetDateTime> invierno = Map.of(
+                "fechaOrden", OffsetDateTime.parse("2026-12-04T18:00:00Z"));
+        Map<String, OffsetDateTime> verano = Map.of(
+                "fechaOrden", OffsetDateTime.parse("2022-07-15T18:00:00Z"));
+
+        assertThat(fecha(FormateadorDatosHerramienta.paraModelo(invierno, mexico)))
+                .isEqualTo("4 dic 2026, 12:00:00 CST (UTC−06:00)");
+        assertThat(fecha(FormateadorDatosHerramienta.paraModelo(verano, mexico)))
+                .isEqualTo("15 jul 2022, 13:00:00 CDT (UTC−05:00)");
+    }
+
+    private static Object fecha(Object convertido) {
+        return ((Map<?, ?>) convertido).get("fechaOrden");
     }
 }

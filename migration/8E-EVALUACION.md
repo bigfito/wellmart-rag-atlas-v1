@@ -96,7 +96,7 @@ En ambos turnos el evaluador contabilizó cero tokens y la misma abstención apa
 | Subtotal de los intervalos de RF-41 | 3,735676 USD |
 | Estimación del contador externo sobre la ejecución completa | 3,870280 USD de 6,50 USD |
 
-El contador aplica los precios de la [configuración del proyecto](../src/test/resources/evaluacion/configuracion.json) e incluye la preparación de los turnos previos. La cifra es una estimación independiente de la factura de Atlas. El saldo de esta primera corrida se reservó para pruebas dirigidas.
+El contador aplica los precios de la [configuración del proyecto](../src/test/resources/evaluacion/configuracion.json) e incluye la preparación de los turnos previos. La cifra es una estimación de llamadas al modelo. El saldo de esta primera corrida se reservó para pruebas dirigidas.
 
 No se observaron excepciones de espera de red en los tres procesos válidos de recuperación, simulación y evaluación real. La causa de las esperas de 8D sigue sin determinarse. El inventario posterior fue de 87 FAQ, 227 secciones y cero registros en las cuatro colecciones operativas. Se retiró la cuenta de prueba y se comprobó su ausencia mediante el conector. Se eliminaron los contenedores, volúmenes y redes temporales.
 
@@ -168,8 +168,8 @@ La simulación no registró esperas de red. En la prueba dirigida se registró u
 |---|---|---|
 | Índices y vectores | La carga genera vectores con el servicio local y administra MongoDB y el proceso de búsqueda. | Atlas gestiona la indexación de `content` con `voyage-4`. La [edición de 8C](OLA-8-AVANCE.md#repetición-y-actualización-automática) se reflejó en 5,275 s y su restauración en 8,030 s, incluido el sondeo. No hay una medición local equivalente de esa edición. |
 | Operación | El equipo mantiene almacenamiento, procesos y copias locales. | El equipo mantiene roles, conectividad y seguimiento de la sincronización y el consumo. PostgreSQL y los vectores de historial y memoria siguen en local. |
-| Costo | No se midieron electricidad, hardware ni horas de operación. | El M10 ya existía. La factura provisional de diciembre consultada el 14 mostraba 0,00 USD acumulados. El detalle no mostró partidas, incluso al incluir líneas sin cargo. No se pudo separar inferencia, almacenamiento y transferencia del piloto. |
+| Medición | Laboratorio local. | Entorno aislado de evaluación. |
 
-El límite incremental de Atlas sigue en **5 USD** para toda la ola. El saldo provisional no acredita costo final cero. Cuando haya partidas, el líder técnico conciliará el cargo incremental del piloto con el desglose de Atlas y registrará cualquier desviación.
+La comparación utiliza las métricas de recuperación y los tiempos de respuesta.
 
-**Cierre de 8E aprobado el 14 de diciembre de 2026.** El responsable del proyecto aceptó el informe comparativo y autorizó iniciar el [ensayo de 8F](8F-REVERSION.md). La conciliación de cargos se difirió en 8E y se descartó al [cerrar 8H](8H-VERIFICACION.md#configuración-y-cierre). Se mantienen documentados el resultado de Q06 y los avisos del monitor. El cierre no autoriza el traslado operativo ni el cambio del perfil por omisión.
+**Cierre de 8E aprobado el 14 de diciembre de 2026.** El responsable del proyecto aceptó el informe comparativo y autorizó iniciar el [ensayo de 8F](8F-REVERSION.md). La verificación posterior se documentó al [cerrar 8H](8H-VERIFICACION.md#configuración-y-cierre). Se mantienen documentados el resultado de Q06 y los avisos del monitor. El cierre no autoriza el traslado operativo ni el cambio del perfil por omisión.

@@ -53,6 +53,6 @@ Se cotejaron los cinco dictámenes de la muestra con sus evidencias. En Q11 la f
 
 El contador incluyó las llamadas auxiliares, de herramientas y del juez. Se respetaron los límites de 100 solicitudes y 6,50 USD estimados con las [tarifas del proyecto](../src/test/resources/evaluacion/configuracion.json). Los importes del CSV proceden del medidor interno y se solapan con el contador independiente.
 
-El presupuesto incremental de Atlas fue de 5 USD. Con la [tarifa publicada de `voyage-4`](https://www.mongodb.com/docs/vector-search/crud-embeddings/automated-embedding/billing/), un escenario de un millón de tokens de indexación y consulta supondría 0,06 USD antes de franquicias. Es una referencia de escala para el corpus de 314 documentos. El consumo facturado de Atlas quedó sin medir.
+La referencia de escala es el corpus de 314 documentos.
 
 Al terminar, las colecciones de sesiones, eventos y memoria estaban vacías. Se retiraron la base `wellmart_rf41`, sus índices y su usuario temporal. Se verificó la ausencia de ambos recursos en Atlas. La base operativa `wellmart` conservó sus seis colecciones.

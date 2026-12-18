@@ -1,5 +1,7 @@
 package cloud.bigfito.rag.service.copiloto.herramientas;
 
+import java.time.ZoneId;
+
 /** Respuesta acotada de una herramienta, apta para el modelo y sin datos personales. */
 public record ResultadoHerramienta(
         String estado,
@@ -8,8 +10,10 @@ public record ResultadoHerramienta(
         String mensaje
 ) {
 
-    public static ResultadoHerramienta encontrado(String referencia, Object datos) {
-        return new ResultadoHerramienta("ENCONTRADO", referencia, FormateadorDatosHerramienta.paraModelo(datos), null);
+    public static ResultadoHerramienta encontrado(String referencia, Object datos, ZoneId zonaHoraria) {
+        return new ResultadoHerramienta(
+                "ENCONTRADO", referencia, FormateadorDatosHerramienta.paraModelo(datos, zonaHoraria), null
+        );
     }
 
     public static ResultadoHerramienta noEncontrado() {

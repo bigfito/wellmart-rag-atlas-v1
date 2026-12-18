@@ -79,8 +79,8 @@ class TopeHerramientasTests {
                 .thenReturn(new ResultadosBusqueda("pedido", TipoBusqueda.TEXTO, List.of(), List.of()));
 
         EjecutorHerramientas ejecutor = new EjecutorHerramientas(3);
-        PedidoHerramientas pedidoHerramientas = new PedidoHerramientas(repository, ejecutor);
-        ProductoHerramientas productoHerramientas = new ProductoHerramientas(repository, ejecutor);
+        PedidoHerramientas pedidoHerramientas = new PedidoHerramientas(repository, ejecutor, ZoneId.of("America/Mexico_City"));
+        ProductoHerramientas productoHerramientas = new ProductoHerramientas(repository, ejecutor, ZoneId.of("America/Mexico_City"));
         CopilotoProperties properties = CopilotoProperties.basicas(5, Duration.ofSeconds(30));
         ChatClient chatClient = new CopilotoAiConfig().copilotoChatClient(modeloInfinito, properties, 3);
         CopilotoService servicio = new CopilotoService(

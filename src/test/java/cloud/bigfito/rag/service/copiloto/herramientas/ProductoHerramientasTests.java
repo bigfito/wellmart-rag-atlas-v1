@@ -1,6 +1,7 @@
 package cloud.bigfito.rag.service.copiloto.herramientas;
 
 import java.math.BigDecimal;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,7 +35,7 @@ class ProductoHerramientasTests {
     @BeforeEach
     void preparar() {
         ejecutor = new EjecutorHerramientas(3);
-        herramientas = new ProductoHerramientas(repository, ejecutor);
+        herramientas = new ProductoHerramientas(repository, ejecutor, ZoneId.of("America/Mexico_City"));
         registro = new RegistroHerramientas();
     }
 

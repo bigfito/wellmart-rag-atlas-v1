@@ -87,17 +87,27 @@ function sesionVigente(base, sesionId, ahora) {
 // ---------------------------------------------------------------- corto plazo
 
 // Crea la conversación. clienteId es opcional: una consulta general no tiene cliente.
+// Con cliente, la alta pasa por la exclusión de RF-33: si el cliente se está eliminando, se rechaza.
 function crearSesion(base, sesionId, operador, clienteId) {
+  idDeConversacionValido(sesionId);
   const ahora = new Date();
   const metadata = { principal_name: operador };
   if (clienteId !== undefined && clienteId !== null) metadata.customer_id = idClienteValido(clienteId);
-  base.session.insertOne({
+  const doc = {
     _id: sesionId,
     created_at: ahora,
     expires_at: caducidadDeSesion(ahora),
     event_version: largo(0),
     last_seq: largo(0),
     metadata: metadata,
+  };
+  if (metadata.customer_id === undefined) {
+    base.session.insertOne(doc);
+    return;
+  }
+  enTransaccion(base, (b) => {
+    tocarExclusion(b, metadata.customer_id);
+    b.session.insertOne(doc);
   });
 }
 
@@ -110,6 +120,8 @@ function crearSesion(base, sesionId, operador, clienteId) {
 //   3. Mueve la caducidad de los eventos anteriores a la misma fecha.
 // El paso 3 solo toca expires_at. El contenido de un evento ya escrito no cambia nunca.
 function agregarEventos(base, sesionId, eventos, versionEsperada) {
+  idDeConversacionValido(sesionId);
+  eventos.forEach((e) => idDeConversacionValido(e.id));
   return enTransaccion(base, (b) => {
     const ahora = new Date();
     const caduca = caducidadDeSesion(ahora);
@@ -119,6 +131,8 @@ function agregarEventos(base, sesionId, eventos, versionEsperada) {
       { returnDocument: "after" }
     );
     if (!sesion) return false;
+    // Exclusión de RF-33: una conversación de un cliente en eliminación no recibe eventos.
+    if (sesion.metadata && sesion.metadata.customer_id !== undefined) tocarExclusion(b, sesion.metadata.customer_id);
 
     const primero = Number(sesion.last_seq) - eventos.length + 1;
     b.session_event.insertMany(
@@ -384,21 +398,28 @@ function guardarMemoria(base, memoria) {
     last_used_at: ahora,
     expires_at: caducidadDeMemoria(ahora),
   };
+  const documento = { _id: memoria.id, content: memoria.content, metadata: metadata };
+  if (memoria.vector !== undefined && memoria.vector !== null) documento.memory_embedding = memoria.vector;
   if (memoria.kind !== "fact") {
-    base.customer_memory.insertOne({ _id: memoria.id, content: memoria.content, metadata: metadata, memory_embedding: memoria.vector });
+    enTransaccion(base, (b) => {
+      tocarExclusion(b, idCliente);
+      b.customer_memory.insertOne(documento);
+    });
     return memoria.id;
   }
   metadata.key = memoria.key;
   const filtro = { "metadata.customer_id": metadata.customer_id, "metadata.kind": "fact", "metadata.key": memoria.key };
-  const cambio = {
-    $set: { content: memoria.content, memory_embedding: memoria.vector, metadata: metadata },
-    $setOnInsert: { _id: memoria.id },
-  };
+  const cambio = { $set: { content: memoria.content, metadata: metadata }, $setOnInsert: { _id: memoria.id } };
+  if (documento.memory_embedding !== undefined) cambio.$set.memory_embedding = documento.memory_embedding;
+  else cambio.$unset = { memory_embedding: "" };
   for (let intento = 0; ; intento++) {
     try {
-      return base.customer_memory.findOneAndUpdate(filtro, cambio, { upsert: true, returnDocument: "after", projection: { _id: 1 } })._id;
+      return enTransaccion(base, (b) => {
+        tocarExclusion(b, idCliente);
+        return b.customer_memory.findOneAndUpdate(filtro, cambio, { upsert: true, returnDocument: "after", projection: { _id: 1 } })._id;
+      });
     } catch (e) {
-      if (e.code !== 11000 || intento > 0) throw e;
+      if (e.rf33 || e.code !== 11000 || intento > 0) throw e;
     }
   }
 }
@@ -469,16 +490,313 @@ function renovarUso(base, clienteId, ids) {
   ).modifiedCount;
 }
 
-// Derecho de eliminación (POL-PRIV-003): borra todo lo que MongoDB guarda de un cliente,
-// en una transacción. Si algo falla, no se borra nada.
-function eliminarDatosDeCliente(base, clienteId) {
+// ---------------------------------------------------------------- RF-33
+
+// Derecho de eliminación (RF-33, POL-PRIV-003).
+//
+// Exclusión por cliente. El cerrojo es un documento de session_event con _id y session_id
+// "rf33-cerrojo-<cliente>" (cumple el validador; ninguna lectura de la aplicación lo ve, porque
+// todas filtran por un session_id real o por MESSAGE con texto). Todo escritor que crea datos de
+// un cliente (alta de conversación, eventos, memoria) inserta y retira esa misma clave dentro de
+// su transacción (tocarExclusion):
+//   - si hay un cerrojo confirmado, la inserción falla por clave duplicada y la escritura se
+//     rechaza con el estado "cliente_en_eliminacion";
+//   - si coincide con la toma del cerrojo, MongoDB detecta el conflicto de escritura y los ordena.
+// Así cada escritura queda confirmada antes del cerrojo o rechazada. No deja documentos: el
+// escritor retira la clave en la misma transacción.
+//
+// El operador toma el cerrojo (bloquearCliente) ANTES de capturar, borra y verifica con él puesto,
+// y lo libera al final. Si el proceso se interrumpe, el cerrojo queda: el cliente sigue sin admitir
+// escrituras hasta que se verifique y se libere con la misma operación (falla cerrado).
+const PREFIJO_CERROJO = "rf33-cerrojo-";
+const TIPO_CERROJO = "RF33_CERROJO";
+const FIN_DEL_CERROJO = new Date("9999-12-31T23:59:59Z");
+// Separación entre coordinación y datos (R2, P07-D): toda operación sobre datos de conversación
+// excluye el tipo RF33_CERROJO y toda operación de coordinación lo exige. Además, el prefijo
+// rf33-cerrojo- queda reservado: no se admite como identificador de conversación ni de evento nuevo.
+const SIN_CERROJOS = { $ne: TIPO_CERROJO };
+
+function idDeConversacionValido(id) {
+  if (typeof id !== "string" || id.length === 0) throw new Error("Se requiere un identificador de texto.");
+  if (id.startsWith(PREFIJO_CERROJO)) throw new Error("Identificador reservado para la coordinación de RF-33.");
+  return id;
+}
+
+function esDocumentoDeCerrojo(doc) {
+  return Boolean(doc && doc.event_type === TIPO_CERROJO && doc.session_id === doc._id && doc.metadata && doc.metadata.rf33);
+}
+const OPERACION_VALIDA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const INTENTOS_DE_ELIMINACION = 3;
+
+function idCerrojo(clienteId) {
+  return PREFIJO_CERROJO + String(idClienteValido(clienteId));
+}
+
+function documentoCerrojo(clienteId, estado, operacion) {
+  const ahora = new Date();
+  const id = idCerrojo(clienteId);
+  const rf33 = { estado: estado, desde: ahora };
+  if (operacion) rf33.operacion = operacion;
+  return { _id: id, session_id: id, seq: largo(1), timestamp: ahora, event_type: TIPO_CERROJO, payload: {}, metadata: { rf33: rf33 }, expires_at: FIN_DEL_CERROJO };
+}
+
+function errorDeEliminacion(estado, motivo, extra) {
+  const error = new Error(motivo);
+  error.rf33 = Object.assign({ estado: estado, motivo: motivo }, extra || {});
+  return error;
+}
+
+function esClaveDuplicada(e) {
+  return Boolean(e && (e.code === 11000 || e.codeName === "DuplicateKey"));
+}
+
+// Para escritores, dentro de su transacción. b es la base de la sesión transaccional.
+// Antes de insertar se mira la clave: un cerrojo confirmado rechaza la escritura; cualquier otro
+// documento con esa clave es una colisión de identificadores y tampoco se toca ni se interpreta.
+// Solo se retira la valla que esta misma transacción insertó (tipo y estado "escritura").
+function tocarExclusion(b, clienteId) {
+  if (clienteId === undefined || clienteId === null) return;
+  const id = idCerrojo(clienteId);
+  const existente = b.session_event.findOne({ _id: id });
+  if (existente) {
+    if (esDocumentoDeCerrojo(existente)) throw errorDeEliminacion("cliente_en_eliminacion", "El cliente tiene una eliminación en curso: la escritura se rechazó.");
+    throw errorDeEliminacion("colision_coordinacion", "Un documento ajeno ocupa la clave de coordinación del cliente: no se escribe ni se toca.");
+  }
+  try {
+    b.session_event.insertOne(documentoCerrojo(clienteId, "escritura"));
+  } catch (e) {
+    if (esClaveDuplicada(e)) throw errorDeEliminacion("cliente_en_eliminacion", "El cliente tiene una eliminación en curso: la escritura se rechazó.");
+    throw e;
+  }
+  b.session_event.deleteOne({ _id: id, event_type: TIPO_CERROJO, "metadata.rf33.estado": "escritura" });
+}
+
+function validarOperacion(operacion) {
+  if (typeof operacion !== "string" || !OPERACION_VALIDA.test(operacion)) throw new Error("La operación debe ser un UUID en minúsculas.");
+  return operacion;
+}
+
+// null si no hay cerrojo; si lo hay, su operación y desde cuándo.
+function estadoBloqueo(base, clienteId) {
+  const doc = base.session_event.findOne({ _id: idCerrojo(clienteId), event_type: TIPO_CERROJO });
+  if (!esDocumentoDeCerrojo(doc)) return null;
+  const r = (doc.metadata && doc.metadata.rf33) || {};
+  return { estado: r.estado || "desconocido", operacion: r.operacion || null, desde: r.desde || null };
+}
+
+// Toma el cerrojo. Repetirlo con la misma operación es inocuo (reanudación).
+function bloquearCliente(base, clienteId, operacion) {
+  validarOperacion(operacion);
+  try {
+    base.session_event.insertOne(documentoCerrojo(clienteId, "bloqueado", operacion), { writeConcern: { w: "majority" } });
+    return { estado: "bloqueado", reanudado: false };
+  } catch (e) {
+    if (!esClaveDuplicada(e)) throw errorDeEliminacion("error", "No se pudo tomar el cerrojo (" + causaSegura(e) + ").");
+  }
+  const actual = estadoBloqueo(base, clienteId);
+  if (actual && actual.operacion === operacion) return { estado: "bloqueado", reanudado: true };
+  if (!actual) throw errorDeEliminacion("colision_coordinacion", "Un documento ajeno ocupa la clave de coordinación del cliente: no se toma el cerrojo ni se toca.");
+  throw errorDeEliminacion("bloqueado_por_otra", "Otra operación de eliminación tiene el cerrojo de este cliente.", { desde: actual.desde });
+}
+
+// Libera solo el cerrojo de esta operación.
+function liberarCliente(base, clienteId, operacion) {
+  validarOperacion(operacion);
+  const r = base.session_event.deleteOne({ _id: idCerrojo(clienteId), event_type: TIPO_CERROJO, "metadata.rf33.operacion": operacion }, { writeConcern: { w: "majority" } });
+  if (r.deletedCount === 1) return { estado: "liberado" };
+  const actual = estadoBloqueo(base, clienteId);
+  if (!actual) return { estado: "sin_bloqueo" };
+  throw errorDeEliminacion("bloqueado_por_otra", "El cerrojo pertenece a otra operación: no se libera.");
+}
+
+function tieneEtiquetaDeError(error, etiqueta) {
+  if (!error) return false;
+  if (Array.isArray(error.errorLabels) && error.errorLabels.includes(etiqueta)) return true;
+  if (typeof error.hasErrorLabel === "function") {
+    try {
+      return error.hasErrorLabel(etiqueta) === true;
+    } catch (e) {
+      return false;
+    }
+  }
+  return false;
+}
+
+// Nombre del error sin su mensaje: el mensaje del servidor puede incluir valores.
+function causaSegura(error) {
+  if (!error) return "desconocida";
+  const nombre = error.codeName || (error.code !== undefined ? "codigo-" + error.code : error.name || "Error");
+  return String(nombre).replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) || "Error";
+}
+
+function idsDe(cursor) {
+  return cursor.toArray().map((d) => d._id);
+}
+
+// Borra en una sola transacción las memorias del cliente, sus conversaciones y los eventos de
+// esas conversaciones. Si algo falla antes de confirmar, no se borra nada.
+//
+//   opciones.operacion          UUID del cerrojo tomado con bloquearCliente. Si se indica, la
+//                               transacción exige y marca ese cerrojo ("sin_bloqueo" si falta). Sin
+//                               él (uso como biblioteca), la transacción toca la valla transitoria.
+//   opciones.sesionesEsperadas  session_id capturados antes. Cada referencia se comprueba dentro de
+//                               la transacción: debe seguir siendo del cliente ("propiedad_ajena" si
+//                               es de otro o no tiene cliente); si ya no existe pero quedan eventos
+//                               con ese session_id, la propiedad es incierta ("propiedad_incierta")
+//                               y no se infiere. Una conversación del cliente que no estaba
+//                               capturada da "concurrencia".
+//   opciones.intentos           1 a 10 (3 por omisión) ante TransientTransactionError.
+//
+// Solo se borran eventos de conversaciones que en esta instantánea son del cliente. Antes de
+// confirmar se compara lo confirmado por otros (escrituras directas sin exclusión) y, si apareció
+// algo del cliente, se aborta con "concurrencia". Estados de error en e.rf33.estado:
+// rechazado, sin_bloqueo, propiedad_ajena, propiedad_incierta, concurrencia, no_confirmado,
+// bloqueado_por_otra y desconocido (no se sabe si se confirmó).
+//
+// opciones.ganchos.trasCaptura y antesDeConfirmar existen solo para inyectar fallos y escritores en
+// pruebas. 10-eliminar-datos-cliente.js no los usa.
+function eliminarDatosDeCliente(base, clienteId, opciones) {
   const id = idClienteValido(clienteId);
-  return enTransaccion(base, (b) => {
-    const sesiones = b.session.find({ "metadata.customer_id": id }, { _id: 1 }).toArray().map((s) => s._id);
-    return {
-      memorias: b.customer_memory.deleteMany({ "metadata.customer_id": id }).deletedCount,
-      eventos: b.session_event.deleteMany({ session_id: { $in: sesiones } }).deletedCount,
-      sesiones: b.session.deleteMany({ _id: { $in: sesiones } }).deletedCount,
-    };
-  });
+  const o = opciones || {};
+  const ganchos = o.ganchos || {};
+  const intentos = o.intentos === undefined ? INTENTOS_DE_ELIMINACION : o.intentos;
+  if (!Number.isInteger(intentos) || intentos < 1 || intentos > 10) throw new Error("intentos debe ser un entero de 1 a 10.");
+  const operacion = o.operacion === undefined || o.operacion === null ? null : validarOperacion(o.operacion);
+  const esperadas = Array.isArray(o.sesionesEsperadas) ? o.sesionesEsperadas.map(String) : null;
+  const filtroCliente = { "metadata.customer_id": id };
+  let ultimaCausa = null;
+
+  for (let intento = 1; intento <= intentos; intento++) {
+    const sesionDeBase = base.getMongo().startSession();
+    let enCurso = false;
+    let confirmando = false;
+    try {
+      sesionDeBase.startTransaction({ readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
+      enCurso = true;
+      const b = sesionDeBase.getDatabase(base.getName());
+
+      // Exclusión: el cerrojo propio (marcado para que choque con una liberación concurrente)
+      // o, sin operación, la valla transitoria.
+      if (operacion) {
+        const marcado = b.session_event.updateOne(
+          { _id: idCerrojo(id), event_type: TIPO_CERROJO, "metadata.rf33.operacion": operacion, "metadata.rf33.estado": "bloqueado" },
+          { $set: { "metadata.rf33.borrando": new Date() } }
+        );
+        if (marcado.matchedCount !== 1) throw errorDeEliminacion("sin_bloqueo", "La operación no tiene el cerrojo del cliente: no se borra nada.");
+      } else {
+        tocarExclusion(b, id);
+      }
+
+      const sesiones = idsDe(b.session.find(filtroCliente, { _id: 1 })).map(String);
+      if (esperadas) {
+        const nuevas = sesiones.filter((s) => !esperadas.includes(s)).length;
+        if (nuevas > 0) throw errorDeEliminacion("concurrencia", "Apareció una conversación del cliente después de la captura.", { nuevas: nuevas });
+        let ajenas = 0;
+        let inciertas = 0;
+        for (const r of esperadas) {
+          if (sesiones.includes(r)) continue;
+          const doc = b.session.findOne({ _id: r }, { metadata: 1 });
+          if (doc) ajenas++;
+          else if (b.session_event.countDocuments({ session_id: r, event_type: SIN_CERROJOS }, { limit: 1 }) > 0) inciertas++;
+        }
+        if (ajenas > 0) throw errorDeEliminacion("propiedad_ajena", "Una conversación capturada ya no es del cliente: no se borra nada.", { referencias: ajenas });
+        if (inciertas > 0) throw errorDeEliminacion("propiedad_incierta", "Hay eventos de una conversación capturada que ya no existe: su propiedad no se infiere y no se borra nada.", { referencias: inciertas });
+      }
+      const sinPertenencia = eventosSinPertenencia(b, sesiones);
+      if (sinPertenencia > 0) {
+        throw errorDeEliminacion("propiedad_incierta", "Hay eventos cuya pertenencia a la conversación actual no se puede demostrar (identificador reutilizado, orden fuera de rango o repetido, o anteriores a la conversación): no se borra nada.", { eventos: sinPertenencia });
+      }
+      const memorias = idsDe(b.customer_memory.find(filtroCliente, { _id: 1 })).map(String);
+      if (ganchos.trasCaptura) ganchos.trasCaptura({ intento: intento, sesiones: sesiones.length });
+
+      const resultado = {
+        memorias: b.customer_memory.deleteMany(filtroCliente).deletedCount,
+        eventos: b.session_event.deleteMany({ session_id: { $in: sesiones }, event_type: SIN_CERROJOS }).deletedCount,
+        sesiones: b.session.deleteMany({ _id: { $in: sesiones }, "metadata.customer_id": id }).deletedCount,
+      };
+
+      // Lo confirmado por otros fuera de esta transacción: escrituras directas sin exclusión.
+      const sesionesAhora = idsDe(base.session.find(filtroCliente, { _id: 1 })).map(String);
+      const memoriasAhora = idsDe(base.customer_memory.find(filtroCliente, { _id: 1 })).map(String);
+      const eventosAhora = base.session_event.countDocuments({ session_id: { $in: sesiones }, event_type: SIN_CERROJOS });
+      const intrusos =
+        sesionesAhora.filter((s) => !sesiones.includes(s)).length +
+        memoriasAhora.filter((m) => !memorias.includes(m)).length +
+        Math.max(0, eventosAhora - resultado.eventos);
+      if (intrusos > 0) throw errorDeEliminacion("concurrencia", "Otro proceso escribió datos del cliente sin pasar por la exclusión.", { nuevas: intrusos });
+      if (ganchos.antesDeConfirmar) ganchos.antesDeConfirmar({ intento: intento });
+
+      confirmando = true;
+      confirmarTransaccion(sesionDeBase);
+      enCurso = false;
+      return Object.assign(resultado, { intentos: intento, referencias: sesiones.length, memorias_capturadas: memorias });
+    } catch (e) {
+      if (enCurso && !confirmando) {
+        try {
+          sesionDeBase.abortTransaction();
+        } catch (ignorado) {
+          // La transacción ya no existe en el servidor: no hay cambios que revertir.
+        }
+      }
+      if (e.rf33) {
+        if (e.rf33.estado === "cliente_en_eliminacion") throw errorDeEliminacion("bloqueado_por_otra", "Otra operación tiene el cerrojo de este cliente.");
+        throw e;
+      }
+      ultimaCausa = causaSegura(e);
+      if (tieneEtiquetaDeError(e, "TransientTransactionError")) {
+        if (intento < intentos) continue;
+        throw errorDeEliminacion("concurrencia", "La transacción chocó con otras escrituras en todos los intentos.", { causa: ultimaCausa });
+      }
+      throw errorDeEliminacion("no_confirmado", "La transacción no se confirmó; no se borró nada.", { causa: ultimaCausa });
+    } finally {
+      sesionDeBase.endSession();
+    }
+  }
+  throw errorDeEliminacion("no_confirmado", "No quedan intentos.", { causa: ultimaCausa });
+}
+
+// Pertenencia (R2, P07-A). Un evento solo es de la conversación actual si:
+//   1. su seq es un entero de 1 a last_seq de la conversación (los números los reserva la propia
+//      conversación al agregar eventos),
+//   2. ese seq no se repite entre sus eventos, y
+//   3. su timestamp no es anterior a created_at de la conversación.
+// Un evento que no cumple las tres es de otra encarnación con el mismo identificador (por ejemplo,
+// una conversación caducada cuyo identificador se reutilizó) o de origen desconocido. No se
+// infiere su dueño: la eliminación completa se detiene. Los cerrojos no son eventos y no cuentan.
+function esFecha(v) {
+  return Object.prototype.toString.call(v) === "[object Date]" && !Number.isNaN(v.getTime());
+}
+
+function eventosSinPertenencia(b, sesiones) {
+  let sinPertenencia = 0;
+  for (const sid of sesiones) {
+    const sesion = b.session.findOne({ _id: sid }, { created_at: 1, last_seq: 1 });
+    const limite = sesion ? Number(sesion.last_seq) : 0;
+    const desde = sesion && esFecha(sesion.created_at) ? sesion.created_at.getTime() : null;
+    const vistos = new Set();
+    b.session_event.find({ session_id: sid, event_type: SIN_CERROJOS }, { seq: 1, timestamp: 1 }).forEach((e) => {
+      const seq = Number(e.seq);
+      const instante = esFecha(e.timestamp) ? e.timestamp.getTime() : NaN;
+      const valido = Number.isInteger(seq) && seq >= 1 && seq <= limite && !vistos.has(seq) && desde !== null && instante >= desde;
+      if (Number.isInteger(seq)) vistos.add(seq);
+      if (!valido) sinPertenencia++;
+    });
+  }
+  return sinPertenencia;
+}
+
+// Repite la confirmación mientras el resultado sea desconocido. Si nunca se conoce, el estado es
+// "desconocido": hay que verificar antes de volver a borrar.
+function confirmarTransaccion(sesionDeBase) {
+  for (let intento = 1; ; intento++) {
+    try {
+      sesionDeBase.commitTransaction();
+      return;
+    } catch (e) {
+      if (!tieneEtiquetaDeError(e, "UnknownTransactionCommitResult")) throw e;
+      if (intento >= INTENTOS_DE_ELIMINACION) {
+        throw errorDeEliminacion("desconocido", "No se sabe si la transacción se confirmó.", { causa: causaSegura(e) });
+      }
+    }
+  }
 }

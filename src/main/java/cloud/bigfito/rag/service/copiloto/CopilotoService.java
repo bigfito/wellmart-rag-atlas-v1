@@ -535,7 +535,7 @@ public class CopilotoService {
             return resp;
         }
 
-        RegistroHerramientas registroHerramientas = new RegistroHerramientas();
+        RegistroHerramientas registroHerramientas = new RegistroHerramientas(zonaHoraria);
         boolean preguntaYaGuardada = false;
         SalidaModelo salida;
 

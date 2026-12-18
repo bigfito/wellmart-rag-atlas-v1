@@ -460,11 +460,12 @@ class Fase1IntegracionIT {
 
         String pregunta = "¿cuántos días tengo para regresar algo que ya no quiero?";
         org.springframework.mock.web.MockHttpSession sesion = sesionConectada();
+        String conversacionId = (String) sesion.getAttribute(
+                cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.CONVERSACION_SESION);
         mockMvc.perform(post("/home")
                         .with(csrf())
                         .session(sesion)
-                        .param("conversacionId", (String) sesion.getAttribute(
-                                cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.CONVERSACION_SESION))
+                        .param("conversacionId", conversacionId)
                         .param("consulta", pregunta)
                         .param("modo", "semantica"))
                 .andExpect(status().isOk())
@@ -473,12 +474,112 @@ class Fase1IntegracionIT {
                 // Muestra aviso claro sin filtrar detalles técnicos ni claves, sin tarjeta vacía
                 .andExpect(content().string(containsString("No pudimos generar la respuesta")))
                 .andExpect(content().string(not(containsString("Respuesta del copiloto"))))
-                .andExpect(content().string(not(containsString("x-api-key"))))
-                .andExpect(content().string(not(containsString("401"))))
+                // IT-401 (R2): los UUID aleatorios de conversación y de envío se renderizan en
+                // home.html en varias posiciones técnicas (atributo data-conversacion-id y campos
+                // ocultos conversacionId/envioId) y pueden contener "401" en sus dígitos hex.
+                // x-api-key se comprueba sobre la respuesta original; para "401" solo se omiten
+                // UUID completos y válidos en esas ubicaciones benignas, preservando el texto
+                // visible y cualquier otro valor o atributo.
+                .andExpect(content().string(sinFugaTecnicaFueraDeIdentificadores()))
                 // Y aun así muestra las dos listas reales recuperadas de MongoDB
                 .andExpect(content().string(containsString("Fuentes vigentes recuperadas")))
                 .andExpect(content().string(containsString("POL-DEVO-001")))
                 .andExpect(content().string(containsString("FAQ-DEVO-001")));
+    }
+
+    /**
+     * IT-401 (R2): comprueba que la respuesta no filtra la clave x-api-key ni un 401 técnico.
+     *
+     * <p>La clave x-api-key se busca sobre la respuesta ORIGINAL, antes de cualquier normalización.
+     * Para el código 401 se omiten únicamente UUID completos y válidos (8-4-4-4-12) que aparecen en
+     * las ubicaciones técnicas benignas reconocidas: el atributo {@code data-conversacion-id} y los
+     * campos de formulario OCULTOS {@code name="conversacionId"} y {@code name="envioId"} (generados
+     * con UUID.randomUUID() por ConversacionController y renderizados por home.html incluso cuando el
+     * modelo falla). Un nombre de campo no basta: el valor debe ser un UUID válido y el campo debe ser
+     * oculto, de modo que un campo visible con el mismo nombre, un valor no UUID, vacío o acompañado
+     * de texto adicional, y cualquier otro atributo o texto visible NO se excluyen. Robusto al orden
+     * de atributos y a saltos de línea dentro de la etiqueta.
+     *
+     * <p>Rescate CC05T-A: los atributos se reconocen por su nombre COMPLETO dentro de una etiqueta de
+     * apertura analizada entera (atributos con comillas dobles o sin valor), nunca por sufijo, de modo
+     * que {@code data-value}, {@code data-type}, {@code data-name} o un nombre con prefijo no cuentan.
+     * Un atributo repetido (sin distinguir mayúsculas) o una etiqueta que no se puede analizar es
+     * ambigua y conserva la comprobación. Solo se retira el tramo exacto del UUID comprobado.
+     */
+    private static org.hamcrest.Matcher<String> sinFugaTecnicaFueraDeIdentificadores() {
+        return new org.hamcrest.TypeSafeMatcher<String>() {
+            private final java.util.regex.Pattern uuidCompleto = java.util.regex.Pattern.compile(
+                    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+            private final java.util.regex.Pattern etiqueta = java.util.regex.Pattern.compile(
+                    "<([a-zA-Z][a-zA-Z0-9-]*+)((?:\\s++[^\\s\"'<>/=]++(?:\\s*+=\\s*+\"[^\"]*+\")?+)*+)\\s*+/?>");
+            private final java.util.regex.Pattern atributo = java.util.regex.Pattern.compile(
+                    "\\G\\s++([^\\s\"'<>/=]++)(?:\\s*+=\\s*+\"([^\"]*+)\")?+");
+
+            @Override
+            protected boolean matchesSafely(String html) {
+                // 1) x-api-key sobre la respuesta original, antes de normalizar.
+                if (html.contains("x-api-key")) {
+                    return false;
+                }
+                // 2) Retirar solo el tramo de cada UUID válido en una ubicación técnica benigna.
+                StringBuilder sinIds = new StringBuilder(html.length());
+                int copiado = 0;
+                java.util.regex.Matcher t = etiqueta.matcher(html);
+                while (t.find()) {
+                    for (int[] tramo : tramosUuidBenignos(html, t)) {
+                        sinIds.append(html, copiado, tramo[0]);
+                        copiado = tramo[1];
+                    }
+                }
+                sinIds.append(html, copiado, html.length());
+                // 3) Ningún 401 fuera de los identificadores benignos omitidos.
+                return !sinIds.toString().contains("401");
+            }
+
+            /** Tramos [inicio, fin) de los UUID admitidos en la etiqueta {@code t}, en orden. */
+            private java.util.List<int[]> tramosUuidBenignos(String html, java.util.regex.Matcher t) {
+                // Nombre en minúsculas -> tramo del valor; null si el nombre no es exacto o no tiene valor.
+                java.util.Map<String, int[]> valores = new java.util.HashMap<>();
+                java.util.Set<String> repetidos = new java.util.HashSet<>();
+                java.util.regex.Matcher a = atributo.matcher(html).region(t.start(2), t.end(2));
+                while (a.find()) {
+                    String clave = a.group(1).toLowerCase(java.util.Locale.ROOT);
+                    if (repetidos.contains(clave) || valores.containsKey(clave)) {
+                        repetidos.add(clave);
+                        valores.remove(clave);
+                    } else {
+                        valores.put(clave, a.group(1).equals(clave) && a.group(2) != null
+                                ? new int[] {a.start(2), a.end(2)} : null);
+                    }
+                }
+                java.util.List<int[]> tramos = new java.util.ArrayList<>();
+                agregarSiEsUuid(html, valores.get("data-conversacion-id"), tramos);
+                String tipo = texto(html, valores.get("type"));
+                String nombre = texto(html, valores.get("name"));
+                if (t.group(1).equals("input") && "hidden".equals(tipo)
+                        && ("conversacionId".equals(nombre) || "envioId".equals(nombre))) {
+                    agregarSiEsUuid(html, valores.get("value"), tramos);
+                }
+                tramos.sort(java.util.Comparator.comparingInt(tramo -> tramo[0]));
+                return tramos;
+            }
+
+            private String texto(String html, int[] tramo) {
+                return tramo == null ? null : html.substring(tramo[0], tramo[1]);
+            }
+
+            private void agregarSiEsUuid(String html, int[] tramo, java.util.List<int[]> tramos) {
+                if (tramo != null && uuidCompleto.matcher(html).region(tramo[0], tramo[1]).matches()) {
+                    tramos.add(tramo);
+                }
+            }
+
+            @Override
+            public void describeTo(org.hamcrest.Description description) {
+                description.appendText("no contiene 'x-api-key' en la respuesta original ni '401' fuera de "
+                        + "UUID válidos en data-conversacion-id o en campos ocultos conversacionId/envioId");
+            }
+        };
     }
 
     private int evaluarPreguntas(TipoBusqueda modalidad) {

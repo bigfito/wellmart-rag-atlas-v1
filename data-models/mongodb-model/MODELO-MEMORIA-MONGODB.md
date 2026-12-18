@@ -423,7 +423,7 @@ igualmente `customer_id` y vigencia para impedir extender memorias ajenas o ya v
 |---|---|---|
 | Conversación y sus eventos | 30 días después del último mensaje | Índice TTL sobre `expires_at` en las dos colecciones |
 | Memoria del cliente | 12 meses después de su último uso | Índice TTL sobre `metadata.expires_at` |
-| Todo lo de un cliente | Cuando el cliente lo pide (POL-PRIV-003) | `eliminarDatosDeCliente`: borra sus memorias, sus conversaciones y los eventos de estas, en una transacción |
+| Memoria de un cliente | A petición autorizada (POL-PRIV-003) | [RF-33](../../docs/guia-tecnica.md#-eliminar-los-datos-de-un-cliente) coordina la transacción en session, session_event y customer_memory. Verifica el comprobante, los índices y el cerrojo. Excluye operadores en USUARIO de MongoDB y datos comerciales de PostgreSQL, accesibles solo en lectura mediante 6 vistas SQL. |
 
 En cada turno, la caducidad de la conversación y la de todos sus eventos se mueven a la
 misma fecha. Los índices TTL de las dos colecciones actúan por separado. Un evento
@@ -432,8 +432,8 @@ puede permanecer físicamente después de que se borre su sesión hasta que pase
 Como el monitor TTL de MongoDB corre en segundo plano (~60 s) y no borra en el milisegundo
 exacto del vencimiento, todas las operaciones de lectura y escritura de
 [05-consultas-memoria.js](05-consultas-memoria.js) exigen además `expires_at > ahora`. Así la
-aplicación nunca lee ni resucita una conversación o memoria cuyo plazo ya expiró. Ese script y
-[06-prueba-memoria.js](06-prueba-memoria.js) implementan solo la variante del laboratorio, con vectores locales.
+aplicación nunca lee ni resucita una conversación o memoria cuyo plazo ya expiró. El script 05 coordina el borrado en los perfiles local y atlas, ensayados solo en copias aisladas.
+Sus consultas vectoriales locales y [06-prueba-memoria.js](06-prueba-memoria.js) corresponden al laboratorio.
 
 **Datos sensibles.** La memoria de largo plazo debe excluir datos de salud y de pago. La base de datos no
 puede reconocer el significado de un texto: esta regla la aplican las reglas del agente

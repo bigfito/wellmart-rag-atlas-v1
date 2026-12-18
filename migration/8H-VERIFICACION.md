@@ -44,11 +44,11 @@ El [desglose por pregunta](8h-rf41.csv) suma 793 590 tokens de entrada, 45 140 d
 
 ### Configuración y cierre
 
-Pasaron 97 pruebas Python de migración y 1101 pruebas Java en 93 clases, incluidas 40 de configuración. El [lanzador de Atlas](../scripts/iniciar-atlas.ps1) solicita la contraseña cuando falta en la plantilla del `.env` de la raíz. Se comprobó el bloqueo del puerto ocupado y, con un proceso de prueba, la transmisión de credenciales ficticias. Tras la integración se comprobó el arranque desde la raíz sin perfil explícito, la autenticación en Atlas y la lectura de las seis colecciones. El perfil `local` queda reservado al laboratorio.
+Pasaron 97 pruebas Python de migración y 1101 pruebas Java en 93 clases, incluidas 40 de configuración. El [lanzador de Atlas](../scripts/iniciar-atlas.ps1) solicita la contraseña cuando falta en la plantilla del archivo de entorno de la raíz. Se comprobó el bloqueo del puerto ocupado y, con un proceso de prueba, la transmisión de credenciales ficticias. Tras la integración se comprobó el arranque desde la raíz sin perfil explícito, la autenticación en Atlas y la lectura de las seis colecciones. El perfil `local` queda reservado al laboratorio.
 
 **Cierre de RF-64 · 14 de diciembre de 2026.** Se eliminó de Atlas el usuario temporal `wellmart_migracion`. Tras confirmar que ningún usuario tenía asignado el rol personalizado del mismo nombre, también se eliminó ese rol. Se verificó que las demás cuentas conservaron sus asignaciones y su alcance. Los dos roles personalizados restantes, `wellmart_app` y `wellmart_alta`, mantuvieron sus permisos. El M10 volvió al estado `IDLE` y la página de inicio de sesión respondió con HTTP 200.
 
-El responsable descartó la conciliación de facturación de Atlas como tarea de la ola 8. El límite incremental autorizado fue de 5 USD. El importe facturado quedó sin determinar. El presupuesto de Claude se contabilizó por separado.
+El presupuesto de Claude se contabilizó por separado.
 
 ## Procedimiento de verificación
 

@@ -95,7 +95,12 @@ class MongoMemoriaClienteAutoEmbedTests {
         AtomicReference<Bson> cambio = new AtomicReference<>();
         MongoMemoriaClienteRepository repositorio = new MongoMemoriaClienteRepository(mock(MongoTemplate.class), 12) {
             @Override
-            protected String ejecutarReemplazo(Bson filtro, Bson actualizacion) {
+            protected <T> T enExclusion(Long clienteId, java.util.function.Function<com.mongodb.client.ClientSession, T> operacion) {
+                return operacion.apply(null);
+            }
+
+            @Override
+            protected String ejecutarReemplazo(com.mongodb.client.ClientSession sesion, Bson filtro, Bson actualizacion) {
                 cambio.set(actualizacion);
                 return "mem2-existente";
             }
@@ -120,13 +125,19 @@ class MongoMemoriaClienteAutoEmbedTests {
         MongoTemplate mongo = mock(MongoTemplate.class);
         MongoCollection<Document> coleccion = mock(MongoCollection.class);
         when(mongo.getCollection(MongoMemoriaClienteRepository.COLECCION)).thenReturn(coleccion);
-        MongoMemoriaClienteRepository repositorio = new MongoMemoriaClienteRepository(mongo, 12);
+        com.mongodb.client.ClientSession sesion = mock(com.mongodb.client.ClientSession.class);
+        MongoMemoriaClienteRepository repositorio = new MongoMemoriaClienteRepository(mongo, 12) {
+            @Override
+            protected <T> T enExclusion(Long clienteId, java.util.function.Function<com.mongodb.client.ClientSession, T> operacion) {
+                return operacion.apply(sesion);
+            }
+        };
 
         repositorio.guardar(resumen("mem2-sin", List.of()), AHORA);
         repositorio.guardar(resumen("mem2-con", VECTOR), AHORA);
 
         ArgumentCaptor<Document> insertados = ArgumentCaptor.forClass(Document.class);
-        verify(coleccion, times(2)).insertOne(insertados.capture());
+        verify(coleccion, times(2)).insertOne(org.mockito.ArgumentMatchers.same(sesion), insertados.capture());
         assertThat(insertados.getAllValues().get(0)).doesNotContainKey("memory_embedding").containsKey("content");
         assertThat(insertados.getAllValues().get(1)).containsEntry("memory_embedding", VECTOR);
     }

@@ -54,7 +54,7 @@ El script termina con código de salida `0` únicamente cuando los **55 PDF de p
 
 ## Carga y verificación en MongoDB (`wellmart`)
 
-En el modo local, los scripts de `knowledge-base/carga/` leen directamente los 60 PDF de `src/main/resources/{faqs,policies}/` con Apache PDFBox, calculan vectores de 1024 dimensiones (`double`, norma unitaria) mediante el contenedor local `embeddings` (`voyage-4-nano` en `http://127.0.0.1:8082/v1/embeddings`), aseguran los validadores e índices con `data-models/mongodb-model/01-colecciones-e-indices.js` y sincronizan de forma atómica y repetible las colecciones `faq` (87 documentos) y `policy` (227 secciones) en la base `wellmart` sin leer `.env`.
+En el modo local, los scripts de `knowledge-base/carga/` leen directamente los 60 PDF de `src/main/resources/{faqs,policies}/` con Apache PDFBox, calculan vectores de 1024 dimensiones (`double`, norma unitaria) mediante el contenedor local `embeddings` (`voyage-4-nano` en `http://127.0.0.1:8082/v1/embeddings`), aseguran los validadores e índices con `data-models/mongodb-model/01-colecciones-e-indices.js` y sincronizan de forma atómica y repetible las colecciones `faq` (87 documentos) y `policy` (227 secciones) en la base `wellmart` sin leer archivo de entorno.
 
 > **La sincronización local reemplaza datos.** `WELLMART_DB` elige la base y toma `wellmart` por omisión. [El cargador](carga/cargar_mongodb.js) sustituye documentos por
 > identificador y elimina de `faq` y `policy` los que faltan en el corpus. La transacción

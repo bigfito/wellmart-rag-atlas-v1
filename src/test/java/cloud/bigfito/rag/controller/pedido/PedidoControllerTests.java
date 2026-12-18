@@ -95,6 +95,32 @@ class PedidoControllerTests {
     }
 
     @Test
+    void listaMuestraDosOffsetsEnElTextoVisible() throws Exception {
+        when(clienteService.revalidar(1)).thenReturn(Optional.of(cliente()));
+        when(pedidoService.listarDeCliente(1)).thenReturn(List.of(
+                new PedidoListado(
+                        "WM-0010", "enviada", "ecommerce", "envio",
+                        OffsetDateTime.parse("2026-12-10T18:15:08Z"),
+                        "MXN", new BigDecimal("10.00"), 0L, 0L
+                ),
+                new PedidoListado(
+                        "WM-0011", "enviada", "ecommerce", "envio",
+                        OffsetDateTime.parse("2022-07-15T18:00:00Z"),
+                        "MXN", new BigDecimal("10.00"), 0L, 0L
+                )
+        ));
+
+        String html = mockMvc.perform(get("/pedidos").session(sesion(1)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String visible = html.replaceAll("(?s)<[^>]*>", " ");
+
+        assertThat(visible)
+                .contains("10 dic 2026, 12:15:08 CST (UTC−06:00)")
+                .contains("15 jul 2022, 13:00:00 CDT (UTC−05:00)");
+    }
+
+    @Test
     void clienteSinPedidosVeEstadoVacio() throws Exception {
         when(clienteService.revalidar(2)).thenReturn(Optional.of(new ClientePerfil(
                 2L, "Bruno", "Keller", "bruno@correo.demo", "+525500010002", 0

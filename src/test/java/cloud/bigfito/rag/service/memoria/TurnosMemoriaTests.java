@@ -1843,9 +1843,11 @@ class TurnosMemoriaTests {
         cloud.bigfito.rag.service.copiloto.herramientas.EjecutorHerramientas ejecutor =
                 new cloud.bigfito.rag.service.copiloto.herramientas.EjecutorHerramientas(3);
         cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas pedidoHerramientas =
-                new cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas(repoPedidos, ejecutor);
+                new cloud.bigfito.rag.service.copiloto.herramientas.PedidoHerramientas(
+                        repoPedidos, ejecutor, java.time.ZoneId.of("America/Mexico_City"));
         cloud.bigfito.rag.service.copiloto.herramientas.ProductoHerramientas productoHerramientas =
-                new cloud.bigfito.rag.service.copiloto.herramientas.ProductoHerramientas(repoPedidos, ejecutor);
+                new cloud.bigfito.rag.service.copiloto.herramientas.ProductoHerramientas(
+                        repoPedidos, ejecutor, java.time.ZoneId.of("America/Mexico_City"));
 
         AtomicReference<Prompt> promptSegundaRondaTurno1 = new AtomicReference<>();
         AtomicReference<Prompt> promptTercerTurno = new AtomicReference<>();

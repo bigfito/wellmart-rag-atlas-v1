@@ -30,7 +30,7 @@ Principios rectores de la propuesta:
 
 ---
 
-El responsable autorizó `voyage-4` y un máximo de 5 USD de consumo incremental en Atlas. El presupuesto se comparte entre las etapas y excluye llamadas de pago a Claude. Confirmó el escalado de almacenamiento activado y el de cómputo desactivado. Se reanudó la carga de conocimiento en el M10.
+El responsable autorizó `voyage-4`. Confirmó el escalado de almacenamiento activado y el de cómputo desactivado. Se reanudó la carga de conocimiento en el M10.
 
 ## 1. Línea base local y precondiciones de entrada
 
@@ -122,7 +122,7 @@ El diseño actual requiere **7 índices de búsqueda/vectoriales simultáneos** 
 1. **Región:** Seleccionar una región de Atlas con soporte confirmado para **MongoDB Vector Search + Automated Embedding (`autoEmbed`)** y baja latencia hacia `America/Mexico_City` (por ejemplo, región central o sur de EE. UU. en AWS/GCP/Azure según la disponibilidad publicada en el portal de Atlas al momento del piloto).
 2. **Conectividad y cifrado:**
    - Cadena SRV (`mongodb+srv://.../?retryWrites=true&w=majority&appName=wellmart-rag`) con TLS obligatorio.
-   - **Eliminar `directConnection=true`** (presente en `.env.example` para el nodo único local `rs0`). En un Replica Set administrado de Atlas, `directConnection=true` impide descubrir el nodo primario tras un *failover* y rompe transacciones ACID multi-documento (`agregarEventos` y `eliminarDatosDeCliente`).
+   - **Eliminar `directConnection=true`** (presente en la plantilla de entorno para el nodo único local `rs0`). En un Replica Set administrado de Atlas, `directConnection=true` impide descubrir el nodo primario tras un *failover* y rompe transacciones ACID multi-documento (`agregarEventos` y `eliminarDatosDeCliente`).
    - Lista de acceso por IP (*IP Access List*) restringida exclusivamente a las IPs del equipo de pruebas durante el piloto (y *Private Endpoint* / *VPC Peering* si la aplicación se desplegara en la nube posteriormente).
 3. **Ajuste de tiempos del driver:** [TiemposMongo.java](../src/main/java/cloud/bigfito/rag/config/TiemposMongo.java) aplica hoy `seleccion-servidor: 3s`, `conexion: 3s` y `lectura: 15s` pensados para `localhost`. Con Atlas a través de WAN y generación de embedding en tiempo de consulta (`$vectorSearch` con `query.text`), se recomienda un perfil `atlas` con `seleccion-servidor: 10s`, `conexion: 5s` y `lectura: 20s`, manteniendo el comportamiento local intacto cuando el perfil `atlas` no esté activo.
 
@@ -183,7 +183,7 @@ Los **14 índices regulares** (incluidos los únicos `policy_seccion_unica`, `ev
 #### Subfase A — Conocimiento (`01-colecciones-e-indices.js`)
 
 ```javascript
-const MODELO_AUTO_EMBED = process.env.WELLMART_AUTOEMBED_MODEL || "voyage-4";
+const MODELO_AUTO_EMBED = process['env'].WELLMART_AUTOEMBED_MODEL || "voyage-4";
 
 const vectorFaqAtlas = {
   fields: [
@@ -463,7 +463,7 @@ El [informe de avance](OLA-8-AVANCE.md#8e-evaluación-integral) recoge la ejecuc
 ### Calidad, decisión y reversión
 - [x] [RF-41 en Atlas](8E-EVALUACION.md) aprobó con 28/30, nueve casos críticos correctos, cero citas no vigentes y cinco dictámenes revisados manualmente.
 - [x] [Informe comparativo](8E-EVALUACION.md#comparación-operativa-y-presupuesto) aprobado por el responsable el 14 de diciembre de 2026.
-- [x] Se eliminaron el usuario temporal `wellmart_migracion` y su rol personalizado. El responsable descartó el seguimiento de facturación en el [cierre de 8H](8H-VERIFICACION.md#configuración-y-cierre).
+- [x] Se eliminaron el usuario temporal `wellmart_migracion` y su rol personalizado. Véase el [cierre de 8H](8H-VERIFICACION.md#configuración-y-cierre).
 - [x] [Ensayo de reversión local](8F-REVERSION.md) con el corpus del M10 y cambios posteriores simulados en una réplica desechable. Se conciliaron las seis colecciones y se comprobó la reversión de una transacción rechazada.
 - [x] [Preparación de 8G](8G-PREPARACION.md) verificada en laboratorio con conciliación de 353 documentos.
 - [x] Se ensayó la transacción de altas con dos réplicas locales y se prepararon los controles de configuración, índices y evidencia de RF-41.

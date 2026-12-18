@@ -90,10 +90,11 @@ class MongoSessionRepositoryTests {
                 .metadata(MongoSessionRepository.METADATA_CUSTOMER_ID, 7)
                 .build();
 
+        mockFindPrimeroEnTransaccion(coleccionSession, null);
         assertThat(repository.saveIfAbsent(sesion)).isTrue();
 
         ArgumentCaptor<Document> captor = ArgumentCaptor.forClass(Document.class);
-        verify(coleccionSession).insertOne(captor.capture());
+        verify(coleccionSession).insertOne(any(ClientSession.class), captor.capture());
         Document doc = captor.getValue();
 
         assertThat(doc.keySet()).containsExactlyInAnyOrder(
@@ -316,6 +317,146 @@ class MongoSessionRepositoryTests {
     }
 
     @SuppressWarnings("unchecked")
+    // ---------------------------------------------------------------- R1 · P07-D: exclusión de RF-33
+
+    private Session sesionDeCliente(String id, Object cliente) {
+        return Session.builder().id(id).createdAt(AHORA).expiresAt(AHORA.plus(TREINTA_DIAS))
+                .metadata(MongoSessionRepository.METADATA_PRINCIPAL_WELLMART, "maria.lopez")
+                .metadata(MongoSessionRepository.METADATA_CUSTOMER_ID, cliente)
+                .build();
+    }
+
+    private List<String> vallasTocadas() {
+        ArgumentCaptor<Document> captor = ArgumentCaptor.forClass(Document.class);
+        verify(coleccionEvent, org.mockito.Mockito.atLeast(0)).insertOne(any(ClientSession.class), captor.capture());
+        return captor.getAllValues().stream()
+                .filter(d -> ExclusionBorradoCliente.TIPO_CERROJO.equals(d.getString("event_type")))
+                .map(d -> d.getString("_id"))
+                .toList();
+    }
+
+    @Test
+    void saveIfAbsentDeUnClienteEnEliminacionSeRechazaSinCrearLaConversacion() {
+        mockFindPrimeroEnTransaccion(coleccionSession, null);
+        org.mockito.Mockito.doThrow(ExclusionBorradoClienteTests.duplicada())
+                .when(coleccionEvent).insertOne(any(ClientSession.class), any(Document.class));
+
+        assertThatThrownBy(() -> repository.saveIfAbsent(sesionDeCliente("ses-bloqueada", 7L)))
+                .isInstanceOf(ClienteEnEliminacionException.class);
+        verify(coleccionSession, never()).insertOne(any(ClientSession.class), any(Document.class));
+        verify(coleccionSession, never()).insertOne(any(Document.class));
+    }
+
+    @Test
+    void saveIfAbsentDeOtroClienteYDeUnaConsultaGeneralSiguenOperando() {
+        mockFindPrimeroEnTransaccion(coleccionSession, null);
+        assertThat(repository.saveIfAbsent(sesionDeCliente("ses-b", 8L))).isTrue();
+        assertThat(vallasTocadas()).containsExactly("rf33-cerrojo-8");
+        verify(coleccionEvent).deleteOne(any(ClientSession.class), any(Bson.class));
+
+        Session general = Session.builder().id("ses-general").createdAt(AHORA).expiresAt(AHORA.plus(TREINTA_DIAS))
+                .metadata(MongoSessionRepository.METADATA_PRINCIPAL_WELLMART, "maria.lopez").build();
+        assertThat(repository.saveIfAbsent(general)).isTrue();
+        verify(coleccionSession).insertOne(any(Document.class));
+        assertThat(vallasTocadas()).containsExactly("rf33-cerrojo-8");
+    }
+
+    @Test
+    void saveDeUnaConversacionNuevaOReasignadaTocaLaVallaDeCadaCliente() {
+        mockFindPrimeroEnTransaccion(coleccionSession, null);
+        repository.save(sesionDeCliente("ses-nueva", 7L));
+        assertThat(vallasTocadas()).containsExactly("rf33-cerrojo-7");
+
+        Document existente = new Document("_id", "ses-reasignada")
+                .append("created_at", Date.from(AHORA.minusSeconds(60)))
+                .append("expires_at", Date.from(AHORA.plusSeconds(3600)))
+                .append("event_version", 0L).append("last_seq", 0L)
+                .append("metadata", new Document("principal_name", "maria.lopez").append("customer_id", 7L));
+        mockFindPrimeroEnTransaccion(coleccionSession, existente);
+        when(coleccionSession.findOneAndUpdate(any(ClientSession.class), any(Bson.class), any(Bson.class), any(FindOneAndUpdateOptions.class)))
+                .thenReturn(new Document(existente).append("metadata", new Document("principal_name", "maria.lopez").append("customer_id", 8L)));
+        repository.save(sesionDeCliente("ses-reasignada", 8L));
+        assertThat(vallasTocadas()).containsExactly("rf33-cerrojo-7", "rf33-cerrojo-7", "rf33-cerrojo-8");
+    }
+
+    @Test
+    void reasignarDesdeUnClienteEnEliminacionSeRechaza() {
+        Document existente = new Document("_id", "ses-de-a")
+                .append("created_at", Date.from(AHORA.minusSeconds(60)))
+                .append("expires_at", Date.from(AHORA.plusSeconds(3600)))
+                .append("event_version", 0L).append("last_seq", 0L)
+                .append("metadata", new Document("principal_name", "maria.lopez").append("customer_id", 7L));
+        mockFindPrimeroEnTransaccion(coleccionSession, existente);
+        org.mockito.Mockito.doThrow(ExclusionBorradoClienteTests.duplicada())
+                .when(coleccionEvent).insertOne(any(ClientSession.class), any(Document.class));
+
+        assertThatThrownBy(() -> repository.save(sesionDeCliente("ses-de-a", 8L))).isInstanceOf(ClienteEnEliminacionException.class);
+        verify(coleccionSession, never()).findOneAndUpdate(any(ClientSession.class), any(Bson.class), any(Bson.class), any(FindOneAndUpdateOptions.class));
+    }
+
+    @Test
+    void appendEventsDeUnClienteEnEliminacionSeRechazaSinEscribirEventos() {
+        Document sesionDeA = new Document("_id", "ses-a")
+                .append("created_at", Date.from(AHORA.minusSeconds(60)))
+                .append("expires_at", Date.from(AHORA.plusSeconds(3600)))
+                .append("event_version", 1L).append("last_seq", 1L)
+                .append("metadata", new Document("principal_name", "maria.lopez").append("customer_id", 7L));
+        mockFindPrimeroEnTransaccion(coleccionSession, sesionDeA);
+        when(coleccionEvent.countDocuments(any(ClientSession.class), any(Bson.class))).thenReturn(0L);
+        org.mockito.Mockito.doThrow(ExclusionBorradoClienteTests.duplicada())
+                .when(coleccionEvent).insertOne(any(ClientSession.class), any(Document.class));
+        SessionEvent evento = SessionEvent.builder().id("ev-a").sessionId("ses-a").message(new UserMessage("hola")).build();
+
+        assertThatThrownBy(() -> repository.appendEvents("ses-a", List.of(evento), 1L)).isInstanceOf(ClienteEnEliminacionException.class);
+        verify(coleccionEvent, never()).insertMany(any(ClientSession.class), any());
+        verify(coleccionSession, never()).findOneAndUpdate(any(ClientSession.class), any(Bson.class), any(Bson.class), any(FindOneAndUpdateOptions.class));
+    }
+
+    @Test
+    void appendEventDeUnClienteEnEliminacionSeRechaza() {
+        Document sesionDeA = new Document("_id", "ses-a")
+                .append("created_at", Date.from(AHORA.minusSeconds(60)))
+                .append("expires_at", Date.from(AHORA.plusSeconds(3600)))
+                .append("event_version", 1L).append("last_seq", 1L)
+                .append("metadata", new Document("principal_name", "maria.lopez").append("customer_id", 7L));
+        mockFindPrimeroEnTransaccion(coleccionSession, sesionDeA);
+        mockFindPrimeroEnTransaccion(coleccionEvent, null);
+        org.mockito.Mockito.doThrow(ExclusionBorradoClienteTests.duplicada())
+                .when(coleccionEvent).insertOne(any(ClientSession.class), any(Document.class));
+        SessionEvent evento = SessionEvent.builder().id("ev-a").sessionId("ses-a").message(new UserMessage("hola")).build();
+
+        assertThatThrownBy(() -> repository.appendEvent(evento)).isInstanceOf(ClienteEnEliminacionException.class);
+        verify(coleccionSession, never()).findOneAndUpdate(any(ClientSession.class), any(Bson.class), any(Bson.class), any(FindOneAndUpdateOptions.class));
+    }
+
+    // ---------------------------------------------------------------- R2 · P07-D: coordinación separada de los datos
+
+    @Test
+    void borrarUnaConversacionNuncaBorraDocumentosDeCoordinacionAunqueCompartanSessionId() {
+        repository.delete("rf33-cerrojo-8");
+
+        ArgumentCaptor<Bson> filtro = ArgumentCaptor.forClass(Bson.class);
+        verify(coleccionEvent).deleteMany(any(ClientSession.class), filtro.capture());
+        String json = filtro.getValue().toBsonDocument(org.bson.BsonDocument.class, com.mongodb.MongoClientSettings.getDefaultCodecRegistry()).toJson();
+        assertThat(json).contains("\"session_id\": \"rf33-cerrojo-8\"").contains("\"$ne\": \"RF33_CERROJO\"");
+    }
+
+    @Test
+    void unIdentificadorDeCoordinacionNoSeAdmiteEnAltasNiEnEventos() {
+        Session reservada = sesionDeCliente("rf33-cerrojo-9", 9L);
+        assertThatThrownBy(() -> repository.saveIfAbsent(reservada)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> repository.save(reservada)).isInstanceOf(IllegalArgumentException.class);
+        SessionEvent enReservada = SessionEvent.builder().id("ev-1").sessionId("rf33-cerrojo-9").message(new UserMessage("hola")).build();
+        assertThatThrownBy(() -> repository.appendEvents("rf33-cerrojo-9", List.of(enReservada), 0L)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> repository.appendEvent(enReservada)).isInstanceOf(IllegalArgumentException.class);
+        SessionEvent idReservado = SessionEvent.builder().id("rf33-cerrojo-9").sessionId("ses-normal").message(new UserMessage("hola")).build();
+        assertThatThrownBy(() -> repository.appendEvents("ses-normal", List.of(idReservado), 0L)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> repository.appendEvent(idReservado)).isInstanceOf(IllegalArgumentException.class);
+        verify(coleccionSession, never()).insertOne(any(ClientSession.class), any(Document.class));
+        verify(coleccionEvent, never()).insertOne(any(ClientSession.class), any(Document.class));
+        verify(coleccionEvent, never()).insertMany(any(ClientSession.class), any());
+    }
+
     private void mockFindPrimeroEnTransaccion(MongoCollection<Document> coleccion, Document resultado) {
         FindIterable<Document> iterable = mock(FindIterable.class);
         when(iterable.projection(any())).thenReturn(iterable);

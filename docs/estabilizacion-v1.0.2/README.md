@@ -30,7 +30,7 @@ Se mantuvo la exclusión de [7A](../pruebas-7a/PLAN.md) de un método de alta qu
 
 ## Repetición en una copia desechable
 
-Sigue la [guía de operación](../operacion-y-decisiones.md) y la [preparación del proyecto](../../README.md) en una instancia exclusiva. Confirma el destino de Compose y los montajes antes de usar los scripts. Un worktree por sí solo no aísla los datos ni los puertos. Toma las huellas antes de RF-47 y de nuevo inmediatamente después. Detente ante cualquier fallo. Los comandos de evaluación reutilizan la compilación ya probada.
+Sigue la [guía de operación](../operacion-y-decisiones.md) y la [preparación del proyecto](../guia-tecnica.md#-puesta-en-marcha) en una instancia exclusiva. Confirma el destino de Compose y los montajes antes de usar los scripts. Un worktree por sí solo no aísla los datos ni los puertos. Toma las huellas antes de RF-47 y de nuevo inmediatamente después. Detente ante cualquier fallo. Los comandos de evaluación reutilizan la compilación ya probada.
 
 ```powershell
 python -B knowledge-base/verificar_corpus.py

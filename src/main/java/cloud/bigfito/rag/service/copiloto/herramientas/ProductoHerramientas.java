@@ -1,5 +1,6 @@
 package cloud.bigfito.rag.service.copiloto.herramientas;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -18,10 +19,16 @@ public class ProductoHerramientas {
 
     private final CopilotoPedidoRepository repository;
     private final EjecutorHerramientas ejecutor;
+    private final ZoneId zonaHoraria;
 
-    public ProductoHerramientas(CopilotoPedidoRepository repository, EjecutorHerramientas ejecutor) {
+    public ProductoHerramientas(
+            CopilotoPedidoRepository repository,
+            EjecutorHerramientas ejecutor,
+            ZoneId zonaHoraria
+    ) {
         this.repository = repository;
         this.ejecutor = ejecutor;
+        this.zonaHoraria = zonaHoraria;
     }
 
     @Tool(name = "precio_producto", description = "Consulta el precio de lista de un SKU en un país con código ISO, por ejemplo MX, CO, CL, AR, PE, ES o PT.")
@@ -39,7 +46,7 @@ public class ProductoHerramientas {
             }
             String referencia = "producto:" + producto.get().sku();
             ejecutor.registrar(contexto, referencia, producto.get());
-            return ResultadoHerramienta.encontrado(referencia, producto.get());
+            return ResultadoHerramienta.encontrado(referencia, producto.get(), zonaHoraria);
         });
     }
 
@@ -54,7 +61,7 @@ public class ProductoHerramientas {
             productos.forEach(producto -> ejecutor.registrar(
                     contexto, "producto:" + producto.sku(), producto
             ));
-            return ResultadoHerramienta.encontrado(null, productos);
+            return ResultadoHerramienta.encontrado(null, productos, zonaHoraria);
         });
     }
 

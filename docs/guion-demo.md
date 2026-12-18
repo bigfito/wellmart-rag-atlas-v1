@@ -5,7 +5,7 @@
 ## Preparar la demostración con Atlas
 
 - Abre el [diagrama del turno](wellmart-roc-architecture.html), la [FAQ de devoluciones](../knowledge-base/fuentes/faqs/faq-devoluciones.txt), la [política general](../knowledge-base/fuentes/policies/pol-devo-001.txt) y el [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). Sirven también para presentar sin conexión.
-- Para la sesión en vivo, prepara en privado Docker Desktop, las [variables del perfil Atlas](../README.md#mongodb-atlas--entorno-operativo) y una cuenta de operador de demostración. Desde la raíz ejecuta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1`. El lanzador inicia los servicios `postgres` y `fechas`. Confirma el perfil `atlas` y la base `wellmart` antes de compartir pantalla.
+- Para la sesión en vivo, prepara en privado Docker Desktop, las [variables del perfil Atlas](guia-tecnica.md#mongodb-atlas--entorno-operativo) y una cuenta de operador de demostración. Desde la raíz ejecuta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1`. El lanzador inicia los servicios `postgres` y `fechas`. Confirma el perfil `atlas` y la base `wellmart` antes de compartir pantalla.
 - Inicia sesión en [Wellmart ROC](http://127.0.0.1:8081/login). Comparte solo la aplicación y las vistas preparadas. Mantén en privado la consola, las cadenas de conexión, los registros y las cuentas.
 - Con permiso para consultar Atlas, el catálogo permite enseñar la recuperación sin abrir una conversación. Las búsquedas vectoriales pueden generar consumo. El chat llama al modelo y registra eventos en Atlas. Si faltan permisos o presupuesto, usa los documentos y los resultados de 8H. Reserva las pruebas de escritura y borrado de 7D para su copia aislada.
 
@@ -78,13 +78,13 @@ Compara las posiciones de cada rama en `detalle`. El [repositorio de búsqueda](
 
 El [cierre de 7B](cierre-7b.md) documenta el recorrido funcional del 14 de diciembre de 2026 en una copia aislada. En [7D](informe-7cd.md) se repitió el recorrido en Chromium y se ejecutaron las ocho consultas de Compass Web. Las cifras de 7B sirven de referencia y las respuestas en vivo pueden variar.
 
-Para presentar la evaluación vigente usa el [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte).
+Para presentar la [evaluación vigente](guia-tecnica.md#evaluación-vigente) distingue el antecedente histórico del [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte).
 El [cierre del laboratorio](cierre-rf41.md) y los ensayos de 7B a 7D son referencias históricas.
 
 ## Preparación
 
 Este guion reproduce **7D en un laboratorio local desechable**. La operación habitual usa Atlas.
-Prepara una copia local con el [README](../README.md#-puesta-en-marcha). Verifica que el perfil
+Prepara una copia local con la [guía técnica](guia-tecnica.md#-puesta-en-marcha). Verifica que el perfil
 `local` y las direcciones de MongoDB y PostgreSQL apunten a esa copia. Los pasos con Compass Web,
 el verificador y el comando de conteo consultan los contenedores del laboratorio. No uses el M10
 operativo para el ensayo.
@@ -130,7 +130,7 @@ Abre **Conversación**. Señala dónde se identifica al cliente y dónde se reda
 
 ### 2. Arquitectura
 
-En el [diagrama](wellmart-roc-architecture.html), sigue [el flujo de un turno](../README.md#-el-flujo-de-un-turno)
+En el [diagrama](wellmart-roc-architecture.html), sigue [el flujo de un turno](guia-tecnica.md#-el-flujo-de-un-turno)
 desde la pregunta hasta la cita. Identifica qué parte corresponde al laboratorio y qué cambia
 al usar Atlas. Las seis colecciones se consultan en un solo destino por ejecución.
 
@@ -239,7 +239,7 @@ Muestra las [30 preguntas](preguntas-de-prueba.md) y la [comparación entre las 
 
 Después de la comparación, muestra el [cierre local de RF-41](cierre-rf41.md). El conjunto obtuvo 30 de 30 tras completar dos dictámenes sobre las respuestas originales, con 28 de 30 bajo el criterio estricto y 9 de 9 en los grupos críticos.
 
-Cierra con la [evaluación de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). La recuperación consultó Atlas y las escrituras de prueba se hicieron en una réplica local aislada. El copiloto aprobó los 30 casos, incluidos los nueve críticos, con 128 de 128 frases respaldadas. La búsqueda híbrida recuperó las fuentes esperadas en 18 de 19 casos medibles. Distingue estos resultados de lo observado en vivo.
+Contrasta el [resultado vigente](guia-tecnica.md#evaluación-vigente) con la [evaluación histórica de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). La recuperación consultó Atlas y las escrituras de prueba se hicieron en una réplica local aislada. El copiloto aprobó los 30 casos, incluidos los nueve críticos, con 128 de 128 frases respaldadas. La búsqueda híbrida recuperó las fuentes esperadas en 18 de 19 casos medibles. Distingue estos resultados de lo observado en vivo.
 
 ### 9. Cierre
 
@@ -294,4 +294,4 @@ Para repetir el recorrido funcional, marca únicamente lo observado.
 - [ ] Se explicó la recuperación por texto y se distinguió la evidencia de 7B de lo observado en este ensayo.
 - [ ] Se detuvo la proyección, se cerraron las sesiones y se verificó el estado final de la copia.
 
-**Comprobación privada de cierre.** Repite el conteo inicial sin `-Confirmar`. El número de eventos puede cambiar con los turnos. Si hay autorización expresa de borrado y todos los datos del cliente 1 corresponden exclusivamente al ensayo en la copia desechable, el administrador puede aplicar el [procedimiento de RF-33](../README.md#️-eliminar-los-datos-de-un-cliente) al cliente del ensayo y repetir el conteo. Solo declara el borrado comprobado si las tres cifras quedan en cero. Ante cualquier duda, conserva la copia y registra el conteo.
+**Comprobación privada de cierre.** Repite el conteo inicial sin `-Confirmar`. El número de eventos puede cambiar con los turnos. Si hay autorización expresa de borrado y todos los datos del cliente 1 corresponden exclusivamente al ensayo en la copia desechable, el administrador puede aplicar el [procedimiento de RF-33](guia-tecnica.md#-eliminar-los-datos-de-un-cliente) al cliente del ensayo y repetir el conteo. Exige comprobante, tres recuentos en cero, índices verificados y cerrojo liberado. Con código 3 o 4 usa -SoloVerificar sin repetir el borrado. Ante cualquier duda, conserva la copia y registra el conteo.

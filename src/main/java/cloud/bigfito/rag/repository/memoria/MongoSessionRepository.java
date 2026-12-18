@@ -145,12 +145,22 @@ public class MongoSessionRepository implements SessionRepository {
     @Override
     public Session save(Session session) {
         Assert.notNull(session, "session no puede ser nula");
+        ExclusionBorradoCliente.validarIdentificador(session.id());
         return enTransaccion((clientSession, base) -> {
             MongoCollection<Document> sesiones = base.getCollection(COLECCION_SESSION);
             Document existente = sesiones.find(clientSession, Filters.eq("_id", session.id())).first();
             Instant createdAt = existente != null ? leerFecha(existente, "created_at", MARCA_NANOS_CREATED) : session.createdAt();
             Document metadataDoc = construirMetadataSesion(session.metadata(), createdAt, session.expiresAt());
             Date expiresDate = resolverFechaCaducidadParaGuardar(session.expiresAt());
+
+            // RF-33: crear o reasignar una conversación de un cliente en eliminación se rechaza. Una
+            // reasignación toca al cliente anterior y al nuevo.
+            Long clienteNuevo = metadataDoc.get(METADATA_CUSTOMER_ID, Long.class);
+            Long clienteAnterior = existente != null ? clienteDe(existente) : null;
+            ExclusionBorradoCliente.tocar(clientSession, base, clienteAnterior);
+            if (clienteNuevo != null && !clienteNuevo.equals(clienteAnterior)) {
+                ExclusionBorradoCliente.tocar(clientSession, base, clienteNuevo);
+            }
 
             if (existente == null) {
                 Document nuevo = new Document()
@@ -180,6 +190,7 @@ public class MongoSessionRepository implements SessionRepository {
     @Override
     public boolean saveIfAbsent(Session session) {
         Assert.notNull(session, "session no puede ser nula");
+        ExclusionBorradoCliente.validarIdentificador(session.id());
         Document metadataDoc = construirMetadataSesion(session.metadata(), session.createdAt(), session.expiresAt());
         Document doc = new Document()
                 .append("_id", session.id())
@@ -188,9 +199,22 @@ public class MongoSessionRepository implements SessionRepository {
                 .append("event_version", 0L)
                 .append("last_seq", 0L)
                 .append("metadata", metadataDoc);
+        Long cliente = metadataDoc.get(METADATA_CUSTOMER_ID, Long.class);
         try {
-            coleccionSesiones().insertOne(doc);
-            return true;
+            if (cliente == null) {
+                coleccionSesiones().insertOne(doc);
+                return true;
+            }
+            // RF-33: con cliente, la alta pasa por la exclusión dentro de una transacción.
+            return enTransaccion((clientSession, base) -> {
+                MongoCollection<Document> sesiones = base.getCollection(COLECCION_SESSION);
+                if (sesiones.find(clientSession, Filters.eq("_id", session.id())).first() != null) {
+                    return false;
+                }
+                ExclusionBorradoCliente.tocar(clientSession, base, cliente);
+                sesiones.insertOne(clientSession, doc);
+                return true;
+            });
         } catch (MongoWriteException ex) {
             if (ex.getError().getCategory() == ErrorCategory.DUPLICATE_KEY) {
                 return false;
@@ -256,8 +280,9 @@ public class MongoSessionRepository implements SessionRepository {
     public void delete(String sessionId) {
         Assert.hasText(sessionId, "sessionId no puede estar vacío");
         enTransaccion((clientSession, base) -> {
+            // Nunca un documento de coordinación de RF-33, aunque comparta session_id (R2, P07-D).
             base.getCollection(COLECCION_SESSION_EVENT)
-                    .deleteMany(clientSession, Filters.eq("session_id", sessionId));
+                    .deleteMany(clientSession, Filters.and(Filters.eq("session_id", sessionId), ExclusionBorradoCliente.sinCerrojos()));
             base.getCollection(COLECCION_SESSION)
                     .deleteOne(clientSession, Filters.eq("_id", sessionId));
             return null;
@@ -302,7 +327,7 @@ public class MongoSessionRepository implements SessionRepository {
                 }
                 sesiones.deleteOne(clientSession, Filters.eq("_id", id));
                 base.getCollection(COLECCION_SESSION_EVENT)
-                        .deleteMany(clientSession, Filters.eq("session_id", id));
+                        .deleteMany(clientSession, Filters.and(Filters.eq("session_id", id), ExclusionBorradoCliente.sinCerrojos()));
                 return true;
             });
             if (borrada) {
@@ -316,6 +341,8 @@ public class MongoSessionRepository implements SessionRepository {
     public void appendEvent(SessionEvent event) {
         Assert.notNull(event, "event no puede ser nulo");
         String sessionId = event.getSessionId();
+        ExclusionBorradoCliente.validarIdentificador(sessionId);
+        ExclusionBorradoCliente.validarIdentificador(event.getId());
         enTransaccion((clientSession, base) -> {
             MongoCollection<Document> sesiones = base.getCollection(COLECCION_SESSION);
             MongoCollection<Document> eventos = base.getCollection(COLECCION_SESSION_EVENT);
@@ -335,6 +362,7 @@ public class MongoSessionRepository implements SessionRepository {
             if (sesionActual == null) {
                 throw new IllegalArgumentException("Conversación no encontrada: " + sessionId);
             }
+            ExclusionBorradoCliente.tocar(clientSession, base, clienteDe(sesionActual));
 
             Instant ahora = Instant.now(clock);
             Date nuevaCaducidad = calcularCaducidadAlEscribir(sesionActual, ahora);
@@ -379,6 +407,8 @@ public class MongoSessionRepository implements SessionRepository {
     public boolean appendEvents(String sessionId, List<SessionEvent> events, long expectedVersion) {
         Assert.hasText(sessionId, "sessionId no puede estar vacío");
         Assert.notEmpty(events, "events no puede estar vacío");
+        ExclusionBorradoCliente.validarIdentificador(sessionId);
+        events.forEach(e -> ExclusionBorradoCliente.validarIdentificador(e != null ? e.getId() : null));
 
         Set<String> idsLote = new HashSet<>(events.size());
         for (SessionEvent event : events) {
@@ -412,6 +442,7 @@ public class MongoSessionRepository implements SessionRepository {
                 throw new IllegalArgumentException(
                         "Uno o más identificadores de evento ya existen en la bitácora.");
             }
+            ExclusionBorradoCliente.tocar(clientSession, base, clienteDe(sesionActual));
 
             Date nuevaCaducidad = calcularCaducidadAlEscribir(sesionActual, ahora);
             boolean renuevaCaducidad = !Objects.equals(sesionActual.getDate("expires_at"), nuevaCaducidad);
@@ -973,6 +1004,13 @@ public class MongoSessionRepository implements SessionRepository {
 
     private static boolean tieneSubMilisegundos(Instant instante) {
         return instante.getNano() % 1_000_000 != 0;
+    }
+
+    /** Cliente de una conversación, o {@code null} en una consulta general. */
+    private static @Nullable Long clienteDe(Document sesion) {
+        Document metadata = sesion.get("metadata", Document.class);
+        Object valor = metadata != null ? metadata.get(METADATA_CUSTOMER_ID) : null;
+        return valor instanceof Number numero ? numero.longValue() : null;
     }
 
     private MongoCollection<Document> coleccionSesiones() {

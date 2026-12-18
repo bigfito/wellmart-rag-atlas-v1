@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
@@ -18,24 +19,48 @@ public final class FormateadorMarcaWellmart {
             "jul", "ago", "sep", "oct", "nov", "dic"
     };
 
+    /** Abreviatura de la zona en el instante concreto, por ejemplo CST o CDT. */
+    private static final DateTimeFormatter ABREVIATURA_ZONA =
+            DateTimeFormatter.ofPattern("z", Locale.US);
+
     private FormateadorMarcaWellmart() {
     }
 
     /**
-     * Convierte un instante UTC a la zona oficial y lo presenta como
+     * Convierte un instante UTC a la zona indicada. La etiqueta sale de esa zona y de
+     * ese instante. En {@code America/Mexico_City}, con el desfase vigente, sigue siendo
      * {@code 10 dic 2026, 14:35:08 CST (UTC−06:00)}.
      */
     public static String formatearInstante(Instant instante, ZoneId zonaHoraria) {
         ZonedDateTime zdt = instante.atZone(zonaHoraria);
         return String.format(
                 Locale.ROOT,
-                "%d %s %04d, %02d:%02d:%02d CST (UTC\u221206:00)",
+                "%d %s %04d, %02d:%02d:%02d %s",
                 zdt.getDayOfMonth(),
                 MESES[zdt.getMonthValue() - 1],
                 zdt.getYear(),
                 zdt.getHour(),
                 zdt.getMinute(),
-                zdt.getSecond()
+                zdt.getSecond(),
+                etiquetaZona(zdt)
+        );
+    }
+
+    /**
+     * Etiqueta {@code CST (UTC−06:00)} calculada para el instante ya convertido.
+     * El signo menos es U+2212, como en la guía de marca.
+     */
+    static String etiquetaZona(ZonedDateTime convertido) {
+        int segundos = convertido.getOffset().getTotalSeconds();
+        int absoluto = Math.abs(segundos);
+        char signo = segundos < 0 ? '\u2212' : '+';
+        return String.format(
+                Locale.ROOT,
+                "%s (UTC%s%02d:%02d)",
+                ABREVIATURA_ZONA.format(convertido),
+                signo,
+                absoluto / 3600,
+                (absoluto % 3600) / 60
         );
     }
 

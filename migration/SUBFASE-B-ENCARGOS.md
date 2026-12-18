@@ -20,7 +20,7 @@ Lee migration/SUBFASE-B-PLAN.md:17-19,23-24 y migration/MIGRATION-TO-ATLAS.md:20
 2. Crea D/tests/memoria.test.cjs con el catálogo en memoria de D/tests/conocimiento.test.cjs:1-57, sin red. Casos: local idéntico al actual; atlas quita solo la obligatoriedad de los dos vectores; filtros customer_id, kind y expires_at intactos; segunda ejecución idempotente; modo, modelo o base inválidos fallan antes de tocar una colección; en atlas, un vector de 3 dimensiones sigue rechazado; en atlas, session_vector_index y memory_vector_index quedan intactos si ya existen; en wellmart, la identidad wellmart_pruebas se rechaza.
 3. Ejecuta node --test D/tests/conocimiento.test.cjs D/tests/memoria.test.cjs. No toques 05, 06 ni Java.
 
-Sin Git de escritura, .env, Docker ni Atlas. Reporte de seis líneas. El líder verifica en Atlas.
+Sin Git de escritura, configuración privada, Docker ni Atlas. Reporte de seis líneas. El líder verifica en Atlas.
 ```
 
 ## E4 · Herramienta de medición
@@ -33,7 +33,7 @@ Lee migration/SUBFASE-B-PLAN.md:17-24,53-61. M = migration.
 2. Mide los segundos desde la inserción hasta que cada documento aparece en $vectorSearch con query.text, en session_autoembed_index y memory_autoembed_index. Después lanza las paráfrasis, las preguntas ajenas, las cercanas al comercio y las relacionadas, con filtro por cliente y vigencia y numCandidates 100. Intenta una consulta con exact: true y anota si Atlas la acepta. Escribe un CSV en target/ (caso, grupo, puntaje y posición, sin la URI) y un resumen: p50 y p95 del retraso, mínimos y máximos por grupo y el umbral sugerido para cada colección. Al terminar borra solo los subb-, también si hubo error.
 3. Crea M/tests/test_medicion_subfase_b.py con dobles de pymongo, al estilo de M/tests/test_preparacion_traslado.py. Casos: base o host no permitidos, URI ausente del CSV y de los registros, borrado en el bloque finally, documento que nunca aparece (agota el tiempo y lo informa), exact: true rechazado sin abortar, y umbral sugerido con grupos que se solapan.
 
-Sin Git de escritura, .env, Docker ni conexión real. Al final ejecuta python -B -m unittest discover -s migration/tests. Reporte de seis líneas. El líder ejecuta la medición en Atlas.
+Sin Git de escritura, configuración privada, Docker ni conexión real. Al final ejecuta python -B -m unittest discover -s migration/tests. Reporte de seis líneas. El líder ejecuta la medición en Atlas.
 ```
 
 ## E2 · Repositorios
@@ -46,7 +46,7 @@ Lee migration/SUBFASE-B-PLAN.md:17-20,23. J = src/main/java/cloud/bigfito/rag y 
 2. J/repository/memoriacliente/{MemoriaClienteRepository.java:29-33,MongoMemoriaClienteRepository.java:63-100,122-145}. Añade buscarRelevantesTexto(clienteId, pregunta, limite, ahora) sobre el índice memory_autoembed_index con path content, query.text, numCandidates = max(100, limite) y el $match posterior intacto. En guardar, si memoria.vector() está vacío no escribas memory_embedding, y en el reemplazo de un dato quítalo con $unset. Mueve la detección de fallos del proveedor de J/repository/busqueda/MongoConocimientoBusquedaRepository.java:478-510 a una clase compartida del paquete repository y úsala en los tres métodos nuevos: lanzan ExcepcionEmbeddings SERVICIO_NO_DISPONIBLE.
 3. Pruebas de las pipelines en T/repository/historial/MongoHistorialRepositoryTests.java y en una clase nueva para memoria. Casos: nunca query.text junto con queryVector; filtro de cliente y vigencia dentro de la búsqueda y después; sin exact; proyección sin vectores; los métodos actuales siguen usando session_vector_index y memory_vector_index; límite mayor que 100; reemplazo de un dato que tenía vector; fallo de proveedor frente a otro error de MongoDB. T/repository/busqueda/BusquedaAtlasTests.java sigue en verde.
 
-Solo repositorios y pruebas. Ejecuta las pruebas dirigidas y, al final, una vez .\mvnw.cmd test. Sin Git de escritura, .env, Docker, Atlas ni integración. Reporte de seis líneas. El líder verifica la integración.
+Solo repositorios y pruebas. Ejecuta las pruebas dirigidas y, al final, una vez .\mvnw.cmd test. Sin Git de escritura, configuración privada, Docker, Atlas ni integración. Reporte de seis líneas. El líder verifica la integración.
 ```
 
 ## E3 · Servicios y configuración
@@ -59,7 +59,7 @@ Lee migration/SUBFASE-B-PLAN.md:17-21. J = src/main/java/cloud/bigfito/rag y T =
 2. J/service/historial/HistorialService.java:89-112, J/service/memoriacliente/MemoriaClienteService.java:74-96,176-196 y J/service/memoria/ConversacionMemoriaService.java:318-340. En atlas-auto-embed no llames a EmbeddingsService: usa los métodos *Texto con la consulta en NFC, como J/service/busqueda/BusquedaConocimientoService.java:210-218. Guarda el título con ponerTitulo(id, titulo, null) y la memoria aprobada con vector vacío. Un ExcepcionEmbeddings conserva AVISO_VECTORES en el historial y RecuperacionMemorias.conError() en el turno. El modo local queda idéntico.
 3. Pruebas en T/service/historial/HistorialServiceTests.java, T/service/memoriacliente/MemoriaClienteTurnoTests.java, T/service/memoria/TurnosMemoriaTests.java y T/config/PerfilesMongoTests.java. Casos: en atlas, EmbeddingsService no recibe ninguna llamada, ni siquiera si está caído; fallo del proveedor; consulta con caracteres combinados normalizada a NFC; local sin cambios; perfil local con modo atlas rechazado; aprobar una memoria en atlas no falla con VECTOR_NO_DISPONIBLE.
 
-Solo servicios, configuración y pruebas. Ejecuta las pruebas dirigidas y, al final, una vez .\mvnw.cmd test. Sin Git de escritura, .env, Docker, Atlas ni integración. Reporte de seis líneas. El líder verifica la integración.
+Solo servicios, configuración y pruebas. Ejecuta las pruebas dirigidas y, al final, una vez .\mvnw.cmd test. Sin Git de escritura, configuración privada, Docker, Atlas ni integración. Reporte de seis líneas. El líder verifica la integración.
 ```
 
 ## E5 · Documentación
@@ -72,5 +72,5 @@ Lee migration/SUBFASE-B-PLAN.md completo y el registro de B6 que el líder añad
 2. En docs/diagramas/wellmart-roc.architecture.json, cambia solo las etiquetas de historial y memoria del perfil atlas. Añade a docs/matriz-trazabilidad.md, en RF-64, una línea con la Subfase B y su evidencia.
 3. Comprueba que ningún enlace se rompa y que ninguna cifra cambie sin una fuente en el registro de B6.
 
-Solo documentación. Sin Git de escritura, .env ni ejecución de servicios. Reporte de cuatro líneas. El líder regenera las imágenes de los diagramas.
+Solo documentación. Sin Git de escritura, configuración privada ni ejecución de servicios. Reporte de cuatro líneas. El líder regenera las imágenes de los diagramas.
 ```

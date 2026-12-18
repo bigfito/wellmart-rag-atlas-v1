@@ -77,8 +77,8 @@ class CopilotoHerramientasTests {
     @BeforeEach
     void preparar() {
         ejecutor = new EjecutorHerramientas(3);
-        pedidoHerramientas = new PedidoHerramientas(repository, ejecutor);
-        productoHerramientas = new ProductoHerramientas(repository, ejecutor);
+        pedidoHerramientas = new PedidoHerramientas(repository, ejecutor, ZoneId.of("America/Mexico_City"));
+        productoHerramientas = new ProductoHerramientas(repository, ejecutor, ZoneId.of("America/Mexico_City"));
         when(busquedaService.buscar(any(), any(), anyInt()))
                 .thenReturn(new ResultadosBusqueda("consulta", TipoBusqueda.HIBRIDA, List.of(), List.of()));
     }

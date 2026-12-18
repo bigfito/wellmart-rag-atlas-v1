@@ -4,6 +4,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 
 import org.junit.jupiter.api.Test;
 
@@ -34,5 +37,35 @@ class FormateadorMarcaWellmartTests {
     @Test
     void fechaAusenteTieneTextoDeMarca() {
         assertThat(FormateadorMarcaWellmart.formatearFecha(null)).isEqualTo("No registrado");
+    }
+
+    @Test
+    void instanteActualConservaLaPresentacionDeMexico() {
+        Instant ahora = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        ZonedDateTime mexico = ahora.atZone(MEXICO);
+
+        assertThat(mexico.getOffset()).isEqualTo(ZoneOffset.ofHours(-6));
+        assertThat(FormateadorMarcaWellmart.formatearInstante(ahora, MEXICO)).isEqualTo(
+                mexico.getDayOfMonth() + " " + mes(mexico) + " " + mexico.getYear()
+                        + String.format(", %02d:%02d:%02d CST (UTC\u221206:00)",
+                        mexico.getHour(), mexico.getMinute(), mexico.getSecond())
+        );
+    }
+
+    @Test
+    void otroOffsetUsaLaZonaYElInstante() {
+        assertThat(FormateadorMarcaWellmart.formatearInstante(
+                Instant.parse("2022-07-15T18:00:00Z"), MEXICO
+        )).isEqualTo("15 jul 2022, 13:00:00 CDT (UTC\u221205:00)");
+        assertThat(FormateadorMarcaWellmart.formatearInstante(
+                Instant.parse("2026-12-11T18:00:00Z"), ZoneId.of("America/New_York")
+        )).isEqualTo("11 dic 2026, 13:00:00 EST (UTC\u221205:00)");
+    }
+
+    private static String mes(ZonedDateTime fecha) {
+        return new String[] {
+                "ene", "feb", "mar", "abr", "may", "jun",
+                "jul", "ago", "sep", "oct", "nov", "dic"
+        }[fecha.getMonthValue() - 1];
     }
 }

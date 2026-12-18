@@ -83,7 +83,7 @@ Ejecutar desde la raíz con el entorno de [Python de migración](8G-PREPARACION.
 target/venv8f/Scripts/python.exe -B -m migration.traslado --help
 ```
 
-El destino y las credenciales se leen del entorno del proceso. No carga `.env`. Inyectar las credenciales mediante un canal privado. No incluirlas en argumentos, capturas, archivos del proyecto, actas ni mensajes.
+El destino y las credenciales se leen del entorno del proceso. No carga archivo de entorno. Inyectar las credenciales mediante un canal privado. No incluirlas en argumentos, capturas, archivos del proyecto, actas ni mensajes.
 
 | Parámetro del proceso | Uso |
 |---|---|

@@ -15,7 +15,7 @@ $modelo = Join-Path $raiz 'data-models\mongodb-model'
 $script = '04-memoria-colecciones-e-indices.js'
 if (-not (Test-Path -LiteralPath (Join-Path $modelo $script))) { throw "No existe $script en $modelo." }
 if (-not (Select-String -LiteralPath (Join-Path $modelo $script) -Pattern 'session_autoembed_index' -Quiet)) {
-    throw 'Este script 04 no tiene el modo atlas_autoembed. Ejecuta desde la rama atlas-embeddings.'
+    throw 'Este script 04 no tiene el modo atlas_autoembed. Usa el script 04 de esta copia, que debe definir session_autoembed_index.'
 }
 
 $definidaAntes = [bool]$env:CARGA_MONGODB_URI

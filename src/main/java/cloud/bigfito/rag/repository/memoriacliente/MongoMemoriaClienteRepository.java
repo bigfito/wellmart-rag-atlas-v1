@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.function.Function;
 
 import cloud.bigfito.rag.config.memoriacliente.MemoriaClienteProperties;
 import cloud.bigfito.rag.model.memoriacliente.IdentificadorCliente;
@@ -13,9 +14,12 @@ import cloud.bigfito.rag.model.memoriacliente.MemoriaCliente;
 import cloud.bigfito.rag.model.memoriacliente.NuevaMemoria;
 import cloud.bigfito.rag.model.memoriacliente.TipoMemoria;
 import cloud.bigfito.rag.repository.ConsultaAutoEmbed;
+import cloud.bigfito.rag.repository.memoria.ExclusionBorradoCliente;
+import com.mongodb.ClientSessionOptions;
 import com.mongodb.ErrorCategory;
 import com.mongodb.MongoCommandException;
 import com.mongodb.MongoWriteException;
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
@@ -29,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.MongoDatabaseFactory;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -84,7 +89,7 @@ public class MongoMemoriaClienteRepository implements MemoriaClienteRepository {
             if (conVector) {
                 resumen.append("memory_embedding", vector);
             }
-            coleccion().insertOne(resumen);
+            enExclusion(clienteId, sesion -> coleccion().insertOne(sesion, resumen));
             log.info("Resumen de conversación guardado en la memoria del cliente (memoria={}).", memoria.id());
             return memoria.id();
         }
@@ -103,7 +108,7 @@ public class MongoMemoriaClienteRepository implements MemoriaClienteRepository {
 
         for (int intento = 0; ; intento++) {
             try {
-                String id = ejecutarReemplazo(filtro, cambio);
+                String id = enExclusion(clienteId, sesion -> ejecutarReemplazo(sesion, filtro, cambio));
                 log.info("Dato del cliente guardado (clave={}, memoria={}).", memoria.clave().codigo(), id);
                 return id;
             } catch (MongoWriteException | MongoCommandException ex) {
@@ -115,9 +120,23 @@ public class MongoMemoriaClienteRepository implements MemoriaClienteRepository {
         }
     }
 
-    /** Un solo {@code findOneAndUpdate} con upsert: reemplaza el dato existente o lo crea. */
-    protected String ejecutarReemplazo(Bson filtro, Bson cambio) {
-        Document guardado = coleccion().findOneAndUpdate(filtro, cambio, new FindOneAndUpdateOptions()
+    /**
+     * RF-33: ejecuta la escritura en una transacción que antes comprueba la exclusión del cliente
+     * ({@link ExclusionBorradoCliente}). Si el cliente tiene una eliminación en curso, se rechaza sin escribir.
+     */
+    protected <T> T enExclusion(Long clienteId, Function<ClientSession, T> operacion) {
+        MongoDatabaseFactory fabrica = mongoTemplate.getMongoDatabaseFactory();
+        try (ClientSession sesion = fabrica.getSession(ClientSessionOptions.builder().build())) {
+            return sesion.withTransaction(() -> {
+                ExclusionBorradoCliente.tocar(sesion, fabrica.getMongoDatabase(), clienteId);
+                return operacion.apply(sesion);
+            });
+        }
+    }
+
+    /** Un solo {@code findOneAndUpdate} con upsert, dentro de la transacción: reemplaza el dato existente o lo crea. */
+    protected String ejecutarReemplazo(ClientSession sesion, Bson filtro, Bson cambio) {
+        Document guardado = coleccion().findOneAndUpdate(sesion, filtro, cambio, new FindOneAndUpdateOptions()
                 .upsert(true)
                 .returnDocument(ReturnDocument.AFTER)
                 .projection(Projections.include("_id")));

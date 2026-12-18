@@ -175,6 +175,37 @@ class ConversacionControllerTests {
     }
 
     @Test
+    void chatMuestraOtroOffsetEnElTextoVisible() throws Exception {
+        ResultadosBusqueda resultados = new ResultadosBusqueda(
+                "¿a qué hora?", TipoBusqueda.HIBRIDA, List.of(), List.of()
+        );
+        RespuestaCopiloto respuesta = new RespuestaCopiloto(
+                EstadoRespuestaCopiloto.SIN_INFORMACION,
+                "¿a qué hora?",
+                TipoBusqueda.HIBRIDA,
+                Instant.parse("2022-07-15T18:00:00Z"),
+                List.of(), List.of(), List.of(),
+                "No hay fuentes vigentes para esa consulta.",
+                null,
+                List.of(), List.of(),
+                resultados
+        );
+        when(copilotoService.responder(eq("¿a qué hora?"), eq(TipoBusqueda.HIBRIDA))).thenReturn(respuesta);
+
+        String html = mockMvc.perform(post("/home")
+                        .with(csrf())
+                        .param("consulta", "¿a qué hora?")
+                        .param("modo", "hibrida"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String visible = html.replaceAll("(?s)<[^>]*>", " ");
+
+        assertThat(visible)
+                .contains("15 jul 2022, 13:00:00 CDT (UTC−05:00)")
+                .doesNotContain("15 jul 2022, 13:00:00 CST (UTC−06:00)");
+    }
+
+    @Test
     void conservaConsultaEscritaCuandoFallaElModeloOFallaLaBusquedaOEstaVacia() throws Exception {
         // 1. Consulta vacía -> muestra error de validación
         mockMvc.perform(post("/home").with(csrf()).param("consulta", "   ").param("modo", "texto"))

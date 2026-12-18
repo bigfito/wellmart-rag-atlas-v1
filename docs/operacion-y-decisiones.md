@@ -1,35 +1,71 @@
 # Operar Wellmart ROC con Atlas o en el laboratorio local
 
-El [corte a Atlas](../migration/8H-VERIFICACION.md#resultado-del-corte) estableció el M10 como destino operativo. El [laboratorio v1.0.2](estabilizacion-v1.0.2/README.md) es la referencia previa a la migración. Para preparar un equipo nuevo sigue el [README](../README.md). Para consultar parámetros, estados HTTP o eventos de un turno usa los [contratos MVC y SSE](contratos-aplicacion.md).
+El [corte a Atlas](../migration/8H-VERIFICACION.md#resultado-del-corte) estableció el M10 como destino operativo. El [laboratorio v1.0.2](estabilizacion-v1.0.2/README.md) es la referencia previa a la migración. Para preparar un equipo nuevo sigue la [guía técnica](guia-tecnica.md#-puesta-en-marcha). Para consultar parámetros, estados HTTP o eventos de un turno usa los [contratos MVC y SSE](contratos-aplicacion.md).
 
 ## Elegir el destino
 
-Inicia la aplicación desde la raíz para que lea el `.env`. Comprueba el perfil efectivo y el destino antes de operar. Las dos bases se llaman `wellmart`. La selección de perfil no sincroniza los datos.
+Inicia la aplicación desde la raíz para que lea el archivo de entorno. Comprueba el perfil efectivo y el destino antes de operar. Las dos bases se llaman `wellmart`. La selección de perfil no sincroniza los datos.
 
 | Ejecución | MongoDB | Servicios de Compose |
 |---|---|---|
-| Aplicación sin perfil explícito o con `atlas` | M10 por TLS. La [plantilla](../.env.example) compone `MONGODB_ATLAS_URI` con el DNS, el usuario y la contraseña de Atlas. | `postgres` y `fechas`. Atlas genera los vectores con `autoEmbed` |
+| Aplicación sin perfil explícito o con `atlas` | M10 por TLS. La [configuración](../docs/guia-tecnica.md#-puesta-en-marcha) compone `MONGODB_ATLAS_URI` con el DNS, el usuario y la contraseña de Atlas. | `postgres` y `fechas`. Atlas genera los vectores con `autoEmbed` |
 | Aplicación con `local` | Community mediante `MONGODB_URI`. | `postgres`, `fechas`, `embeddings`, `mongod` y `mongot` |
 | [Pruebas y evaluaciones](../src/test/resources/config/application.properties) | Local por omisión. Revisar cualquier selección explícita de perfil. | Según el alcance de la prueba |
 
-El [lanzador](../scripts/iniciar-atlas.ps1) solicita la contraseña si se deja vacía en la plantilla. El inicio directo requiere que ya esté disponible. No combines ambos perfiles. Reserva `atlas,seed` o `local,seed` para el alta autorizada con la cuenta correspondiente. Consulta la [guía de configuración](../migration/8G-CONFIGURACION.md#perfiles-de-ejecución). Para volver a operar con Community después de escribir en Atlas, aplica el [procedimiento de reversión](../migration/MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
+El [lanzador](../scripts/iniciar-atlas.ps1) solicita la contraseña si MONGODB_ATLAS_PASSWORD está vacía y la URI conserva el marcador de esa variable. El inicio directo requiere que ya esté disponible. No combines ambos perfiles. Reserva `atlas,seed` o `local,seed` para el alta autorizada con la cuenta correspondiente. Consulta la [guía de configuración](../migration/8G-CONFIGURACION.md#perfiles-de-ejecución). Para volver a operar con Community después de escribir en Atlas, aplica el [procedimiento de reversión](../migration/MIGRATION-TO-ATLAS.md#5-estrategia-de-reversión-al-entorno-local-sin-pérdida-de-cambios).
+
+## Perfiles, índices y umbrales
+
+Esta tabla distingue una combinación que el arranque acepta de una combinación con soporte probado. La fuente de los valores efectivos es `application.yml`, `application-atlas.yml` y `application-local.yml`. La fuente del comportamiento de arranque es `ValidacionLocal`, `ValidacionAtlas` y `PerfilesMongoTests`. Esas pruebas no abren MongoDB: solo comprueban que el contexto arranca o se rechaza. No miden recuperación.
+
+La [medición por perfil](guia-tecnica.md#recuperación-por-perfil) confirmó los umbrales. Cada umbral ya medido tiene su propia fuente, en la revisión `4d1aea6a6d31706a6ebd6b1ef7e8d6f221d529c1`:
+
+| Umbral | Perfil | Fuente que lo acredita |
+|---|---|---|
+| Historial 0,70 | `atlas` | [Registro de la Subfase B](../migration/SUBFASE-B-PLAN.md) y `application-atlas.yml` |
+| Memoria del cliente 0,68 | `atlas` | El mismo registro de la Subfase B y `application-atlas.yml` |
+| Semántico e híbrido 0,667 | `atlas` | [Recuperación y relevancia](../migration/OLA-8-AVANCE.md#recuperación-y-relevancia). El mínimo de negocio fue 0,66803 y el máximo ajeno 0,66544 |
+| Historial 0,69, memoria 0,66 y copiloto 0,66 | `local` | Mediciones del 11 dic 2026 en `application.yml` |
+
+| Perfil | Búsqueda | Memoria de títulos y cliente | Índices que el modo asegura | Umbral de historial | Umbral de memoria | Umbral semántico e híbrido | Comando |
+|---|---|---|---|---|---|---|---|
+| `local` | `local` | `local` | `faq_text_index`, `faq_vector_index`, `policy_text_index`, `policy_vector_index`, `session_text_index`, `session_vector_index`, `memory_vector_index` | 0,69 | 0,66 | 0,66 | `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"` |
+| `atlas`, también el predeterminado | `atlas-auto-embed` | `atlas-auto-embed` | `faq_text_index`, `faq_vector_index` y `policy_text_index`, `policy_vector_index` con definición `autoEmbed` sobre `content`; `session_text_index`, `session_autoembed_index`, `memory_autoembed_index` | 0,70 | 0,68 | 0,667 | `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"` o `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=atlas" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"` |
+
+El umbral de texto del copiloto permanece en 0 en ambos perfiles. El modelo local es `voyage-4-nano`. El de Atlas es `voyage-4`.
+
+Las dos órdenes de la tabla escuchan solo en el equipo local, igual que la [guía técnica](guia-tecnica.md#mongodb-community--laboratorio-local) en el arranque con perfil `local`. El perfil predeterminado ya es `atlas`, así que la primera orden de Atlas no repite el perfil y sí fija `--server.address=127.0.0.1`. La segunda lo hace explícito con `-Dspring-boot.run.profiles=atlas`. El [lanzador](../scripts/iniciar-atlas.ps1) no usa el wrapper: arranca el JAR con `SPRING_PROFILES_ACTIVE=atlas` y `SERVER_ADDRESS=127.0.0.1`.
+
+**Soporte probado.** El perfil `local` con ambos modos en `local` es el laboratorio. El perfil `atlas` con ambos modos en `atlas-auto-embed` es la operación descrita en la Subfase B, incluida la retirada B9. En ese modo el script `04` no recrea `session_vector_index` ni `memory_vector_index`. El validador sigue admitiendo `title_embedding` y `memory_embedding` por compatibilidad, y la aplicación no los escribe.
+
+**Aceptado por configuración, sin soporte probado.** Con el perfil `atlas`, `PerfilesMongoTests` deja arrancar `wellmart.memoria.modo-vector=local` y `atlas-auto-embed`. `ValidacionAtlas` no rechaza el valor `local`. Después de B9 la base operativa ya no tiene los índices vectoriales locales, así que esa combinación no recupera títulos ni memorias por vector local. Volver a usarla exige recrear esos índices y rehidratar los vectores, como registra la Subfase B. No es una combinación de operación.
+
+**Rechazado.** El perfil `local` no admite `atlas-auto-embed` ni en la búsqueda ni en la memoria. `local` y `atlas` juntos tampoco arrancan. Si `WELLMART_ATLAS_HOST` está definido, la búsqueda del perfil `atlas` tiene que ser `atlas-auto-embed`.
+
+El script de memoria se aplica aparte del perfil de Spring. En el laboratorio, la [guía técnica](guia-tecnica.md#-crear-las-colecciones-y-probarlas) lo ejecuta con mongosh dentro de Compose y sin `WELLMART_VECTOR_MODE` (el valor efectivo es `local`). En Atlas, `migration/aplicar_subfase_b.ps1` fija `WELLMART_VECTOR_MODE=atlas_autoembed` y no abre una sesión de la aplicación:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\migration\aplicar_subfase_b.ps1 -Base wellmart_prueba
+```
+
+La base por omisión del lanzador es `wellmart_prueba`. `wellmart` pide una confirmación explícita. El lanzador no sustituye un script `04` antiguo: comprueba que el archivo de esta copia defina `session_autoembed_index` antes de conectar.
 
 ## Antes de una demostración
 
 1. Identifica la copia con `git rev-parse --short HEAD`. Comprueba que `docker context show` apunta al motor previsto. Desde la raíz revisa `docker compose ps -a` y `docker compose config --services`. Evita publicar la configuración expandida porque puede contener credenciales.
 2. Distingue una primera instalación de una reanudación. En la segunda conserva los datos, usuarios y secretos locales. El [archivo de Compose](../docker-compose.yml) define el proyecto `mongodb-search`. Una rama o un worktree distinto no aísla sus puertos, bases ni volúmenes.
 3. Comprueba el destino de las escrituras en la tabla siguiente. Reserva un entorno independiente y sin actividad concurrente para las pruebas de integración. Si no puedes confirmar el destino, detente antes de ejecutar el comando.
-4. Para una instalación ya configurada, levanta los servicios según el README. Abre la aplicación con la dirección de escucha limitada al equipo local. Comprueba el acceso y los dos catálogos antes de conectar al agente. El saludo y las consultas al proveedor consumen cuota. Para una demostración sin llamadas nuevas utiliza los [resultados históricos](cierre-rf41.md).
+4. Para una instalación ya configurada, levanta los servicios según la [guía técnica](guia-tecnica.md#-cómo-arrancar-la-aplicación). Abre la aplicación con la dirección de escucha limitada al equipo local. Comprueba el acceso y los dos catálogos antes de conectar al agente. El saludo y las consultas al proveedor consumen cuota. Para una demostración sin llamadas nuevas utiliza los [resultados históricos](cierre-rf41.md).
 
 ## Qué puede cambiar cada operación
 
-Los scripts de administración no seleccionan el destino mediante el perfil de Spring. RF-47 y el script PowerShell de RF-33 operan sobre `mongod` de Compose. En [8H](../migration/8H-VERIFICACION.md#controles-de-servicio-y-aislamiento) se verificó RF-33 en Atlas solo por recuento y se probó el borrado en una copia aislada. Para la [carga](../knowledge-base/carga/mongosh_runner.py), verifica por separado `CARGA_MONGODB_URI`, `WELLMART_DB` y `CARGA_EMBEDDINGS`. En Atlas este último debe ser `atlas_autoembed`.
+Los scripts de administración no seleccionan el destino mediante el perfil de Spring. RF-47 usa Compose. [RF-33](guia-tecnica.md#-eliminar-los-datos-de-un-cliente) exige elegir local o atlas e identidad restringida. Se probó en Community y Atlas aislados, sin permiso de borrado operativo. Los operadores están en USUARIO de MongoDB y el acceso comercial en PostgreSQL es de solo lectura sobre 6 vistas SQL. En [8H](../migration/8H-VERIFICACION.md#controles-de-servicio-y-aislamiento) se verificó RF-33 en Atlas solo por recuento y se probó el borrado en una copia aislada. Para la [carga](../knowledge-base/carga/mongosh_runner.py), verifica por separado `CARGA_MONGODB_URI`, `WELLMART_DB` y `CARGA_EMBEDDINGS`. En Atlas este último debe ser `atlas_autoembed`.
 
 | Operación | Datos afectados y precaución | Comprobación |
 |---|---|---|
 | [RF-47](../scripts/verificar-entorno.ps1) | Preserva los datos de la aplicación. Las pruebas [03](../data-models/mongodb-model/03-prueba-indices.js), [06](../data-models/mongodb-model/06-prueba-memoria.js) y [09](../data-models/mongodb-model/09-prueba-operadores.js) crean y eliminan una base desechable exclusiva, también al comenzar. El resto de los datos queda fuera de ese permiso. | Confirmar en el contenedor el valor efectivo de `WELLMART_PRUEBA_DB` o el valor por omisión `wellmart_prueba`. Debe ser una base reservada sin datos que conservar y distinta de la aplicación. Verificar el resultado de cada etapa y comparar los datos de negocio antes y después en la copia aislada. |
 | [Corpus](../knowledge-base/README.md) | La carga reemplaza documentos y elimina los ausentes en `wellmart.faq` y `wellmart.policy`. La comprobación de repetibilidad vuelve a cargar por omisión. | Contrastar los PDF sin MongoDB con `python knowledge-base/verificar_corpus.py`. Para omitir la recarga usar `python knowledge-base/carga/verificar_mongodb.py --skip-repeat`. La prueba de repetibilidad queda sin ejecutar. |
-| [Borrado RF-33](../scripts/eliminar-datos-cliente.ps1) | El recuento y la eliminación tienen efectos distintos. Mantener el modo de conteo hasta confirmar cliente, instancia y autorización. | Guardar solo recuentos saneados. Verificar que las conversaciones de otros clientes y los pedidos no cambien. |
+| [Borrado RF-33](../scripts/eliminar-datos-cliente.ps1) | El recuento y la eliminación tienen efectos distintos. Mantener el modo de conteo hasta confirmar cliente, instancia y autorización. | Verificar comprobante, recuentos, índices y cerrojo. Ante código 3 o 4, usar -SoloVerificar sin repetir el borrado. Verificar que las conversaciones de otros clientes y los pedidos no cambien. |
 | [Fechas](../data-models/postgresql-model/06-actualizar-fechas.sql) | El servicio `fechas` ajusta las fechas de pedidos. Un cambio concurrente altera una comparación de dos copias. | Comparar el mismo corte de `retail.control_fechas` y ejecutar las [50 reglas](../data-models/postgresql-model/05-verificar-datos.sql) con la cuenta de verificación. |
 
 El aislamiento de RF-47 es una condición operativa. El nombre configurable por sí solo no garantiza que la base esté vacía. Una interrupción puede dejar datos de prueba. Si el destino es dudoso, no repitas la ejecución para intentar limpiarlo.

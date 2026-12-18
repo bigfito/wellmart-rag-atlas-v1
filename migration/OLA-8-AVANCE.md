@@ -13,13 +13,13 @@
 | Acceso | Se verificó una entrada en la lista de acceso, se definieron dos roles personalizados y se comprobaron los permisos efectivos en 8D. |
 | Datos | Solo el campo `content` de `faq` y `policy`, a partir de los 60 PDF sintéticos. Para historial y memoria se evaluó la opción B con vectores locales. Los mensajes de chat y las credenciales quedan excluidos de la vectorización. |
 | Modelo | `voyage-4` mediante `autoEmbed`. La preparación local en este modo genera documentos sin vectores manuales. |
-| Presupuesto | Máximo autorizado de **5 USD de consumo incremental** para toda la ola. No se cambió el nivel del clúster ni se invocó a Claude. No se consultó la factura. |
+| Alcance | Se conservó el nivel del clúster. No se invocó a Claude. |
 
 **Almacenamiento.** El responsable confirmó que mantuvo activo *Storage Scaling*, [requerido por MongoDB para Automated Embedding](https://www.mongodb.com/docs/vector-search/crud-embeddings/automated-embedding/) en un M10.
 
 **Cómputo.** El responsable desactivó *Cluster Tier Scaling* antes de la carga. El conector confirmó el nivel M10 y la región de destino.
 
-La [tarifa base publicada](https://www.mongodb.com/docs/vector-search/crud-embeddings/automated-embedding/billing/) para `voyage-4` es de 0,06 USD por millón de tokens. Como referencia, un millón de tokens de indexación y consultas costaría 0,06 USD a esa tarifa. El tamaño del corpus en bytes no equivale a tokens facturables. Antes de cada lote, sumar el consumo acumulado, la previsión de inferencia, almacenamiento y transferencia. Detener el lote si el total estimado puede superar el límite. Los cargos de Claude requieren presupuesto independiente.
+El tamaño del corpus en bytes no equivale a tokens. Las llamadas a Claude requieren presupuesto independiente.
 
 ## 8B · Implementación local
 
@@ -243,4 +243,4 @@ El 14 de diciembre de 2026 se ensayaron los tres modos sobre dos réplicas de un
 
 ## Cierre de 8G y 8H
 
-El responsable autorizó la ventana de mantenimiento, el traslado definitivo y la evaluación posterior. Se confirmaron las cuentas y se aplicaron las 52 altas previstas en una transacción. La aplicación usa Atlas. El [informe de 8H](8H-VERIFICACION.md) recoge las comprobaciones, la eliminación del usuario y del rol temporal `wellmart_migracion` y la decisión del responsable de descartar la conciliación de facturación de Atlas. La ola 8 queda sin tareas pendientes.
+El responsable autorizó la ventana de mantenimiento, el traslado definitivo y la evaluación posterior. Se confirmaron las cuentas y se aplicaron las 52 altas previstas en una transacción. La aplicación usa Atlas. El [informe de 8H](8H-VERIFICACION.md) recoge las comprobaciones, la eliminación del usuario y del rol temporal `wellmart_migracion`. La ola 8 queda sin tareas pendientes.

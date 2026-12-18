@@ -1,5 +1,6 @@
 package cloud.bigfito.rag.service.copiloto.herramientas;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -20,10 +21,16 @@ public class PedidoHerramientas {
 
     private final CopilotoPedidoRepository repository;
     private final EjecutorHerramientas ejecutor;
+    private final ZoneId zonaHoraria;
 
-    public PedidoHerramientas(CopilotoPedidoRepository repository, EjecutorHerramientas ejecutor) {
+    public PedidoHerramientas(
+            CopilotoPedidoRepository repository,
+            EjecutorHerramientas ejecutor,
+            ZoneId zonaHoraria
+    ) {
         this.repository = repository;
         this.ejecutor = ejecutor;
+        this.zonaHoraria = zonaHoraria;
     }
 
     @Tool(name = DETALLE_PEDIDO, description = "Consulta estado, importes, envío y devoluciones de un pedido propio por folio WM-número.")
@@ -43,7 +50,7 @@ public class PedidoHerramientas {
             }
             String referencia = "pedido:" + pedido.get().numeroOrden();
             ejecutor.registrar(contexto, referencia, pedido.get());
-            return ResultadoHerramienta.encontrado(referencia, pedido.get());
+            return ResultadoHerramienta.encontrado(referencia, pedido.get(), zonaHoraria);
         });
     }
 
@@ -58,7 +65,7 @@ public class PedidoHerramientas {
             pedidos.forEach(pedido -> ejecutor.registrar(
                     contexto, "pedido:" + pedido.numeroOrden(), pedido
             ));
-            return ResultadoHerramienta.encontrado(null, pedidos);
+            return ResultadoHerramienta.encontrado(null, pedidos, zonaHoraria);
         });
     }
 

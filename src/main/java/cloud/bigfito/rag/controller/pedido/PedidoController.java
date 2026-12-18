@@ -116,7 +116,6 @@ public class PedidoController {
     private void prepararZona(Model model) {
         model.addAttribute("presentador", presentadorEstados);
         model.addAttribute("zonaHoraria", zonaHoraria);
-        model.addAttribute("etiquetaZona", "CST (UTC−06:00)");
     }
 
     private static void registrarFallo(String consulta, DataAccessException ex) {

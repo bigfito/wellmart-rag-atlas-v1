@@ -366,7 +366,7 @@ repetibilidad requiere una copia aislada. En Atlas la carga inicial de `wellmart
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
 | [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. [Fuente editable](../../docs/diagramas/modelo-documental.erd.json) |
 
-Los scripts de laboratorio se ejecutan con las identidades separadas del [procedimiento local](../../README.md#-modelo-de-datos-en-mongodb). `01` usa `WELLMART_DB` y toma `wellmart` por omisión. `03` usa `wellmart_pruebas` en la base desechable. `07` requiere administración local. En Atlas usa los [roles del proyecto](../../migration/MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Evita poner credenciales en argumentos.
+Los scripts de laboratorio se ejecutan con las identidades separadas del [procedimiento local](../../docs/guia-tecnica.md#-modelo-de-datos-en-mongodb). `01` usa `WELLMART_DB` y toma `wellmart` por omisión. `03` usa `wellmart_pruebas` en la base desechable. `07` requiere administración local. En Atlas usa los [roles del proyecto](../../migration/MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Evita poner credenciales en argumentos.
 
 ## Qué está comprobado y qué no
 

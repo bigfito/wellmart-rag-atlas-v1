@@ -433,7 +433,7 @@ Sort
 
 Rol `wellmart_copilot`. La contraseña no está en el archivo: `psql -v copilot_password=... -f 03-rol-solo-lectura.sql`.
 
-Al iniciar sesión el rol tiene `search_path = retail`, `default_transaction_read_only = on` y `statement_timeout = 10s`. Esos dos últimos se aplican en el login, no con `SET ROLE`. Tiene `CONNECT` sobre la base en la que se ejecuta el script, `USAGE` sobre `retail` y `SELECT` solo sobre las seis vistas. La aplicación se conecta con este rol (`POSTGRES_COPILOT_USER` y `POSTGRES_COPILOT_PASSWORD` en `.env`), nunca con el dueño de la base.
+Al iniciar sesión el rol tiene `search_path = retail`, `default_transaction_read_only = on` y `statement_timeout = 10s`. Esos dos últimos se aplican en el login, no con `SET ROLE`. Tiene `CONNECT` sobre la base en la que se ejecuta el script, `USAGE` sobre `retail` y `SELECT` solo sobre las seis vistas. La aplicación se conecta con este rol (`POSTGRES_COPILOT_USER` y `POSTGRES_COPILOT_PASSWORD` en archivo de entorno), nunca con el dueño de la base.
 
 Datos personales: nombre, apellido, correo y teléfono; líneas y código postal de `direccion`; la copia `envio_*` en la orden.
 
