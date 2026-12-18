@@ -11,7 +11,7 @@ Línea base `47e6052` del 15 de diciembre de 2026. Las ubicaciones corresponden 
 | Categoría y severidad | Consistencia y correspondencia con el código · HIGH |
 | Documento, ubicación y versión | `MODELO-DATOS-MONGODB.md` 10, 53, 71 y 79-82; `MIGRATION-TO-ATLAS.md` 135, 301-316 y 413; `8G-CONFIGURACION.md` 3 y 35; `.env.example` 53; `knowledge-base/README.md` 129 |
 | Afirmación y discrepancia observada | Decían que los títulos y las memorias usan el servicio local de vectores en ambos perfiles y que la Subfase B era una alternativa descartada. |
-| Evidencia reproducible y fuentes en conflicto | `application-atlas.yml` 19-30 fija `atlas-auto-embed` para búsqueda y memoria. Los servicios de historial y memoria no llaman al proveedor local en ese perfil. El [registro de la Subfase B](../../../migration/SUBFASE-B-PLAN.md#registro) documenta su aplicación. |
+| Evidencia reproducible y fuentes en conflicto | `application-atlas.yml` 19-30 fija `atlas-auto-embed` para búsqueda y memoria. Los servicios de historial y memoria no llaman al proveedor local en ese perfil. El [registro de la Subfase B](https://github.com/bigfito/wellmart-roc/blob/v1.2.0/migration/SUBFASE-B-PLAN.md#registro) documenta su aplicación. |
 | Impacto y carácter bloqueante | Un lector concluiría que el perfil `atlas` necesita el contenedor `embeddings` y vectores locales. Contradecía el README y el modelo de memoria. No bloqueante tras la corrección. |
 | Recomendación y criterio de cierre | Describir cada perfil por separado y marcar como histórico el estado del corte de 8H. Cerrado cuando ningún documento vigente atribuya vectores locales al perfil `atlas`. |
 | Estado y confianza justificada | FIXED. Confianza alta: tres revisores lo señalaron por separado y se contrastó con la configuración. V5. |
@@ -118,7 +118,7 @@ Línea base `47e6052` del 15 de diciembre de 2026. Las ubicaciones corresponden 
 | Evidencia reproducible y fuentes en conflicto | El motivo de la primera consta solo en `docs/guion-demo.md` 71 y 141. De la segunda constan las autorizaciones en `docs/rf-64-mongodb-atlas.md` 13-17. |
 | Impacto y carácter bloqueante | La desviación respecto al reto es la pregunta más previsible de la demostración. Condición de entrega. |
 | Recomendación y criterio de cierre | Añadir dos decisiones con contexto, alternativa, motivo, consecuencias y estado. El motivo histórico lo confirma el responsable. |
-| Estado y confianza justificada | NEEDS_DECISION al cierre de la auditoría. Confianza alta en la ausencia. Se buscó en el registro, el README, el documento base y el guion. FIXED en el seguimiento del 15 dic 2026: el responsable confirmó los dos motivos, registrados como [D6](../../operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) y [D7](../../operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento). |
+| Estado y confianza justificada | NEEDS_DECISION al cierre de la auditoría. Confianza alta en la ausencia. Se buscó en el registro, el README, el documento base y el guion. FIXED en el seguimiento del 15 dic 2026: el responsable confirmó los dos motivos, registrados como [D6](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) y [D7](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento). |
 | Requisito, brecha, acción y cambio asociados | RF-02 y RF-64 · B-105 · A-103 · C-115 y C-116 |
 
 ## H-110 · Cambio del banco de preguntas sin registrar en todos los documentos

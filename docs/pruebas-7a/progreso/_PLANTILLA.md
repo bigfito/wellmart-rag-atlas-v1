@@ -1,10 +1,12 @@
-# Informe de la corrida
+# Run report
 
-- ID, SHA probado, fecha, responsable y estado de la copia
-- Entorno, perfiles, datos de preparación, navegador y anchos
-- Configuración del modelo sin secretos, llamadas, duración y costo observado si se dispone
+**English** · [Español (México)](_PLANTILLA.es.md)
 
-| Bloque | Pasan | Fallan | Bloqueadas | Pendientes | Evidencia |
+- ID, SHA tested, date, owner, and working copy status
+- Environment, profiles, setup data, browser, and viewport widths
+- Model configuration without secrets, calls, duration, and observed cost if available
+
+| Block | Passed | Failed | Blocked | Pending | Evidence |
 |---|---:|---:|---:|---:|---|
 | P | | | | | |
 | A | | | | | |
@@ -12,13 +14,13 @@
 | C | | | | | |
 | S | | | | | |
 
-## Pruebas de apoyo
+## Supporting tests
 
-Separar Node, Surefire y Failsafe. Listar simulaciones y exclusiones. Identificar qué se comprobó con modelo real.
+Report Node, Surefire, and Failsafe separately. List simulations and exclusions. Identify what you verified with the live model.
 
-## Decisiones
+## Decisions
 
-| Tema | Resultado observado | Evidencia | Pendiente y responsable |
+| Item | Observed result | Evidence | Follow-up and owner |
 |---|---|---|---|
 | INC-001 | | | |
 | INC-002 | | | |
@@ -27,10 +29,10 @@ Separar Node, Surefire y Failsafe. Listar simulaciones y exclusiones. Identifica
 | RF-66 | | | |
 | RF-67 | | | |
 
-## Hallazgos y repetición
+## Findings and retesting
 
-Por incidencia, indicar caso, gravedad, pasos, resultado esperado y observado, frecuencia, impacto, prueba afectada, responsable y siguiente acción. Registrar el estado final de servicios y datos.
+For each issue, specify the case, severity, steps, expected and observed results, frequency, impact, affected test, owner, and next action. Record the final state of services and data.
 
-## Dictamen de coordinación
+## Coordinator’s assessment
 
-Candidato para 7B, requiere corrección o pendiente por bloqueo. Añadir justificación y próxima comprobación.
+Candidate for 7B, requires a fix, or pending due to a blocker. Include the rationale and the next check.

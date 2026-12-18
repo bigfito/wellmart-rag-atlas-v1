@@ -1,423 +1,416 @@
-# Reglas de estructura para documentos FAQ — Wellmart ROC
+# FAQ document structure guidelines — Wellmart ROC
 
-Este documento contiene las reglas completas que deben cumplir las preguntas frecuentes
-(FAQs) de Wellmart. Los requerimientos RF-12 a RF-15 del documento base lo referencian.
-Las políticas que las FAQs citan como fuente se describen en
-[reglas-politicas.md](reglas-politicas.md).
+**English** · [Español (México)](reglas-faqs.es.md)
 
-## Adaptaciones para este proyecto
+This document defines all the rules for Wellmart's frequently asked questions (FAQs).
+Requirements RF-12 through RF-15 in the base document refer to these rules.
+The [policy guidelines](reglas-politicas.md) describe the policies that FAQs cite as sources.
 
-Las reglas originales se ajustaron en cinco puntos, acordados para la demo:
+## Project-specific changes
 
-- **Contenido sintético.** Wellmart es una empresa ficticia. Los productos, plazos y
-  condiciones son propios e inventados; no se toma contenido de ningún retailer real.
-- **Fuentes internas.** No hay URL públicas. La fuente de cada FAQ es una referencia
-  interna: el documento de políticas y su sección, o la ficha del producto en el catálogo.
-- **Cinco documentos PDF.** Hay un PDF por categoría en `src/main/resources/faqs/`, con un
-  máximo de 20 FAQs cada uno.
-- **Metadatos dentro del PDF.** Cada FAQ lleva sus campos etiquetados en el texto del PDF,
-  según la plantilla maestra (sección 19). El formato exacto está en la sección 20.
-- **Español general.** Las FAQs se escriben en español neutro, válido para todos los países
-  hispanohablantes (`locale` = `es`). No hay FAQs por país: una misma FAQ da, cuando hace
-  falta, el valor de cada país (tarifas, umbrales, monedas). No cubren el portugués.
+The team agreed on five changes to the original rules for the demo.
 
-Los nombres de producto de los ejemplos son ilustrativos. Los productos que citen las FAQs
-reales deben existir en el catálogo de PostgreSQL.
+- **Synthetic content.** Wellmart is a fictional company. All products, time frames, and
+  terms were invented for this project. No content comes from a real retailer.
+- **Internal sources.** There are no public URLs. Each FAQ cites an internal source,
+  either a policy document and section or a product sheet in the catalog.
+- **Five PDF documents.** There is one PDF per category in `src/main/resources/faqs/`,
+  each with up to 20 FAQs.
+- **Metadata in the PDF.** Each FAQ includes labeled fields in the PDF text, following
+  the master template (section 19). Section 20 specifies the exact format.
+- **Neutral Spanish.** FAQs use neutral Spanish suitable for all Spanish-speaking
+  countries (`locale` = `es`). A single FAQ covers all countries and lists country-specific
+  values such as rates, thresholds, and currencies as needed. The FAQs do not cover Portuguese.
 
-## 1. Objetivo
+The product names in the examples are illustrative. Products mentioned in actual FAQs
+must exist in the PostgreSQL catalog.
 
-Los documentos FAQ representan conocimiento reutilizable sobre:
+## 1. Purpose
 
-1. Producto
-2. Proceso de compra
-3. Devoluciones
-4. Descuentos y promociones
-5. Programa de fidelidad
+FAQ documents capture reusable knowledge in five areas.
 
-Cada FAQ responde a una intención principal del cliente y contiene suficiente contexto para
-entenderse de manera independiente.
+1. Products
+2. Purchase process
+3. Returns
+4. Discounts and promotions
+5. Loyalty program
 
-El contenido está diseñado para:
+Each FAQ addresses one primary customer intent and provides enough context to stand on its own.
 
-- ser leído directamente por clientes y por operadores de soporte;
-- poder indexarse en un buscador tradicional;
-- poder dividirse en fragmentos para búsqueda semántica;
-- funcionar como fuente documental para sistemas RAG y agentes de IA;
-- permitir identificar con claridad la categoría, el producto, la política o el proceso
-  relacionado.
+The content must meet the following goals.
 
-## 2. Principio fundamental: una intención principal por FAQ
+- Customers and support operators can read it directly.
+- A traditional search engine can index it.
+- It can be split into chunks for semantic search.
+- RAG systems and AI agents can use it as a documentary source.
+- Readers can clearly identify the relevant category, product, policy, or process.
 
-Cada FAQ resuelve una pregunta concreta.
+## 2. Core principle — one primary intent per FAQ
 
-Correcto:
+Each FAQ answers a specific question.
 
-- ¿Cuáles son los beneficios de esta crema corporal?
-- ¿Qué ingredientes contiene?
-- ¿Cómo puedo pagar mi pedido?
-- ¿Cómo funciona una promoción "Compra 3 y llévate 1 gratis"?
-- ¿Cómo puedo devolver un producto?
+Good examples
 
-Evitar:
+- What are the benefits of this body cream?
+- What ingredients does it contain?
+- How can I pay for my order?
+- How does a "Buy 3, get 1 free" promotion work?
+- How can I return a product?
 
-- ¿Cuáles son los beneficios, ingredientes, precio, formas de pago y política de devolución?
+Avoid combining questions like this one.
 
-Cuando varias preguntas comparten contexto pueden pertenecer al mismo documento, pero se
-mantienen como FAQs independientes.
+- What are the benefits, ingredients, price, payment options, and return policy?
 
-## 3. Unidad documental
+Questions that share context can appear in the same document, but each remains a separate FAQ.
 
-La unidad básica es: **Categoría → Intención → Pregunta → Respuesta**.
+## 3. Document unit
 
-Cada FAQ usa esta estructura conceptual:
+The basic unit follows the sequence **Category → Intent → Question → Answer**.
 
-| Elemento | Descripción |
+Each FAQ uses the following conceptual structure.
+
+| Element | Description |
 |---|---|
-| Categoría | Clasificación principal del conocimiento. |
-| Subcategoría | Clasificación opcional que precisa el tema. |
-| Pregunta | Expresada con el lenguaje que probablemente usaría un cliente. |
-| Respuesta breve | Respuesta directa a la pregunta. |
-| Detalles | Información adicional necesaria para comprender la respuesta. |
-| Condiciones o excepciones | Restricciones aplicables, cuando existan. |
-| Fuente | Referencia interna de la que se obtuvo la información. |
+| Category | Primary classification of the knowledge. |
+| Subcategory | Optional classification that narrows the topic. |
+| Question | Phrased as a customer would likely ask it. |
+| Short answer | Direct answer to the question. |
+| Details | Additional information needed to understand the answer. |
+| Conditions or exceptions | Any applicable restrictions. |
+| Source | Internal reference for the information. |
 
-## 4. Metadatos mínimos
+## 4. Minimum metadata
 
-Cada FAQ contiene metadatos independientes del texto de la respuesta.
+Each FAQ has metadata separate from the answer text.
 
-| Campo | Descripción |
+| Field | Description |
 |---|---|
-| `faq_id` | Identificador único. |
-| `category` | Categoría principal. |
-| `subcategory` | Clasificación secundaria. |
-| `intent` | Intención normalizada de la pregunta. |
-| `question` | Pregunta principal. |
-| `keywords` | Términos importantes para la búsqueda. |
-| `product_name` | Cuando la FAQ corresponde a un producto específico. |
-| `source` | Referencia interna usada como fuente. |
-| `scope` | Producto, categoría o política general. |
-| `locale` | Mercado e idioma del contenido. En la demo, `es`. |
-| `last_verified` | Fecha de la última verificación del contenido. |
-| `status` | Activo, pendiente de revisión u obsoleto. |
+| `faq_id` | Unique identifier. |
+| `category` | Primary category. |
+| `subcategory` | Secondary classification. |
+| `intent` | Normalized intent of the question. |
+| `question` | Main question. |
+| `keywords` | Important search terms. |
+| `product_name` | Product name when the FAQ concerns a specific product. |
+| `source` | Internal reference used as the source. |
+| `scope` | Product, category, or general policy. |
+| `locale` | Market and language of the content. The demo uses `es`. |
+| `last_verified` | Date the content was last verified. |
+| `status` | Active, pending review, or obsolete. |
 
-Los valores que cambian con frecuencia, como precios, promociones, disponibilidad o
-condiciones comerciales, se identifican como información sensible al tiempo y se verifican
-periódicamente.
+Flag frequently changing values such as prices, promotions, availability, or commercial
+terms as time-sensitive and verify them regularly.
 
-## 5. Categoría: Producto
+## 5. Product category
 
-**Propósito.** Resolver preguntas sobre las características, propiedades, composición y uso
-de un producto.
+**Purpose.** Answer questions about a product's features, properties, composition, and use.
 
-**Subcategorías recomendadas:** descripción; beneficios; características; fragancia;
-ingredientes; modo de uso; tamaño o presentación; disponibilidad; recomendaciones de uso;
-productos relacionados.
+**Recommended subcategories** include description, benefits, features, fragrance, ingredients,
+directions, size or packaging, availability, usage recommendations, and related products.
 
-**Estructura:**
+**Structure**
 
-- Producto: nombre oficial del producto.
-- Pregunta: pregunta concreta sobre el producto.
-- Respuesta breve: respuesta directa.
-- Detalles: información complementaria.
-- Fuente: ficha del producto en el catálogo.
+- **Product** — Official product name.
+- **Question** — Specific question about the product.
+- **Short answer** — Direct response.
+- **Details** — Additional information.
+- **Source** — Product sheet in the catalog.
 
-**Ejemplos de intenciones:** `product_description`, `product_benefits`,
+**Sample intents** include `product_description`, `product_benefits`,
 `product_fragrance`, `product_ingredients`, `product_usage`, `product_size`,
-`product_availability`.
+and `product_availability`.
 
-Una ficha de producto bien hecha separa beneficios, fragancia, ingredientes y modo de uso.
-Las FAQs de producto siguen esa misma separación.
+A well-written product sheet covers benefits, fragrance, ingredients, and directions
+separately. Product FAQs follow the same approach.
 
-## 6. Categoría: Proceso de compra
+## 6. Purchase process category
 
-**Propósito.** Responder preguntas sobre el proceso que sigue el cliente desde que elige el
-producto hasta que completa y recibe su compra.
+**Purpose.** Answer questions about the steps customers take from selecting a product
+through completing their purchase and receiving their order.
 
-**Subcategorías recomendadas:** carrito; checkout; métodos de pago; tarjetas de regalo;
-envío; recogida en tienda; disponibilidad; seguimiento del pedido; modificación o
-cancelación.
+**Recommended subcategories** include cart, checkout, payment methods, gift cards,
+shipping, store pickup, availability, order tracking, and changes or cancellations.
 
-**Estructura:**
+**Structure**
 
-- Proceso: etapa del proceso de compra.
-- Pregunta: acción que desea realizar el cliente.
-- Respuesta breve: qué puede hacer.
-- Pasos: solo cuando la respuesta requiere una secuencia.
-- Condiciones: requisitos o restricciones existentes.
-- Fuente: política o procedimiento correspondiente.
+- **Process** — Stage in the purchase process.
+- **Question** — Action the customer wants to take.
+- **Short answer** — What the customer can do.
+- **Steps** — Include only when the answer requires a sequence.
+- **Conditions** — Applicable requirements or restrictions.
+- **Source** — Relevant policy or procedure.
 
-**Ejemplos de intenciones:** `add_to_cart`, `checkout`, `payment_methods`,
-`gift_card_payment`, `shipping`, `store_pickup`, `order_tracking`, `order_cancellation`.
+**Sample intents** include `add_to_cart`, `checkout`, `payment_methods`,
+`gift_card_payment`, `shipping`, `store_pickup`, `order_tracking`, and `order_cancellation`.
 
-No se mezclan las instrucciones de compra con políticas de devolución ni con ofertas
-comerciales, aunque estén relacionadas con la misma transacción.
+Keep purchase instructions separate from return policies and promotional offers,
+even when they concern the same transaction.
 
-## 7. Categoría: Devoluciones
+## 7. Returns category
 
-**Propósito.** Resolver preguntas sobre devoluciones, cambios y reembolsos.
+**Purpose.** Answer questions about returns, exchanges, and refunds.
 
-**Subcategorías recomendadas:** elegibilidad; devolución; cambio; reembolso; método de
-devolución; compra en línea; compra en tienda; excepciones.
+**Recommended subcategories** include eligibility, returns, exchanges, refunds, return
+methods, online purchases, in-store purchases, and exceptions.
 
-**Estructura:**
+**Structure**
 
-- Pregunta: situación concreta del cliente.
-- Respuesta breve: política aplicable.
-- Condiciones: requisitos necesarios.
-- Procedimiento: pasos, solo cuando la política fuente los documenta.
-- Excepciones: situaciones en las que la regla general no aplica.
-- Fuente: política correspondiente.
+- **Question** — The customer's specific situation.
+- **Short answer** — Applicable policy.
+- **Conditions** — Requirements the customer must meet.
+- **Procedure** — Include steps only if the source policy documents them.
+- **Exceptions** — Situations where the general rule does not apply.
+- **Source** — Relevant policy.
 
-**Ejemplos de intenciones:** `return_eligibility`, `return_process`, `exchange`, `refund`,
-`online_return`, `store_return`, `return_exception`.
+**Sample intents** include `return_eligibility`, `return_process`, `exchange`, `refund`,
+`online_return`, `store_return`, and `return_exception`.
 
-No se inventan plazos, excepciones ni procedimientos. Una FAQ no puede afirmar algo que su
-política fuente no diga. Si una condición no está documentada, la FAQ lo indica o remite a
-la política correspondiente.
+Never invent time frames, exceptions, or procedures. Every claim in an FAQ must have
+support in its source policy. If the policy does not document a condition, the FAQ
+must say so or refer the reader to the relevant policy.
 
-## 8. Categoría: Descuentos y promociones
+## 8. Discounts and promotions category
 
-**Propósito.** Explicar promociones, códigos, descuentos y condiciones comerciales.
+**Purpose.** Explain promotions, codes, discounts, and commercial terms.
 
-**Subcategorías recomendadas:** promoción; código promocional; descuento; oferta por
-cantidad; envío gratuito; elegibilidad; restricciones; combinación de promociones.
+**Recommended subcategories** include promotions, promo codes, discounts, volume offers,
+free shipping, eligibility, restrictions, and combining promotions.
 
-**Estructura:**
+**Structure**
 
-- Promoción: nombre o tipo.
-- Pregunta: duda concreta del cliente.
-- Respuesta breve: funcionamiento general.
-- Elegibilidad: productos o usuarios a los que aplica.
-- Condiciones: requisitos de la promoción.
-- Exclusiones: cuando están especificadas.
-- Vigencia: solo cuando la política fuente la establece.
-- Fuente: política de la promoción.
+- **Promotion** — Name or type.
+- **Question** — The customer's specific question.
+- **Short answer** — How the promotion works in general.
+- **Eligibility** — Products or users that qualify.
+- **Conditions** — Requirements for the promotion.
+- **Exclusions** — Include when specified.
+- **Validity period** — Include only if the source policy specifies it.
+- **Source** — Policy for the promotion.
 
-**Ejemplos de intenciones:** `promotion_details`, `promotion_eligibility`, `promo_code`,
-`free_shipping`, `multi_buy_offer`, `promotion_exclusions`, `promotion_combination`.
+**Sample intents** include `promotion_details`, `promotion_eligibility`, `promo_code`,
+`free_shipping`, `multi_buy_offer`, `promotion_exclusions`, and `promotion_combination`.
 
-Las promociones se tratan como información dinámica. Nunca se supone que una promoción
-vigente hoy continúa vigente indefinidamente.
+Treat promotions as dynamic information. Never assume that a promotion in effect
+today will remain valid indefinitely.
 
-## 9. Categoría: Programa de fidelidad
+## 9. Loyalty program category
 
-**Propósito.** Resolver preguntas sobre el programa de fidelidad y sus beneficios.
+**Purpose.** Answer questions about the loyalty program and its benefits.
 
-**Subcategorías recomendadas:** inscripción; cuenta; acumulación; recompensas; canje;
-elegibilidad; promociones para miembros; problemas con puntos o recompensas.
+**Recommended subcategories** include enrollment, accounts, earning points, rewards,
+redemption, eligibility, member promotions, and issues with points or rewards.
 
-**Estructura:**
+**Structure**
 
-- Pregunta: acción o duda del miembro.
-- Respuesta breve: regla aplicable.
-- Requisitos: condiciones para acceder al beneficio.
-- Funcionamiento: explicación del mecanismo.
-- Restricciones: límites o exclusiones documentados.
-- Fuente: política del programa.
+- **Question** — What the member wants to do or know.
+- **Short answer** — Applicable rule.
+- **Requirements** — Conditions for receiving the benefit.
+- **How it works** — Explanation of the process.
+- **Restrictions** — Documented limits or exclusions.
+- **Source** — Program policy.
 
-**Ejemplos de intenciones:** `loyalty_enrollment`, `earn_rewards`, `redeem_rewards`,
-`member_benefits`, `member_promotions`, `missing_rewards`, `reward_eligibility`.
+**Sample intents** include `loyalty_enrollment`, `earn_rewards`, `redeem_rewards`,
+`member_benefits`, `member_promotions`, `missing_rewards`, and `reward_eligibility`.
 
-Las promociones exclusivas para miembros se distinguen de las reglas permanentes del
-programa de fidelidad.
+Keep members-only promotions separate from the standing rules of the loyalty program.
 
-## 10. Reglas para redactar preguntas
+## 10. Guidelines for writing questions
 
-Las preguntas deben:
+Questions must meet the following criteria.
 
-- estar formuladas desde la perspectiva del cliente;
-- expresar una sola intención principal;
-- usar lenguaje natural;
-- poder entenderse sin leer otras FAQs;
-- evitar terminología interna del sistema;
-- incluir el nombre del producto cuando haga falta para eliminar ambigüedad.
+- Use the customer's perspective.
+- Express a single primary intent.
+- Use natural language.
+- Make sense without reading other FAQs.
+- Avoid internal system terminology.
+- Include the product name when needed to avoid ambiguity.
 
-Preferir "¿Qué ingredientes contiene la Crema Corporal Hidratación Intensa Vainilla
-Dorada?" frente a "Ingredientes del producto".
+Prefer "What ingredients are in Crema Corporal Hidratación Intensa Vainilla Dorada?"
+over "Product ingredients".
 
-También se guardan preguntas alternativas para mejorar la recuperación semántica:
+Save alternative questions as well to improve semantic retrieval.
 
-- ¿Qué contiene esta crema?
-- ¿Cuáles son sus ingredientes?
-- ¿Tiene manteca de karité?
-- ¿Qué ingredientes usa la crema Vainilla Dorada?
+- What's in this cream?
+- What are its ingredients?
+- Does it contain shea butter?
+- What ingredients does the Vainilla Dorada cream use?
 
-Todas esas variantes apuntan a la misma intención, `product_ingredients`.
+All these variants map to the same intent, `product_ingredients`.
 
-## 11. Reglas para redactar respuestas
+## 11. Guidelines for writing answers
 
-Cada respuesta sigue el principio: **respuesta directa → detalles → condiciones → fuente**.
+Each answer follows the sequence **direct answer → details → conditions → source**.
 
-La primera frase intenta resolver la pregunta sin obligar a leer todo el documento.
+Aim to answer the question in the first sentence so the reader can get the answer
+without reading the entire document.
 
-Las respuestas deben:
+Answers must meet the following criteria.
 
-- basarse solo en información verificable en su fuente;
-- mantener separadas las afirmaciones permanentes y las variables;
-- evitar información promocional innecesaria;
-- conservar unidades, cantidades y nombres oficiales;
-- señalar explícitamente las restricciones relevantes;
-- evitar repetir información que corresponde a otra intención.
+- Use only information that readers can verify in the source.
+- Keep permanent claims separate from those that may change.
+- Avoid unnecessary promotional information.
+- Preserve units, quantities, and official names.
+- State relevant restrictions explicitly.
+- Avoid repeating information that belongs to a different intent.
 
-## 12. Reglas para información dinámica
+## 12. Rules for dynamic information
 
-Este contenido se considera dinámico:
+Treat the following content as dynamic.
 
-- precios;
-- promociones;
-- disponibilidad;
-- inventario;
-- condiciones de envío;
-- tiempos de recogida;
-- códigos promocionales;
-- beneficios promocionales para miembros.
+- Prices
+- Promotions
+- Availability
+- Inventory
+- Shipping terms
+- Pickup times
+- Promo codes
+- Promotional benefits for members
 
-Una FAQ no debe convertir por accidente un estado temporal en una regla permanente. Una
-promoción vigente se guarda como una promoción asociada a una fuente y a una fecha de
-verificación, no como una característica permanente del producto.
+An FAQ must avoid turning a temporary situation into a permanent rule. Record a current
+promotion as a promotion linked to a source and a verification date. Keep it separate
+from permanent product features.
 
-## 13. Granularidad para RAG y búsqueda vectorial
+## 13. Granularity for RAG and vector search
 
-Cada FAQ produce un fragmento semánticamente autosuficiente. Un fragmento ideal responde por
-sí mismo a una pregunta, sin necesidad de recuperar el fragmento anterior.
+Each FAQ produces a semantically self-contained chunk. Ideally, a chunk answers one
+question on its own without requiring retrieval of the preceding chunk.
 
-Evitar: "Sí. También incluye ácido hialurónico.", porque depende del contexto anterior.
+Avoid "Yes. It also contains hyaluronic acid." This answer depends on previous context.
 
-Preferir: "La Crema Corporal Hidratación Intensa Vainilla Dorada incluye manteca de karité y
-ácido hialurónico entre sus ingredientes destacados."
+Prefer "Key ingredients in Crema Corporal Hidratación Intensa Vainilla Dorada include
+shea butter and hyaluronic acid."
 
-Regla general: **1 FAQ = 1 intención recuperable**.
+The general rule is **1 FAQ = 1 retrievable intent**.
 
-Así una búsqueda vectorial encuentra directamente la información sobre ingredientes, uso,
-devoluciones o promociones, sin recuperar toda la documentación del producto.
+This lets a vector search find information about ingredients, usage, returns, or
+promotions directly without retrieving all the product documentation.
 
-## 14. Relación entre documentos
+## 14. Relationships between documents
 
-Las FAQs relacionadas se conectan mediante metadatos, no se fusionan en una única respuesta
-enorme.
+Link related FAQs through metadata. Keep the answers separate instead of merging them
+into a single lengthy response.
 
-Un producto puede relacionarse con: beneficios; fragancia; ingredientes; modo de uso;
-disponibilidad; promociones aplicables; proceso de compra; política de devolución.
+A product can have links to benefits, fragrance, ingredients, directions, availability,
+applicable promotions, the purchase process, and the return policy.
 
-De esta forma, un agente recupera varios fragmentos solo cuando la pregunta del usuario
-necesita combinar información.
+This way, an agent retrieves multiple chunks only when the user's question requires
+combining information.
 
-## 15. Taxonomía
+## 15. Taxonomy
 
-La clasificación principal se limita a cinco valores normalizados:
+The primary classification allows five normalized values.
 
-| Valor | Categoría |
+| Value | Category |
 |---|---|
-| `product` | Producto |
-| `purchase` | Proceso de compra |
-| `returns` | Devoluciones |
-| `discounts` | Descuentos y promociones |
-| `loyalty` | Programa de fidelidad |
+| `product` | Products |
+| `purchase` | Purchase process |
+| `returns` | Returns |
+| `discounts` | Discounts and promotions |
+| `loyalty` | Loyalty program |
 
-Las subcategorías y las intenciones dan el nivel adicional de precisión. La jerarquía es
+Subcategories and intents add precision. The hierarchy is
 **category → subcategory → intent → FAQ**.
 
-Ejemplo: `product` → `ingredients` → `product_ingredients` → "¿Qué ingredientes contiene la
-Crema Corporal Hidratación Intensa Vainilla Dorada?"
+For example, `product` → `ingredients` → `product_ingredients` → "What ingredients are
+in Crema Corporal Hidratación Intensa Vainilla Dorada?"
 
-## 16. Regla de trazabilidad
+## 16. Traceability rule
 
-Toda afirmación factual debe poder rastrearse hasta una fuente. Cada FAQ conserva como
-mínimo: **FAQ → fuente → última verificación**.
+Every factual claim must be traceable to a source. At a minimum, each FAQ preserves
+the chain **FAQ → source → last verification**.
 
-Cuando una respuesta combina información de varios documentos, se conservan todas las
-fuentes. Esta regla es especialmente importante para políticas, promociones, devoluciones y
-beneficios de fidelidad.
+When an answer combines information from several documents, retain all the sources.
+This rule is especially important for policies, promotions, returns, and loyalty benefits.
 
-Formato de la fuente:
+Use the following source formats.
 
-- Para políticas: identificador de la política y número de sección, según
-  [reglas-politicas.md](reglas-politicas.md). Ejemplo: `POL-DEVO-002, sección 3`.
-- Para productos: ficha del producto, por su SKU. Ejemplo: `Ficha de producto WM-CC-2401`.
+- **Policies** — Give the policy ID and section number as specified in the
+  [policy guidelines](reglas-politicas.md). For example, `POL-DEVO-002, sección 3`.
+- **Products** — Identify the product sheet by SKU. For example, `Ficha de producto WM-CC-2401`.
 
-El catálogo de PostgreSQL solo tiene el nombre, la línea, el tamaño y la categoría de cada
-producto. La ficha lo amplía con descripción, fragancia, ingredientes destacados y modo de
-uso. Las fichas son material fuente: se guardan en `knowledge-base/` y no se cargan en la
-base de conocimiento.
+The PostgreSQL catalog contains only the name, line, size, and category of each product.
+The product sheet adds a description, fragrance, key ingredients, and directions.
+Product sheets serve as source material. They stay in `knowledge-base/` and are never
+loaded into the knowledge base.
 
-## 17. Regla de no duplicación
+## 17. Avoiding duplication
 
-Dos FAQs no deben contener esencialmente la misma respuesta bajo identificadores distintos.
+Two FAQs with different IDs must never contain essentially the same answer.
 
-Las distintas formas en que los clientes hacen una pregunta se tratan como **una intención
-con varias formulaciones**, no como varias FAQs independientes. Esto reduce duplicados y
-evita que un sistema RAG recupere varios fragmentos casi idénticos.
+Treat different ways customers ask a question as **one intent with multiple phrasings**.
+Keeping them in one FAQ reduces duplication and prevents a RAG system from retrieving
+several nearly identical chunks.
 
-## 18. Conocimiento estable y conocimiento temporal
+## 18. Stable and time-sensitive knowledge
 
-El repositorio distingue dos tipos de conocimiento.
+The repository distinguishes between two types of knowledge.
 
-Relativamente estable:
+Relatively stable information includes the following.
 
-- descripción de productos;
-- beneficios;
-- ingredientes;
-- instrucciones de uso;
-- funcionamiento general de los procesos;
-- reglas generales del programa de fidelidad.
+- Product descriptions
+- Benefits
+- Ingredients
+- Directions for use
+- How processes work in general
+- General loyalty program rules
 
-Dinámico:
+Dynamic information includes the following.
 
-- precios;
-- inventario;
-- promociones;
-- disponibilidad;
-- condiciones comerciales temporales;
-- ofertas exclusivas.
+- Prices
+- Inventory
+- Promotions
+- Availability
+- Temporary commercial terms
+- Exclusive offers
 
-Los documentos dinámicos se actualizan con mayor frecuencia y no se usan como evidencia de
-condiciones futuras.
+Update dynamic documents more frequently. Never use them as evidence of future terms.
 
-## 19. Plantilla maestra
+## 19. Master template
 
-Toda FAQ se representa con esta plantilla. La columna "Metadato" indica el campo con el que
-se guarda al cargarla.
+Use this template for every FAQ. The Metadata column identifies the field used to store
+each value during ingestion. The first column gives the exact Spanish PDF label and its
+English meaning.
 
-| Campo en el PDF | Metadato | Valores | Obligatorio |
+| PDF field | Metadata | Values | Required |
 |---|---|---|---|
-| ID | `faq_id` | Identificador único (ver sección 20) | Sí |
-| Categoría | `category` | `product`, `purchase`, `returns`, `discounts`, `loyalty` | Sí |
-| Subcategoría | `subcategory` | Clasificación específica | Sí |
-| Intención | `intent` | Intención normalizada | Sí |
-| Ámbito | `scope` | `general`, `categoría`, `producto` | Sí |
-| Producto | `product_name` | Nombre del producto | Solo si el ámbito es producto |
-| Pregunta | `question` | Pregunta principal | Sí |
-| Preguntas alternativas | `alt_questions` | Formulaciones equivalentes | No |
-| Respuesta | `answer` | Respuesta directa y autosuficiente | Sí |
-| Condiciones | `conditions` | Restricciones aplicables | No |
-| Palabras clave | `keywords` | Conceptos relevantes | Sí |
-| Fuente | `source` | Referencia interna (ver sección 16) | Sí |
-| Sensible al tiempo | `is_time_sensitive` | `sí`, `no` | Sí |
-| Última verificación | `last_verified` | Fecha, formato `AAAA-MM-DD` | Sí |
-| Estado | `status` | `activo`, `revisión`, `obsoleto` | Sí |
+| ID | `faq_id` | Unique identifier (see section 20) | Yes |
+| Categoría (Category) | `category` | `product`, `purchase`, `returns`, `discounts`, `loyalty` | Yes |
+| Subcategoría (Subcategory) | `subcategory` | Specific classification | Yes |
+| Intención (Intent) | `intent` | Normalized intent | Yes |
+| Ámbito (Scope) | `scope` | `general`, `categoría`, `producto` | Yes |
+| Producto (Product) | `product_name` | Product name | Only for product scope |
+| Pregunta (Question) | `question` | Main question | Yes |
+| Preguntas alternativas (Alternative questions) | `alt_questions` | Equivalent phrasings | No |
+| Respuesta (Answer) | `answer` | Direct, self-contained answer | Yes |
+| Condiciones (Conditions) | `conditions` | Applicable restrictions | No |
+| Palabras clave (Keywords) | `keywords` | Relevant concepts | Yes |
+| Fuente (Source) | `source` | Internal reference (see section 16) | Yes |
+| Sensible al tiempo (Time-sensitive) | `is_time_sensitive` | `sí`, `no` | Yes |
+| Última verificación (Last verified) | `last_verified` | Date in `AAAA-MM-DD` format (year-month-day) | Yes |
+| Estado (Status) | `status` | `activo`, `revisión`, `obsoleto` | Yes |
 
-Reglas de escritura de los campos:
+Follow these rules when writing fields.
 
-- Todos los campos de la tabla aparecen siempre, en ese orden. Un campo opcional que no
-  aplica lleva la etiqueta y queda sin valor.
-- "Sensible al tiempo" es `sí` cuando la respuesta contiene precios, promociones,
-  disponibilidad, costos o plazos de envío, o beneficios temporales (sección 12).
-- "Preguntas alternativas" separa cada formulación con una barra vertical: ` | `.
-- "Palabras clave" separa los términos con comas.
-- Un valor puede ocupar varias líneas. Termina donde empieza la siguiente etiqueta.
+- Always include every field in the order shown. If an optional field does not apply,
+  include the label and leave the value blank.
+- Set "Sensible al tiempo" to `sí` if the answer includes prices, promotions, availability,
+  shipping costs or time frames, or temporary benefits (section 12).
+- In "Preguntas alternativas", separate phrasings with a vertical bar (` | `).
+- In "Palabras clave", separate terms with commas.
+- A value can span multiple lines. It ends where the next label begins.
 
-Cada categoría puede agregar los campos propios de su estructura (secciones 5 a 9), como
-Detalles, Pasos, Elegibilidad, Exclusiones, Vigencia, Requisitos, Funcionamiento,
-Procedimiento, Restricciones o Excepciones. Van después de "Respuesta" y antes de
-"Condiciones", solo cuando se usan, y forman parte del texto de la respuesta al cargar la
-FAQ.
+Each category can add fields specific to its structure (sections 5 through 9), such as
+Detalles (Details), Pasos (Steps), Elegibilidad (Eligibility), Exclusiones (Exclusions),
+Vigencia (Validity period), Requisitos (Requirements), Funcionamiento (How it works),
+Procedimiento (Procedure), Restricciones (Restrictions), or Excepciones (Exceptions).
+Include these fields only when used, after "Respuesta" and before "Condiciones".
+They become part of the answer text during ingestion.
 
-## 20. Formato de los archivos PDF
+## 20. PDF file format
 
-**Archivos.** Cinco documentos en `src/main/resources/faqs/`, con un máximo de 20 FAQs cada
-uno:
+**Files.** The five documents in `src/main/resources/faqs/` each contain up to 20 FAQs.
 
-| Archivo | Categoría | Prefijo de ID |
+| File | Category | ID prefix |
 |---|---|---|
 | `faq-producto.pdf` | `product` | `FAQ-PROD` |
 | `faq-proceso-de-compra.pdf` | `purchase` | `FAQ-COMP` |
@@ -425,28 +418,27 @@ uno:
 | `faq-descuentos.pdf` | `discounts` | `FAQ-DESC` |
 | `faq-programa-de-fidelidad.pdf` | `loyalty` | `FAQ-FIDE` |
 
-**Identificador.** Prefijo de la categoría y un número de tres dígitos: `FAQ-DEVO-001`. El
-identificador no cambia aunque cambie el texto de la FAQ.
+**Identifier.** Combine the category prefix and a three-digit number, as in `FAQ-DEVO-001`.
+The identifier stays the same even if the FAQ text changes.
 
-**Encabezado del documento.** Antes de la primera FAQ, el PDF tiene dos líneas: el título
-del documento y la línea `Idioma: es`. El idioma es un dato del documento completo y aplica
-a todas sus FAQs.
+**Document header.** Before the first FAQ, the PDF contains two lines, the document
+title followed by `Idioma: es`. The language applies to the entire document and all its FAQs.
 
-**Bloques.** Cada FAQ es un bloque de texto que:
+**Blocks.** Each FAQ is a block of text that meets the following requirements.
 
-- empieza con una línea `ID:` seguida del identificador;
-- contiene cada campo de la plantilla en su propia línea, con la etiqueta, dos puntos y el
-  valor, en el orden de la sección 19;
-- termina donde empieza el siguiente `ID:` o el final del documento.
+- It starts with a line containing `ID:` followed by the identifier.
+- Each template field starts on its own line with a label, a colon, and the value.
+  Fields follow the order in section 19.
+- The block ends at the next `ID:` or the end of the document.
 
-La carga usa la línea `ID:` para separar las FAQs: cada bloque se convierte en un fragmento.
-Por eso las etiquetas deben escribirse exactamente como en la plantilla.
+The ingestion process uses the `ID:` line to separate FAQs and turns each block into
+a chunk. Labels must therefore match the template exactly.
 
-**Reglas de extracción.** La aplicación extrae el texto del PDF y lo lee línea por línea,
-así que el PDF debe cumplir esto:
+**Extraction rules.** The application extracts text from the PDF and reads it line
+by line. The PDF must meet the following requirements.
 
-- texto seleccionable, no imágenes, con acentos y ñ correctos;
-- una sola columna, de arriba hacia abajo;
-- sin tablas, sin encabezados ni pies de página repetidos y sin números de página;
-- sin división silábica al final de línea y sin ligaduras tipográficas;
-- ninguna línea de contenido empieza con una etiqueta de la plantilla seguida de dos puntos.
+- Use selectable text with correct accents and ñ. Avoid images of text.
+- Use a single column that reads from top to bottom.
+- Omit tables, repeated headers and footers, and page numbers.
+- Disable end-of-line hyphenation and typographic ligatures.
+- Never start a content line with a template label followed by a colon.

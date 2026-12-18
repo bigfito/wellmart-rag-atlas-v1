@@ -1,46 +1,48 @@
-# Corpus documental sintético — Wellmart ROC (`knowledge-base/`)
+# Wellmart ROC synthetic document corpus (`knowledge-base/`)
 
-Este directorio contiene la especificación factual maestra, las fuentes editables en texto plano, los scripts deterministas de generación y verificación con **Apache PDFBox 3.0.4** y la matriz de coherencia numérica del corpus RAG de **Wellmart Care Stores**.
+**English** · [Español (México)](README.es.md)
 
-## Estructura
+This directory contains the master fact sheet, editable plain-text sources, deterministic scripts that generate and verify PDFs with **Apache PDFBox 3.0.4**, and the numerical consistency matrix for the **Wellmart Care Stores** RAG corpus.
 
-- `hechos-wellmart.md`: fuente única de verdad con todos los hechos comerciales y operativos numerados (`H-001` a `H-061`), la fecha única de referencia del corpus (`2026-12-10`) y el glosario de valores internos de `01-esquema.sql` al lenguaje del cliente.
-- `fichas-producto.md`: fichas ampliadas de los 4 productos citados en `faq-producto.pdf` (`WM-CC-2401`, `WM-CC-2403`, `WM-FR-3101` y `WM-HG-4201`), alineadas con `02-datos-sinteticos.sql`.
-- `fuentes/policies/*.txt`: 55 archivos fuente editables de políticas (52 activas del catálogo + 3 políticas de prueba: `pol-devo-011.txt` en `superseded`, `pol-prom-006.txt` en `expired` y `pol-envi-006.txt` en `under_review`).
-- `fuentes/faqs/*.txt`: 5 archivos fuente editables de preguntas frecuentes (`faq-producto.txt`, `faq-proceso-de-compra.txt`, `faq-devoluciones.txt`, `faq-descuentos.txt` y `faq-programa-de-fidelidad.txt`).
-- `tools/PdfBoxHelper.java`: herramienta Java que utiliza Apache PDFBox 3.0.4 para renderizar PDF de una sola columna con tipografía Unicode libre incrustada (**Liberation Sans**, **Noto Sans** o **DejaVu Sans**), sin ligaduras tipográficas, sin división silábica, sin rutas ni usuarios locales en metadatos, y para extraer el texto exacto con `PDFTextStripper`.
-- `generar_pdfs.py`: script que compila `PdfBoxHelper.java` y regenera de forma determinista todos los PDF en `src/main/resources/policies/` y `src/main/resources/faqs/`.
-- `verificar_corpus.py`: script que extrae el texto y los metadatos directamente de cada PDF generado con Apache PDFBox (sin leer `fuentes/`) y ejecuta todas las validaciones estructurales, referenciales y de contenido.
-- `matriz-coherencia.md`: trazabilidad de cada hecho numérico hacia las secciones de política y FAQs donde aparece.
-- `carga/`: scripts de extracción PDFBox, vectorización local con `voyage-4-nano`, carga transaccional en MongoDB (`cargar_base_conocimiento.py`) y verificación integral sobre la base `wellmart` (`verificar_mongodb.py`).
-- `.gitignore`: excluye los directorios locales de herramientas y archivos intermedios con vectores (`.tools/`, `.carga/`).
+## Directory structure
 
-## Requisitos
+- `hechos-wellmart.md` is the single source of truth for all numbered business and operational facts (`H-001` through `H-061`). It also sets the reference date for the entire corpus (`2026-12-10`) and includes a glossary that maps internal values from `01-esquema.sql` to customer-facing terms.
+- `fichas-producto.md` contains detailed product sheets for the 4 products referenced in `faq-producto.pdf` (`WM-CC-2401`, `WM-CC-2403`, `WM-FR-3101`, and `WM-HG-4201`). The sheets match `02-datos-sinteticos.sql`.
+- `fuentes/policies/*.txt` contains 55 editable policy source files (52 active catalog policies + 3 test policies). The test policies are `pol-devo-011.txt` (`superseded`), `pol-prom-006.txt` (`expired`), and `pol-envi-006.txt` (`under_review`).
+- `fuentes/faqs/*.txt` contains 5 editable FAQ source files (`faq-producto.txt`, `faq-proceso-de-compra.txt`, `faq-devoluciones.txt`, `faq-descuentos.txt`, and `faq-programa-de-fidelidad.txt`).
+- `tools/PdfBoxHelper.java` uses Apache PDFBox 3.0.4 to render single-column PDFs with an embedded, freely licensed Unicode font (**Liberation Sans**, **Noto Sans**, or **DejaVu Sans**). It disables ligatures and hyphenation, excludes local paths and usernames from the metadata, and extracts the exact text with `PDFTextStripper`.
+- `generar_pdfs.py` compiles `PdfBoxHelper.java` and deterministically regenerates all PDFs in `src/main/resources/policies/` and `src/main/resources/faqs/`.
+- `verificar_corpus.py` uses Apache PDFBox to extract text and metadata directly from each generated PDF without reading `fuentes/`. It runs all structural, referential integrity, and content checks.
+- `matriz-coherencia.md` maps each numerical fact to the policy sections and FAQs where it appears.
+- `carga/` contains scripts for PDFBox text extraction, local embedding generation with `voyage-4-nano`, transactional loading into MongoDB (`cargar_base_conocimiento.py`), and end-to-end verification of the `wellmart` database (`verificar_mongodb.py`).
+- `.gitignore` excludes the local directories for tools and intermediate vector files (`.tools/`, `.carga/`).
 
-- **Java 25** (`java` y `javac` disponibles en `PATH`).
-- **Python 3.13** (`python` disponible en `PATH`; solo utiliza la biblioteca estándar).
-- Una tipografía TrueType Unicode de licencia libre instalada en el sistema (`LiberationSans-Regular.ttf`, `NotoSans-Regular.ttf` o `DejaVuSans.ttf`).
-- En la primera ejecución, si `knowledge-base/.tools/pdfbox-app.jar` no existe, los scripts descargan automáticamente `pdfbox-app-3.0.4.jar` desde Maven Central dentro de `knowledge-base/.tools/`.
+## Requirements
 
-## Cómo regenerar los PDF
+- **Java 25** (`java` and `javac` on `PATH`).
+- **Python 3.13** (`python` on `PATH`). The scripts use only the standard library.
+- A freely licensed Unicode TrueType font installed on the system (`LiberationSans-Regular.ttf`, `NotoSans-Regular.ttf`, or `DejaVuSans.ttf`).
+- On the first run, if `knowledge-base/.tools/pdfbox-app.jar` is missing, the scripts automatically download `pdfbox-app-3.0.4.jar` from Maven Central to `knowledge-base/.tools/`.
 
-Desde la raíz del proyecto:
+## Regenerate the PDFs
+
+Run this command from the project root.
 
 ```powershell
 python knowledge-base\generar_pdfs.py
 ```
 
-El generador limpia cualquier PDF huérfano en `src/main/resources/policies/` y `src/main/resources/faqs/` (conservando `.gitkeep`) y produce salidas binarias deterministas a partir de `knowledge-base/fuentes/`.
+The generator removes orphaned PDFs from `src/main/resources/policies/` and `src/main/resources/faqs/`, preserves `.gitkeep`, and produces deterministic binary output from `knowledge-base/fuentes/`.
 
-## Cómo ejecutar la verificación del corpus
+## Verify the corpus
 
-Desde la raíz del proyecto:
+Run this command from the project root.
 
 ```powershell
 python knowledge-base\verificar_corpus.py
 ```
 
-Opciones adicionales útiles:
+The script also supports the following options.
 
 ```powershell
 # Imprimir en consola el texto íntegro devuelto por Apache PDFBox para uno o más PDF:
@@ -50,19 +52,19 @@ python knowledge-base\verificar_corpus.py --print-extracted src\main\resources\p
 python knowledge-base\verificar_corpus.py --reference-date 2026-12-10
 ```
 
-El script termina con código de salida `0` únicamente cuando los **55 PDF de políticas** y los **5 PDF de FAQs** superan todos los controles de conteo, nombres de archivo, orden y presencia de etiquetas, tipos y niveles de autoridad, vigencias, conteo de palabras por sección (60 a 150), integridad de citas hacia políticas `active` y hacia `02-datos-sinteticos.sql`, tipografía libre incrustada, ausencia de ligaduras o división silábica, dominios bajo `wellmart.example`, ausencia de marcas reales prohibidas (con excepción de PayPal) y conteo exacto de estados documentales de prueba.
+The script exits with code `0` only if all **55 policy PDFs** and **5 FAQ PDFs** pass every check. It checks file counts and names, required tags and their order, types and authority levels, effective dates, word counts per section (60 to 150), and the integrity of references to `active` policies and `02-datos-sinteticos.sql`. It verifies that each PDF embeds a freely licensed font, uses no ligatures or hyphenation, and contains only domains under `wellmart.example`. It also checks for prohibited real-world brands (PayPal is exempt) and verifies the exact number of test documents in each status.
 
-## Carga y verificación en MongoDB (`wellmart`)
+## Load and verify the corpus in MongoDB (`wellmart`)
 
-En el modo local, los scripts de `knowledge-base/carga/` leen directamente los 60 PDF de `src/main/resources/{faqs,policies}/` con Apache PDFBox, calculan vectores de 1024 dimensiones (`double`, norma unitaria) mediante el contenedor local `embeddings` (`voyage-4-nano` en `http://127.0.0.1:8082/v1/embeddings`), aseguran los validadores e índices con `data-models/mongodb-model/01-colecciones-e-indices.js` y sincronizan de forma atómica y repetible las colecciones `faq` (87 documentos) y `policy` (227 secciones) en la base `wellmart` sin leer archivo de entorno.
+In local mode, the scripts in `knowledge-base/carga/` use Apache PDFBox to read the 60 PDFs directly from `src/main/resources/{faqs,policies}/`. They compute 1024-dimensional unit vectors (`double`) using the local `embeddings` container (`voyage-4-nano` at `http://127.0.0.1:8082/v1/embeddings`) and use `data-models/mongodb-model/01-colecciones-e-indices.js` to ensure that validators and indexes are in place. They then synchronize the `faq` (87 documents) and `policy` (227 sections) collections in the `wellmart` database in a single, repeatable, atomic operation. The scripts do not read an environment file.
 
-> **La sincronización local reemplaza datos.** `WELLMART_DB` elige la base y toma `wellmart` por omisión. [El cargador](carga/cargar_mongodb.js) sustituye documentos por
-> identificador y elimina de `faq` y `policy` los que faltan en el corpus. La transacción
-> cubre los documentos. La preparación de índices y validadores ocurre antes. Confirma el
-> servidor y conserva una copia recuperable si hay cambios que deban sobrevivir.
+> **Local synchronization replaces data.** `WELLMART_DB` selects the database and defaults to `wellmart`.
+> [The loader](carga/cargar_mongodb.js) replaces documents by ID and deletes documents from `faq` and `policy`
+> if they are missing from the corpus. The transaction covers the documents.
+> The loader prepares indexes and validators beforehand. Confirm the target server and keep a restorable backup of any changes you need to preserve.
 
-Para cargar el entorno local desde PowerShell en la raíz del proyecto, comprueba primero
-que la terminal usa el destino y el proveedor locales.
+To load the local environment from PowerShell at the project root, first verify
+that your shell is using the local target and the local provider.
 
 ```powershell
 if ($env:CARGA_MONGODB_URI -or ($env:CARGA_EMBEDDINGS -and $env:CARGA_EMBEDDINGS -ne 'local')) {
@@ -73,45 +75,45 @@ if ($LASTEXITCODE -ne 0) { throw 'Los servicios locales no están listos.' }
 python knowledge-base\carga\cargar_base_conocimiento.py
 ```
 
-Para comprobar el contenido sin volver a escribir las colecciones, usa `--skip-repeat`.
-Se verifican los conteos, las normas vectoriales, los tipos BSON, las relaciones, la
-fidelidad frente a los PDF, la vigencia, los índices y las tres modalidades de búsqueda.
-Esta operación también calcula vectores para las consultas de prueba.
+Use `--skip-repeat` to check the content without rewriting the collections.
+The verifier checks counts, vector norms, BSON types, relationships, consistency
+with the PDFs, validity periods, indexes, and all three search modes.
+It also computes vectors for the test queries.
 
 ```powershell
 python knowledge-base\carga\verificar_mongodb.py --skip-repeat
 ```
 
-Para comprobar además la repetibilidad en un destino preparado para sobrescritura, omite
-`--skip-repeat`. El [verificador](carga/verificar_mongodb.py) ejecutará de nuevo la carga
-completa, incluidas las eliminaciones, y comparará los resultados.
+To check repeatability on a target you can safely overwrite, omit
+`--skip-repeat`. The [verifier](carga/verificar_mongodb.py) reruns the full load,
+including deletions, and compares the results.
 
-### Preparar el corpus para Atlas sin subir datos
+### Prepare the corpus for Atlas without uploading data
 
-El [registro de RF-64](../migration/OLA-8-AVANCE.md) documenta el traslado a Atlas. La carga inicial en Atlas ya se ejecutó. Evita repetirla sobre `wellmart`.
-Para comprobar la extracción en un proceso independiente, desde la raíz del repositorio:
+The [RF-64 log](../migration/OLA-8-AVANCE.md) documents the migration to Atlas. The initial Atlas load is complete. Avoid rerunning it on `wellmart`.
+To check extraction in a separate process, run this command from the repository root.
 
 ```powershell
 python -B -c "import os, runpy, sys; os.environ['CARGA_EMBEDDINGS']='atlas_autoembed'; sys.path.insert(0, 'knowledge-base/carga'); runpy.run_module('preparar_documentos', run_name='__main__')"
 ```
 
-La preparación regenera los archivos intermedios de `knowledge-base/.carga/` sin vectores manuales. Espera 87 FAQ y 227 secciones. Este paso no crea índices ni ejecuta consultas. Los índices de `content` en Atlas generan los embeddings con `voyage-4`.
+The preparation step regenerates the intermediate files in `knowledge-base/.carga/` without manually computed vectors. Expect 87 FAQs and 227 sections. This step creates no indexes and runs no queries. The `content` indexes in Atlas generate embeddings with `voyage-4`.
 
-En modo `atlas_autoembed`, la carga inicial solo admite `faq` y `policy` vacías en `wellmart`. La verificación de esa base exige `--skip-repeat`. Reservar la repetición y los cambios de prueba para `wellmart_prueba` con permisos limitados a esa base.
+In `atlas_autoembed` mode, the initial load requires both `faq` and `policy` to be empty in `wellmart`. Verifying that database requires `--skip-repeat`. Run repeatability checks and make test changes only in `wellmart_prueba`, with permissions limited to that database.
 
-### Cargar otro servidor de MongoDB
+### Load the corpus on another MongoDB server
 
-Los perfiles de Spring y las variables de la aplicación no seleccionan el servidor de los scripts Python. Los pasos siguientes se limitan a un destino de laboratorio autorizado. Para Atlas, el ejemplo exige `atlas_autoembed` y una base desechable exclusiva, aunque sea el mismo clúster.
+Spring profiles and application variables do not select the server that the Python scripts use. The following steps apply only to an authorized lab environment. For Atlas, this example requires `atlas_autoembed` and a dedicated, disposable database, even on the same cluster.
 
-Para otro servidor, configura las variables en el entorno del proceso mediante un gestor
-de secretos. Evita escribir la URI con credenciales en el historial de comandos.
+For another server, use a secrets manager to set the variables in the process environment.
+Keep URIs that contain credentials out of your command history.
 
-| Variable | Para qué |
+| Variable | Purpose |
 |---|---|
-| `CARGA_MONGODB_URI` | URI del destino, obligatoria para Atlas. Usar una identidad autorizada para las colecciones e índices en la base prevista. El modo local sin URI usa el contenedor `mongod`. |
-| `CARGA_EMBEDDINGS` | `local` por omisión, `atlas_autoembed` para los índices administrados de Atlas. El modo experimental `voyage` llama a un servicio externo y no se usa en RF-64. |
-| `WELLMART_DB` | `wellmart` por omisión. Usar `wellmart_prueba` exclusivamente para pruebas desechables. |
-| `CARGA_EMBEDDINGS_URL` | Solo si el servicio local no está en el puerto 8082: `http://127.0.0.1:<puerto>/v1/embeddings` |
+| `CARGA_MONGODB_URI` | Target URI. Required for Atlas. Use an identity authorized to access the collections and indexes in the intended database. Local mode uses the `mongod` container when no URI is set. |
+| `CARGA_EMBEDDINGS` | Defaults to `local`. Use `atlas_autoembed` for Atlas-managed indexes. The experimental `voyage` mode calls an external service. RF-64 does not use it. |
+| `WELLMART_DB` | Defaults to `wellmart`. Use `wellmart_prueba` exclusively for disposable tests. |
+| `CARGA_EMBEDDINGS_URL` | Set this only if the local service uses a port other than 8082. Use `http://127.0.0.1:<puerto>/v1/embeddings`. |
 
 ```powershell
 if (-not $env:CARGA_MONGODB_URI) { throw 'Falta la URI de destino.' }
@@ -124,9 +126,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Falló la carga.' }
 python knowledge-base\carga\verificar_mongodb.py --skip-repeat
 ```
 
-Con `CARGA_MONGODB_URI`, `mongosh` se ejecuta en un contenedor desechable. El proveedor `local` requiere el servicio `embeddings` para cargar y consultar. Con `atlas_autoembed` la consulta de conocimiento envía texto al índice de Atlas. La dimensión por sí sola no garantiza compatibilidad entre modelos. Consulta el [modelo documental](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md) y las [comprobaciones posteriores al traslado](../migration/8H-VERIFICACION.md).
+When you set `CARGA_MONGODB_URI`, `mongosh` runs in a disposable container. The `local` provider requires the `embeddings` service for loading and querying. With `atlas_autoembed`, knowledge retrieval sends the query text to the Atlas index. Matching vector dimensions alone does not guarantee model compatibility. See the [document model](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md) and [post-migration checks](../migration/8H-VERIFICACION.md).
 
-En un laboratorio independiente puedes detener estos servicios al terminar. En el perfil `atlas` la aplicación no usa el servicio local de vectores.
+In a standalone lab environment, you can stop these services when you finish. With the `atlas` profile, the application does not use the local vector service.
 
 ```powershell
 docker compose stop mongod mongot embeddings

@@ -1,115 +1,105 @@
-# Modelo de datos de MongoDB — base de conocimiento de Wellmart ROC
+# MongoDB data model — Wellmart ROC knowledge base
 
-La base `wellmart` organiza el conocimiento en `faq` y `policy`. Cada colección tiene un índice de texto y otro vectorial. El perfil de ejecución determina dónde se calcula el vector para las búsquedas semántica e híbrida.
+**English** · [Español (México)](MODELO-DATOS-MONGODB.es.md)
 
-| Perfil | Documento de conocimiento | Indexación y consulta |
+The `wellmart` database stores knowledge in `faq` and `policy`. Each collection has a text index and a vector index. The runtime profile determines where vectors are computed for semantic and hybrid search.
+
+| Profile | Knowledge document | Indexing and querying |
 |---|---|---|
-| `atlas` (predeterminado) | `_id`, `content` y `metadata` | Atlas genera los vectores de `content` con `autoEmbed` y `voyage-4`. La consulta envía `query.text`. |
-| `local` (laboratorio) | Los campos anteriores más `faq_embedding` o `policy_embedding` | El servicio local calcula vectores de 1024 dimensiones con `voyage-4-nano`. La consulta envía `queryVector`. |
+| `atlas` (default) | `_id`, `content`, and `metadata` | Atlas generates vectors from `content` using `autoEmbed` and `voyage-4`. The query sends `query.text`. |
+| `local` (lab) | The same fields plus `faq_embedding` or `policy_embedding` | The local service computes 1024-dimensional vectors using `voyage-4-nano`. The query sends `queryVector`. |
 
-En el laboratorio, los títulos y recuerdos usan el servicio local. En el perfil `atlas`, desde la [Subfase B de RF-64](../../migration/SUBFASE-B-PLAN.md#registro), Atlas los vectoriza con `autoEmbed` mediante `session_autoembed_index` y `memory_autoembed_index`, como describe el [modelo de memoria](MODELO-MEMORIA-MONGODB.md).
+In the lab, titles and memories use the local service. In the `atlas` profile, starting with [RF-64 Subphase B](../../migration/SUBFASE-B-PLAN.md#activity-log), Atlas embeds them using `autoEmbed` through `session_autoembed_index` and `memory_autoembed_index`, as described in the [memory model](MODELO-MEMORIA-MONGODB.md).
 
-Este documento cubre solo la base de conocimiento. La memoria de corto y de largo plazo
-(RF-03 y RF-04) está en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) y los
-operadores que inician sesión, en [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md).
+This document covers only the knowledge base. See [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) for short- and long-term memory (RF-03 and RF-04) and [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md) for operators who sign in.
 
-## Decisiones tomadas
+## Design decisions
 
-| Tema | Decisión |
+| Topic | Decision |
 |---|---|
-| Colecciones | `faq` y `policy`. Las fichas de producto no se cargan: las FAQs de producto ya contienen su información. |
-| Un documento de `faq` | Una pregunta frecuente. Hoy son 87. |
-| Un documento de `policy` | Una sección de una política. Hoy son 227, de 55 políticas. |
-| Forma del documento | La [carga](../../knowledge-base/carga/cargar_mongodb.js) crea un documento por identificador según el modo seleccionado. |
-| Vector | En Atlas lo administra el índice. El laboratorio lo guarda en el documento. |
-| Similitud | En el laboratorio se usa coseno sin cuantización. En Atlas la definición de `autoEmbed` especifica texto, campo y modelo. |
-| Filtros | Estado, categoría, producto, categoría de producto, canal y origen de la compra. Idioma y mercado no son filtros: tienen un solo valor (`es` y `global`). |
-| Búsqueda | Texto, semántica e híbrida con rank fusion. Resultados en dos listas, una por colección. |
-| Documentos no vigentes | Se cargan y el filtro de estado los excluye de toda búsqueda. |
-| Tipos de dato | Fechas como texto `AAAA-MM-DD`. Los campos sí/no, como booleanos. |
+| Collections | `faq` and `policy`. Product sheets are excluded from the load because the product FAQs already contain that information. |
+| One `faq` document | One frequently asked question. There are currently 87. |
+| One `policy` document | One policy section. There are currently 227 sections across 55 policies. |
+| Document structure | The [loader](../../knowledge-base/carga/cargar_mongodb.js) creates one document per identifier using the selected mode. |
+| Vector | On Atlas, the index manages the vector. In the lab, the document stores it. |
+| Similarity | The lab uses cosine similarity without quantization. On Atlas, the `autoEmbed` definition specifies the text, field, and model. |
+| Filters | Status, category, product, product category, channel, and purchase origin. Language and market each have a single value (`es` and `global`), so neither is a filter. |
+| Search | Text, semantic, and hybrid search with rank fusion. Results appear in two lists, one per collection. |
+| Inactive documents | The loader includes them, and the status filter excludes them from every search. |
+| Data types | Dates are strings in `AAAA-MM-DD` format. Yes/no fields are booleans. |
 
-## Forma del documento
+## Document structure
 
-Además de `_id`, el cargador escribe los campos siguientes.
+In addition to `_id`, the loader writes the following fields.
 
-- **`content`**: el texto. De él se calcula el vector y es lo que recibe el modelo de lenguaje.
-- **`metadata`**: todos los demás campos, anidados.
-- **Vector explícito** solo en el laboratorio. Los ejemplos JSON de esta guía corresponden a ese perfil. En Atlas se omite el campo de vector manual.
+- **`content`** holds the text used to compute the vector. The language model receives this same text.
+- **`metadata`** contains all other fields as nested fields.
+- An **explicit vector** appears only in the lab. The JSON examples in this guide use that profile. Atlas documents omit the manual vector field.
 
-Por eso los campos se consultan con el prefijo `metadata.`, por ejemplo `metadata.status`.
+Use the `metadata.` prefix to query metadata fields, as in `metadata.status`.
 
-Un campo opcional sin valor **no se escribe**. No se guarda vacío ni como `null`. Las
-búsquedas lo aprovechan: "sin origen de compra" significa "vale para cualquier origen".
-El validador lo exige: rechaza un texto opcional vacío y un arreglo opcional sin elementos.
+The loader **omits** optional fields that have no value. It never stores them as empty values or `null`. Searches rely on this distinction. A missing purchase origin means the document applies to any origin. The validator enforces this rule by rejecting empty optional strings and arrays.
 
-Los documentos son **cerrados**: el validador rechaza cualquier campo que no esté en las
-tablas de abajo, en la raíz y en `metadata`. Eso incluye el campo `_class` que `MongoTemplate`
-agrega por omisión: quien escriba en estas colecciones desde Java debe hacerlo sin él.
+Documents have a **closed schema**. At both the root and `metadata` levels, the validator rejects any field missing from the tables below. This includes the `_class` field that `MongoTemplate` adds by default. Java code that writes to these collections must omit it.
 
-## Cómo se calcula un vector
+## How vectors are computed
 
-En Atlas la indexación y la consulta del conocimiento se realizan en el motor. El [repositorio Java](../../src/main/java/cloud/bigfito/rag/repository/busqueda/MongoConocimientoBusquedaRepository.java) envía el texto a la etapa vectorial. Los dos perfiles comparten el filtro de vigencia.
+On Atlas, the database engine handles knowledge indexing and queries. The [Java repository](../../src/main/java/cloud/bigfito/rag/repository/busqueda/MongoConocimientoBusquedaRepository.java) sends text to the vector search stage. Both profiles use the same filter to restrict results to active documents.
 
-El siguiente contrato de RF-34 se aplica al servicio local `embeddings` (llama.cpp). Cubre todos los vectores del laboratorio (perfil `local`): el conocimiento, los títulos y los recuerdos. En el perfil `atlas` no interviene.
+The following RF-34 contract applies to the local `embeddings` service (llama.cpp). It covers all vectors in the lab (`local` profile), including knowledge, titles, and memories. The `atlas` profile does not use this service.
 
-| Paso | Qué se hace |
+| Step | Action |
 |---|---|
-| Texto | Normalizar a Unicode NFC |
-| Prefijo de un documento | Anteponer `Represent the document for retrieval: ` |
-| Prefijo de una pregunta | Anteponer `Represent the query for retrieving supporting documents: ` |
-| Dimensiones | El servidor entrega 2048; se toman las primeras 1024 |
-| Norma | Se vuelve a normalizar a 1 después de recortar |
+| Text | Normalize to Unicode NFC |
+| Document prefix | Prepend `Represent the document for retrieval: ` |
+| Question prefix | Prepend `Represent the query for retrieving supporting documents: ` |
+| Dimensions | The server returns 2048 dimensions. Keep the first 1024 |
+| Norm | Normalize the truncated vector back to unit length (1) |
 
-Reglas que se derivan:
+Two rules follow from this contract.
 
-- El componente de embeddings de la aplicación vectoriza un documento o una pregunta, y es
-  el único que antepone el prefijo (RF-34).
-- Cada índice debe usar el mismo modelo al indexar y consultar. Dos índices distintos pueden usar modelos distintos.
+- The application's embedding component embeds documents and questions. Only this component adds the prefix (RF-34).
+- Each index must use the same model for indexing and querying. Different indexes may use different models.
 
-### Evolución y regeneración de vectores
+### Changing models and regenerating vectors
 
-Los validadores son cerrados. Los índices de conocimiento en Atlas fijan el modelo sobre `content`. Si se cambia ese modelo, hay que reindexar y comprobar la recuperación antes de aceptar consultas. En Atlas, los índices de historial y memoria también fijan `voyage-4`. Los vectores manuales de memoria e historial existen solo en el laboratorio.
+The validators enforce closed schemas. Atlas knowledge indexes specify the model for `content`. If you change it, rebuild the indexes and verify retrieval before accepting queries. Atlas history and memory indexes also specify `voyage-4`. Only the lab stores manual memory and history vectors.
 
-Para cambiar el modelo local, su cuantización, prefijo o dimensión, trabajar primero sobre un laboratorio aislado y regenerar los campos afectados.
+To change the local model, quantization, prefix, or dimensionality, start in an isolated lab and regenerate the affected fields.
 
-1. Actualizar el modelo del servicio `embeddings` (y, si cambia la dimensión, la constante de
-   `01-colecciones-e-indices.js` y `04-memoria-colecciones-e-indices.js`).
-2. Solo en Community, regenerar `faq` y `policy` ejecutando `python knowledge-base\carga\cargar_base_conocimiento.py`,
-   que vuelve a vectorizar el corpus desde los PDF y reemplaza cada documento por `_id`.
-3. Solo en el laboratorio, re-vectorizar `customer_memory` leyendo `content` de cada memoria vigente con el prefijo de
-   documento (`Represent the document for retrieval: `) y actualizando `memory_embedding` antes
-   de habilitar consultas con el modelo nuevo.
-4. Solo en el laboratorio, regenerar también `session.title_embedding` a partir de los títulos existentes y comprobar la búsqueda de historial. En Atlas no se escribe ninguno de los dos campos: los índices `autoEmbed` vectorizan el texto.
+1. Update the model in the `embeddings` service. If the dimensionality changes, also update the corresponding constant in `01-colecciones-e-indices.js` and `04-memoria-colecciones-e-indices.js`.
+2. On Community only, regenerate `faq` and `policy` by running `python knowledge-base\carga\cargar_base_conocimiento.py`. This re-embeds the corpus from the PDFs and replaces each document by `_id`.
+3. In the lab only, regenerate the embeddings for `customer_memory`. Read the `content` of each unexpired memory, apply the document prefix (`Represent the document for retrieval: `), and update `memory_embedding` before enabling queries with the new model.
+4. In the lab only, also regenerate `session.title_embedding` from the existing titles and verify history search. On Atlas, neither field is written. The `autoEmbed` indexes embed the text.
 
-## Colección `faq`
+## The `faq` collection
 
-Un documento por FAQ. El `_id` es el identificador de la FAQ, así que repetir la carga
-reemplaza el documento y no lo duplica.
+Each FAQ has one document. Its `_id` is the FAQ identifier, so rerunning the loader replaces the document without creating a duplicate.
 
-| Campo | Campo en el PDF | Tipo | Oblig. | Notas |
+| Field | PDF field | Type | Required | Notes |
 |---|---|---|:-:|---|
-| `_id` | ID | texto | sí | `FAQ-DEVO-009` |
-| `content` | — | texto | sí | Pregunta, preguntas alternativas y respuesta, una por línea |
-| `faq_embedding` | — | arreglo de 1024 números | solo local | Vector de `content`. Se omite en Atlas. |
-| `metadata.faq_id` | ID | texto | sí | Igual que `_id` |
-| `metadata.category` | Categoría | texto | sí | `product`, `purchase`, `returns`, `discounts`, `loyalty` |
-| `metadata.subcategory` | Subcategoría | texto | sí | |
-| `metadata.intent` | Intención | texto | sí | Una por FAQ |
-| `metadata.scope` | Ámbito | texto | sí | `general`, `categoría`, `producto` |
-| `metadata.product_name` | Producto | texto | no | Solo si el ámbito es `producto` |
-| `metadata.question` | Pregunta | texto | sí | |
-| `metadata.alt_questions` | Preguntas alternativas | arreglo de texto | no | Separadas por ` \| ` en el PDF |
-| `metadata.answer` | Respuesta | texto | sí | Incluye los campos propios de la categoría (Detalles, Pasos, Excepciones y demás), cada uno en su línea con su etiqueta |
-| `metadata.conditions` | Condiciones | texto | no | No entra al vector; sí a la búsqueda de texto y al modelo |
-| `metadata.keywords` | Palabras clave | arreglo de texto | sí | |
-| `metadata.source` | Fuente | texto | sí | Tal como está en el PDF |
-| `metadata.source_refs` | — | arreglo de texto | no | **Derivado.** Cada fuente como `_id` de `policy` (`POL-DEVO-002#5`) o como SKU de la ficha (`WM-CC-2401`) |
-| `metadata.locale` | Idioma (del documento) | texto | sí | `es` |
-| `metadata.is_time_sensitive` | Sensible al tiempo | booleano | sí | |
-| `metadata.last_verified` | Última verificación | texto, fecha | sí | |
-| `metadata.status` | Estado | texto | sí | `activo`, `revisión`, `obsoleto` |
+| `_id` | ID | string | yes | `FAQ-DEVO-009` |
+| `content` | — | string | yes | Question, alternative questions, and answer, one per line |
+| `faq_embedding` | — | array of 1024 numbers | local only | Vector for `content`. Omitted on Atlas. |
+| `metadata.faq_id` | ID | string | yes | Same as `_id` |
+| `metadata.category` | Category | string | yes | `product`, `purchase`, `returns`, `discounts`, `loyalty` |
+| `metadata.subcategory` | Subcategory | string | yes | |
+| `metadata.intent` | Intent | string | yes | One per FAQ |
+| `metadata.scope` | Scope | string | yes | `general`, `categoría`, `producto` |
+| `metadata.product_name` | Product | string | no | Only when the scope is `producto` |
+| `metadata.question` | Question | string | yes | |
+| `metadata.alt_questions` | Alternative questions | array of strings | no | Separated by ` \| ` in the PDF |
+| `metadata.answer` | Answer | string | yes | Includes category-specific fields (details, steps, exceptions, and others), each labeled on a separate line |
+| `metadata.conditions` | Conditions | string | no | Excluded from the vector, included in text search and sent to the model |
+| `metadata.keywords` | Keywords | array of strings | yes | |
+| `metadata.source` | Source | string | yes | Exactly as it appears in the PDF |
+| `metadata.source_refs` | — | array of strings | no | **Derived.** Each source is either an `_id` from `policy` (`POL-DEVO-002#5`) or a product sheet SKU (`WM-CC-2401`) |
+| `metadata.locale` | Language (document) | string | yes | `es` |
+| `metadata.is_time_sensitive` | Time-sensitive | boolean | yes | |
+| `metadata.last_verified` | Last verified | date string | yes | |
+| `metadata.status` | Status | string | yes | `activo`, `revisión`, `obsoleto` |
 
-Ejemplo, con contenido real del corpus. El vector se muestra abreviado:
+This example uses actual corpus content and shows an abbreviated vector.
 
 ```json
 {
@@ -150,45 +140,43 @@ Ejemplo, con contenido real del corpus. El vector se muestra abreviado:
 }
 ```
 
-## Colección `policy`
+## The `policy` collection
 
-Un documento por sección. Cada uno repite los metadatos del encabezado de su política y
-agrega el número y el título de la sección. El `_id` une el identificador de la política y
-el número de sección: `POL-DEVO-002#5`.
+Each section has one document. It repeats the metadata from the policy header and adds the section number and title. The `_id` combines the policy identifier and section number, as in `POL-DEVO-002#5`.
 
-| Campo | Campo en el PDF | Tipo | Oblig. | Notas |
+| Field | PDF field | Type | Required | Notes |
 |---|---|---|:-:|---|
-| `_id` | — | texto | sí | `policy_id`, `#` y número de sección |
-| `content` | — | texto | sí | Nombre de la política, título de la sección y texto de la sección, uno por línea |
-| `policy_embedding` | — | arreglo de 1024 números | solo local | Vector de `content`. Se omite en Atlas. |
-| `metadata.policy_id` | ID de política | texto | sí | |
-| `metadata.policy_name` | Nombre | texto | sí | |
-| `metadata.policy_type` | Tipo | texto | sí | `policy`, `terms`, `promotion`, `operational` |
-| `metadata.category` | Categoría | texto | sí | 15 valores, uno por prefijo del catálogo. El validador solo acepta esos 15 |
-| `metadata.subcategory` | Subcategoría | texto | no | |
-| `metadata.market` | Mercado | texto | sí | `global` |
-| `metadata.locale` | Idioma | texto | sí | `es` |
-| `metadata.channel` | Canal | texto | no | `online`, `store`, `all`. Si falta, vale lo mismo que `all` |
-| `metadata.customer_type` | Tipo de cliente | texto | no | |
-| `metadata.purchase_origin` | Origen de la compra | texto | no | `online`, `store`, `authorized_seller` |
-| `metadata.product_category` | Categoría de producto | texto | no | |
-| `metadata.effective_date` | Vigente desde | texto, fecha | no | |
-| `metadata.expiration_date` | Vigente hasta | texto, fecha | no | |
-| `metadata.last_verified` | Última verificación | texto, fecha | sí | |
-| `metadata.version` | Versión | entero | sí | |
-| `metadata.supersedes` | Sustituye a | texto | no | `policy_id` de la política sustituida |
-| `metadata.source` | Fuente | texto | sí | Área que emite la política |
-| `metadata.source_type` | Tipo de fuente | texto | sí | `official_policy` |
-| `metadata.authority_level` | Nivel de autoridad | entero | sí | 1 a 4; menor número, mayor autoridad |
-| `metadata.is_time_sensitive` | Sensible al tiempo | booleano | sí | |
-| `metadata.requires_human_escalation` | Requiere escalamiento | booleano | sí | Vale para toda la política. Ver «Escalamiento» |
-| `metadata.related_policy_ids` | Políticas relacionadas | arreglo de texto | no | |
-| `metadata.related_faq_ids` | — | arreglo de texto | no | **Derivado.** FAQs que citan esta sección; la carga lo calcula con `source_refs` |
-| `metadata.status` | Estado | texto | sí | `active`, `under_review`, `expired`, `superseded`, `archived` |
-| `metadata.section_number` | línea `Sección N.` | entero | sí | |
-| `metadata.section_title` | línea `Sección N.` | texto | sí | |
+| `_id` | — | string | yes | `policy_id` followed by `#` and the section number |
+| `content` | — | string | yes | Policy name, section title, and section text, one per line |
+| `policy_embedding` | — | array of 1024 numbers | local only | Vector for `content`. Omitted on Atlas. |
+| `metadata.policy_id` | Policy ID | string | yes | |
+| `metadata.policy_name` | Name | string | yes | |
+| `metadata.policy_type` | Type | string | yes | `policy`, `terms`, `promotion`, `operational` |
+| `metadata.category` | Category | string | yes | 15 values, one per catalog prefix. The validator accepts only those 15 |
+| `metadata.subcategory` | Subcategory | string | no | |
+| `metadata.market` | Market | string | yes | `global` |
+| `metadata.locale` | Language | string | yes | `es` |
+| `metadata.channel` | Channel | string | no | `online`, `store`, `all`. A missing field is equivalent to `all` |
+| `metadata.customer_type` | Customer type | string | no | |
+| `metadata.purchase_origin` | Purchase origin | string | no | `online`, `store`, `authorized_seller` |
+| `metadata.product_category` | Product category | string | no | |
+| `metadata.effective_date` | Effective date | date string | no | |
+| `metadata.expiration_date` | Expiration date | date string | no | |
+| `metadata.last_verified` | Last verified | date string | yes | |
+| `metadata.version` | Version | integer | yes | |
+| `metadata.supersedes` | Supersedes | string | no | `policy_id` of the policy being replaced |
+| `metadata.source` | Source | string | yes | Department issuing the policy |
+| `metadata.source_type` | Source type | string | yes | `official_policy` |
+| `metadata.authority_level` | Authority level | integer | yes | 1 to 4. Lower numbers indicate higher authority |
+| `metadata.is_time_sensitive` | Time-sensitive | boolean | yes | |
+| `metadata.requires_human_escalation` | Requires escalation | boolean | yes | Applies to the entire policy. See “Escalation” |
+| `metadata.related_policy_ids` | Related policies | array of strings | no | |
+| `metadata.related_faq_ids` | — | array of strings | no | **Derived.** FAQs that cite this section. The loader computes this list from `source_refs` |
+| `metadata.status` | Status | string | yes | `active`, `under_review`, `expired`, `superseded`, `archived` |
+| `metadata.section_number` | `Sección N.` line | integer | yes | |
+| `metadata.section_title` | `Sección N.` line | string | yes | |
 
-Ejemplo, con contenido real del corpus. El vector se muestra abreviado:
+This example uses actual corpus content and shows an abbreviated vector.
 
 ```json
 {
@@ -229,161 +217,125 @@ Ejemplo, con contenido real del corpus. El vector se muestra abreviado:
 }
 ```
 
-## Relación entre las dos colecciones
+## Relationship between the two collections
 
-No hay claves foráneas. La relación se guarda en los dos sentidos, como listas de
-identificadores:
+There are no foreign keys. Each collection stores a list of identifiers that point to the other collection.
 
-- De la FAQ a sus fuentes: `faq.metadata.source_refs` contiene valores de `policy._id`.
-- De la sección a sus FAQs: `policy.metadata.related_faq_ids` contiene valores de `faq._id`.
+- From an FAQ to its sources, `faq.metadata.source_refs` contains `policy._id` values.
+- From a section to its FAQs, `policy.metadata.related_faq_ids` contains `faq._id` values.
 
-Hoy 122 de las 227 secciones están citadas por alguna FAQ. Las 20 FAQs de producto citan
-una ficha y su `source_refs` lleva el SKU, que no existe como documento en MongoDB.
+FAQs currently cite 122 of the 227 sections. Each of the 20 product FAQs cites a product sheet and stores its SKU in `source_refs`. There is no corresponding SKU document in MongoDB.
 
-## Vigencia
+## Document status
 
-Cada corpus conserva su vocabulario de estado. Solo un valor de cada uno aparece en las
-búsquedas:
+Each corpus retains its own set of status values. Searches include only one value from each set.
 
-| Colección | Valor vigente | Valores que no se buscan |
+| Collection | Active value | Values excluded from search |
 |---|---|---|
 | `faq` | `activo` | `revisión`, `obsoleto` |
 | `policy` | `active` | `under_review`, `expired`, `superseded`, `archived` |
 
-Las tres búsquedas aplican ese filtro siempre, sin que el operador lo pida. El corpus trae
-14 documentos no vigentes a propósito, para probarlo: 2 FAQs y las 12 secciones de 3
-políticas (una sustituida, una en revisión y una vencida).
+All three search types apply this filter automatically, with no operator input. The corpus deliberately includes 14 inactive documents to test the filter. These are 2 FAQs and all 12 sections of 3 policies (one superseded, one under review, and one expired).
 
-## Escalamiento
+## Escalation
 
-`requires_human_escalation` es un dato del encabezado de la política, así que vale para
-todas sus secciones. Hoy lo tienen en «sí» 7 políticas: las que tratan por completo de
-fraude, seguridad o salud. Otras políticas son mixtas: solo una de sus secciones ordena
-escalar, por ejemplo un paquete perdido o una discrepancia de puntos. Esas quedan en «no».
+The `requires_human_escalation` field belongs to the policy header and applies to every section. It is currently set to yes for 7 policies devoted entirely to fraud, security, or health. Some policies cover a mix of situations and require escalation in just one section, for example, for a lost package or a points discrepancy. The field stays set to no for these policies.
 
-Por eso el campo no basta para decidir la alerta «Este caso debe escalarse». La regla es
-(RF-21):
+The field alone cannot determine whether to display the «Este caso debe escalarse» alert. RF-21 specifies the following rule.
 
-1. Si alguna fuente citada tiene `requires_human_escalation` en «sí», el caso se escala.
-2. Si no, lo decide el modelo con las reglas del agente: reconoce las situaciones de RF-21
-   leyendo la sección recuperada y lo declara en su respuesta, con el canal.
+1. If any cited source has `requires_human_escalation` set to yes, the case is escalated.
+2. Otherwise, the model applies the agent's rules. It reads the retrieved section to identify the situations covered by RF-21 and specifies the escalation and channel in its response.
 
-El resultado se guarda en `metadata.escalation` del evento de la respuesta
-([MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md)), y de ahí lo lee la pantalla.
+The application stores the result in the response event's `metadata.escalation` field ([MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md)). The UI reads it from there.
 
-## Índices
+## Indexes
 
-Los crea [01-colecciones-e-indices.js](01-colecciones-e-indices.js).
+The [01-colecciones-e-indices.js](01-colecciones-e-indices.js) script creates these indexes.
 
-**Índices normales**
+**Standard indexes**
 
-| Colección | Índice | Para qué |
+| Collection | Index | Purpose |
 |---|---|---|
-| `policy` | `policy_seccion_unica`: `policy_id` + `section_number`, único | Impide dos documentos para la misma sección |
-| `policy` | `policy_estado_categoria` | Listar políticas vigentes por categoría sin buscar |
-| `faq` | `faq_estado_categoria` | Listar FAQs vigentes por categoría sin buscar |
-| `faq` | `faq_fuentes`: `source_refs` | Encontrar las FAQs que citan una sección |
+| `policy` | `policy_seccion_unica` (unique) on `policy_id` + `section_number` | Prevent duplicate documents for the same section |
+| `policy` | `policy_estado_categoria` | List active policies by category without running a search |
+| `faq` | `faq_estado_categoria` | List active FAQs by category without running a search |
+| `faq` | `faq_fuentes` on `source_refs` | Find FAQs that cite a section |
 
-**Índices vectoriales** (`vectorSearch`)
+**Vector indexes** (`vectorSearch`)
 
-| Índice | Vector | Campos de filtro |
+| Index | Vector | Filter fields |
 |---|---|---|
-| `faq_vector_index` | Atlas usa `content` con `autoEmbed`. Local usa `faq_embedding`, 1024 dimensiones, coseno. | `status`, `category`, `product_name` |
-| `policy_vector_index` | Atlas usa `content` con `autoEmbed`. Local usa `policy_embedding`, 1024 dimensiones, coseno. | `status`, `category`, `product_category`, `channel`, `purchase_origin` |
+| `faq_vector_index` | Atlas uses `content` with `autoEmbed`. The local profile uses `faq_embedding`, 1024 dimensions, and cosine similarity. | `status`, `category`, `product_name` |
+| `policy_vector_index` | Atlas uses `content` with `autoEmbed`. The local profile uses `policy_embedding`, 1024 dimensions, and cosine similarity. | `status`, `category`, `product_category`, `channel`, `purchase_origin` |
 
-**Índices de texto** (`search`), con el analizador `lucene.spanish`
+**Text indexes** (`search`) with the `lucene.spanish` analyzer
 
-| Índice | Campos de texto | Campos exactos |
+| Index | Text fields | Exact-match fields |
 |---|---|---|
 | `faq_text_index` | `content`, `keywords`, `conditions` | `faq_id`, `status`, `category`, `product_name` |
-| `policy_text_index` | `content` | `policy_id`, `section_number` (número), `status`, `category`, `product_category`, `channel`, `purchase_origin` |
+| `policy_text_index` | `content` | `policy_id`, `section_number` (number), `status`, `category`, `product_category`, `channel`, `purchase_origin` |
 
-El analizador en español hace que "devoluciones" encuentre "devolución". Los campos exactos
-sirven para filtrar y para encontrar un documento por su identificador completo.
+The Spanish analyzer lets a search for "devoluciones" match the word "devolución" in a document. Exact-match fields support filtering and document lookup by full identifier.
 
-**Validadores.** Las dos colecciones tienen un validador `$jsonSchema` en modo estricto.
-Rechaza un documento sin sus campos obligatorios, con un valor fuera de su lista, con un
-campo que no esté en el modelo, con un opcional vacío, con una FAQ de ámbito `producto` sin
-producto (o con producto sin serlo) o con un vector manual de longitud incorrecta. La definición local exige ese vector. En el modo `atlas_autoembed` el validador deja de exigirlo y el cargador lo omite.
+**Validators.** Both collections have a strict `$jsonSchema` validator. It rejects documents with missing required fields, values outside the allowed set, unknown fields, empty optional fields, or a manual vector of the wrong length. It also rejects FAQs with scope `producto` and no product, or a product with any other scope. The local schema requires a manual vector. In `atlas_autoembed` mode, the validator makes it optional and the loader omits it.
 
-## Los tres tipos de búsqueda
+## The three search types
 
-Las consultas están en [02-consultas-busqueda.js](02-consultas-busqueda.js). Cada búsqueda se
-ejecuta por separado en `faq` y en `policy`, y el operador ve dos listas.
+The queries are in [02-consultas-busqueda.js](02-consultas-busqueda.js). Each search runs separately on `faq` and `policy`, and the operator sees two lists.
 
-| Tipo | Etapa de MongoDB | Atlas | Laboratorio local |
+| Type | MongoDB stage | Atlas | Local lab |
 |---|---|---|---|
-| Texto | `$search` | Palabras | Palabras |
-| Semántica | `$vectorSearch` | Texto en `query.text` | Vector en `queryVector` |
-| Híbrida | `$rankFusion` | Texto para ambas ramas | Palabras y vector |
+| Text | `$search` | Words | Words |
+| Semantic | `$vectorSearch` | Text in `query.text` | Vector in `queryVector` |
+| Hybrid | `$rankFusion` | Text for both branches | Words and a vector |
 
-- **Texto.** Busca las palabras en `content` y, en `faq`, también en palabras clave y
-  condiciones. Si la consulta es un identificador completo, ese documento sale primero:
-  `FAQ-DEVO-001`, `POL-DEVO-002` (todas sus secciones) o `POL-DEVO-002#5` (esa sección).
-- **Semántica.** Compara el vector de la consulta con los vectores de la colección. Examina
-  200 candidatos y devuelve los más cercanos. La consulta se vectoriza como pregunta y los
-  documentos, como documento (ver «Cómo se calcula un vector»).
-- **Híbrida.** Ejecuta las dos y las fusiona por posición (reciprocal rank fusion), con el
-  mismo peso. Cada resultado trae el campo `origen`, con su posición en cada búsqueda; `0`
-  significa que esa búsqueda no lo devolvió. Es el tipo por omisión.
+- **Text.** Searches for words in `content` and, for `faq`, in keywords and conditions as well. When the query is a full identifier, the matching document comes first. Examples include `FAQ-DEVO-001`, `POL-DEVO-002` (all sections), and `POL-DEVO-002#5` (that section only).
+- **Semantic.** Compares the query vector with the vectors in the collection. It examines 200 candidates and returns the nearest matches. The query uses the question prefix and documents use the document prefix (see “How vectors are computed”).
+- **Hybrid.** Runs both searches and combines the results using reciprocal rank fusion with equal weights. Each result includes an `origen` field with its rank in each search. A rank of `0` means that search did not return the result. This is the default search type.
 
-`$rankFusion` exige que todas sus búsquedas sean sobre la misma colección. Por eso no hay un
-orden único entre FAQs y políticas.
+`$rankFusion` requires all searches to target the same collection. As a result, FAQs and policies have separate rankings.
 
-Las tres búsquedas son agregaciones propias, no llamadas al almacén de vectores de Spring
-AI. Se comprobó en el JAR de Spring AI 2.1.0 que su filtro (`Filter.Expression`) solo
-admite `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$and` y `$or`: no puede
-expresar «el campo no existe», que los filtros de `policy` necesitan.
+All three searches use custom aggregation pipelines. They bypass the Spring AI vector store. Inspection of the Spring AI 2.1.0 JAR confirmed that its filter (`Filter.Expression`) supports only `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$and`, and `$or`. It cannot express the “field does not exist” condition that `policy` filters require.
 
-**Filtros**
+**Filters**
 
-| Filtro | Colección | Regla |
+| Filter | Collection | Rule |
 |---|---|---|
-| Estado | las dos | Siempre: solo el valor vigente |
-| Categoría | las dos | Igualdad |
-| Producto | `faq` | Igualdad con `product_name` |
-| Categoría de producto | `policy` | El valor pedido, o políticas sin ese campo |
-| Canal | `policy` | El valor pedido, o `all`, o políticas sin ese campo |
-| Origen de la compra | `policy` | El valor pedido, o políticas sin ese campo |
+| Status | Both | Always include only the active value |
+| Category | Both | Exact match |
+| Product | `faq` | Exact match on `product_name` |
+| Product category | `policy` | Requested value or policies without this field |
+| Channel | `policy` | Requested value, `all`, or policies without this field |
+| Purchase origin | `policy` | Requested value or policies without this field |
 
-Canal y origen no existen en las FAQs. En las políticas, 47 de 55 valen para todos los
-canales y 48 no restringen el origen: un filtro por igualdad simple las dejaría fuera.
+FAQs have no channel or purchase origin fields. Of the 55 policies, 47 apply to all channels and 48 place no restrictions on purchase origin. A simple equality filter would exclude them.
 
 ## Scripts
 
-El script `03` elimina y recrea la base de prueba. Confirmar que `WELLMART_PRUEBA_DB`
-designa una base desechable y exclusiva (por omisión `wellmart_prueba`) y usar `wellmart_pruebas`.
-La carga del laboratorio local reemplaza documentos de `faq` y `policy` y elimina los identificadores
-ajenos al corpus. Confirmar que se puede reemplazar el contenido del destino antes de cargar. Para verificar
-sin una segunda carga, usar `verificar_mongodb.py --skip-repeat`. La prueba completa de
-repetibilidad requiere una copia aislada. En Atlas la carga inicial de `wellmart` exige ambas colecciones vacías. El [traslado](../../migration/8H-VERIFICACION.md) ya terminó. No repitas la carga sobre la base operativa.
+Script `03` drops and recreates the test database. Confirm that `WELLMART_PRUEBA_DB` points to a dedicated, disposable database (default `wellmart_prueba`) and use `wellmart_pruebas`.
+The local lab loader replaces documents in `faq` and `policy` and removes identifiers outside the corpus. Before loading, confirm that you can replace the target data. To verify without a second load, use `verificar_mongodb.py --skip-repeat`. A full repeatability test requires an isolated copy. On Atlas, the initial load into `wellmart` requires both collections to be empty. The [migration](../../migration/8H-VERIFICACION.md) is complete. Do not rerun the load against the live database.
 
-| Archivo | Qué hace |
+| File | Description |
 |---|---|
-| [01-colecciones-e-indices.js](01-colecciones-e-indices.js) | Crea las colecciones con sus validadores, los cuatro índices normales y los cuatro de búsqueda. Se puede repetir: no borra documentos |
-| [02-consultas-busqueda.js](02-consultas-busqueda.js) | Define las tres búsquedas como funciones. No ejecuta nada |
-| [03-prueba-indices.js](03-prueba-indices.js) | Prueba validadores, índices, filtros y las tres búsquedas en la base desechable `wellmart_prueba`, y la borra |
-| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
-| [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. [Fuente editable](../../docs/diagramas/modelo-documental.erd.json) |
+| [01-colecciones-e-indices.js](01-colecciones-e-indices.js) | Creates the collections, their validators, four standard indexes, and four search indexes. You can rerun it without deleting documents |
+| [02-consultas-busqueda.js](02-consultas-busqueda.js) | Defines the three searches as functions without running them |
+| [03-prueba-indices.js](03-prueba-indices.js) | Tests the validators, indexes, filters, and all three search types in the disposable `wellmart_prueba` database, then drops the database |
+| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Creates least-privilege accounts for the application (`wellmart_app`), tests (`wellmart_pruebas`), and operator provisioning (`wellmart_alta`) |
+| [modelo-documental.html](modelo-documental.html) (Spanish) | Interactive diagram of both collections. [Editable source](../../docs/diagramas/modelo-documental.erd.json) |
 
-Los scripts de laboratorio se ejecutan con las identidades separadas del [procedimiento local](../../docs/guia-tecnica.md#-modelo-de-datos-en-mongodb). `01` usa `WELLMART_DB` y toma `wellmart` por omisión. `03` usa `wellmart_pruebas` en la base desechable. `07` requiere administración local. En Atlas usa los [roles del proyecto](../../migration/MIGRATION-TO-ATLAS.md#34-seguridad-roles-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Evita poner credenciales en argumentos.
+Run the lab scripts with the separate accounts described in the [local procedure](../../docs/guia-tecnica.md#-mongodb-data-model). Script `01` uses `WELLMART_DB`, which defaults to `wellmart`. Script `03` uses `wellmart_pruebas` in the disposable database. Script `07` requires local administrator privileges. On Atlas, use the [project roles](../../migration/MIGRATION-TO-ATLAS.md#34-security-least-privilege-roles-and-users-in-atlas-07-usuarios-y-rolesjs). Avoid passing credentials as arguments.
 
-## Qué está comprobado y qué no
+## Scope of verification
 
-En Atlas, el [informe de 8H](../../migration/8H-VERIFICACION.md) verifica los 314 documentos de conocimiento y la recuperación por las tres modalidades.
+For Atlas, the [8H report](../../migration/8H-VERIFICACION.md) verifies all 314 knowledge documents and retrieval with all three search types.
 
-Comprobado en MongoDB Community 9.0.8 con mongot 1.79.1:
+The following checks ran on MongoDB Community 9.0.8 with mongot 1.79.1.
 
-- `01` se ejecuta dos veces sin error y deja los cuatro índices de búsqueda consultables.
-- `03` pasa sus 36 comprobaciones: los validadores rechazan lo inválido, los tres tipos de
-  búsqueda responden, los filtros incluyen y excluyen lo esperado y ningún documento no
-  vigente aparece. Pasa igual con el usuario `wellmart_pruebas`.
-- La carga (`knowledge-base/carga/cargar_base_conocimiento.py`) deja 87 FAQs y 227
-  secciones con estos validadores, y su verificación pasa completa. Con `voyage-4-nano` y
-  diez preguntas escritas con otras palabras, el documento esperado quedó entre los tres
-  primeros en 10 de 10 con la búsqueda semántica y en 9 de 10 con la híbrida.
-- El vector se guarda como arreglo de números de doble precisión, como exige el validador.
+- `01` runs twice without errors and leaves all four search indexes ready for queries.
+- `03` passes all 36 checks. The validators reject invalid data, all three search types return results, the filters include and exclude the expected documents, and no inactive documents appear. The same checks pass as `wellmart_pruebas`.
+- With these validators, the loader (`knowledge-base/carga/cargar_base_conocimiento.py`) produces 87 FAQs and 227 sections and passes all verification checks. Using `voyage-4-nano` and ten rephrased questions, the expected document ranked in the top three in 10 of 10 semantic searches and 9 of 10 hybrid searches.
+- The vector is stored as an array of double-precision numbers, as the validator requires.
 
-## Construido después
+## Subsequent implementation
 
-- La clase que conecta la aplicación con el servicio `embeddings` ya existe: `VoyageLocalEmbeddingsService` (RF-34, cerrado).
+- The application now connects to the `embeddings` service through `VoyageLocalEmbeddingsService` (RF-34, closed).

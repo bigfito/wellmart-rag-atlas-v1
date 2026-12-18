@@ -111,7 +111,7 @@ La [matriz del proyecto](../../matriz-trazabilidad.md) tiene una fila por requis
 
 ## 12. Evaluación de ADR
 
-El proyecto registra sus decisiones en la [guía operativa](../../operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas) y en el [plan de la Subfase B](../../../migration/SUBFASE-B-PLAN.md).
+El proyecto registra sus decisiones en la [guía operativa](https://github.com/bigfito/wellmart-roc/blob/v1.2.0/docs/operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas) y en el [plan de la Subfase B](../../../migration/SUBFASE-B-PLAN.md).
 
 | Decisión y estado | Contexto y problema | Alternativas | Motivo acreditado | Consecuencias y riesgos | Evidencia o vacío |
 |---|---|---|---|---|---|
@@ -187,4 +187,4 @@ El [plan](DOCUMENTATION_REMEDIATION_PLAN.md) ordena once acciones. Las tres prim
 | Diagramas de memoria y arquitectura | A-105 y A-106 | Por confirmar | Fuente, HTML e imagen regenerados |
 | Documento base | A-107 | Por confirmar | Versión 0.61 con el cambio del banco |
 
-**Seguimiento del 15 de diciembre de 2026.** Después de la entrega, el responsable confirmó el motivo de usar Spring AI en lugar de LangGraph y el de elegir MongoDB Atlas. Quedaron registrados como decisiones [D6](../../operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) (C-115) y [D7](../../operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento) (C-116). Con ellas se cumple la condición A-103 y se cierra H-109. Con su autorización se corrigieron y regeneraron los diagramas de memoria (C-117) y de arquitectura (C-118), lo que cumple la condición de A-105 y A-106 y cierra H-107 y H-108. Los apartados anteriores describen el estado al cierre de la auditoría. La puntuación y el veredicto no se recalcularon.
+**Seguimiento del 15 de diciembre de 2026.** Después de la entrega, el responsable confirmó el motivo de usar Spring AI en lugar de LangGraph y el de elegir MongoDB Atlas. Quedaron registrados como decisiones [D6](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) (C-115) y [D7](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento) (C-116). Con ellas se cumple la condición A-103 y se cierra H-109. Con su autorización se corrigieron y regeneraron los diagramas de memoria (C-117) y de arquitectura (C-118), lo que cumple la condición de A-105 y A-106 y cierra H-107 y H-108. Los apartados anteriores describen el estado al cierre de la auditoría. La puntuación y el veredicto no se recalcularon.

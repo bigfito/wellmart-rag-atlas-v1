@@ -8,13 +8,13 @@ El punto de partida es la etiqueta v1.2.0 (`59b392f`). Antes del corte de integr
 |---|---|---|---|---|
 | P01 | Aceptado | Zona horaria e instantes | [zona](../../../src/main/java/cloud/bigfito/rag/model/conversacion/FormateadorMarcaWellmart.java) · [config](../../../src/main/resources/application.yml) | E01 · RF-22 distingue fechas civiles y marcas de tiempo. |
 | P02 | Aceptado | Matriz e inversa | [matriz](../../matriz-trazabilidad.md) | 68 fichas, 311 relaciones en cada dirección y 413 rutas. |
-| P03 | Aceptado | Instalación aislada | [instalacion](../../guia-tecnica.md#atlas-m10-desde-cero) | E03 · lectura independiente y una instalación sin LLM. |
+| P03 | Aceptado | Instalación aislada | [instalacion](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/guia-tecnica.md#atlas-m10-desde-cero) | E03 · lectura independiente y una instalación sin LLM. |
 | P04 | Aceptado | Especificación | [word](../../wellmart-mongodb-rag-v1.docx) · [pdf](../../wellmart-mongodb-rag-v1.pdf) | E04 · 0.61, 90 páginas, 61 versiones documentales. |
 | P05 | Aceptado | Regresión | [regresion](../../evidencia-cierre/regresion.md) | E05 y E05T · IT-401 corregida en el candidato, separada de C. |
 | P06 | Aceptado | Integración continua | [ci](../../integracion-continua.md) | E06 · 6/6 en b5b01e7. Se retira el disparador temporal. |
 | P07 | Aceptado | Borrado por cliente | [prueba](../../evidencia-cierre/rf33/README.md) · [borrado](../../rf-33-borrado.md) | E07 · operadores en USUARIO y acceso comercial por seis vistas. |
-| P08 | Aceptado | Recuperación | [recuperacion](../../guia-tecnica.md#recuperación-por-perfil) | E08 · las tres modalidades se miden por separado. |
-| P09 | Aceptado | Evaluación | [evaluacion](../../guia-tecnica.md#evaluación-vigente) | E09 · se separan generación, rejuicio y conversación. |
+| P08 | Aceptado | Recuperación | [recuperacion](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/guia-tecnica.md#recuperación-por-perfil) | E08 · las tres modalidades se miden por separado. |
+| P09 | Aceptado | Evaluación | [evaluacion](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/guia-tecnica.md#evaluación-vigente) | E09 · se separan generación, rejuicio y conversación. |
 | P10 | Aceptado | Estudio en inglés | [caso](../../case-study.md) | Se distinguen plazo de entrega, evidencia e incertidumbre. |
 | P11 | Aceptado | Portadas y guía | [portada](../../../README.es.md) · [guia](../../guia-tecnica.md) | Se indican los idiomas de destino y el alcance de la insignia. |
 | P12 | Aceptado | Demostraciones | [navegacion](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/demos.md) · [demo](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/guia-textual-tecnica.md) | E12 · 117 s y 592 s, 0 pistas de audio, cuatro miniaturas y ocho capturas. |

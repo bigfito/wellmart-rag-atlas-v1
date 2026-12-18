@@ -1,27 +1,29 @@
-# Wellmart ROC · Compass Web para la demostración 7D
+# Wellmart ROC · Compass Web for the 7D demo
 
-**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion de la demostración](guion-demo.md). El [ensayo de 7B](../docs/cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](../docs/informe-7cd.md) verificó C01 a C08 en Compass Web. Las consultas están escritas para el laboratorio local. Para el M10 usa la [variante para Atlas](#variante-para-mongodb-atlas).
+**English** · [Español (México)](compass-7d.es.md)
 
-## Preparación privada
+**Read-only access to the synthetic copy of `wellmart`.** These views accompany the [demo script](guion-demo.md). The [7B rehearsal](../docs/cierre-7b.md) queried the database directly. The [7D technical rehearsal](../docs/informe-7cd.md) verified C01 through C08 in Compass Web. The queries target the local lab. For M10, use the [Atlas variant](#mongodb-atlas-variant).
 
-1. Confirma la copia aislada, el cliente sintético **1** y los conteos iniciales del guion. Si hay datos previos o actividad concurrente de ese cliente, omite las vistas de persistencia.
-2. Abre Compass Web en el puerto de la copia (por omisión `http://127.0.0.1:8080`). Conecta sin compartir pantalla. La conexión puede contener credenciales y el perfil puede tener permisos administrativos.
-3. En **Aggregations**, elige la colección del encabezado y carga el arreglo completo en modo texto. Desactiva la vista previa de etapas si está disponible. Ejecuta en privado y revisa el resultado **final**. Las etapas intermedias y la vista de documentos pueden contener datos completos.
-4. Proyecta solo la salida final recortada. Oculta conexión, historial, editor, pestañas, identificadores de sesión y datos del operador. Si no puedes aislar la salida, vuelve a la aplicación. Al terminar, deja de compartir, cierra la conexión y descarta los borradores.
+## Private setup
 
-| Momento | Vistas | Qué explicar |
+1. Confirm the isolated copy, synthetic customer **1**, and the initial counts from the script. If this customer has existing data or concurrent activity, skip the persistence views.
+2. Open Compass Web on the copy’s port (default `http://127.0.0.1:8080`). Connect without sharing your screen. The connection may contain credentials and the profile may have administrative permissions.
+3. In **Aggregations**, select the collection named in the heading and load the entire array in text mode. Disable stage previews if available. Run the aggregation privately and review the **final** result. Intermediate stages and the document view may contain complete records.
+4. Share only the cropped final output. Hide the connection, history, editor, tabs, session IDs, and operator details. If you cannot isolate the output, return to the application. When finished, stop sharing, close the connection, and discard drafts.
+
+| When | Views | What to explain |
 |---|---|---|
-| Antes de proyectar | C01 | Los índices de búsqueda están disponibles si figuran listos y consultables. |
-| Bloque 3 | C02 y C03 | Una pregunta frecuente ocupa un documento y una política se divide en secciones. |
-| Bloque 4b | C07 | La secuencia del pedido queda registrada en la conversación. |
-| Bloque 4d | C08 y C07 otra vez | La preferencia aprobada y el resumen son documentos distintos. El nuevo hilo puede citar memoria. |
-| Bloque 6 | C04 a C06, opcionales | Texto, significado y fusión. Para el recorrido oral usa los totales de **FAQs**. |
+| Before sharing | C01 | Search indexes are available when marked ready and queryable. |
+| Segment 3 | C02 and C03 | An FAQ occupies one document. A policy splits into sections. |
+| Segment 4b | C07 | The conversation records the sequence of events for the order lookup. |
+| Segment 4d | C08 and C07 again | The approved preference and the summary are separate documents. The new thread can cite customer memory. |
+| Segment 6 | C04 through C06, optional | Text, meaning, and fusion. Use the **FAQs** totals for the spoken walkthrough. |
 
-## Índices y conocimiento
+## Indexes and knowledge
 
 ### C01 · faq
 
-Ejecuta en `faq` y repite en `policy`, `session` y `customer_memory`. El [modelo de conocimiento](../data-models/mongodb-model/01-colecciones-e-indices.js) y el [de memoria](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) definen estos siete índices de búsqueda. Los índices ordinarios, como `evento_orden` de `session_event`, se revisan aparte en **Indexes**.
+Run the query on `faq` and repeat it on `policy`, `session`, and `customer_memory`. The [knowledge model](../data-models/mongodb-model/01-colecciones-e-indices.js) and [memory model](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) define these seven search indexes. Check standard indexes such as `evento_orden` on `session_event` separately under **Indexes**.
 
 ```json
 [
@@ -31,18 +33,18 @@ Ejecuta en `faq` y repite en `policy`, `session` y `customer_memory`. El [modelo
 ]
 ```
 
-| Colección | Texto | Vector |
+| Collection | Text | Vector |
 |---|---|---|
 | `faq` | `faq_text_index` | `faq_vector_index` |
 | `policy` | `policy_text_index` | `policy_vector_index` |
 | `session` | `session_text_index` | `session_vector_index` |
 | `customer_memory` | — | `memory_vector_index` |
 
-Espera `status = READY` y `queryable = true`. En la edición comunitaria la pestaña de búsqueda puede resultar inaccesible. Si tampoco admite C01, usa el resultado de la comprobación privada de índices del guion. No modifiques los índices.
+Look for `status = READY` and `queryable = true`. The search tab may be inaccessible in Community Edition. If C01 is also unavailable, use the results of the private index check in the script. Leave the indexes unchanged.
 
 ### C02 · faq
 
-La FAQ sintética de devoluciones parciales debe mostrar una pregunta, estado `activo` y 1024 dimensiones. Solo se calcula el tamaño del arreglo.
+The synthetic FAQ about partial returns should show a question, status `activo`, and 1024 dimensions. The query calculates only the array size.
 
 ```json
 [
@@ -56,7 +58,7 @@ La FAQ sintética de devoluciones parciales debe mostrar una pregunta, estado `a
 
 ### C03 · policy
 
-Distingue retraso (§1) y extravío confirmado (§2) en [POL-ENVI-004](../knowledge-base/fuentes/policies/pol-envi-004.txt). Se esperan dos filas en orden de sección. El estado de una política activa se escribe `active`.
+Distinguish a delay (§1) from a confirmed loss (§2) in [POL-ENVI-004](../knowledge-base/fuentes/policies/pol-envi-004.txt) (Spanish). Expect two rows in section order. The status value for an active policy is `active`.
 
 ```json
 [
@@ -73,13 +75,13 @@ Distingue retraso (§1) y extravío confirmado (§2) en [POL-ENVI-004](../knowle
 ]
 ```
 
-## Comparar las búsquedas
+## Compare search modes
 
-Las tres consultas usan `me arrepentí` y muestran hasta cinco filas. Son ejemplos de [las etapas de búsqueda](../data-models/mongodb-model/02-consultas-busqueda.js) con filtro por estado. La aplicación también comprueba la vigencia por fechas. En el catálogo de 7B se observaron 0, 50 y 20 resultados respectivamente. Esas cifras corresponden al encabezado de **FAQs** antes de limitar la muestra.
+All three queries use `me arrepentí` and display up to five rows. They illustrate [the search stages](../data-models/mongodb-model/02-consultas-busqueda.js) with a status filter. The application also checks effective dates. The 7B catalog returned 0, 50, and 20 results, respectively. These totals come from the **FAQs** header before the sample size limit applies.
 
 ### C04 · faq
 
-Texto completo. En el corpus de referencia se espera una lista vacía. Para comprobar que el índice encuentra una consulta literal, cambia solo `query` a `devolución parcial`. Busca identificadores y puntajes en la salida.
+**Full-text search.** Expect an empty list for the reference corpus. To verify that the index finds a literal match, change only `query` to `devolución parcial`. Look for IDs and scores in the output.
 
 ```json
 [
@@ -99,9 +101,9 @@ Texto completo. En el corpus de referencia se espera una lista vacía. Para comp
 
 ### C05 · faq
 
-**Plantilla semántica.** En C05 y C06, `"<VECTOR_CONSULTA_1024>"` es un parámetro de preparación. Antes de ejecutar, un cliente local debe sustituirlo en memoria por el arreglo numérico real de la consulta, sin comillas. El marcador por sí mismo no es ejecutable. Nunca proyectes, pegues en el documento ni guardes el vector.
+**Semantic search template.** In C05 and C06, `"<VECTOR_CONSULTA_1024>"` is a placeholder. Before execution, a local client must replace it in memory with the actual numeric array for the query, without quotation marks. The placeholder alone cannot run. Never display the vector to the audience, paste it into the document, or save it.
 
-Usa el [contrato de la aplicación](../src/main/java/cloud/bigfito/rag/service/embeddings/VoyageLocalEmbeddingsService.java) para `me arrepentí` con normalización NFC, prefijo de consulta, recorte a 1024 y normalización L2. Si no hay un cliente que haga la sustitución privada, usa directamente **FAQs → Semántica** y **FAQs → Híbrida**. La aplicación genera el vector internamente.
+Follow the [application contract](../src/main/java/cloud/bigfito/rag/service/embeddings/VoyageLocalEmbeddingsService.java) for `me arrepentí` with NFC normalization, the query prefix, truncation to 1024 dimensions, and L2 normalization. If no client can make the substitution privately, go directly to **FAQs → Semántica** and **FAQs → Híbrida**. The application generates the vector internally.
 
 ```json
 [
@@ -115,11 +117,11 @@ Usa el [contrato de la aplicación](../src/main/java/cloud/bigfito/rag/service/e
 ]
 ```
 
-Se esperan coincidencias semánticas, entre ellas preguntas de devoluciones. La búsqueda considera 200 candidatos y devuelve hasta 50 coincidencias antes de recortar la muestra. Anota el orden observado.
+Expect semantic matches, including questions about returns. The search considers 200 candidates and returns up to 50 matches before limiting the displayed sample. Record the order you observe.
 
 ### C06 · faq
 
-**Plantilla híbrida.** Usa el mismo parámetro real que en C05. Las ramas de texto y semántica aportan hasta 20 documentos cada una, con pesos iguales. Si el texto no encuentra coincidencias, solo contribuye la rama semántica.
+**Hybrid search template.** Use the same actual parameter value as in C05. The full-text and semantic branches each contribute up to 20 documents with equal weights. If full-text search finds no matches, only the semantic branch contributes.
 
 ```json
 [
@@ -153,13 +155,13 @@ Se esperan coincidencias semánticas, entre ellas preguntas de devoluciones. La 
 ]
 ```
 
-Compara las posiciones de los identificadores. Los puntajes de texto, vector y fusión pertenecen a escalas distintas. Si el editor rechaza una etapa de búsqueda, conserva la modalidad correspondiente en **FAQs** y registra que faltó validarla en Compass.
+Compare the ranks of the IDs. Text, vector, and fusion scores use different scales. If the editor rejects a search stage, keep using the corresponding mode in **FAQs** and record that Compass validation remains pending.
 
-## Persistencia del caso
+## Case persistence
 
 ### C07 · session
 
-En la copia limpia, ejecuta al terminar el turno de pedido y otra vez al recuperar la preferencia en el nuevo hilo. El parámetro `metadata.customer_id` vale **1**. Se selecciona la conversación vigente más reciente y se enlaza internamente con `session_event`. Solo se muestran los últimos ocho eventos en orden ascendente.
+On the clean copy, run the query after the order lookup turn and again after retrieving the preference in the new thread. Set `metadata.customer_id` to **1**. The query selects the most recent unexpired conversation and joins it internally to `session_event`. It displays only the last eight events in ascending order.
 
 ```json
 [
@@ -188,11 +190,11 @@ En la copia limpia, ejecuta al terminar el turno de pedido y otra vez al recuper
 ]
 ```
 
-Expande solo `eventos`. Revisa el segundo hilo justo después de la pregunta de memoria, antes de que los turnos posteriores desplacen la cita fuera de los ocho eventos visibles. En 4b busca el rol `TOOL` y el paso `order_tool` en la respuesta. En 4d comprueba `long_term_memory` y que `memoriasCitadas` sea mayor que cero si se citó la preferencia. La consulta no muestra el texto ni las claves internas de cada evento. Si falla la unión, usa **Historial** y **Cómo se obtuvo la respuesta**.
+Expand only `eventos`. Check the second thread immediately after the memory question, before later turns push the citation out of the eight visible events. In 4b, look for the `TOOL` role and the `order_tool` step in the response. In 4d, check for `long_term_memory` and verify that `memoriasCitadas` is greater than zero if the response cited the preference. The query hides the text and internal keys of each event. If the join fails, use **Historial** and **Cómo se obtuvo la respuesta**.
 
 ### C08 · customer_memory
 
-Ejecuta antes de aprobar, tras guardar la preferencia y tras guardar el resumen. La salida esperada evoluciona de cero filas a una preferencia `fact` y luego a dos filas, una por tipo. Si se descartó la propuesta o el resumen, explica la ausencia del tipo correspondiente.
+Run the query before approval, after saving the preference, and after saving the summary. Expect zero rows initially, then one `fact` preference, then two rows, one per type. If the operator discarded the suggestion or summary, explain why the corresponding type is missing.
 
 ```json
 [
@@ -213,28 +215,28 @@ Ejecuta antes de aprobar, tras guardar la preferencia y tras guardar el resumen.
 ]
 ```
 
-Si Compass no admite la agregación, revisa la pestaña **Memoria** de la aplicación. Para el cierre usa el conteo privado del guion. C07 y C08 filtran por vigencia y por ello no acreditan un borrado completo.
+If Compass does not support the aggregation, check the **Memoria** tab in the application. Use the script’s private count for the final check. C07 and C08 filter out expired records, so they cannot establish that deletion was complete.
 
-## Variante para MongoDB Atlas
+## MongoDB Atlas variant
 
-**Solo lectura en la base `wellmart` del M10.** El 15 de diciembre de 2026 se ejecutaron las ocho consultas contra Atlas después del ensayo técnico del guion. C01, C04, C07 y C08 funcionan sin cambios. C02, C03, C05 y C06 necesitan las versiones de este apartado, porque en Atlas los documentos no guardan vectores: los índices `autoEmbed` los generan con `voyage-4` a partir del texto.
+**Read-only access to the `wellmart` database on M10.** On December 15, 2026, the team ran all eight queries against Atlas after the technical rehearsal of the script. C01, C04, C07, and C08 work unchanged. Use the versions of C02, C03, C05, and C06 in this section because Atlas documents do not store vectors. The `autoEmbed` indexes generate vectors from text using `voyage-4`.
 
-Ejecuta las consultas con una cuenta de lectura y mantén las precauciones de la [preparación privada](#preparación-privada). Las búsquedas vectoriales envían el texto de la consulta a Atlas para vectorizarlo. Usa solo consultas sintéticas.
+Run the queries with a read-only account and follow the precautions in [Private setup](#private-setup). Vector searches send query text to Atlas for vectorization. Use only synthetic queries.
 
-### Índices de búsqueda en Atlas
+### Search indexes in Atlas
 
-C01 devuelve siete índices con `status = READY` y `queryable = true`. Dos nombres cambian respecto al laboratorio.
+C01 returns seven indexes with `status = READY` and `queryable = true`. Two names differ from the lab configuration.
 
-| Colección | Texto | Vector |
+| Collection | Text | Vector |
 |---|---|---|
-| `faq` | `faq_text_index` | `faq_vector_index` (`autoEmbed` sobre `content`) |
-| `policy` | `policy_text_index` | `policy_vector_index` (`autoEmbed` sobre `content`) |
-| `session` | `session_text_index` | `session_autoembed_index` (`autoEmbed` sobre `metadata.title`) |
-| `customer_memory` | — | `memory_autoembed_index` (`autoEmbed` sobre `content`) |
+| `faq` | `faq_text_index` | `faq_vector_index` (`autoEmbed` on `content`) |
+| `policy` | `policy_text_index` | `policy_vector_index` (`autoEmbed` on `content`) |
+| `session` | `session_text_index` | `session_autoembed_index` (`autoEmbed` on `metadata.title`) |
+| `customer_memory` | — | `memory_autoembed_index` (`autoEmbed` on `content`) |
 
 ### C02-A · faq
 
-La versión del laboratorio calcula el tamaño de `faq_embedding` y en Atlas termina con error, porque ese campo no existe. Esta versión comprueba su ausencia. Se espera una fila con estado `activo` y `tieneVectorLocal` en `false`.
+The lab version calculates the size of `faq_embedding` and fails in Atlas because that field does not exist. This version checks for its absence. Expect one row with status `activo` and `tieneVectorLocal` set to `false`.
 
 ```json
 [
@@ -249,7 +251,7 @@ La versión del laboratorio calcula el tamaño de `faq_embedding` y en Atlas ter
 
 ### C03-A · policy
 
-Se esperan las secciones 1 y 2 de `POL-ENVI-004`, en orden, con estado `active` y sin vector local.
+Expect sections 1 and 2 of `POL-ENVI-004` in order, with status `active` and no local vector.
 
 ```json
 [
@@ -268,7 +270,7 @@ Se esperan las secciones 1 y 2 de `POL-ENVI-004`, en orden, con estado `active` 
 
 ### C05-A · faq
 
-Semántica. La consulta envía el texto en `query.text` sobre el campo `content` y Atlas lo vectoriza. No hace falta preparar ningún vector. En el ensayo, las cinco primeras fueron `FAQ-DEVO-002`, `FAQ-DEVO-007`, `FAQ-DEVO-001`, `FAQ-DEVO-008` y `FAQ-DEVO-004`, el mismo orden que **FAQs → Semántica**.
+**Semantic search.** The query sends text in `query.text` against the `content` field and Atlas vectorizes it. There is no need to prepare a vector. During the rehearsal, the top five results were `FAQ-DEVO-002`, `FAQ-DEVO-007`, `FAQ-DEVO-001`, `FAQ-DEVO-008`, and `FAQ-DEVO-004`, in the same order as **FAQs → Semántica**.
 
 ```json
 [
@@ -284,7 +286,7 @@ Semántica. La consulta envía el texto en `query.text` sobre el campo `content`
 
 ### C06-A · faq
 
-Híbrida. La rama de texto no encuentra `me arrepentí`, así que el orden coincide con el de C05-A. Los puntajes de fusión pertenecen a otra escala.
+**Hybrid search.** The text branch finds no matches for `me arrepentí`, so the order matches C05-A. Fusion scores use a different scale.
 
 ```json
 [
@@ -318,8 +320,8 @@ Híbrida. La rama de texto no encuentra `me arrepentí`, así que el orden coinc
 ]
 ```
 
-### Persistencia del caso en Atlas
+### Case persistence in Atlas
 
-C07 y C08 se usan sin cambios. Ejecuta C07 justo después de la pregunta sobre la preferencia. Solo muestra los ocho últimos eventos del hilo más reciente. En el ensayo se ejecutó tres turnos más tarde y la cita de memoria ya había quedado fuera de esa ventana. El paso `order_tool` y el rol `TOOL` sí aparecieron.
+Use C07 and C08 unchanged. Run C07 immediately after asking about the preference. It shows only the last eight events in the most recent thread. In the rehearsal, the team ran it three turns later, by which time the memory citation had fallen outside that window. The `order_tool` step and `TOOL` role were still visible.
 
-El cliente 1 tiene datos anteriores en Atlas, de modo que las cifras de C08 no parten de cero como en la copia limpia del laboratorio. Tras el ensayo devolvió una preferencia `return_preference` y cuatro resúmenes.
+Customer 1 already has data in Atlas, so C08 counts start above zero, unlike the clean lab copy. After the rehearsal, the query returned one `return_preference` preference and four summaries.

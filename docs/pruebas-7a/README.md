@@ -1,9 +1,11 @@
-# Ejecución de pruebas de Wellmart ROC · 7A
+# Running Wellmart ROC tests · 7A
 
-El [cierre técnico de 7A](progreso/INDICE.md) reúne los 37 casos aplicables y los resultados acumulados de diciembre de 2026. Los identificadores que aparecen a continuación son ejemplos de esa etapa. En una repetición usa una copia de prueba aislada y un identificador nuevo. La verificación del entorno elimina y recrea la base desechable de las pruebas de humo.
+**English** · [Español (México)](README.es.md)
 
-1. Leer [PLAN.md](PLAN.md) y [CASOS.md](CASOS.md). Si se usa el ZIP, extraerlo desde la raíz del repositorio de la versión acordada. Los enlaces al corpus y a las fichas requieren el proyecto local.
-2. Desde la raíz, reservar un ID nuevo por versión e intento. El script administra el registro. No ejecuta Maven, la aplicación ni pruebas del modelo.
+The [7A technical closeout](progreso/INDICE.md) covers the 37 applicable cases and cumulative results from December 2026. The identifiers below are examples from that phase. For a rerun, use an isolated test copy and a new identifier. The environment check drops and recreates the disposable smoke test database.
+
+1. Read [PLAN.md](PLAN.md) and [CASOS.md](CASOS.md). If using the ZIP, extract it from the repository root at the agreed version. Links to the corpus and records require a local copy of the project.
+2. From the root, reserve a new ID for each version and attempt. The script manages the test log. It does not run Maven, the application, or model tests.
 
 ```powershell
 $run = '7A-b5e9204-01'
@@ -11,20 +13,20 @@ $run = '7A-b5e9204-01'
 .\docs\pruebas-7a\registro.ps1 -Accion Resumen -Corrida $run
 ```
 
-3. Completar el encabezado en `target/pruebas-7a/<ID>/informe.md`. Registrar por separado la versión de la instancia y sus servicios. Ejecutar P y asignar [los prompts](PROMPTS.md) a chats nuevos según la capacidad elegida.
-4. Cada bloque tiene una carpeta P, A, B, C o S con su propio `casos.csv` en la corrida. Conservar columnas, orden de filas, UTF-8 y delimitador de punto y coma. Cerrar el CSV antes de pasar el control a otro ejecutor. Mantener el trabajo fuera de Git. No ejecutar `mvn clean` ni borrar `target` durante una corrida. Copiar el informe saneado a un lugar de conservación antes de limpiar la compilación.
-5. El responsable de cada caso actualiza el registro y guarda junto a él un archivo de texto o captura con evidencia saneada. Para varias evidencias, usar un índice como `A04.md`. Registrar también el motivo y la acción que desbloquearía cada caso bloqueado. Evitar datos de acceso, nombres personales reales o cadenas que una hoja de cálculo interprete como fórmulas.
-6. Para reanudar, ejecutar solo `Resumen` con el mismo ID. Comprobar que el SHA, las sesiones y los datos siguen siendo los iniciales. Si se perdió el contexto, reconstruir las precondiciones y marcarlo en las notas. Si cambió el SHA, iniciar otra corrida. Conservar los resultados previos.
-7. Tras el bloque S, volver a ejecutar `Resumen`. El script comprueba la integridad del registro y la presencia de archivos. Coordinación revisa su contenido, valida los resultados reales y firma el dictamen en `informe.md`.
+3. Fill in the header in `target/pruebas-7a/<ID>/informe.md`. Record the versions of the instance and its services separately. Run P and distribute the [prompts](PROMPTS.md) (Spanish) to new chats based on the selected capacity.
+4. Each block has a run folder named P, A, B, C, or S with its own `casos.csv`. Preserve the columns, row order, UTF-8 encoding, and semicolon delimiter. Close the CSV before handing control to another tester. Keep this work out of Git. Do not run `mvn clean` or delete `target` during a run. Copy the sanitized report to permanent storage before cleaning the build.
+5. The owner of each case updates the log and saves a text file or screenshot with sanitized evidence alongside it. For multiple items, use an index such as `A04.md`. For each blocked case, also record the reason and the action needed to unblock it. Avoid login details, real people’s names, and strings that spreadsheet software might interpret as formulas.
+6. To resume, run only `Resumen` with the same ID. Confirm that the SHA, sessions, and data are unchanged. If context was lost, restore the preconditions and document this in the notes. If the SHA changed, start a new run. Preserve previous results.
+7. After block S, run `Resumen` again. The script checks log integrity and file presence. The coordinator reviews the contents, validates the actual results, and signs the assessment in `informe.md`.
 
-| Campo editable | Contenido |
+| Editable field | Contents |
 |---|---|
-| Estado | PENDIENTE, PASA, FALLA o BLOQUEADA |
-| Ejecutor | Alias del responsable |
-| Medio | REAL, AUTOMATICA, AISLADA, MIXTA o SIN_ACCESO. MIXTA debe incluir el recorrido real y separar la evidencia complementaria. SIN_ACCESO solo corresponde a un bloqueo. |
-| Observado | Resultado concreto, variaciones y desviación respecto del esperado |
-| Evidencia | Nombre de un archivo no vacío en la misma carpeta, por ejemplo `B04.md` |
-| Incidencia | ID existente o referencia provisional, por ejemplo `7A-B04-01`, obligatoria si falla |
-| Gravedad | CRITICA, ALTA, MEDIA o BAJA cuando falla |
+| Estado | PENDIENTE, PASA, FALLA, or BLOQUEADA |
+| Ejecutor | Case owner’s alias |
+| Medio | REAL, AUTOMATICA, AISLADA, MIXTA, or SIN_ACCESO. MIXTA must include the live workflow and distinguish supporting evidence. SIN_ACCESO applies only to blocked cases. |
+| Observado | Specific result, variations, and deviation from the expected outcome |
+| Evidencia | Name of a nonempty file in the same folder, such as `B04.md` |
+| Incidencia | Existing ID or provisional reference, such as `7A-B04-01`, required on failure |
+| Gravedad | CRITICA, ALTA, MEDIA, or BAJA on failure |
 
-**Entregable de cierre.** Identificar la versión, fecha, ejecutores, modelo y entorno. Separar resultados por bloque, ejecuciones reales, simulaciones, omisiones y gastos disponibles. Indicar la situación de INC-001 a INC-003 y RF-66/67, defectos por gravedad con evidencia, restauración, responsable del siguiente paso y dictamen. La plantilla está en [progreso](progreso/_PLANTILLA.md).
+**Closeout deliverable.** Identify the version, date, testers, model, and environment. Break down results by block and report live runs, simulations, omissions, and available cost figures separately. Include the status of INC-001 through INC-003 and RF-66/67, defects by severity with evidence, restoration status, the owner of the next step, and the assessment. The template is under [progress](progreso/_PLANTILLA.md).

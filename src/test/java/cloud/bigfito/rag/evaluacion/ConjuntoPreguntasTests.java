@@ -3,13 +3,16 @@ package cloud.bigfito.rag.evaluacion;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
-/** Estructura obligatoria y sincronía entre el JSON y el documento público de RF-41. */
+/** Estructura obligatoria y sincronía exacta de ambas ediciones públicas de RF-41. */
 class ConjuntoPreguntasTests {
 
     private final ConjuntoPreguntas conjunto = ConjuntoPreguntas.cargar();
@@ -18,6 +21,38 @@ class ConjuntoPreguntasTests {
     void elDocumentoSeGeneraExactamenteDelJson() throws Exception {
         String documento = Files.readString(Path.of("docs", "preguntas-de-prueba.md"), StandardCharsets.UTF_8);
         assertThat(documento).isEqualTo(DocumentoPreguntas.generar(conjunto));
+    }
+
+    @Test
+    void elDocumentoEsMxSeGeneraExactamenteDelJson() throws Exception {
+        String documento = Files.readString(Path.of("docs", "preguntas-de-prueba.es.md"), StandardCharsets.UTF_8);
+        assertThat(documento).isEqualTo(DocumentoPreguntas.generarEsMx(conjunto));
+    }
+
+    @Test
+    void rechazaIdentificadoresFaltantesODesconocidosEnIngles() {
+        var ingles = TraduccionPreguntas.cargar(conjunto);
+        var preguntas = new HashMap<>(ingles.preguntas());
+        var primera = preguntas.remove("Q01");
+        assertThatIllegalStateException().isThrownBy(() ->
+                new TraduccionPreguntas(ingles.grupos(), preguntas).validar(conjunto));
+        preguntas.put("Q01", primera);
+        preguntas.put("Q31", primera);
+        assertThatIllegalStateException().isThrownBy(() ->
+                new TraduccionPreguntas(ingles.grupos(), preguntas).validar(conjunto));
+    }
+
+    @Test
+    void rechazaTraduccionesSinRespuestaTurnosOMemorias() {
+        var ingles = TraduccionPreguntas.cargar(conjunto);
+        for (String id : List.of("Q01", "Q19", "Q20")) {
+            var preguntas = new HashMap<>(ingles.preguntas());
+            var t = preguntas.get(id);
+            preguntas.put(id, new TraduccionPreguntas.Texto(t.texto(),
+                    id.equals("Q01") ? " " : t.respuestaEsperada(), List.of(), Map.of()));
+            assertThatIllegalStateException().isThrownBy(() ->
+                    new TraduccionPreguntas(ingles.grupos(), preguntas).validar(conjunto)).withMessageContaining(id);
+        }
     }
 
     @Test

@@ -32,7 +32,7 @@ Los revisores comenzaron en lectura y editaron archivos distintos. El contraste 
 |---|---|---|---|---|---|
 | D01 Entrada y requisitos | [README](../../../README.md), [Word](../../wellmart-mongodb-rag-v1.docx) y [matriz](../../matriz-trazabilidad.md) | Instalación y 68 requisitos | Actualizados | D02–D06 | H-001 a H-007 |
 | D02 Contratos y decisiones | [MVC y SSE](../../contratos-aplicacion.md) y [operación](../../operacion-y-decisiones.md) | Interfaz y límites del sistema | Actualizados | Controladores y filtros | H-003 a H-006 |
-| D03 Arquitectura | [Índice de fuentes](../../operacion-y-decisiones.md#fuentes-editables-de-los-diagramas) | Cuatro JSON, cuatro HTML, cuatro PNG | Dos pares de modelos renovados | V6 y Word | H-001, H-002 |
+| D03 Arquitectura | [Índice de fuentes](https://github.com/bigfito/wellmart-roc/blob/v1.1.0/docs/operacion-y-decisiones.md#fuentes-editables-de-los-diagramas) | Cuatro JSON, cuatro HTML, cuatro PNG | Dos pares de modelos renovados | V6 y Word | H-001, H-002 |
 | D04 Datos y carga | [Conocimiento](../../../data-models/mongodb-model/MODELO-DATOS-MONGODB.md), [memoria](../../../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md), [operadores](../../../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md), [pedidos](../../../data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) y [corpus](../../../knowledge-base/README.md) | Campos, validadores y operaciones | Contrastados | SQL, Java, Python, mongosh | H-002 a H-004 |
 | D05 Traslado | [RF-64](../../rf-64-mongodb-atlas.md), [plan](../../../migration/MIGRATION-TO-ATLAS.md) y [cierre 8H](../../../migration/8H-VERIFICACION.md) | Opción B, verificación, permisos y reversión | Cerrado | D01–D04 | Alternativas del plan identificadas como propuestas |
 | D06 Evidencias y soporte | [Referencia local](../../estabilizacion-v1.0.2/README.md), [guion](https://github.com/bigfito/wellmart-roc/blob/v1.1.0/docs/guion-demo.md), [incidencias](../../incidencias.md) y [auditoría anterior](../DOCUMENTATION_AUDIT_REPORT.md) | Conservar los resultados por versión | Histórico, guion delimitado | D01 y D05 | H-005, H-007 |
@@ -90,7 +90,7 @@ La [tabla directa e inversa](DOCUMENTATION_TRACEABILITY.md) conserva 64 cerrados
 
 ## 12. Evaluación de ADR
 
-Las [decisiones documentadas](../../operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas) cubren origen relacional de pedidos, recuperación por perfil, privacidad de herramientas, separación de las migraciones y carácter opcional de Cloud SQL. D2 se actualizó frente a los índices y RF-64. Las propuestas descartadas del piloto no se interpretan como instrucciones de despliegue.
+Las [decisiones documentadas](https://github.com/bigfito/wellmart-roc/blob/v1.1.0/docs/operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas) cubren origen relacional de pedidos, recuperación por perfil, privacidad de herramientas, separación de las migraciones y carácter opcional de Cloud SQL. D2 se actualizó frente a los índices y RF-64. Las propuestas descartadas del piloto no se interpretan como instrucciones de despliegue.
 
 ## 13. Seguridad y operación
 

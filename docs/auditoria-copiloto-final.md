@@ -20,7 +20,7 @@ Las posibilidades descritas aquí son riesgos inferidos del código. Los fallos 
 
 ## Resultados históricos de 7C y fallos observados
 
-Recuento del [CSV](resultados-7c.csv) cotejado con el [informe](informe-7cd.md#rf-41--evaluación-completa). Esta auditoría estática no produjo nuevas mediciones.
+Recuento del [CSV](resultados-7c.csv) cotejado con el [informe](https://github.com/bigfito/wellmart-roc/blob/v1.0.2/docs/informe-7cd.md#rf-41--evaluación-completa). Esta auditoría estática no produjo nuevas mediciones.
 
 | Versión | Aciertos | Frases respaldadas | Observaciones |
 |---|---:|---:|---|

@@ -1,5 +1,7 @@
 # The return clock starts at delivery
 
+**English** · [Español (México)](case-study.es.md)
+
 A customer who bought an item 35 days ago and received it 21 days ago is still inside the published return window, because that window is counted from the registered delivery. Wellmart ROC is an academic copilot for the operators of a fictional retailer. It retrieves current policies and frequently asked questions, reads a customer's orders when the question needs them, and shows the operator a cited answer. A reader can check the deadline in the policy text, follow one turn from the screen to the citation, and match every figure below to the run that published it.
 
 Adolfo Orozco made three architectural decisions for Wellmart ROC. He kept orders in PostgreSQL and exposed them through a read-only tool, chose Spring AI to orchestrate the conversation, and used MongoDB Atlas for conversation memory and company knowledge. The first decision draws the line the rest of this page keeps returning to: the language model can decide that it needs an order, but the application decides which customer the query belongs to and which SQL runs. The operations guide dates the recorded intent of the first decision, and the recorded motives of the other two, to 15 December 2026.
@@ -28,7 +30,7 @@ The expected answer is that the request is inside the window if the item is elig
 
 ![One Wellmart ROC turn. The operator asks in the local Java application. The application reads the conversation, searches customer memory and current policies in MongoDB, calls Claude without a direct database connection, runs a fixed read-only PostgreSQL query only if the model requests one, checks the answer, and stores the verified turn. Atlas is the default document store; Community is the local lab.](img/arquitectura.png)
 
-The same flow is drawn, with the steps selectable, in the [interactive turn diagram](wellmart-roc-architecture.html). Its [editable source](diagramas/wellmart-roc.architecture.json) is the file the HTML is generated from.
+The same flow is drawn, with the steps selectable, in the [interactive turn diagram](wellmart-roc-architecture.html) (Spanish). Its [editable source](diagramas/wellmart-roc.architecture.json) is the file the HTML is generated from.
 
 ### From the screen to a stored turn
 
@@ -87,7 +89,7 @@ An independent reader, Curie, read and contrasted the guide and the evidence tha
 
 The copilot's customer record, in the deletion routine, is three groups: documents in `customer_memory` for that customer, that customer's `session` documents, and the `session_event` documents of those sessions. The routine deletes those three inside one transaction. A following check expects all three counts to be zero and expects a memory search for that customer to return nothing. The order stays in PostgreSQL. The shared policies, the FAQs, and the operator accounts are outside those three deletes. Those operator accounts are documents in the MongoDB collection `USUARIO`. An accepted editorial erratum specifies the substitution at line 593 of the deletion note so that this boundary names that MongoDB collection. The erratum changes that line only. It does not change the deletion routine, the automated checks, or the acceptance of the deletion evidence. Commercial rows stay behind six read-only PostgreSQL views. RF-33 does not delete the operator accounts. It also does not modify customers, orders, or other commercial data in PostgreSQL, and the copilot's access to that commercial data remains read-only.
 
-On 14 December 2026 the [post-cut verification](../migration/8H-VERIFICACION.md#controles-de-servicio-y-aislamiento) counted documents for this routine on Atlas and did not delete them there. On a disposable isolated copy it verified deletion of two memories, six conversations, and 32 events. The requirements matrix records that isolated deletion as preserving other customers and as repeatable, and it records the Atlas activity as the count only. A count on Atlas is not a deletion on Atlas. The check does not establish that every copy of a customer's data is gone from the operational cluster, from backups, or from logs. The wave 8 lab scope excluded backup custody. Nothing in this note is a procedure for running the deletion.
+On 14 December 2026 the [post-cut verification](../migration/8H-VERIFICACION.md#service-and-isolation-checks) counted documents for this routine on Atlas and did not delete them there. On a disposable isolated copy it verified deletion of two memories, six conversations, and 32 events. The requirements matrix records that isolated deletion as preserving other customers and as repeatable, and it records the Atlas activity as the count only. A count on Atlas is not a deletion on Atlas. The check does not establish that every copy of a customer's data is gone from the operational cluster, from backups, or from logs. The wave 8 lab scope excluded backup custody. Nothing in this note is a procedure for running the deletion.
 
 A later deletion note, published with the validation revision named above, records a different trial. It was run on 16 December 2026, between 18:05 and 18:14 Mexico City time (UTC−6), on the M10 cluster, against a disposable database of synthetic customers. On the operational database only aggregate counts were allowed. The note records that the trial met two functional criteria of the deletion. Putting the note into the closing branch is still pending, so this page does not treat the trial as part of the base and does not treat it as a production deletion.
 
@@ -101,7 +103,7 @@ The trial ended with a pending verification, and that outcome was provoked on pu
 
 The deletion note does not give a count of memories, conversations, or events removed in that trial. The closing evidence index, in its atlas section, does, as sanitized aggregates, and the counts below are copied from that index. They are not a new measurement, and they are not the 14 December figures. After seeding, the disposable database held 12 conversations, 33 events, and 15 memories, all synthetic. Deletion of customer A exited 0 and removed 2 memories, 3 conversations, and 9 events, leaving 0. The following evidence pass was acceptable: A was at zero in the three indexes and the three collections, B kept 2 conversations, 6 events, and 2 memories, with the recorded hashes and 2 hits in each index, and unlinked data stayed intact. The repetition, and the verify-only pass that preceded the missing-index step, exited 0 and deleted nothing. Cleanup then withdrew 27 documents: 7 conversations, 14 events, and 6 memories. Final reconciliation was clean, with no locks. The seeding totals, the deletion of A, and the cleanup are separate steps. This page does not add them together. The provoked pending result above is a different step, and these counts do not turn it into a success. Earlier Community runs in the same index are historical. This page does not restate their counts and does not use them as the result of the 16 December trial.
 
-Removing captured records and checking a search index are separate steps. A failed index check does not undo a deletion that already committed, and a search that returns nothing does not by itself prove the index is gone. Anonymous conversations, orphan events, PostgreSQL rows, application logs, backups, snapshots, and texts already sent to the model provider stay outside the deletion. Search entries are dropped asynchronously. Copies remain until they expire or are withdrawn. The [deletion note](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/rf-33-borrado.md) is the source of this paragraph.
+Removing captured records and checking a search index are separate steps. A failed index check does not undo a deletion that already committed, and a search that returns nothing does not by itself prove the index is gone. Anonymous conversations, orphan events, PostgreSQL rows, application logs, backups, snapshots, and texts already sent to the model provider stay outside the deletion. Search entries are dropped asynchronously. Copies remain until they expire or are withdrawn. The [deletion note](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/rf-33-borrado.md) (Spanish) is the source of this paragraph.
 
 ## Three decisions
 
@@ -115,7 +117,7 @@ The criteria were pedagogical and operational at once. One external source is en
 
 The consequence is a hard split. The application offers the four tools and does not force the model to call them. The SQL, the read-only role, and the customer binding are not choices the model gets to make. The limit is the same split: the case demonstrates one read-only source and at most three calls, not a general ability to act on the order. Moving orders into MongoDB later would replace the tool at that step. The turn sequence would stay.
 
-The [relational diagram](../data-models/postgresql-model/modelo-relacional.html) is the public view of the order model. The drawn fields are a selection. The [data-model note](../data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) has the eleven business tables, the auxiliary table, and the constraints.
+The [relational diagram](../data-models/postgresql-model/modelo-relacional.html) (Spanish) is the public view of the order model. The drawn fields are a selection. The [data-model note](../data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) has the eleven business tables, the auxiliary table, and the constraints.
 
 ### The turn is a fixed sequence
 
@@ -137,7 +139,7 @@ The consequence is that one profile drops those two local processes for knowledg
 
 Search is per collection and per field. A generic single-collection vector store was rejected because the case searches four different fields: FAQ body, policy section, conversation title, and approved memory. The modes are text (`$search`), semantic (`$vectorSearch`), and hybrid (`$rankFusion` with equal weights). Hybrid ranking uses each branch's position. The relevance gate for semantic and hybrid chat is the semantic score: 0.667 on Atlas and 0.66 in the lab. Titles use a separate minimum of 0.70 on Atlas. Customer memories use 0.68. A change of embedding model means new indexes and a fresh look at those thresholds. The lab and Atlas numbers are not interchangeable, and a memory score is not a title score.
 
-The public drawings are the [policy and FAQ model](../data-models/mongodb-model/modelo-documental.html), the [memory and operator model](../data-models/mongodb-model/modelo-memoria.html), and the static views [policies and FAQs](img/modelo-mongodb.png), [memory](img/modelo-memoria.png), and [orders](img/modelo-postgresql.png).
+The public drawings are the [policy and FAQ model](../data-models/mongodb-model/modelo-documental.html) (Spanish), the [memory and operator model](../data-models/mongodb-model/modelo-memoria.html) (Spanish), and the static views [policies and FAQs](img/modelo-mongodb.png), [memory](img/modelo-memoria.png), and [orders](img/modelo-postgresql.png).
 
 On 15 December 2026 the title minimum stayed at 0.70. The operations guide recomputed two synthetic sets, one-topic titles and two-topic titles, against that inclusive minimum.
 
@@ -168,7 +170,7 @@ Historical runs, including Subphase B, remain in those later sections as anteced
 
 ### Retrieval and threshold checks
 
-On 17 December 2026, comparative documentary retrieval was measured across both profiles on snapshot C against the 314-document active corpus (`87` FAQs across 5 PDFs and `227` policy sections across 55 PDFs) and the frozen [30-question bank](../src/test/resources/evaluacion/preguntas.json) (`Q01–Q30`), with `0` calls to the language model. Nineteen questions carry documentary references (`22` reference groups, `36` documentary alternatives, `108` individual alternative-by-mode positions, and `57` question-by-mode rows per profile), while `11` non-documentary questions (`Q10–Q13`, `Q19–Q21`, `Q24–Q26`, `Q30`) are marked not applicable.
+On 17 December 2026, comparative documentary retrieval was measured across both profiles on snapshot C against the 314-document active corpus (`87` FAQs across 5 PDFs and `227` policy sections across 55 PDFs) and the frozen [30-question bank](../src/test/resources/evaluacion/preguntas.json) (Spanish) (`Q01–Q30`), with `0` calls to the language model. Nineteen questions carry documentary references (`22` reference groups, `36` documentary alternatives, `108` individual alternative-by-mode positions, and `57` question-by-mode rows per profile), while `11` non-documentary questions (`Q10–Q13`, `Q19–Q21`, `Q24–Q26`, `Q30`) are marked not applicable.
 
 The `local` profile ran against an isolated MongoDB Community 9.0.8 and Search 1.79.1 lab (`wellmart_prueba`), embedding locally with `voyage-4-nano` Q8_0 truncated and unit-normalized to 1,024 dimensions across `7/7` ready local indexes. The `atlas` profile ran against an isolated disposable database (`wellmart_rf41`) on the dedicated M10 cluster, leaving operational `wellmart` untouched and unqueried, with `7/7` Atlas Search and Vector Search indexes verified `READY` and `queryable`. Those `7/7` indexes matched the exact schema definitions in [`01-colecciones-e-indices.js`](../data-models/mongodb-model/01-colecciones-e-indices.js) and [`04-memoria-colecciones-e-indices.js`](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js): three Spanish `lucene.spanish` lexical indexes (`faq_text_index`, `policy_text_index`, `session_text_index`) and four `voyage-4` `autoEmbed` vector indexes with their full filter sets (`faq_vector_index` on `content` with three filters `metadata.status`, `metadata.category`, `metadata.product_name`; `policy_vector_index` on `content` with five filters `metadata.status`, `metadata.category`, `metadata.product_category`, `metadata.channel`, `metadata.purchase_origin`; `session_autoembed_index` on `metadata.title` with two filters `metadata.customer_id`, `expires_at`; and `memory_autoembed_index` on `content` with three filters `metadata.customer_id`, `metadata.kind`, `metadata.expires_at`).
 
@@ -343,10 +345,10 @@ The run is [49963038213](https://github.com/bigfito/wellmart-roc/actions/runs/49
 
 The turn, the stores, and the decisions:
 
-- [Interactive turn diagram](wellmart-roc-architecture.html) and the picture used above, [img/arquitectura.png](img/arquitectura.png)
-- [Operations guide and decisions D1, D6, and D7](operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas)
+- [Interactive turn diagram](wellmart-roc-architecture.html) (Spanish) and the picture used above, [img/arquitectura.png](img/arquitectura.png)
+- [Operations guide and decisions D1, D6, and D7](operacion-y-decisiones.md#current-decisions-and-diagram-scope)
 - [Application contracts](contratos-aplicacion.md), including the response limits
-- [Turn sequence in the technical guide](guia-tecnica.md#-el-flujo-de-un-turno)
+- [Turn sequence in the technical guide](guia-tecnica.md#-how-a-turn-works)
 - [Atlas migration note](rf-64-mongodb-atlas.md)
 
 The implementation and schema scripts those decisions name:
@@ -357,18 +359,18 @@ The implementation and schema scripts those decisions name:
 - [CopilotoAiConfig](../src/main/java/cloud/bigfito/rag/config/copiloto/CopilotoAiConfig.java) and [MongoSessionRepository](../src/main/java/cloud/bigfito/rag/repository/memoria/MongoSessionRepository.java)
 - [Knowledge search](../src/main/java/cloud/bigfito/rag/repository/busqueda/MongoConocimientoBusquedaRepository.java)
 - [Knowledge collections and search indexes](../data-models/mongodb-model/01-colecciones-e-indices.js) and [memory collections and autoEmbed indexes](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js)
-- [POL-DEVO-001](../knowledge-base/fuentes/policies/pol-devo-001.txt) and [FAQ-DEVO-001](../knowledge-base/fuentes/faqs/faq-devoluciones.txt)
+- [POL-DEVO-001](../knowledge-base/fuentes/policies/pol-devo-001.txt) (Spanish) and [FAQ-DEVO-001](../knowledge-base/fuentes/faqs/faq-devoluciones.txt) (Spanish)
 
 The evaluation harness and the measurements, each in its own report:
 
-- [Evaluation runner](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionAplicacion.java), [sentence judge](../src/test/java/cloud/bigfito/rag/evaluacion/JuezEvaluacion.java), [re-judge runner](../src/test/java/cloud/bigfito/rag/evaluacion/RejuzgarEvaluacion.java), [30-question bank](../src/test/resources/evaluacion/preguntas.json), and [post-cut RF-41 verifier](../migration/verificacion_posterior.py)
+- [Evaluation runner](../src/test/java/cloud/bigfito/rag/evaluacion/EvaluacionAplicacion.java), [sentence judge](../src/test/java/cloud/bigfito/rag/evaluacion/JuezEvaluacion.java), [re-judge runner](../src/test/java/cloud/bigfito/rag/evaluacion/RejuzgarEvaluacion.java), [30-question bank](../src/test/resources/evaluacion/preguntas.json) (Spanish), and [post-cut RF-41 verifier](../migration/verificacion_posterior.py)
 - [Local closure of the 30-question bank](cierre-rf41.md), evaluated at `b9b36be` and added to the history at `b9d6ef8`
-- [Post-cut verification](../migration/8H-VERIFICACION.md#rf-41-después-del-corte), Atlas retrieval and isolated writes
-- [Post-cut service and isolation controls](../migration/8H-VERIFICACION.md#controles-de-servicio-y-aislamiento), where the 14 December deletion check counted on Atlas and deleted only on a disposable isolated copy
+- [Post-cut verification](../migration/8H-VERIFICACION.md#rf-41-after-cutover), Atlas retrieval and isolated writes
+- [Post-cut service and isolation controls](../migration/8H-VERIFICACION.md#service-and-isolation-checks), where the 14 December deletion check counted on Atlas and deleted only on a disposable isolated copy
 - [Atlas memory run of 15 December 2026](../migration/RF41-SUBFASE-B.md), including the Q15 failure and the diagnostic balance
 - [Reference review for the bank](revision-referencias-rf41.md) and the [question list](preguntas-de-prueba.md)
 - [Requirements matrix](matriz-trazabilidad.md), for what each requirement claims and which test it names
 - [Memory model](../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md), for the two expiries and the customer boundary
-- [Deletion note at the validation revision](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/rf-33-borrado.md), for the 16 December disposable Atlas trial
+- [Deletion note at the validation revision](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/rf-33-borrado.md) (Spanish), for the 16 December disposable Atlas trial
 - Sanitized closing records for snapshot C regression, for the 16 December disposable deletion aggregates, and for the 17–18 December closing retrieval, `B-109` threshold, `RF-41` evaluation, and `23a–23e` conversational runs, which are cited above without linking to files absent from base commit `4d1aea6a6d31706a6ebd6b1ef7e8d6f221d529c1`
 - [Remote integration run 49963038213](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213), for the six jobs above

@@ -79,7 +79,7 @@ El [documento base 0.59](../../wellmart-mongodb-rag-v1.docx) define cada fila en
 
 ## Relación inversa
 
-Se contrastaron las [decisiones D1 a D5](../../operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas) y los [contratos](../../contratos-aplicacion.md) con el inventario de código. Las familias siguientes agrupan las 30 rutas MVC y las dos operaciones de seguridad.
+Se contrastaron las [decisiones D1 a D5](https://github.com/bigfito/wellmart-roc/blob/v1.1.0/docs/operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas) y los [contratos](../../contratos-aplicacion.md) con el inventario de código. Las familias siguientes agrupan las 30 rutas MVC y las dos operaciones de seguridad.
 
 | Punto de entrada o decisión | Responsabilidad | Trazas |
 |---|---|---|

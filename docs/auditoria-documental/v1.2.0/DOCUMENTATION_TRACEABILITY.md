@@ -8,7 +8,7 @@ Línea base `47e6052` del 15 de diciembre de 2026 y documento base 0.60. La [mat
 
 | Requisito e ID | Diseño o ADR | Implementación y estado | Prueba y resultado | Documento y sección | Vínculos pendientes | Clasificación y hallazgo |
 |---|---|---|---|---|---|---|
-| RF-02 · Orquestación del turno | Documento base | Implementada; orden comprobado en `CopilotoService` | Existe | README, «El flujo de un turno» | Motivo de no usar LangGraph, ausente al cierre. Registrado después como [D6](../../operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) | Decisión registrada tras la entrega · H-109 · C-115 |
+| RF-02 · Orquestación del turno | Documento base | Implementada; orden comprobado en `CopilotoService` | Existe | README, «El flujo de un turno» | Motivo de no usar LangGraph, ausente al cierre. Registrado después como [D6](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) | Decisión registrada tras la entrega · H-109 · C-115 |
 | RF-04 · Memoria del cliente | Documento base | Implementada | Existe | Contratos y modelo de memoria | `PropuestaMemoriaController` sin fila en la matriz | Falta de evidencia · H-117 |
 | RF-08 · Umbral de relevancia | Documento base | Implementada | Existe | Contratos | Ninguno | Conforme |
 | RF-09 · Acciones limitadas del agente | Documento base | Roles en SQL y JavaScript | `SeguridadRf09IT` existe; no ejecutada | Documento base y README | En Atlas, solo la evidencia de 8D | Conforme, con evidencia histórica |
