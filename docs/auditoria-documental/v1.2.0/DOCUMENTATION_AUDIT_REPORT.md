@@ -51,7 +51,7 @@ Auditoría con subagentes. El responsable autorizó un máximo de cuatro y parti
 | D05 Traslado a Atlas | [RF-64](../../rf-64-mongodb-atlas.md), [plan](../../../migration/MIGRATION-TO-ATLAS.md), [Subfase B](../../../migration/SUBFASE-B-PLAN.md) y [guía 8G](../../../migration/8G-CONFIGURACION.md) | Perfiles, vectores, permisos y reversión | Corregido | D01 y D04 | H-101, H-112 |
 | D06 Evaluación y evidencias | [RF-41 tras la Subfase B](../../../migration/RF41-SUBFASE-B.md), [preguntas](../../preguntas-de-prueba.md), [referencias](../../revision-referencias-rf41.md) y [cierres](../../cierre-rf41.md) | Resultados por corrida | Corregido en parte | Banco y CSV | H-104, H-106, H-110, H-115 |
 | D07 Base de conocimiento | [Guía](../../../knowledge-base/README.md), [hechos](../../../knowledge-base/hechos-wellmart.md) y [matriz de coherencia](../../../knowledge-base/matriz-coherencia.md) | Corpus, reglas y hechos numéricos | Corregido | 55 políticas y 87 FAQ | H-101, H-116 |
-| D08 Soporte | [Guion](../../guion-demo.md), [incidencias](../../incidencias.md) y [auditoría del copiloto](../../auditoria-copiloto-final.md) | Demostración y revisiones anteriores | Corregido | D01 | H-114 |
+| D08 Soporte | [Guion](https://github.com/bigfito/wellmart-roc/blob/v1.2.0/docs/guion-demo.md), [incidencias](../../incidencias.md) y [auditoría del copiloto](../../auditoria-copiloto-final.md) | Demostración y revisiones anteriores | Corregido | D01 | H-114 |
 
 Se inventariaron 71 Markdown con unas 13 000 líneas, un DOCX, cuatro fuentes de diagramas y diez CSV de evidencia. Los 12 Markdown de las auditorías anteriores se excluyeron de la evaluación.
 

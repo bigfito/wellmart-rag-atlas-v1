@@ -19,11 +19,11 @@ En el ensayo aislado, la respuesta verificada del copiloto sitúa la solicitud d
 
 ## Tres decisiones de Adolfo Orozco
 
-Adolfo Orozco fijó tres decisiones de arquitectura el 15 de diciembre de 2026. El detalle, la alternativa descartada y el límite operativo están en la [guía de operación](operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas).
+Adolfo Orozco fijó tres decisiones de arquitectura el 15 de diciembre de 2026. El detalle, la alternativa descartada y el límite operativo están en la [guía de operación](../docs/operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas).
 
 - **D1.** Los pedidos y el catálogo comercial permanecen en PostgreSQL. El modelo puede solicitar una herramienta, pero nunca abre conexión directa a las bases: la aplicación ejecuta una consulta fija de solo lectura sobre seis vistas restringidas y ata toda consulta de pedido al cliente identificado en la sesión del servidor. El [modelo relacional](../data-models/postgresql-model/modelo-relacional.html) es la vista pública.
-- **D6.** El turno es una secuencia fija de siete pasos en Spring AI, no un grafo autónomo de varios agentes. Existen cuatro herramientas de solo lectura con un techo conjunto de tres llamadas por turno, repeticiones incluidas. La [configuración de contratos](contratos-aplicacion.md) recoge los límites de verificación de la respuesta.
-- **D7.** La memoria de la conversación y el conocimiento vigente de la empresa conviven en MongoDB Atlas, con búsqueda textual y vectorial gestionada mediante `autoEmbed` (`voyage-4`), conservando el perfil local Community (`voyage-4-nano`) para laboratorio y comparación reproducible. El [recorrido de un turno](wellmart-roc-architecture.html) y su [fuente editable](diagramas/wellmart-roc.architecture.json) muestran esa separación; la lámina estática es [img/arquitectura.png](img/arquitectura.png).
+- **D6.** El turno es una secuencia fija de siete pasos en Spring AI, no un grafo autónomo de varios agentes. Existen cuatro herramientas de solo lectura con un techo conjunto de tres llamadas por turno, repeticiones incluidas. La [configuración de contratos](../docs/contratos-aplicacion.md) recoge los límites de verificación de la respuesta.
+- **D7.** La memoria de la conversación y el conocimiento vigente de la empresa conviven en MongoDB Atlas, con búsqueda textual y vectorial gestionada mediante `autoEmbed` (`voyage-4`), conservando el perfil local Community (`voyage-4-nano`) para laboratorio y comparación reproducible. El [recorrido de un turno](../docs/wellmart-roc-architecture.html) y su [fuente editable](../docs/diagramas/wellmart-roc.architecture.json) muestran esa separación; la lámina estática es [img/arquitectura.png](../docs/img/arquitectura.png).
 
 ## Resultados oficiales aceptados de recuperación y evaluación
 
@@ -51,8 +51,8 @@ Qué se observa en silencio de principio a fin:
 
 ### Miniaturas ejecutivas (`1920 × 1080`, sin capa de rótulos de vídeo)
 
-- Propuesta principal (`E07 + 3 s`, segundo `47`): [miniatura-ejecutiva-plazo.png](img/demo/miniatura-ejecutiva-plazo.png) — *Política de devoluciones con la regla de inicio del plazo resaltada y fichas de compra hace 35 días y recepción hace 21 días*.
-- Alternativa conceptual (`E08 + 4 s`, segundo `54`): [miniatura-ejecutiva-respuesta.png](img/demo/miniatura-ejecutiva-respuesta.png) — *Respuesta del copiloto que sitúa la devolución dentro del plazo, acompañada por la cita a la sección 2 de POL-DEVO-001*.
+- Propuesta principal (`E07 + 3 s`, segundo `47`): [miniatura-ejecutiva-plazo.png](img/miniatura-ejecutiva-plazo.png) — *Política de devoluciones con la regla de inicio del plazo resaltada y fichas de compra hace 35 días y recepción hace 21 días*.
+- Alternativa conceptual (`E08 + 4 s`, segundo `54`): [miniatura-ejecutiva-respuesta.png](img/miniatura-ejecutiva-respuesta.png) — *Respuesta del copiloto que sitúa la devolución dentro del plazo, acompañada por la cita a la sección 2 de POL-DEVO-001*.
 
 ## Pieza 2 · Técnica (`592 s` · `9 min 52 s`)
 
@@ -83,34 +83,34 @@ Entre `T39` y `T40`, la escena `SC1–SC2` (`487–507 s`) presenta tres bloques
 
 ### Miniaturas técnicas (`1920 × 1080`, sin capa de rótulos de vídeo)
 
-- Propuesta principal (`T39 + 19 s`, segundo `486`): [miniatura-tecnica-tres-datos.png](img/demo/miniatura-tecnica-tres-datos.png) — *Tres columnas separan la política de devoluciones, la preferencia aprobada de una clienta sintética y la ficha del pedido sintético WM-0016*.
-- Alternativa conceptual (`T03 + 4 s`, segundo `22`): [miniatura-tecnica-siete-pasos.png](img/demo/miniatura-tecnica-siete-pasos.png) — *Diagrama de arquitectura de Wellmart ROC con el recorrido numerado de un turno en siete pasos*.
+- Propuesta principal (`T39 + 19 s`, segundo `486`): [miniatura-tecnica-tres-datos.png](img/miniatura-tecnica-tres-datos.png) — *Tres columnas separan la política de devoluciones, la preferencia aprobada de una clienta sintética y la ficha del pedido sintético WM-0016*.
+- Alternativa conceptual (`T03 + 4 s`, segundo `22`): [miniatura-tecnica-siete-pasos.png](img/miniatura-tecnica-siete-pasos.png) — *Diagrama de arquitectura de Wellmart ROC con el recorrido numerado de un turno en siete pasos*.
 
 ## Ocho capturas extraídas de los másteres para la documentación pública
 
 Extraídas directamente de los másteres MP4 codificados en sus marcas relativas exactas:
 
-1. [demo-01-plazo-politica.png](img/demo/demo-01-plazo-politica.png) (`E07 + 3 s`, segundo `47` de `wellmart-roc-demo-ejecutiva.mp4`): fichas de compra hace `35` días y recepción hace `21` días junto a `POL-DEVO-001`, sección 2.
-2. [demo-02-respuesta-cita.png](img/demo/demo-02-respuesta-cita.png) (`E08 + 4 s`, segundo `54` de `wellmart-roc-demo-ejecutiva.mp4`): respuesta verificada del copiloto con la cita a `POL-DEVO-001`, sección 2.
-3. [demo-03-solo-citadas.png](img/demo/demo-03-solo-citadas.png) (`E10 + 4 s`, segundo `89` de `wellmart-roc-demo-ejecutiva.mp4`): panel **Fuentes de la consulta** con **Solo las citadas (1)** activado.
-4. [demo-04-rastro.png](img/demo/demo-04-rastro.png) (`T19 + 7 s`, segundo `210` de `wellmart-roc-demo-tecnica.mp4`): rastro **Cómo se obtuvo la respuesta** del Caso A sin llamada a herramienta de pedidos.
-5. [demo-05-llamada-herramienta.png](img/demo/demo-05-llamada-herramienta.png) (`T28 + 7 s`, segundo `312` de `wellmart-roc-demo-tecnica.mp4`): paso **Consulta de pedido** (`Herramientas consultadas: detalle del pedido`) sin exponer datos del pedido en el rastro.
-6. [demo-06-ficha-pedido.png](img/demo/demo-06-ficha-pedido.png) (`T28B + 9 s`, segundo `327` de `wellmart-roc-demo-tecnica.mp4`): ficha de solo lectura del pedido sintético `WM-0016` (`Enviada`, `Centro Envíos`, `CE-1016`, entrega estimada `16 dic 2026`), sin contacto, dirección ni pagos.
-7. [demo-07-memoria.png](img/demo/demo-07-memoria.png) (`T36 + 8 s`, segundo `419` de `wellmart-roc-demo-tecnica.mp4`): conversación nueva que recupera la preferencia aprobada (`Memoria del cliente` y `Memoria de largo plazo`).
-8. [demo-08-acceso-pedidos.png](img/demo/demo-08-acceso-pedidos.png) (`T38 + 9 s`, segundo `450` de `wellmart-roc-demo-tecnica.mp4`): aviso **Acceso a pedidos** ante la solicitud del pedido ajeno `WM-0002`, sin revelar ningún dato ajeno.
+1. [demo-01-plazo-politica.png](img/demo-01-plazo-politica.png) (`E07 + 3 s`, segundo `47` de `wellmart-roc-demo-ejecutiva.mp4`): fichas de compra hace `35` días y recepción hace `21` días junto a `POL-DEVO-001`, sección 2.
+2. [demo-02-respuesta-cita.png](img/demo-02-respuesta-cita.png) (`E08 + 4 s`, segundo `54` de `wellmart-roc-demo-ejecutiva.mp4`): respuesta verificada del copiloto con la cita a `POL-DEVO-001`, sección 2.
+3. [demo-03-solo-citadas.png](img/demo-03-solo-citadas.png) (`E10 + 4 s`, segundo `89` de `wellmart-roc-demo-ejecutiva.mp4`): panel **Fuentes de la consulta** con **Solo las citadas (1)** activado.
+4. [demo-04-rastro.png](img/demo-04-rastro.png) (`T19 + 7 s`, segundo `210` de `wellmart-roc-demo-tecnica.mp4`): rastro **Cómo se obtuvo la respuesta** del Caso A sin llamada a herramienta de pedidos.
+5. [demo-05-llamada-herramienta.png](img/demo-05-llamada-herramienta.png) (`T28 + 7 s`, segundo `312` de `wellmart-roc-demo-tecnica.mp4`): paso **Consulta de pedido** (`Herramientas consultadas: detalle del pedido`) sin exponer datos del pedido en el rastro.
+6. [demo-06-ficha-pedido.png](img/demo-06-ficha-pedido.png) (`T28B + 9 s`, segundo `327` de `wellmart-roc-demo-tecnica.mp4`): ficha de solo lectura del pedido sintético `WM-0016` (`Enviada`, `Centro Envíos`, `CE-1016`, entrega estimada `16 dic 2026`), sin contacto, dirección ni pagos.
+7. [demo-07-memoria.png](img/demo-07-memoria.png) (`T36 + 8 s`, segundo `419` de `wellmart-roc-demo-tecnica.mp4`): conversación nueva que recupera la preferencia aprobada (`Memoria del cliente` y `Memoria de largo plazo`).
+8. [demo-08-acceso-pedidos.png](img/demo-08-acceso-pedidos.png) (`T38 + 9 s`, segundo `450` de `wellmart-roc-demo-tecnica.mp4`): aviso **Acceso a pedidos** ante la solicitud del pedido ajeno `WM-0002`, sin revelar ningún dato ajeno.
 
 ## Dónde seguir la lectura
 
 - [Guía textual de la demostración ejecutiva](guia-textual-ejecutiva.md) y [guía textual de la demostración técnica](guia-textual-tecnica.md)
 - [Guion de la demostración](guion-demo.md)
-- [Operación y decisiones D1, D6 y D7](operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas)
-- [Contratos de la aplicación](contratos-aplicacion.md)
+- [Operación y decisiones D1, D6 y D7](../docs/operacion-y-decisiones.md#decisiones-vigentes-y-alcance-de-los-diagramas)
+- [Contratos de la aplicación](../docs/contratos-aplicacion.md)
 - [Vistas de Compass usadas como referencia de encuadre](compass-7d.md)
-- [Diagrama interactivo del turno](wellmart-roc-architecture.html) y [fuente editable](diagramas/wellmart-roc.architecture.json)
-- [Arquitectura](img/arquitectura.png), [políticas y preguntas](img/modelo-mongodb.png), [memoria](img/modelo-memoria.png) y [pedidos](img/modelo-postgresql.png)
+- [Diagrama interactivo del turno](../docs/wellmart-roc-architecture.html) y [fuente editable](../docs/diagramas/wellmart-roc.architecture.json)
+- [Arquitectura](../docs/img/arquitectura.png), [políticas y preguntas](../docs/img/modelo-mongodb.png), [memoria](../docs/img/modelo-memoria.png) y [pedidos](../docs/img/modelo-postgresql.png)
 - [Modelo documental](../data-models/mongodb-model/modelo-documental.html), [memoria y operadores](../data-models/mongodb-model/modelo-memoria.html) y [pedidos](../data-models/postgresql-model/modelo-relacional.html)
-- [Nota de migración a Atlas](rf-64-mongodb-atlas.md)
-- [Matriz de requisitos](matriz-trazabilidad.md)
+- [Nota de migración a Atlas](../docs/rf-64-mongodb-atlas.md)
+- [Matriz de requisitos](../docs/matriz-trazabilidad.md)
 
 ## Qué no aparece
 

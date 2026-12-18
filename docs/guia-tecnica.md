@@ -177,6 +177,7 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 ├── ⚙ config/                 mongod.conf y mongot.conf
 ├── 📜 scripts/                arranque de Atlas, inicio de mongod, verificación y borrado en Community y Atlas aislados
 ├── 📘 docs/                   requerimientos, reglas y arquitectura
+├── 🎬 guided-demo/            guion de demostración, vistas de Compass Web, ficha, guías textuales y capturas
 ├── 🗄 data-models/            modelos de datos de PostgreSQL y de MongoDB
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
 ├── 🧪 frontend-mockups/       maquetas y estados de diseño
@@ -188,7 +189,8 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 
 | Carpeta | Contenido principal |
 |---|---|
-| 📘 [`docs/`](./) | [Documento base](wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-68, [reglas de las FAQs](reglas-faqs.md), [reglas de las políticas](reglas-politicas.md) y el diagrama de arquitectura. Además, el [guion de la demostración](guion-demo.md) y la [matriz de trazabilidad](matriz-trazabilidad.md) |
+| 📘 [`docs/`](./) | [Documento base](wellmart-mongodb-rag-v1.docx) con los requerimientos RF-01 a RF-68, [reglas de las FAQs](reglas-faqs.md), [reglas de las políticas](reglas-politicas.md), el diagrama de arquitectura y la [matriz de trazabilidad](matriz-trazabilidad.md) |
+| 🎬 [`guided-demo/`](../guided-demo/) | [Demostraciones](../guided-demo/demos.md), [guion de la demostración](../guided-demo/guion-demo.md), [guías textuales](../guided-demo/guia-textual-ejecutiva.md) ([técnica](../guided-demo/guia-textual-tecnica.md)), [vistas de Compass Web](../guided-demo/compass-7d.md) y capturas |
 | 🐘 [`data-models/postgresql-model/`](../data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto, verificación y actualización automática de fechas; todo explicado en [MODELO-DATOS-POSTGRESQL.md](../data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
 | 🥬 [`data-models/mongodb-model/`](../data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md), de la [memoria](../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md) y de los [operadores](../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
 | 📚 [`knowledge-base/`](../knowledge-base/) | [Hoja de hechos](../knowledge-base/hechos-wellmart.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
@@ -1543,7 +1545,7 @@ Community usó `voyage-4-nano`. Atlas aislado usó `voyage-4` con 7/7 índices l
 - **23a–23e** en sesión sintética separada, **5/5** fuera del denominador de 30. Se comprobó la cita vigente de devolución, el historial por título con aislamiento, la preferencia entre sesiones (0,839816 ≥ 0,68), el resumen al desconectar y el retiro del cliente sin lecturas de historial.
 - **Balance LLM** de 4,151420 USD por la corrida + 1,079908 USD por el rejuicio + 0,826472 USD por la conversación = **6,057800 USD**. La base de evaluación quedó sin colecciones y se retiraron los recursos locales del ensayo.
 
-**E12** · [Demostraciones](demos.md) en español con rótulos, 0 pistas de audio, cuatro miniaturas y ocho capturas. Consulta las guías [ejecutiva de 117 s](guia-textual-ejecutiva.md) y [técnica de 592 s](guia-textual-tecnica.md), las huellas de ambos MP4 en la ficha y el [caso de estudio en inglés](case-study.md).
+**E12** · [Demostraciones](../guided-demo/demos.md) en español con rótulos, 0 pistas de audio, cuatro miniaturas y ocho capturas. Consulta las guías [ejecutiva de 117 s](../guided-demo/guia-textual-ejecutiva.md) y [técnica de 592 s](../guided-demo/guia-textual-tecnica.md), las huellas de ambos MP4 en la ficha y el [caso de estudio en inglés](case-study.md).
 
 ### Cómo leer las series históricas
 
@@ -1731,8 +1733,8 @@ RF-40 (acceso remoto) y [RF-68](matriz-trazabilidad.md#rf-68-migración-opcional
 | · | Conversación, conexión, cierre, identidad, memoria e identificación del cliente (RF-51 a RF-57). [Verificación de 7A](pruebas-7a/progreso/INDICE.md) | Disponible |
 | · | Menú, catálogos y enlaces entre fichas (RF-58 a RF-62). [Matriz de trazabilidad](matriz-trazabilidad.md) | Disponible |
 | · | RF-41 con Claude en [Atlas](../migration/8H-VERIFICACION.md#rf-41-después-del-corte) y en el [laboratorio](cierre-rf41.md) | Series históricas. [Cierre de RF-41](#evaluación-vigente) |
-| · | [Guion de la demostración](guion-demo.md) y [matriz de trazabilidad](matriz-trazabilidad.md) | Disponible |
-| · | [Ensayo funcional de 7D](informe-7cd.md) y [ocho consultas de Compass Web](compass-7d.md) | Disponible |
+| · | [Guion de la demostración](../guided-demo/guion-demo.md) y [matriz de trazabilidad](matriz-trazabilidad.md) | Disponible |
+| · | [Ensayo funcional de 7D](informe-7cd.md) y [ocho consultas de Compass Web](../guided-demo/compass-7d.md) | Disponible |
 | · | Ola 6 · [Actividad del agente (RF-63)](rf-63-actividad-agente.md) y [criterios de identificación (RF-65)](rf-65-criterios-horizontales.md) | Disponible |
 | · | Ola 7 · [Fuentes de la consulta (RF-66)](rf-66-fuentes-consulta.md) y [cliente identificado (RF-67)](rf-67-cliente-identificado.md) | Disponible |
 | · | Ola 8 · [Migración a MongoDB Atlas (RF-64)](rf-64-mongodb-atlas.md) | Traslado verificado en la ola 8. [RF-64 cerrado con evaluación y balance](#evaluación-vigente) |

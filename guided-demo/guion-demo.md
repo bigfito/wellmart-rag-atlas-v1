@@ -4,8 +4,8 @@
 
 ## Preparar la demostración con Atlas
 
-- Abre el [diagrama del turno](wellmart-roc-architecture.html), la [FAQ de devoluciones](../knowledge-base/fuentes/faqs/faq-devoluciones.txt), la [política general](../knowledge-base/fuentes/policies/pol-devo-001.txt) y el [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). Sirven también para presentar sin conexión.
-- Para la sesión en vivo, prepara en privado Docker Desktop, las [variables del perfil Atlas](guia-tecnica.md#mongodb-atlas--entorno-operativo) y una cuenta de operador de demostración. Desde la raíz ejecuta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1`. El lanzador inicia los servicios `postgres` y `fechas`. Confirma el perfil `atlas` y la base `wellmart` antes de compartir pantalla.
+- Abre el [diagrama del turno](../docs/wellmart-roc-architecture.html), la [FAQ de devoluciones](../knowledge-base/fuentes/faqs/faq-devoluciones.txt), la [política general](../knowledge-base/fuentes/policies/pol-devo-001.txt) y el [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). Sirven también para presentar sin conexión.
+- Para la sesión en vivo, prepara en privado Docker Desktop, las [variables del perfil Atlas](../docs/guia-tecnica.md#mongodb-atlas--entorno-operativo) y una cuenta de operador de demostración. Desde la raíz ejecuta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1`. El lanzador inicia los servicios `postgres` y `fechas`. Confirma el perfil `atlas` y la base `wellmart` antes de compartir pantalla.
 - Inicia sesión en [Wellmart ROC](http://127.0.0.1:8081/login). Comparte solo la aplicación y las vistas preparadas. Mantén en privado la consola, las cadenas de conexión, los registros y las cuentas.
 - Con permiso para consultar Atlas, el catálogo permite enseñar la recuperación sin abrir una conversación. Las búsquedas vectoriales pueden generar consumo. El chat llama al modelo y registra eventos en Atlas. Si faltan permisos o presupuesto, usa los documentos y los resultados de 8H. Reserva las pruebas de escritura y borrado de 7D para su copia aislada.
 
@@ -68,7 +68,7 @@ Compara las posiciones de cada rama en `detalle`. El [repositorio de búsqueda](
 ### Preguntas para discutir con el equipo
 
 - **Atención.** ¿Qué comprobarías antes de prometer un reembolso? Abre la sección 4 para revisar el estado del producto y las exclusiones.
-- **Arquitectura.** ¿Quién decide qué pedido puede leer el modelo? El servidor proporciona el cliente identificado y ejecuta consultas de solo lectura en PostgreSQL. Spring AI coordina las llamadas. Esta aplicación no implementa LangGraph, solicitado en el reto. El motivo está en la [decisión D6](operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph).
+- **Arquitectura.** ¿Quién decide qué pedido puede leer el modelo? El servidor proporciona el cliente identificado y ejecuta consultas de solo lectura en PostgreSQL. Spring AI coordina las llamadas. Esta aplicación no implementa LangGraph, solicitado en el reto. El motivo está en la [decisión D6](../docs/operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph).
 - **Datos.** ¿Qué mejora la búsqueda híbrida? En [8H](../migration/8H-VERIFICACION.md), entre 19 preguntas con referencia, la fuente apareció en los tres primeros lugares en 14 casos con texto, 17 con semántica y 18 con híbrida. La semántica obtuvo el mejor rango recíproco medio. Revisa Q06 antes de extrapolar.
 - **Evaluación.** ¿Cómo pudo aprobar el sistema 30 de 30? Esa prueba calificó respuestas finales del banco sintético. La recuperación se midió por separado sobre 19 preguntas con referencia. Las escrituras del ensayo quedaron aisladas. Las cifras describen esa corrida y requieren validación con nuevos casos.
 
@@ -76,15 +76,15 @@ Compara las posiciones de cada rama en `detalle`. El [repositorio de búsqueda](
 
 **RF-42 · Demostración funcional con datos sintéticos.** El público seguirá a una operadora que atiende un pedido atrasado. Al final podrá distinguir qué dice la política, qué acredita el pedido y qué recuerda el copiloto con autorización.
 
-El [cierre de 7B](cierre-7b.md) documenta el recorrido funcional del 14 de diciembre de 2026 en una copia aislada. En [7D](informe-7cd.md) se repitió el recorrido en Chromium y se ejecutaron las ocho consultas de Compass Web. Las cifras de 7B sirven de referencia y las respuestas en vivo pueden variar.
+El [cierre de 7B](../docs/cierre-7b.md) documenta el recorrido funcional del 14 de diciembre de 2026 en una copia aislada. En [7D](../docs/informe-7cd.md) se repitió el recorrido en Chromium y se ejecutaron las ocho consultas de Compass Web. Las cifras de 7B sirven de referencia y las respuestas en vivo pueden variar.
 
-Para presentar la [evaluación vigente](guia-tecnica.md#evaluación-vigente) distingue el antecedente histórico del [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte).
-El [cierre del laboratorio](cierre-rf41.md) y los ensayos de 7B a 7D son referencias históricas.
+Para presentar la [evaluación vigente](../docs/guia-tecnica.md#evaluación-vigente) distingue el antecedente histórico del [informe de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte).
+El [cierre del laboratorio](../docs/cierre-rf41.md) y los ensayos de 7B a 7D son referencias históricas.
 
 ## Preparación
 
 Este guion reproduce **7D en un laboratorio local desechable**. La operación habitual usa Atlas.
-Prepara una copia local con la [guía técnica](guia-tecnica.md#-puesta-en-marcha). Verifica que el perfil
+Prepara una copia local con la [guía técnica](../docs/guia-tecnica.md#-puesta-en-marcha). Verifica que el perfil
 `local` y las direcciones de MongoDB y PostgreSQL apunten a esa copia. Los pasos con Compass Web,
 el verificador y el comando de conteo consultan los contenedores del laboratorio. No uses el M10
 operativo para el ensayo.
@@ -93,7 +93,7 @@ operativo para el ensayo.
 - [ ] Verifica en privado los servicios, los índices, el corpus y las fechas de los pedidos. Usa las instrucciones siguientes solo en la copia identificada. Detente si falla una comprobación.
 - [ ] Comprueba que el conteo inicial del cliente sintético 1 devuelva cero memorias, conversaciones y eventos. Si hay datos previos, usa otra copia limpia. Conserva los datos existentes.
 - [ ] Comprueba si está autorizado el uso del modelo externo para la sesión. Sin esa autorización, presenta el diagrama, las políticas y los resultados históricos de 7B. Omite los turnos en vivo.
-- [ ] Inicia sesión en **Conversación** con el operador de demostración. Deja el agente desconectado y la ficha vacía. Prepara el [diagrama](wellmart-roc-architecture.html), la [vista de Compass Web](compass-7d.md) y el informe de 7B.
+- [ ] Inicia sesión en **Conversación** con el operador de demostración. Deja el agente desconectado y la ficha vacía. Prepara el [diagrama](../docs/wellmart-roc-architecture.html), la [vista de Compass Web](compass-7d.md) y el informe de 7B.
 - [ ] Prueba el cambio de ventana y la legibilidad de citas y filtros. Comparte únicamente las vistas preparadas. Mantén fuera de pantalla el escritorio, la terminal, los registros, las credenciales, los formularios de conexión y las notificaciones.
 
 El verificador elimina la base desechable de las pruebas de humo (`wellmart_prueba` por omisión). Antes de ejecutarlo confirma que esa base esté reservada, sin datos que conservar ni pruebas en curso. El script de cliente en modo de conteo requiere Docker Desktop en `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`.
@@ -130,7 +130,7 @@ Abre **Conversación**. Señala dónde se identifica al cliente y dónde se reda
 
 ### 2. Arquitectura
 
-En el [diagrama](wellmart-roc-architecture.html), sigue [el flujo de un turno](guia-tecnica.md#-el-flujo-de-un-turno)
+En el [diagrama](../docs/wellmart-roc-architecture.html), sigue [el flujo de un turno](../docs/guia-tecnica.md#-el-flujo-de-un-turno)
 desde la pregunta hasta la cita. Identifica qué parte corresponde al laboratorio y qué cambia
 al usar Atlas. Las seis colecciones se consultan en un solo destino por ejecución.
 
@@ -227,19 +227,19 @@ En **FAQs**, escribe `me arrepentí`. Selecciona cada modalidad y pulsa **Buscar
 
 ### 7. Controles y fallos
 
-Vuelve a **Conversación**. En el hilo actual, abre un rastro y señala la duración, los pasos y sus estados. Para revisar la consulta de pedido del primer hilo, usa **Historial**. Muestra el apartado RF-42 del [informe de 7B](cierre-7b.md) para explicar la interrupción controlada de vectores. Mantén los servicios activos durante la exposición.
+Vuelve a **Conversación**. En el hilo actual, abre un rastro y señala la duración, los pasos y sus estados. Para revisar la consulta de pedido del primer hilo, usa **Historial**. Muestra el apartado RF-42 del [informe de 7B](../docs/cierre-7b.md) para explicar la interrupción controlada de vectores. Mantén los servicios activos durante la exposición.
 
 > «Las herramientas de pedidos solo leen vistas y omiten los datos de contacto. El usuario de la aplicación puede guardar el hilo en MongoDB, pero no modificar las políticas. En 7B, al faltar los vectores, la operadora conservó la pregunta y pudo usar la búsqueda por texto».
 
 ### 8. Evaluación
 
-Muestra las [30 preguntas](preguntas-de-prueba.md) y la [comparación entre las dos corridas completas](informe-7cd.md). Señala Q14 para relacionar la evaluación con el supuesto de extravío.
+Muestra las [30 preguntas](../docs/preguntas-de-prueba.md) y la [comparación entre las dos corridas completas](../docs/informe-7cd.md). Señala Q14 para relacionar la evaluación con el supuesto de extravío.
 
 > «El criterio exige 27 aciertos y ningún fallo en escalamiento, falta de información, documentos no vigentes o acciones no permitidas. En 7B aprobaron las 30 preguntas. Al exigir cero observaciones aprobaron 27. De 125 frases, 122 tuvieron respaldo completo. En Q14 faltó precisar qué ocurriría si se confirmaba la pérdida. En 7C se recuperaron las fuentes de los 19 casos medibles en las tres primeras posiciones de la búsqueda híbrida. El copiloto aprobó 29 de 30. En un caso citó una sección distinta de la exigida. Recuperar una fuente y citarla son dos pasos diferentes».
 
-Después de la comparación, muestra el [cierre local de RF-41](cierre-rf41.md). El conjunto obtuvo 30 de 30 tras completar dos dictámenes sobre las respuestas originales, con 28 de 30 bajo el criterio estricto y 9 de 9 en los grupos críticos.
+Después de la comparación, muestra el [cierre local de RF-41](../docs/cierre-rf41.md). El conjunto obtuvo 30 de 30 tras completar dos dictámenes sobre las respuestas originales, con 28 de 30 bajo el criterio estricto y 9 de 9 en los grupos críticos.
 
-Contrasta el [resultado vigente](guia-tecnica.md#evaluación-vigente) con la [evaluación histórica de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). La recuperación consultó Atlas y las escrituras de prueba se hicieron en una réplica local aislada. El copiloto aprobó los 30 casos, incluidos los nueve críticos, con 128 de 128 frases respaldadas. La búsqueda híbrida recuperó las fuentes esperadas en 18 de 19 casos medibles. Distingue estos resultados de lo observado en vivo.
+Contrasta el [resultado vigente](../docs/guia-tecnica.md#evaluación-vigente) con la [evaluación histórica de 8H](../migration/8H-VERIFICACION.md#rf-41-después-del-corte). La recuperación consultó Atlas y las escrituras de prueba se hicieron en una réplica local aislada. El copiloto aprobó los 30 casos, incluidos los nueve críticos, con 128 de 128 frases respaldadas. La búsqueda híbrida recuperó las fuentes esperadas en 18 de 19 casos medibles. Distingue estos resultados de lo observado en vivo.
 
 ### 9. Cierre
 
@@ -265,8 +265,8 @@ Aclara que Wellmart es una empresa ficticia y que el laboratorio académico se e
 
 | Perfil | Pregunta | Respuesta breve |
 |---|---|---|
-| Arquitectura | ¿Por qué Spring AI y no LangGraph? | No se eligió por ser superior. Daba el mejor equilibrio entre capacidades, integración con Java y Spring Boot, simplicidad y mantenibilidad. El flujo sigue una secuencia con un ciclo acotado de herramientas y el estado se conserva en MongoDB. LangGraph aporta orquestación avanzada y coordinación de varios agentes, que este caso no requería inicialmente ([D6](operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph)). |
-| Arquitectura | ¿Por qué MongoDB Atlas? | El sistema combina flexibilidad documental, persistencia de contexto y recuperación semántica. Atlas guarda conversaciones, memorias, FAQ y políticas, y las recupera por palabras clave y por similitud en la misma plataforma. Eso reduce componentes y se integra con Spring Boot y Spring AI. Los pedidos siguen en PostgreSQL ([D7](operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento)). |
+| Arquitectura | ¿Por qué Spring AI y no LangGraph? | No se eligió por ser superior. Daba el mejor equilibrio entre capacidades, integración con Java y Spring Boot, simplicidad y mantenibilidad. El flujo sigue una secuencia con un ciclo acotado de herramientas y el estado se conserva en MongoDB. LangGraph aporta orquestación avanzada y coordinación de varios agentes, que este caso no requería inicialmente ([D6](../docs/operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph)). |
+| Arquitectura | ¿Por qué MongoDB Atlas? | El sistema combina flexibilidad documental, persistencia de contexto y recuperación semántica. Atlas guarda conversaciones, memorias, FAQ y políticas, y las recupera por palabras clave y por similitud en la misma plataforma. Eso reduce componentes y se integra con Spring Boot y Spring AI. Los pedidos siguen en PostgreSQL ([D7](../docs/operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento)). |
 | Arquitectura | ¿Qué cambia al ajustar la búsqueda? | `$vectorSearch` considera 200 candidatos. Cada rama aporta hasta 20 resultados a `$rankFusion`, con igual peso. El chat envía hasta cinco fuentes por lista al modelo. El umbral de conocimiento para semántica e híbrida es 0,66 en el laboratorio y 0,667 en Atlas. Una memoria pertinente también puede habilitar la respuesta. |
 | Arquitectura | ¿Cuánto tardó y costó? | La mediana de RF-41 en 7B fue 13,2 s por pregunta, incluida la evaluación. El contador de 7B estimó 3,97 USD para RF-41 y 0,87 USD para RF-42. Son referencias históricas. |
 | Administración de datos | ¿Cómo se filtra y caduca la información? | La búsqueda de memoria filtra por cliente y vigencia. Las conversaciones caducan tras 30 días sin actividad y las memorias tras 12 meses sin uso verificado. |
@@ -278,7 +278,7 @@ Aclara que Wellmart es una empresa ficticia y que el laboratorio académico se e
 | Pregunta | Respuesta y comprobación |
 |---|---|
 | ¿Qué ocurriría si cambiara el modelo de embeddings? | Habría que validar las dimensiones, volver a vectorizar el corpus y repetir la evaluación. Las consultas y los documentos se representan en el mismo espacio vectorial. |
-| ¿Por qué se consultan dos motores? | PostgreSQL conserva los pedidos de origen. MongoDB mantiene documentos, índices, eventos y memoria. La herramienta de pedido solo accede a vistas de lectura. PostgreSQL también muestra cómo el modelo decide, por su razonamiento, que necesita una herramienta externa para responder ([D1](operacion-y-decisiones.md#d1--postgresql-como-herramienta-del-agente)). |
+| ¿Por qué se consultan dos motores? | PostgreSQL conserva los pedidos de origen. MongoDB mantiene documentos, índices, eventos y memoria. La herramienta de pedido solo accede a vistas de lectura. PostgreSQL también muestra cómo el modelo decide, por su razonamiento, que necesita una herramienta externa para responder ([D1](../docs/operacion-y-decisiones.md#d1--postgresql-como-herramienta-del-agente)). |
 | ¿Puede tardar en desaparecer un documento caducado? | La limpieza por TTL es asíncrona. Las lecturas validan la fecha para excluir los datos vencidos mientras se completa la limpieza. |
 | ¿Cómo se comprueba que nadie inventó una respuesta? | Se abre la sección citada y se separan las condiciones de la política de los datos del pedido. El verificador y la evaluación ayudan a detectar errores. La operadora debe comprobar cualquier excepción antes de comunicarla. |
 | ¿Qué se proyecta si falla la consulta de pedido? | Se muestra el aviso técnico y se conserva el folio en el contexto de atención. Un fallo de servicio no demuestra pérdida, inexistencia ni titularidad. |
@@ -294,4 +294,4 @@ Para repetir el recorrido funcional, marca únicamente lo observado.
 - [ ] Se explicó la recuperación por texto y se distinguió la evidencia de 7B de lo observado en este ensayo.
 - [ ] Se detuvo la proyección, se cerraron las sesiones y se verificó el estado final de la copia.
 
-**Comprobación privada de cierre.** Repite el conteo inicial sin `-Confirmar`. El número de eventos puede cambiar con los turnos. Si hay autorización expresa de borrado y todos los datos del cliente 1 corresponden exclusivamente al ensayo en la copia desechable, el administrador puede aplicar el [procedimiento de RF-33](guia-tecnica.md#-eliminar-los-datos-de-un-cliente) al cliente del ensayo y repetir el conteo. Exige comprobante, tres recuentos en cero, índices verificados y cerrojo liberado. Con código 3 o 4 usa -SoloVerificar sin repetir el borrado. Ante cualquier duda, conserva la copia y registra el conteo.
+**Comprobación privada de cierre.** Repite el conteo inicial sin `-Confirmar`. El número de eventos puede cambiar con los turnos. Si hay autorización expresa de borrado y todos los datos del cliente 1 corresponden exclusivamente al ensayo en la copia desechable, el administrador puede aplicar el [procedimiento de RF-33](../docs/guia-tecnica.md#-eliminar-los-datos-de-un-cliente) al cliente del ensayo y repetir el conteo. Exige comprobante, tres recuentos en cero, índices verificados y cerrojo liberado. Con código 3 o 4 usa -SoloVerificar sin repetir el borrado. Ante cualquier duda, conserva la copia y registra el conteo.

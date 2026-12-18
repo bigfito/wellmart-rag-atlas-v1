@@ -57,7 +57,7 @@ La referencia de Q18 en [las preguntas de prueba](preguntas-de-prueba.md) emplea
 
 ## RF-42 · Ensayo técnico de 7D
 
-Se ejecutó el [guion](guion-demo.md) en `4f2491a`, antes del último ajuste de instrucciones. La cita de la fuente, los controles del chat y los avisos se comprobaron en Chromium con JavaScript. Se verificaron estos resultados con Claude Opus 5.5.
+Se ejecutó el [guion](../guided-demo/guion-demo.md) en `4f2491a`, antes del último ajuste de instrucciones. La cita de la fuente, los controles del chat y los avisos se comprobaron en Chromium con JavaScript. Se verificaron estos resultados con Claude Opus 5.5.
 
 | Paso | Evidencia |
 |---|---|
@@ -69,7 +69,7 @@ Se ejecutó el [guion](guion-demo.md) en `4f2491a`, antes del último ajuste de 
 | Límites | El cargo desconocido se remitió a Seguridad y Prevención de Fraude. La pregunta de estacionamiento quedó sin afirmar datos. El aviso «Acceso a pedidos» persistió al recargar y abrir el historial. |
 | Catálogo | «me arrepentí» devolvió 0 por texto, 50 por semántica y 20 por híbrida. |
 
-Se ejecutaron las [ocho vistas de Compass Web](compass-7d.md) en la pestaña de agregaciones, con vista previa automática desactivada. Los siete índices estaban listos y consultables. C02 y C03 mostraron una FAQ y dos secciones con 1024 dimensiones. C04 a C06 dieron 0, 5 y 5 filas con el límite de la guía y el vector real calculado en memoria. C07 mostró siete eventos tras el pedido y tres al recuperar la preferencia. C08 pasó de cero a una y a dos filas. El conteo privado del cliente de prueba antes de retirar el entorno fue de dos sesiones, 24 eventos y dos memorias.
+Se ejecutaron las [ocho vistas de Compass Web](../guided-demo/compass-7d.md) en la pestaña de agregaciones, con vista previa automática desactivada. Los siete índices estaban listos y consultables. C02 y C03 mostraron una FAQ y dos secciones con 1024 dimensiones. C04 a C06 dieron 0, 5 y 5 filas con el límite de la guía y el vector real calculado en memoria. C07 mostró siete eventos tras el pedido y tres al recuperar la preferencia. C08 pasó de cero a una y a dos filas. El conteo privado del cliente de prueba antes de retirar el entorno fue de dos sesiones, 24 eventos y dos memorias.
 
 Los ocho turnos tardaron entre 3,0 y 19,0 segundos cada uno. La eliminación de datos mediante RF-33 y el fallo inducido de vectores se explican con la evidencia de 7B.
 
@@ -93,4 +93,4 @@ Las 86 solicitudes de RF-41 suman **5,190696 USD estimados** frente al límite d
 
 **Actualización posterior.** La [evaluación completa de cierre](cierre-rf41.md) se ejecutó con las instrucciones definitivas y las referencias revisadas. Los resultados siguientes describen la decisión tomada en 7C y 7D.
 
-Se recomienda revisar el resultado integrado antes de incorporarlo a `main`. La recuperación híbrida mejoró en esta muestra y el aviso de privacidad se verificó en la interfaz. Las repeticiones dirigidas no permiten afirmar una mejora global de la precisión. Para medirla hace falta otra corrida completa autorizada con las instrucciones finales. La [lista de comprobación](guion-demo.md#lista-de-ensayo-y-cierre) queda disponible para repetir el recorrido funcional.
+Se recomienda revisar el resultado integrado antes de incorporarlo a `main`. La recuperación híbrida mejoró en esta muestra y el aviso de privacidad se verificó en la interfaz. Las repeticiones dirigidas no permiten afirmar una mejora global de la precisión. Para medirla hace falta otra corrida completa autorizada con las instrucciones finales. La [lista de comprobación](../guided-demo/guion-demo.md#lista-de-ensayo-y-cierre) queda disponible para repetir el recorrido funcional.

@@ -76,7 +76,7 @@ El perfil de integración incluye las pruebas unitarias y web. Revisar en Fallos
 .\mvnw.cmd spring-boot:run
 ```
 
-Abrir `http://127.0.0.1:8081/home` o la URL reservada. La aplicación debe arrancar con sus recursos actualizados. Usar **Conectar agente** y **Desconectar agente**. El [guion](../guion-demo.md) contiene pasos históricos con «Terminar conversación» y borrado de datos que aquí se reemplazan por los casos de la matriz.
+Abrir `http://127.0.0.1:8081/home` o la URL reservada. La aplicación debe arrancar con sus recursos actualizados. Usar **Conectar agente** y **Desconectar agente**. El [guion](../../guided-demo/guion-demo.md) contiene pasos históricos con «Terminar conversación» y borrado de datos que aquí se reemplazan por los casos de la matriz.
 
 ## Criterios y evidencias
 

@@ -8,21 +8,21 @@
 
 Wellmart ROC (Retail Operations Copilot) ayuda al personal de una tienda ficticia a comprobar la política y el pedido. **Adolfo Orozco eligió PostgreSQL para los pedidos (D1)**. La aplicación limita cada consulta al cliente de la sesión. MongoDB aporta la política vigente. Con datos sintéticos, **30/30 casos aprobados** tras un único rejuicio de las respuestas originales.
 
-[Caso de estudio (en inglés)](docs/case-study.md) · [Demo ejecutiva](docs/demos.md#pieza-1--ejecutiva-117-s) · [Demo técnica](docs/demos.md#pieza-2--técnica-592-s--9-min-52-s) · [Arranque rápido](#arranque-rápido)
+[Caso de estudio (en inglés)](docs/case-study.md) · [Demo ejecutiva](guided-demo/demos.md#pieza-1--ejecutiva-117-s) · [Demo técnica](guided-demo/demos.md#pieza-2--técnica-592-s--9-min-52-s) · [Arranque rápido](#arranque-rápido)
 
 [Arquitectura interactiva](docs/wellmart-roc-architecture.html) · [Guía técnica](docs/guia-tecnica.md) · [Resultados de pruebas](docs/guia-tecnica.md#-resultados-de-pruebas) · [Instalación de Atlas](docs/guia-tecnica.md#atlas-m10-desde-cero)
 
-![El pasaje citado sitúa el inicio del plazo en la entrega](docs/img/demo/demo-01-plazo-politica.png)
+![El pasaje citado sitúa el inicio del plazo en la entrega](guided-demo/img/demo-01-plazo-politica.png)
 
 ## Demostraciones en español
 
-2 MP4 silenciosos con rótulos en español y 0 pistas de audio. La [ficha](docs/demos.md) incluye capturas y huellas. Los vídeos se distribuyen por separado.
+2 MP4 silenciosos con rótulos en español y 0 pistas de audio. La [ficha](guided-demo/demos.md) incluye capturas y huellas. Los vídeos se distribuyen por separado.
 
-[Guía textual ejecutiva · 117 s](docs/guia-textual-ejecutiva.md) · [Guía textual técnica · 592 s](docs/guia-textual-tecnica.md)
+[Guía textual ejecutiva · 117 s](guided-demo/guia-textual-ejecutiva.md) · [Guía textual técnica · 592 s](guided-demo/guia-textual-tecnica.md)
 
-[![Demo ejecutiva · la respuesta](docs/img/demo/miniatura-ejecutiva-respuesta.png)](docs/demos.md#pieza-1--ejecutiva-117-s)
+[![Demo ejecutiva · la respuesta](guided-demo/img/miniatura-ejecutiva-respuesta.png)](guided-demo/demos.md#pieza-1--ejecutiva-117-s)
 
-[![Demo técnica · siete pasos](docs/img/demo/miniatura-tecnica-siete-pasos.png)](docs/demos.md#pieza-2--técnica-592-s--9-min-52-s)
+[![Demo técnica · siete pasos](guided-demo/img/miniatura-tecnica-siete-pasos.png)](guided-demo/demos.md#pieza-2--técnica-592-s--9-min-52-s)
 
 <picture>
   <source media="(max-width: 720px)" srcset="docs/img/rf-66-movil.png">

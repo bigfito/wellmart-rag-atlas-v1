@@ -8,21 +8,21 @@
 
 Wellmart ROC (Retail Operations Copilot) helps support staff at a fictional retailer check the policy and the order. **Adolfo Orozco chose PostgreSQL for orders (D1)**. The application restricts each lookup to the customer in the session. MongoDB supplies the current policy. On synthetic data, **30/30 cases passed** after the judge reassessed the original answers once.
 
-[Case study](docs/case-study.md) · [Executive demo (ES)](docs/demos.md#pieza-1--ejecutiva-117-s) · [Technical demo (ES)](docs/demos.md#pieza-2--técnica-592-s--9-min-52-s) · [Quick start](#quick-start)
+[Case study](docs/case-study.md) · [Executive demo (ES)](guided-demo/demos.md#pieza-1--ejecutiva-117-s) · [Technical demo (ES)](guided-demo/demos.md#pieza-2--técnica-592-s--9-min-52-s) · [Quick start](#quick-start)
 
 [Interactive architecture](docs/wellmart-roc-architecture.html) · [Technical guide (ES)](docs/guia-tecnica.md) · [Test results (ES)](docs/guia-tecnica.md#-resultados-de-pruebas) · [Atlas setup (ES)](docs/guia-tecnica.md#atlas-m10-desde-cero)
 
-![The cited passage starts the return window at delivery](docs/img/demo/demo-01-plazo-politica.png)
+![The cited passage starts the return window at delivery](guided-demo/img/demo-01-plazo-politica.png)
 
 ## Demos in Spanish
 
-2 silent MP4s with Spanish captions and 0 audio tracks. The [demo page (ES)](docs/demos.md) includes stills and checksums. The videos are distributed separately.
+2 silent MP4s with Spanish captions and 0 audio tracks. The [demo page (ES)](guided-demo/demos.md) includes stills and checksums. The videos are distributed separately.
 
-[Executive text guide · 117 s (ES)](docs/guia-textual-ejecutiva.md) · [Technical text guide · 592 s (ES)](docs/guia-textual-tecnica.md)
+[Executive text guide · 117 s (ES)](guided-demo/guia-textual-ejecutiva.md) · [Technical text guide · 592 s (ES)](guided-demo/guia-textual-tecnica.md)
 
-[![Executive demo · the answer](docs/img/demo/miniatura-ejecutiva-respuesta.png)](docs/demos.md#pieza-1--ejecutiva-117-s)
+[![Executive demo · the answer](guided-demo/img/miniatura-ejecutiva-respuesta.png)](guided-demo/demos.md#pieza-1--ejecutiva-117-s)
 
-[![Technical demo · seven steps](docs/img/demo/miniatura-tecnica-siete-pasos.png)](docs/demos.md#pieza-2--técnica-592-s--9-min-52-s)
+[![Technical demo · seven steps](guided-demo/img/miniatura-tecnica-siete-pasos.png)](guided-demo/demos.md#pieza-2--técnica-592-s--9-min-52-s)
 
 <picture>
   <source media="(max-width: 720px)" srcset="docs/img/rf-66-movil.png">

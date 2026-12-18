@@ -1,6 +1,6 @@
 # Wellmart ROC · Compass Web para la demostración 7D
 
-**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion de la demostración](guion-demo.md). El [ensayo de 7B](cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](informe-7cd.md) verificó C01 a C08 en Compass Web. Las consultas están escritas para el laboratorio local. Para el M10 usa la [variante para Atlas](#variante-para-mongodb-atlas).
+**Solo lectura en la copia sintética de `wellmart`.** Estas vistas acompañan el [guion de la demostración](guion-demo.md). El [ensayo de 7B](../docs/cierre-7b.md) consultó la base directamente. El [ensayo técnico de 7D](../docs/informe-7cd.md) verificó C01 a C08 en Compass Web. Las consultas están escritas para el laboratorio local. Para el M10 usa la [variante para Atlas](#variante-para-mongodb-atlas).
 
 ## Preparación privada
 

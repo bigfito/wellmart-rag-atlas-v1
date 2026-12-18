@@ -4,7 +4,7 @@
 
 **Resultado de preparación local del 18 de diciembre de 2026** · 48/48 destinos documentados y 0 incidencias de alcance documental abiertas. Las doce entregas anteriores están aceptadas. P13 documenta el corte candidato y queda para revisión independiente. La publicación, la CI del SHA definitivo y la lectura anónima de destinos públicos requieren comprobantes posteriores.
 
-El lector puede seguir la devolución de un pedido en el [caso](../../case-study.md), contrastar la [fuente](../../../knowledge-base/fuentes/policies/pol-devo-001.txt) y comprobar los límites del acceso en la [demostración](../../demos.md). El plazo de 30 días naturales se cuenta desde la entrega. El pedido comercial permanece fuera de la memoria conversacional.
+El lector puede seguir la devolución de un pedido en el [caso](../../case-study.md), contrastar la [fuente](../../../knowledge-base/fuentes/policies/pol-devo-001.txt) y comprobar los límites del acceso en la [demostración](https://github.com/bigfito/wellmart-roc/blob/v1.3.0/docs/demos.md). El plazo de 30 días naturales se cuenta desde la entrega. El pedido comercial permanece fuera de la memoria conversacional.
 
 ## Controles del corte
 
