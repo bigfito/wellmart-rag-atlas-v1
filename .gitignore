@@ -28,6 +28,9 @@ data/*/*
 # Presentaciones locales del proyecto
 /presentation/
 
+# Artículos locales para LinkedIn y Medium
+/article/
+
 # Archify guarda los archivos de trabajo en local. Las fuentes editables están en docs/diagramas/.
 .archify/
 # Los recibos y resúmenes de generación pueden contener rutas locales.
