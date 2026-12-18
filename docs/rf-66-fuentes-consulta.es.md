@@ -4,7 +4,7 @@
 
 **Cerrado · Aprobado el 13 de diciembre de 2026 · Ola 7**
 
-[Documento base, secciones 6.2 y 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.es.md) · [Maqueta aprobada](../frontend-mockups/fuentes-consulta.html)
+[Documento base, secciones 6.2 y 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.es.md) · [Maqueta aprobada](../frontend-mockups/home.html)
 
 ## Objetivo
 
@@ -23,7 +23,7 @@ La maqueta usa una consulta, posiciones y citas ilustrativas. La aplicación usa
 
 ## Referencia visual
 
-[Escritorio](../frontend-mockups/capturas/fuentes-consulta-escritorio.png) · [Móvil](../frontend-mockups/capturas/fuentes-consulta-movil.png)
+[Escritorio](img/rf-66-escritorio.png) · [Móvil](img/rf-66-movil.png)
 
 ## Verificación
 

@@ -4,7 +4,7 @@
 
 **Closed · Approved December 13, 2026 · Wave 7**
 
-[Base document, sections 6.2 and 7 (Spanish)](wellmart-mongodb-rag-v1.docx) · [Traceability matrix](matriz-trazabilidad.md) · [Approved mockup (Spanish)](../frontend-mockups/fuentes-consulta.html)
+[Base document, sections 6.2 and 7 (Spanish)](wellmart-mongodb-rag-v1.docx) · [Traceability matrix](matriz-trazabilidad.md) · [Approved mockup (Spanish)](../frontend-mockups/home.html)
 
 ## Objective
 
@@ -23,7 +23,7 @@ The mockup uses a sample query, rankings, and citations. The application uses da
 
 ## Visual reference
 
-[Desktop](../frontend-mockups/capturas/fuentes-consulta-escritorio.png) · [Mobile](../frontend-mockups/capturas/fuentes-consulta-movil.png)
+[Desktop](img/rf-66-escritorio.png) · [Mobile](img/rf-66-movil.png)
 
 ## Verification
 

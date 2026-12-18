@@ -465,8 +465,7 @@ preguntas donde cada grupo tiene alguna fuente entre las tres primeras. MRR es e
 pregunta y grupo, de `1 / mejor_posición_del_grupo`; un grupo ausente pone la pregunta a cero.
 Las preguntas sin fuente documental quedan fuera de esos promedios y se marcan «No aplica».
 
-La [lista de preguntas](preguntas-de-prueba.es.md) se genera a partir del JSON. Una prueba falla si ambos dejan de coincidir.
-Para regenerarla después de cambiar el JSON, ejecuta el siguiente comando.
+La [lista de preguntas en español de México](preguntas-de-prueba.es.md) y su [versión en inglés](preguntas-de-prueba.md) comparten los identificadores, las citas, las herramientas y los criterios de evaluación de `preguntas.json`. Actualiza el texto en inglés por identificador en `src/test/resources/evaluacion/preguntas.en.json`. Las pruebas comparan cada documento completo con el texto generado. Para regenerar ambos archivos, ejecuta el siguiente comando.
 
 ```powershell
 .\mvnw.cmd test-compile exec:java "-Dexec.mainClass=cloud.bigfito.rag.evaluacion.DocumentoPreguntas" "-Dexec.classpathScope=test"

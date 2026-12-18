@@ -337,7 +337,7 @@ Both `local` and `atlas` profiles are available. Community was verified in an is
 
 `fuentesEsperadas` contains groups. Citing one source from each group is sufficient. When different types of data or rules apply, a source from each corresponding group is required. An integration test checks that the model receives at least one source from each document group. Recall@3 is the proportion of questions for which every group has a source in the top three. MRR averages `1 / mejor_posición_del_grupo` across questions and groups. A missing group gives the question a score of zero. Questions without a documentary source are excluded from these averages and marked «No aplica».
 
-The [question list](preguntas-de-prueba.md) is generated from the JSON. A test fails if the two diverge. To regenerate the list after changing the JSON, run the following command.
+The [English question list](preguntas-de-prueba.md) and its [Mexican Spanish version](preguntas-de-prueba.es.md) share the same question IDs, citations, tools and evaluation criteria from `preguntas.json`. Maintain the English wording by question ID in `src/test/resources/evaluacion/preguntas.en.json`. Tests compare each complete document with its generated text. Run the following command to regenerate both files.
 
 ```powershell
 .\mvnw.cmd test-compile exec:java "-Dexec.mainClass=cloud.bigfito.rag.evaluacion.DocumentoPreguntas" "-Dexec.classpathScope=test"
