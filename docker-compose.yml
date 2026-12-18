@@ -15,8 +15,11 @@
 #   embeddings    : servidor de llama.cpp con voyage-4-nano, el modelo de pesos
 #                   abiertos de Voyage AI. Calcula los vectores en local, sin llave
 #                   de API. La primera vez descarga el modelo (374 MB).
+#   app           : aplicación Java 25 / Spring Boot 4.2.1 (wellmart-rag) empaquetada
+#                   con un JRE mínimo creado vía jdeps + jlink sobre Alpine 3.21.
 #
 # Uso: copiar .env.example a .env, ajustar passwords y `docker compose up -d`.
+# Perfil local completo: `$env:SPRING_PROFILES_ACTIVE='local'; docker compose up -d --wait`.
 
 name: mongodb-search
 
@@ -212,6 +215,43 @@ services:
       timeout: 5s
       retries: 6
       start_period: 300s
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: wellmart-rag:${APP_VERSION:-1.3.1}
+    hostname: app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fechas:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-atlas}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-wellmart}
+      POSTGRES_COPILOT_USER: ${POSTGRES_COPILOT_USER:-wellmart_copilot}
+      POSTGRES_COPILOT_PASSWORD: ${POSTGRES_COPILOT_PASSWORD:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WELLMART_ATLAS_HOST: ${WELLMART_ATLAS_HOST:-}
+      MONGODB_ATLAS_USERNAME: ${MONGODB_ATLAS_USERNAME:-wellmart_app}
+      MONGODB_ATLAS_PASSWORD: ${MONGODB_ATLAS_PASSWORD:-}
+      MONGODB_ATLAS_URI: ${MONGODB_ATLAS_URI:-}
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-${MONGODB_URI:-}}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-wellmart}
+      EMBEDDINGS_URL: ${DOCKER_EMBEDDINGS_URL:-http://embeddings:8080/v1/embeddings}
+      WELLMART_COOKIE_SEGURA: ${WELLMART_COOKIE_SEGURA:-false}
+      LOGGING_FILE_NAME: /tmp/wellmart-rag.log
+      JAVA_OPTS: ${JAVA_OPTS:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8081}:8081"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
     restart: unless-stopped
 
 # Datos: carpetas ./data/mongo, ./data/mongot, ./data/postgres y ./data/embeddings del
