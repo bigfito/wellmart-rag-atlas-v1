@@ -154,8 +154,8 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | | Componente | Versión | Para qué se usa |
 |:-:|---|---|---|
 | ☕ | Java | 25 | Lenguaje de la aplicación |
-| 🍃 | Spring Boot | 4.2.0 | Backend web, con Tomcat 11.0.27 embebido |
-| 🤖 | Spring AI | 2.1.0 | Orquestación del agente, herramientas y memoria. [Por qué no LangGraph](operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) |
+| 🍃 | Spring Boot | 4.2.1 | Backend web, con Tomcat 11.0.30 embebido |
+| 🤖 | Spring AI | 2.1.1 | Orquestación del agente, herramientas y memoria. [Por qué no LangGraph](operacion-y-decisiones.md#d6--spring-ai-en-lugar-de-langgraph) |
 | 🖼 | Thymeleaf | 3.1.7 | Pantallas del operador |
 | 📦 | Apache Maven | 3.10.3 | Compilación, fijado con Maven Wrapper |
 | 🥬 | MongoDB Atlas | M10 | Base operativa `wellmart`, Search y Vector Search. [Por qué Atlas](operacion-y-decisiones.md#d7--mongodb-atlas-para-la-memoria-y-el-conocimiento) |
