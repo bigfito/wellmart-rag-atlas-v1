@@ -2,7 +2,7 @@
 
 **English** · [Español (México)](guia-tecnica.es.md)
 
-[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=codex%2Fvalidacion-c)](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) ![Proposed release v1.3.0](https://img.shields.io/badge/propuesta-v1.3.0-294F72)
+[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) ![Proposed release v1.3.0](https://img.shields.io/badge/propuesta-v1.3.0-294F72)
 
 [Project overview](../README.md) · [Contents](#-contents)
 
@@ -297,7 +297,7 @@ The additional security and consistency tests are `SeguridadRf09IT`, `CatalogoRf
 
 ### 🗑 Deleting a customer's data
 
-**RF-33 in the validation revision.** First check the [deletion guide](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/rf-33-borrado.md) (Spanish) and [evidence index](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/evidencia-cierre/rf33/README.md) (Spanish). Apply the following editorial correction to the PostgreSQL row in the historical guide (line 593). Customers and orders reside in PostgreSQL. Operator accounts reside in MongoDB's `USUARIO` collection.
+**RF-33 deletion procedure.** First check the [deletion guide](rf-33-borrado.md) and [evidence index](evidencia-cierre/rf33/README.md). Customers and orders reside in PostgreSQL (read-only through 6 SQL views); operator accounts reside in MongoDB's `USUARIO` collection and stay outside deletion scope.
 
 Explicitly choose `-Perfil local` or `-Perfil atlas`. The Spring profile does not select the script's target. Review the host, database, customer, and permissions before confirming. For local use, check the Docker Desktop installation and its executable in `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. The customer ID must be a positive integer. Verify the count before making any changes. In a copy containing the revised procedure, inspect the parameters from the root with `Get-Help .\scripts\eliminar-datos-cliente.ps1 -Full`. Stop if the profile or identity is missing.
 
@@ -972,7 +972,7 @@ Tests and evaluations that use the [test properties](../src/test/resources/confi
 | E03 · installation | Trial M10, seven indexes, application session, and PostgreSQL. 32 steps, 7 permissions, and 50 SQL rules. | No LLM. Access was removed. An independent reviewer read the guide without performing a second installation. |
 | E04 · specification | [v0.61](wellmart-mongodb-rag-v1.docx) (Spanish) with 90 pages in both DOCX and PDF. | Document versioning is independent of the software version. |
 | E05 · snapshot C, December 16, 2026 | **1 747 local tests** = 1 177 Java unit tests + 133 integration tests + 319 Node tests + 118 Python tests. | **133 separate PowerShell checks** with test doubles. The integration count already includes the two RF-45 tests. |
-| E06 · [remote validation](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) | **6/6** CI jobs on `b5b01e749a7517a574f7767229fe81c640d0d164`. | The badge tracks the validation branch. The link opens that historical run. Recheck the release candidate. |
+| E06 · [remote validation](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) | **6/6** CI jobs on `b5b01e749a7517a574f7767229fe81c640d0d164`. | Historical run on the retired validation branch. The header badge now tracks `main`, where CI runs 6/6 green. |
 | E07 · RF-33 | [Per-customer deletion](#-deleting-a-customers-data) in isolated Community and Atlas environments. Community recorded 58/58 and 17 deletions (3 + 4 + 10). Atlas recorded 14 (2 + 3 + 9), and step 12 took 58 polls over 120.5 s. Operator accounts reside in MongoDB's `USUARIO` collection. | Deletion excludes the operator account and orders. |
 
 Snapshot C has 977 entries and SHA-256 `04b4d27f153547a9565e7a8b2407fb92a4b6af7a3b66e41280815f9cb9d56166`. The total excludes the first attempt at C, the IT-401 revalidation with a different inventory, remote CI, and link checks. It applies only to this revision.
@@ -1093,7 +1093,7 @@ The [MongoDB verifier](../knowledge-base/carga/verificar_mongodb.py) uses ten di
 
 ### 🧪 Running the test suites
 
-These commands preserve the lab's reference suites. See the [exact workflow](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/.github/workflows/ci.yml) for the CI selection in the validation revision. A partial selection cannot establish the total for C. Keep console output and reports private and check for test credentials before sharing results.
+These commands preserve the lab's reference suites. See the [CI workflow](../.github/workflows/ci.yml) for the automated CI selection on `main`. A partial selection cannot establish the total for C. Keep console output and reports private and check for test credentials before sharing results.
 
 1. **Java.** Unit and web layer tests run without Docker or calls to Claude.
 

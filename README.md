@@ -2,7 +2,7 @@
 
 **English** · [Español (México)](README.es.md)
 
-[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=codex%2Fvalidacion-c)](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) ![Proposed v1.3.0](https://img.shields.io/badge/proposed-v1.3.0-294F72)
+[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) ![Proposed v1.3.0](https://img.shields.io/badge/proposed-v1.3.0-294F72)
 
 **Bought 35 days ago. Delivered 21 days ago. Can I still request a return?** Yes. The 30 calendar days start at delivery. Eligibility still depends on the item and its condition.
 
@@ -55,7 +55,7 @@ Text and vector search bring back current policies and FAQs. The operator can op
 - **The setup trial** covered an isolated M10 installation without an LLM. The 32 steps included 7 permission checks and 50 SQL rules. Temporary access was removed.
 - [Specification v0.61 (Spanish)](docs/wellmart-mongodb-rag-v1.docx), 90 pages in DOCX and [PDF (Spanish)](docs/wellmart-mongodb-rag-v1.pdf). [68 requirements](docs/matriz-trazabilidad.md) = 64 closed + 2 merged + 2 approved as optional. The audit matched 311 forward and 311 reverse edges across an inventory of 413 paths.
 - **The regression suite** recorded **1,747 local tests** on the frozen test snapshot. Another **133 PowerShell checks** used test doubles and are counted separately.
-- **The validation run** recorded [6/6 CI jobs](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) on `b5b01e7`. The badge tracks the validation branch. The final revision still needs its own run.
+- **Continuous integration** recorded the historical [6/6 validation run](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) on `b5b01e7`. The badge now tracks `main`, where CI passes 6/6.
 - <a name="️-eliminar-los-datos-de-un-cliente"></a>**[Customer data deletion](docs/guia-tecnica.md#-deleting-a-customers-data)** covered deletion in isolated Community and Atlas environments. Operator accounts in MongoDB's `USUARIO` collection and orders in PostgreSQL are outside its scope. Commercial access is read-only through 6 SQL views. Deleting one customer’s memory preserved the other customer’s records.
 - [Top 3 retrieval](docs/guia-tecnica.md#retrieval-by-profile) on 19 questions. Text and semantic search found the expected sources in 14/19 and 17/19 on both profiles. Hybrid search reached 19/19 on Community and 18/19 on Atlas.
 - **Answer quality** · [30/30 evaluated and passed](docs/guia-tecnica.md#current-evaluation), 29/30 strict, 9/9 critical (Q22–Q30), 0 outdated citations and 5/5 independent reviews. Separate conversation checks (23a–23e) passed 5/5. Total LLM spend including the conversation and rejudging was 6.057800 USD.

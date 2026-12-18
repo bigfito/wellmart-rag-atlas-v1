@@ -2,7 +2,7 @@
 
 [English](guia-tecnica.md) · **Español (México)**
 
-[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=codex%2Fvalidacion-c)](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) ![Propuesta v1.3.0](https://img.shields.io/badge/propuesta-v1.3.0-294F72)
+[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) ![Propuesta v1.3.0](https://img.shields.io/badge/propuesta-v1.3.0-294F72)
 
 [Portada del proyecto](../README.es.md) · [Índice](#-contenido)
 
@@ -383,7 +383,7 @@ Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
 
 ### 🗑 Eliminar los datos de un cliente
 
-**RF-33 en la revisión de validación.** Comprueba primero la [guía de borrado](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/rf-33-borrado.md) y el [índice de evidencia](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/docs/evidencia-cierre/rf33/README.md). En la fila PostgreSQL de la guía histórica (línea 593), aplica esta corrección editorial. Clientes y pedidos están en PostgreSQL. Los operadores están en `USUARIO` de MongoDB.
+**Procedimiento de borrado RF-33.** Comprueba primero la [guía de borrado](rf-33-borrado.es.md) y el [índice de evidencia](evidencia-cierre/rf33/README.es.md). Clientes y pedidos están en PostgreSQL (solo lectura mediante 6 vistas SQL); las cuentas de operadores están en la colección `USUARIO` de MongoDB y quedan fuera del alcance del borrado.
 
 Elige explícitamente `-Perfil local` o `-Perfil atlas`. El perfil de Spring no selecciona el destino del script. Revisa host, base, cliente y permisos antes de confirmar. En local, comprueba la instalación de Docker Desktop y su ejecutable en `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. El identificador del cliente debe ser un entero positivo. Verifica el recuento antes de cualquier cambio. En una copia que incorpore el procedimiento revisado, consulta los parámetros desde la raíz con `Get-Help .\scripts\eliminar-datos-cliente.ps1 -Full`. Si falta el perfil o la identidad, detente.
 
@@ -1509,7 +1509,7 @@ Las pruebas y evaluaciones con las [propiedades de prueba](../src/test/resources
 | E03 · instalación | M10 de ensayo, siete índices, sesión de aplicación y PostgreSQL. 32 pasos, 7 permisos y 50 reglas SQL. | Sin LLM. Se retiraron los accesos. Hubo lectura independiente de la guía, sin segunda instalación. |
 | E04 · especificación | [v0.61](wellmart-mongodb-rag-v1.docx) con 90 páginas tanto en DOCX como en PDF. | Versión documental independiente del software. |
 | E05 · instantánea C del 16 dic 2026 | **1 747 pruebas locales** = 1 177 unitarias Java + 133 de integración + 319 Node + 118 Python. | **133 comprobaciones PowerShell aparte**, con dobles. Las dos de RF-45 ya cuentan en integración. |
-| E06 · [validación remota](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) | **6/6** trabajos de CI en `b5b01e749a7517a574f7767229fe81c640d0d164`. | La insignia consulta la rama de validación. El enlace abre esa ejecución histórica. Verificar de nuevo el candidato. |
+| E06 · [validación remota](https://github.com/bigfito/wellmart-roc/actions/runs/49963038213) | **6/6** trabajos de CI en `b5b01e749a7517a574f7767229fe81c640d0d164`. | Ejecución histórica en la rama de validación ya retirada. La insignia del encabezado ahora sigue la rama `main`, donde CI cierra 6/6 en verde. |
 | E07 · RF-33 | [Borrado por cliente](#-eliminar-los-datos-de-un-cliente) en Community y Atlas aislados. Community 58/58 y 17 eliminados (3 + 4 + 10). Atlas 14 (2 + 3 + 9), paso 12 con 58 sondeos en 120,5 s. Operadores en `USUARIO` de MongoDB. | La cuenta de operador y los pedidos quedan fuera del borrado. |
 
 La instantánea C tiene 977 entradas y SHA-256 `04b4d27f153547a9565e7a8b2407fb92a4b6af7a3b66e41280815f9cb9d56166`. Se excluyen el primer intento de C, la revalidación IT-401 con inventario distinto, la CI remota y las comprobaciones de enlaces. No se atribuye el total a otra revisión.
@@ -1668,7 +1668,7 @@ Q06 y Q22.
 
 ### 🧪 Cómo ejecutar las suites de pruebas
 
-Estos comandos conservan las suites de referencia del laboratorio. Para la selección de CI de la revisión de validación, consulta el [flujo exacto](https://github.com/bigfito/wellmart-roc/blob/b5b01e749a7517a574f7767229fe81c640d0d164/.github/workflows/ci.yml). No deduzcas de una selección parcial el total de C. Mantén la consola y los informes en privado y comprueba que no contengan credenciales de prueba antes de compartir resultados.
+Estos comandos conservan las suites de referencia del laboratorio. Para la selección automatizada de CI en `main`, consulta el [flujo de CI](../.github/workflows/ci.yml). No deduzcas de una selección parcial el total de C. Mantén la consola y los informes en privado y comprueba que no contengan credenciales de prueba antes de compartir resultados.
 
 1. **Java.** Las pruebas unitarias y de capa web se ejecutan sin Docker ni llamadas a Claude.
 
