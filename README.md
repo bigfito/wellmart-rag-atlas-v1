@@ -2,7 +2,7 @@
 
 **English** · [Español (México)](README.es.md)
 
-[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) ![Proposed v1.3.0](https://img.shields.io/badge/proposed-v1.3.0-294F72)
+[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) [![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-294F72)](https://github.com/bigfito/wellmart-roc/releases/tag/v1.3.0)
 
 **Bought 35 days ago. Delivered 21 days ago. Can I still request a return?** Yes. The 30 calendar days start at delivery. Eligibility still depends on the item and its condition.
 
@@ -10,7 +10,7 @@ Wellmart ROC (Retail Operations Copilot) helps support staff at a fictional reta
 
 [Case study](docs/case-study.md) · [Executive demo](guided-demo/demos.md#video-1--executive-demo-117-s) · [Technical demo](guided-demo/demos.md#video-2--technical-demo-592-s--9-min-52-s) · [Quick start](#quick-start)
 
-[Interactive architecture (Spanish)](docs/wellmart-roc-architecture.html) · [Technical guide](docs/guia-tecnica.md) · [Test results](docs/guia-tecnica.md#-test-results) · [Atlas setup](docs/guia-tecnica.md#setting-up-atlas-m10-from-scratch)
+[Interactive architecture (Spanish)](docs/wellmart-roc-architecture.html) · [Technical guide](docs/guia-tecnica.md) · [Test results](docs/guia-tecnica.md#-test-results) · [Database snapshots](data-backup/README.md) · [UI mockups](frontend-mockups/README.md) · [Atlas setup](docs/guia-tecnica.md#setting-up-atlas-m10-from-scratch)
 
 ![The cited passage starts the return window at delivery](guided-demo/img/demo-01-plazo-politica.png)
 
@@ -49,7 +49,7 @@ Text and vector search bring back current policies and FAQs. The operator can op
 
 [Documentation audit (Spanish)](docs/auditoria-documental/v1.3.0/DOCUMENTATION_AUDIT_REPORT.md)
 
-## Evidence for the proposed v1.3.0 release
+## Evidence for the v1.3.0 release
 
 - **Time display** converts timestamps to the configured time zone and preserves date-only values.
 - **The setup trial** covered an isolated M10 installation without an LLM. The 32 steps included 7 permission checks and 50 SQL rules. Temporary access was removed.
@@ -64,24 +64,36 @@ Text and vector search bring back current policies and FAQs. The operator can op
 
 Use Java 25, Docker Compose and PostgreSQL 18. Start at the repository root with the [configuration guide](docs/guia-tecnica.md#-getting-started). Keep credentials private. Use only an authorized test environment. The application and PostgreSQL run locally.
 
-- <a name="mongodb-atlas--entorno-operativo"></a>**Atlas** is the default. [Prepare an empty M10](docs/guia-tecnica.md#setting-up-atlas-m10-from-scratch) or [start an existing installation](docs/guia-tecnica.md#mongodb-atlas--operational-environment) with its indexes, operator and read-only SQL role already in place.
-- <a name="-puesta-en-marcha"></a>**Community** uses the `local` profile. [Set up a fresh lab](docs/guia-tecnica.md#-getting-started) or [resume an existing one](docs/guia-tecnica.md#mongodb-community--local-lab). Setup can replace data. Check the destination first.
+- <a name="mongodb-atlas--entorno-operativo"></a>**Atlas** is the default. [Prepare an empty M10](docs/guia-tecnica.md#setting-up-atlas-m10-from-scratch), [seed Atlas from the Community snapshot](data-backup/ATLAS-MIGRATION-GUIDE.md), or [start an existing installation](docs/guia-tecnica.md#mongodb-atlas--operational-environment) with its indexes, operator and read-only SQL role already in place.
+- <a name="-puesta-en-marcha"></a>**Community** uses the `local` profile. [Restore the preloaded snapshots](data-backup/README.md) (fastest), [set up a fresh lab from scratch](docs/guia-tecnica.md#-getting-started), or [resume an existing one](docs/guia-tecnica.md#mongodb-community--local-lab). Setup can replace data. Check the destination first.
 
 <a name="️-cómo-arrancar-la-aplicación"></a>[Run the tests](docs/guia-tecnica.md#-running-the-test-suites) · [Evaluation](docs/guia-tecnica.md#-evaluation) · [Limitations and precautions](docs/guia-tecnica.md#-notes-and-limitations) · [Start the application](docs/guia-tecnica.md#-starting-the-application)
 
-On a **prepared** installation, run only the block for your profile from PowerShell. The Atlas launcher reads the private root configuration file. It prompts only when `MONGODB_ATLAS_PASSWORD` is empty and the URI template still contains `${MONGODB_ATLAS_PASSWORD}`.
+On a **prepared** installation, run only the block for your profile from PowerShell. You can run the application **Dockerized** (slim Java 25 `jlink` image in `docker-compose.yml`, startup order `postgres` → `fechas` → `app`) or directly on the host with Maven:
 
-**Atlas**
+**Atlas (Docker, default profile)**
+
+```powershell
+docker compose up -d --wait app
+```
+
+**Atlas (host launcher)** — reads the private root configuration file and prompts only when `MONGODB_ATLAS_PASSWORD` is empty and the URI template still contains `${MONGODB_ATLAS_PASSWORD}`.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1
 ```
 
-**Community** · [Review the lab checks](docs/guia-tecnica.md#-checking-the-environment). The smoke tests recreate the disposable database.
+**Community (Docker, full local stack)** · [Review the lab checks](docs/guia-tecnica.md#-checking-the-environment). The smoke tests recreate the disposable database.
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE='local'; docker compose up -d --wait
+```
+
+**Community (host Maven run)**
 
 ```powershell
 docker compose up -d --wait mongod mongot postgres fechas embeddings
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
 ```
 
-Open `http://127.0.0.1:8081/login`. Keep the explicit loopback binding for direct starts. Stop with `Ctrl+C` and shut down only services you started. Model calls require separate approval.
+Open `http://127.0.0.1:8081/login`. Sign-in, catalogs, order views, and local vector search (`voyage-4-nano`) run without external API keys. Live generative answers from the copilot require your own `ANTHROPIC_API_KEY` and separate authorization. Keep the explicit loopback binding for direct starts. Stop with `Ctrl+C` and shut down only services you started.

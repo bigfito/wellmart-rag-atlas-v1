@@ -2,7 +2,7 @@
 
 [English](README.md) · **Español (México)**
 
-[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) ![Propuesta v1.3.0](https://img.shields.io/badge/propuesta-v1.3.0-294F72)
+[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) [![Versión v1.3.0](https://img.shields.io/badge/versi%C3%B3n-v1.3.0-294F72)](https://github.com/bigfito/wellmart-roc/releases/tag/v1.3.0)
 
 **Compré hace 35 días y recibí el pedido hace 21. ¿Aún puedo pedir la devolución?** Sí. Los 30 días naturales cuentan desde la entrega. La aceptación depende del producto y de su estado.
 
@@ -10,7 +10,7 @@ Wellmart ROC (Retail Operations Copilot) ayuda al personal de una tienda fictici
 
 [Caso de estudio](docs/case-study.es.md) · [Demo ejecutiva](guided-demo/demos.es.md#pieza-1--ejecutiva-117-s) · [Demo técnica](guided-demo/demos.es.md#pieza-2--técnica-592-s--9-min-52-s) · [Arranque rápido](#arranque-rápido)
 
-[Arquitectura interactiva](docs/wellmart-roc-architecture.html) · [Guía técnica](docs/guia-tecnica.es.md) · [Resultados de pruebas](docs/guia-tecnica.es.md#-resultados-de-pruebas) · [Instalación de Atlas](docs/guia-tecnica.es.md#atlas-m10-desde-cero)
+[Arquitectura interactiva](docs/wellmart-roc-architecture.html) · [Guía técnica](docs/guia-tecnica.es.md) · [Resultados de pruebas](docs/guia-tecnica.es.md#-resultados-de-pruebas) · [Snapshots de datos](data-backup/README.es.md) · [Maquetas UI](frontend-mockups/README.es.md) · [Instalación de Atlas](docs/guia-tecnica.es.md#atlas-m10-desde-cero)
 
 ![El pasaje citado sitúa el inicio del plazo en la entrega](guided-demo/img/demo-01-plazo-politica.png)
 
@@ -49,7 +49,7 @@ Las búsquedas textual y vectorial recuperan políticas y preguntas frecuentes v
 
 [Auditoría documental](docs/auditoria-documental/v1.3.0/DOCUMENTATION_AUDIT_REPORT.md)
 
-## Evidencia para la versión propuesta v1.3.0
+## Evidencia de la versión v1.3.0
 
 - **La aplicación** convierte los instantes a la zona horaria configurada y conserva las fechas sin hora.
 - **El ensayo** cubrió una instalación en un M10 aislado sin LLM. Los 32 pasos incluyeron 7 comprobaciones de permisos y 50 reglas SQL. Se retiraron los accesos temporales.
@@ -64,24 +64,36 @@ Las búsquedas textual y vectorial recuperan políticas y preguntas frecuentes v
 
 Usa Java 25, Docker Compose y PostgreSQL 18. Parte de la raíz del repositorio con la [guía de configuración](docs/guia-tecnica.es.md#-puesta-en-marcha). Protege las credenciales y usa solo un entorno de ensayo autorizado. La aplicación y PostgreSQL se ejecutan en local.
 
-- <a name="mongodb-atlas--entorno-operativo"></a>**Atlas** es el perfil predeterminado. [Prepara un M10 vacío](docs/guia-tecnica.es.md#atlas-m10-desde-cero) o [arranca una instalación existente](docs/guia-tecnica.es.md#mongodb-atlas--entorno-operativo) con los índices, el operador y el rol SQL de lectura ya configurados.
-- <a name="-puesta-en-marcha"></a>**Community** usa el perfil `local`. [Prepara un laboratorio nuevo](docs/guia-tecnica.es.md#-puesta-en-marcha) o [reanuda uno existente](docs/guia-tecnica.es.md#mongodb-community--laboratorio-local). La carga puede reemplazar datos. Confirma primero el destino.
+- <a name="mongodb-atlas--entorno-operativo"></a>**Atlas** es el perfil predeterminado. [Prepara un M10 vacío](docs/guia-tecnica.es.md#atlas-m10-desde-cero), [carga Atlas desde el snapshot de Community](data-backup/ATLAS-MIGRATION-GUIDE.es.md) o [arranca una instalación existente](docs/guia-tecnica.es.md#mongodb-atlas--entorno-operativo) con los índices, el operador y el rol SQL de lectura ya configurados.
+- <a name="-puesta-en-marcha"></a>**Community** usa el perfil `local`. [Restaura los snapshots precargados](data-backup/README.es.md) (opción más rápida), [prepara un laboratorio nuevo desde cero](docs/guia-tecnica.es.md#-puesta-en-marcha) o [reanuda uno existente](docs/guia-tecnica.es.md#mongodb-community--laboratorio-local). La carga puede reemplazar datos. Confirma primero el destino.
 
 <a name="️-cómo-arrancar-la-aplicación"></a>[Ejecutar las pruebas](docs/guia-tecnica.es.md#-cómo-ejecutar-las-suites-de-pruebas) · [Evaluación](docs/guia-tecnica.es.md#-evaluación) · [Límites y precauciones](docs/guia-tecnica.es.md#-notas-y-limitaciones) · [Arrancar la aplicación](docs/guia-tecnica.es.md#-cómo-arrancar-la-aplicación)
 
-En una instalación **ya preparada**, ejecuta solo el bloque de tu perfil en PowerShell. El lanzador de Atlas lee el archivo privado de configuración de la raíz. Solo solicita la contraseña cuando `MONGODB_ATLAS_PASSWORD` está vacía y la plantilla de URI contiene `${MONGODB_ATLAS_PASSWORD}`.
+En una instalación **ya preparada**, ejecuta solo el bloque de tu perfil en PowerShell. Puedes correr la aplicación **dockerizada** (imagen delgada Java 25 con `jlink` en `docker-compose.yml`, orden de arranque `postgres` → `fechas` → `app`) o directamente en el equipo con Maven:
 
-**Atlas**
+**Atlas (Docker, perfil predeterminado)**
+
+```powershell
+docker compose up -d --wait app
+```
+
+**Atlas (lanzador en el equipo)** — lee el archivo privado de configuración de la raíz y solo solicita la contraseña cuando `MONGODB_ATLAS_PASSWORD` está vacía y la plantilla de URI contiene `${MONGODB_ATLAS_PASSWORD}`.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\iniciar-atlas.ps1
 ```
 
-**Community** · [Revisa los controles del laboratorio](docs/guia-tecnica.es.md#-comprobar-el-entorno). Las pruebas de humo recrean la base desechable.
+**Community (Docker, stack local completo)** · [Revisa los controles del laboratorio](docs/guia-tecnica.es.md#-comprobar-el-entorno). Las pruebas de humo recrean la base desechable.
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE='local'; docker compose up -d --wait
+```
+
+**Community (arranque directo con Maven)**
 
 ```powershell
 docker compose up -d --wait mongod mongot postgres fechas embeddings
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
 ```
 
-Abre `http://127.0.0.1:8081/login`. Mantén la dirección local explícita en el arranque directo. Detén con `Ctrl+C` y apaga solo los servicios que iniciaste. Las llamadas al modelo requieren autorización aparte.
+Abre `http://127.0.0.1:8081/login`. El inicio de sesión, los catálogos, las vistas de pedidos y la búsqueda vectorial local (`voyage-4-nano`) funcionan sin claves externas. Las respuestas generativas del copiloto requieren tu propia `ANTHROPIC_API_KEY` y autorización aparte. Mantén la dirección local explícita en el arranque directo. Detén con `Ctrl+C` y apaga solo los servicios que iniciaste.

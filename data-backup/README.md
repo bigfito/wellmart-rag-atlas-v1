@@ -39,11 +39,13 @@ This directory stores verified, portable snapshots of the local **PostgreSQL 18.
 3. Re-apply the read-only copilot role and view grants with your chosen password (see [03-rol-solo-lectura.sql](../data-models/postgresql-model/03-rol-solo-lectura.sql)):
 
    ```powershell
+   $env:POSTGRES_COPILOT_PASSWORD = "<your-copilot-db-password>"
    docker compose cp data-models/postgresql-model/03-rol-solo-lectura.sql postgres:/tmp/03-rol-solo-lectura.sql
-   docker compose exec -T postgres sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v copilot_password="$POSTGRES_COPILOT_PASSWORD" -f /tmp/03-rol-solo-lectura.sql && rm -f /tmp/03-rol-solo-lectura.sql'
+   docker compose exec -T -e "POSTGRES_COPILOT_PASSWORD=$($env:POSTGRES_COPILOT_PASSWORD)" postgres sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v copilot_password="$POSTGRES_COPILOT_PASSWORD" -f /tmp/03-rol-solo-lectura.sql && rm -f /tmp/03-rol-solo-lectura.sql'
+   Remove-Item Env:POSTGRES_COPILOT_PASSWORD -ErrorAction SilentlyContinue
    ```
 
-   *(Note: pass `POSTGRES_COPILOT_PASSWORD` into the shell command or prompt without committing it.)*
+   *(Note: pass `POSTGRES_COPILOT_PASSWORD` into the container via `-e`, because the `postgres` service does not carry it by default. Use the same password in your local `.env`.)*
 
 4. Start `fechas` so recent synthetic order dates stay anchored to `America/Mexico_City`:
 
@@ -68,16 +70,54 @@ This directory stores verified, portable snapshots of the local **PostgreSQL 18.
    docker compose exec -T mongod sh -c 'mongorestore --host=localhost --port=27017 -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase=admin --gzip --archive=/tmp/mongodb-snapshot-2022612.archive.gz --drop && rm -f /tmp/mongodb-snapshot-2022612.archive.gz'
    ```
 
-3. Create or refresh the least-privilege MongoDB users (`wellmart_app`, `wellmart_alta`, `wellmart_pruebas`) using [07-usuarios-y-roles.js](../data-models/mongodb-model/07-usuarios-y-roles.js) with passwords supplied via environment variables.
+3. Create or refresh the least-privilege MongoDB users (`wellmart_app`, `wellmart_alta`, `wellmart_pruebas`) using [07-usuarios-y-roles.js](../data-models/mongodb-model/07-usuarios-y-roles.js) with passwords supplied only for this command:
+
+   ```powershell
+   $env:WELLMART_APP_PASSWORD = "<strong-password-app>"
+   $env:WELLMART_ALTA_PASSWORD = "<strong-password-alta>"
+   $env:WELLMART_PRUEBAS_PASSWORD = "<strong-password-pruebas>"
+   docker compose cp data-models/mongodb-model/07-usuarios-y-roles.js mongod:/tmp/07-usuarios-y-roles.js
+   docker compose exec -T `
+     -e "WELLMART_APP_PASSWORD=$($env:WELLMART_APP_PASSWORD)" `
+     -e "WELLMART_ALTA_PASSWORD=$($env:WELLMART_ALTA_PASSWORD)" `
+     -e "WELLMART_PRUEBAS_PASSWORD=$($env:WELLMART_PRUEBAS_PASSWORD)" `
+     mongod sh -c 'mongosh --quiet --norc -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin /tmp/07-usuarios-y-roles.js && rm -f /tmp/07-usuarios-y-roles.js'
+   Remove-Item Env:WELLMART_APP_PASSWORD, Env:WELLMART_ALTA_PASSWORD, Env:WELLMART_PRUEBAS_PASSWORD -ErrorAction SilentlyContinue
+   ```
 
 4. Recreate the 7 MongoDB Search / Vector Search indexes in `mongot` over the restored documents (which already include their `voyage-4-nano` embeddings):
-   - [01-colecciones-e-indices.js](../data-models/mongodb-model/01-colecciones-e-indices.js) (creates `faq` and `policy` search/vector indexes)
-   - [04-memoria-colecciones-e-indices.js](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) (creates `session` and `customer_memory` search/vector indexes)
 
-5. **Optional — reset operator login passwords:** The restored `USUARIO` collection contains 12 synthetic test/demo accounts (`maria.lopez`, `teresa.aguilar`, `raul.ceballos`, `ines.molinari`, and 8 `prueba.it.*` integration accounts) with BCrypt hashes only. To assign your own local passwords, run the application once with the `local,seed` profile as documented in the [technical guide](../docs/guia-tecnica.md).
+   ```powershell
+   docker compose run --rm --no-deps --entrypoint sh `
+     -v "${PWD}/data-models/mongodb-model:/scripts:ro" `
+     -e "WELLMART_DB=wellmart" `
+     -e "WELLMART_VECTOR_MODE=local" `
+     mongod -c '
+       set -eu
+       mongosh --quiet --norc "mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongod:27017/admin?authSource=admin&directConnection=true" /scripts/01-colecciones-e-indices.js
+       mongosh --quiet --norc "mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongod:27017/admin?authSource=admin&directConnection=true" /scripts/04-memoria-colecciones-e-indices.js
+     '
+   ```
 
-6. Start the Dockerized application in `local` mode:
+   *(Uses [01-colecciones-e-indices.js](../data-models/mongodb-model/01-colecciones-e-indices.js) for `faq`/`policy` and [04-memoria-colecciones-e-indices.js](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) for `session`/`customer_memory`, without needing local MongoDB tools.)*
+
+5. **Optional — reset operator login passwords:** The restored `USUARIO` collection contains 12 synthetic test/demo accounts (`maria.lopez`, `teresa.aguilar`, `raul.ceballos`, `ines.molinari`, and 8 `prueba.it.*` integration accounts) with BCrypt hashes only. To assign your own local password (for example, to `maria.lopez`), create a temporary JSON file **outside** the repository and run the one-shot `local,seed` profile:
+
+   ```powershell
+   $seedFile = Join-Path $env:TEMP "wellmart-operadores-seed.json"
+   '[{"username":"maria.lopez","displayName":"María López","password":"<password-min-12-chars>"}]' | Set-Content -Encoding UTF8 -Path $seedFile
+   $env:WELLMART_ALTA_ARCHIVO = $seedFile
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,seed"
+   Remove-Item $seedFile -Force -ErrorAction SilentlyContinue
+   Remove-Item Env:WELLMART_ALTA_ARCHIVO -ErrorAction SilentlyContinue
+   ```
+
+   *(See the [technical guide](../docs/guia-tecnica.md) for additional operator options.)*
+
+6. Start the Dockerized application in `local` mode (brings up `app` alongside `postgres`, `fechas`, `mongod`, `mongot`, `embeddings`, and `compass`):
 
    ```powershell
    $env:SPRING_PROFILES_ACTIVE='local'; docker compose up -d --wait
    ```
+
+   Open `http://127.0.0.1:8081/login`. Sign-in, catalogs, order views, and local vector search (`voyage-4-nano`) work without any external API key; live generative answers from the copilot require your own `ANTHROPIC_API_KEY` in `.env`.

@@ -2,7 +2,7 @@
 
 **English** · [Español (México)](guia-tecnica.es.md)
 
-[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) ![Proposed release v1.3.0](https://img.shields.io/badge/propuesta-v1.3.0-294F72)
+[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) [![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-294F72)](https://github.com/bigfito/wellmart-roc/releases/tag/v1.3.0)
 
 [Project overview](../README.md) · [Contents](#-contents)
 
@@ -138,7 +138,8 @@ This is a design assumption. Moving orders to MongoDB as an operational data lay
 
 ```text
 .
-├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web, PostgreSQL, fechas y embeddings
+├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web, PostgreSQL, fechas, embeddings y app
+├── 🐳 Dockerfile · docker/    imagen Java 25 (jlink sobre Alpine) y entrypoint del servicio app
 ├── 🔑 Plantilla de entorno    configuración de ejemplo para la copia privada
 ├── 📦 pom.xml · mvnw          proyecto Maven con wrapper
 ├── ⚙ config/                 mongod.conf y mongot.conf
@@ -146,8 +147,9 @@ This is a design assumption. Moving orders to MongoDB as an operational data lay
 ├── 📘 docs/                   requerimientos, reglas y arquitectura
 ├── 🎬 guided-demo/            guion de demostración, vistas de Compass Web, ficha, guías textuales y capturas
 ├── 🗄 data-models/            modelos de datos de PostgreSQL y de MongoDB
+├── 📦 data-backup/            snapshots verificados (PostgreSQL y MongoDB) y guía de migración a Atlas
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
-├── 🧪 frontend-mockups/       maquetas y estados de diseño
+├── 🧪 frontend-mockups/       maquetas estáticas versionadas (v1/)
 ├── ☁ migration/              plan, herramientas, pruebas y resultados de la migración a Atlas
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
@@ -160,6 +162,8 @@ This is a design assumption. Moving orders to MongoDB as an operational data lay
 | 🎬 [`guided-demo/`](../guided-demo/README.md) | [Demos](../guided-demo/demos.md), [demo script](../guided-demo/guion-demo.md), [written guides](../guided-demo/guia-textual-ejecutiva.md) ([technical guide](../guided-demo/guia-textual-tecnica.md)), [Compass Web views](../guided-demo/compass-7d.md), and screenshots |
 | 🐘 [`data-models/postgresql-model/`](../data-models/postgresql-model/) | The `retail` schema, synthetic data, read-only role, copilot queries, verification, and automatic date updates, all documented in [MODELO-DATOS-POSTGRESQL.md](../data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.md) |
 | 🥬 [`data-models/mongodb-model/`](../data-models/mongodb-model/) | Collections, validators, indexes, queries, and tests for the [knowledge base](../data-models/mongodb-model/MODELO-DATOS-MONGODB.md), [memory](../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.md), and [operators](../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) |
+| 📦 [`data-backup/`](../data-backup/README.md) | Verified snapshots for PostgreSQL 18 and MongoDB Community, restore guides, and the [beginner Atlas migration guide](../data-backup/ATLAS-MIGRATION-GUIDE.md) |
+| 🧪 [`frontend-mockups/`](../frontend-mockups/README.md) | Versioned static screen catalog (`v1/`) exported from the production Thymeleaf templates |
 | 📚 [`knowledge-base/`](../knowledge-base/README.md) | [Fact sheet](../knowledge-base/hechos-wellmart.md), product sheets, source texts, and scripts that generate and verify the PDFs |
 | 🎨 [`branding/`](../branding/) | [BRANDING.md](../branding/BRANDING.md) covers colors, typography, components, and CSS variables |
 | ☕ [`src/main/resources/`](../src/main/resources/) | Shared configuration, `atlas` and `local` profiles, 55 PDFs in `policies/`, and 5 PDFs in `faqs/` |
@@ -191,25 +195,30 @@ Compose requires `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD`, `MONGOT_PASSWORD`
 
    Replace the sample values privately. Set separate credentials for administration, the application (`MONGODB_URI` and `POSTGRES_COPILOT_PASSWORD`), and operator registration (`MONGODB_ALTA_URI`). RF-47 also checks `ANTHROPIC_API_KEY`. Keep this file private. Turns that use the external model may incur charges.
 
-2. **Start the services.** Include Compass Web for the demo.
+> [!TIP]
+> **Fastest local start:** restore the preloaded PostgreSQL 18 and MongoDB Community snapshots following [data-backup/README.md](../data-backup/README.md) instead of running every schema and PDF loader script from scratch.
+
+2. **Start the database and embedding services first.** Do **not** start `fechas` or `app` yet while PostgreSQL is empty (`app` defaults to the `atlas` profile and `fechas` expects the `retail` schema).
 
    ```powershell
-   docker compose up -d --wait
+   docker compose up -d --wait mongod mongot postgres embeddings compass
    ```
 
-3. **Set up PostgreSQL.** Follow [Order data](#-order-data-in-postgresql) to create the schema, load both datasets, and configure the read-only role. If `fechas` started with an empty database, restart it after loading to update the dates without waiting for the next hourly cycle.
+3. **Set up PostgreSQL.** Follow [Order data](#-order-data-in-postgresql) to create the schema, load both datasets, and configure the read-only role. Then start `fechas` so recent order dates stay current:
 
    ```powershell
-   docker compose restart fechas
    docker compose up -d --wait fechas
    ```
 
 4. **Set up MongoDB.** Complete all steps in [Creating the collections](#-creating-and-testing-the-collections), including indexes, disposable tests, users, and loading the PDFs and their vectors. Check that the indexes are ready.
 5. **Set up access.** Register operators with the `local,seed` profiles as described under [Access](#-access). Then follow [Checking the environment](#-checking-the-environment) and fix any failures before continuing.
-6. **Verify and start the application.** Run each command only if the previous one succeeded. Open `http://127.0.0.1:8081/login` and sign in as an operator created in the previous step.
+6. **Verify and start the application.** Run the Dockerized app in `local` mode or launch directly with Maven. Open `http://127.0.0.1:8081/login` and sign in as an operator created in the previous step.
 
    ```powershell
    .\mvnw.cmd verify
+   # Option A — Dockerized (slim Java 25 jlink image)
+   $env:SPRING_PROFILES_ACTIVE='local'; docker compose up -d --wait app
+   # Option B — Direct Maven run on the host
    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
    ```
 
@@ -911,7 +920,7 @@ Follow these steps to register or update sample operators in the **local lab**.
 
 MongoDB stores every conversation from `/home` in the `session` and `session_event` collections. This lets the copilot understand follow-up questions and preserves conversations across application restarts.
 
-- 🗄 **Native MongoDB storage (`MongoSessionRepository`).** This implements Spring AI 2.1.0's `SessionRepository` and complies with the data model's strict validators. It uses BSON documents without `_class`, stores `metadata.customer_id` as a 64-bit value (`Long`), and assigns consecutive `seq` numbers per conversation within a transaction conditioned on `event_version`. It supports searches on `message_content` (`searchEvents`) and a rolling **30-day** expiration (`expires_at`) renewed for the session and all its events. Expired records cannot be read or accept new events, even while MongoDB's TTL thread has yet to physically delete them.
+- 🗄 **Native MongoDB storage (`MongoSessionRepository`).** This implements Spring AI 2.1.1's `SessionRepository` and complies with the data model's strict validators. It uses BSON documents without `_class`, stores `metadata.customer_id` as a 64-bit value (`Long`), and assigns consecutive `seq` numbers per conversation within a transaction conditioned on `event_version`. It supports searches on `message_content` (`searchEvents`) and a rolling **30-day** expiration (`expires_at`) renewed for the session and all its events. Expired records cannot be read or accept new events, even while MongoDB's TTL thread has yet to physically delete them.
 - 🔗 **Active conversation and ownership (RF-03 and RF-44).** The HTTP session identifies the active conversation by `wellmart.conversacionId`. MongoDB stores its content, the operator (`metadata.principal_name`), and the customer when applicable (`metadata.customer_id`). Changing or removing the customer disconnects the agent. Click **Conectar agente** to start another conversation. With `GET /home?conversacionId=<id>`, you can resume only an open, unexpired conversation that you own. Closed conversations are read-only.
 - 🔎 **Combined search and in-conversation threshold (`RF-02`, `RF-03`, and `RF-08`).** The first turn or an exact document code triggers a single search. Later turns search both the standalone question and its contextualized version. Each list combines results without duplicates, taking up to **3** sources from the standalone question first, then adding contextualized results up to a total of **5** (`wellmart.copiloto.fuentes-por-lista`). Documentary evidence suffices if the standalone question meets the threshold or if the contextualized version meets it and the system detects a follow-up. See the [turn contracts](contratos-aplicacion.md) for memory and tool exceptions.
 - 🏷 **Conversation title.** The first question determines `metadata.title` (up to `wellmart.memoria.longitud-maxima-titulo: 120` characters). The `atlas` profile stores only the title. Atlas computes its vector in `session_autoembed_index`. In the `local` profile, `EmbeddingsService` computes a 1024-dimensional vector for `title_embedding` (`RF-34`). If the service fails, the conversation continues and saves the title without a vector.

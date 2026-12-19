@@ -2,7 +2,7 @@
 
 [English](guia-tecnica.md) · **Español (México)**
 
-[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) ![Propuesta v1.3.0](https://img.shields.io/badge/propuesta-v1.3.0-294F72)
+[![CI](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bigfito/wellmart-roc/actions/workflows/ci.yml) [![Versión v1.3.0](https://img.shields.io/badge/versi%C3%B3n-v1.3.0-294F72)](https://github.com/bigfito/wellmart-roc/releases/tag/v1.3.0)
 
 [Portada del proyecto](../README.es.md) · [Índice](#-contenido)
 
@@ -173,7 +173,8 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 
 ```text
 .
-├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web, PostgreSQL, fechas y embeddings
+├── 🐳 docker-compose.yml      MongoDB, mongot, Compass Web, PostgreSQL, fechas, embeddings y app
+├── 🐳 Dockerfile · docker/    imagen Java 25 (jlink sobre Alpine) y entrypoint del servicio app
 ├── 🔑 Plantilla de entorno    configuración de ejemplo para la copia privada
 ├── 📦 pom.xml · mvnw          proyecto Maven con wrapper
 ├── ⚙ config/                 mongod.conf y mongot.conf
@@ -181,8 +182,9 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 ├── 📘 docs/                   requerimientos, reglas y arquitectura
 ├── 🎬 guided-demo/            guion de demostración, vistas de Compass Web, ficha, guías textuales y capturas
 ├── 🗄 data-models/            modelos de datos de PostgreSQL y de MongoDB
+├── 📦 data-backup/            snapshots verificados (PostgreSQL y MongoDB) y guía de migración a Atlas
 ├── 📚 knowledge-base/         hechos, textos fuente y generador del corpus
-├── 🧪 frontend-mockups/       maquetas y estados de diseño
+├── 🧪 frontend-mockups/       maquetas estáticas versionadas (v1/)
 ├── ☁ migration/              plan, herramientas, pruebas y resultados de la migración a Atlas
 ├── 🎨 branding/               guía de imagen corporativa
 ├── ☕ src/                    aplicación wellmart-rag
@@ -195,6 +197,8 @@ posible y no cambia el flujo: cambia la herramienta del paso 5.
 | 🎬 [`guided-demo/`](../guided-demo/README.es.md) | [Demostraciones](../guided-demo/demos.es.md), [guion de la demostración](../guided-demo/guion-demo.es.md), [guías textuales](../guided-demo/guia-textual-ejecutiva.es.md) ([técnica](../guided-demo/guia-textual-tecnica.es.md)), [vistas de Compass Web](../guided-demo/compass-7d.es.md) y capturas |
 | 🐘 [`data-models/postgresql-model/`](../data-models/postgresql-model/) | Esquema `retail`, datos sintéticos, rol de solo lectura, consultas del copiloto, verificación y actualización automática de fechas; todo explicado en [MODELO-DATOS-POSTGRESQL.md](../data-models/postgresql-model/MODELO-DATOS-POSTGRESQL.es.md) |
 | 🥬 [`data-models/mongodb-model/`](../data-models/mongodb-model/) | Colecciones, validadores, índices, consultas y pruebas de la [base de conocimiento](../data-models/mongodb-model/MODELO-DATOS-MONGODB.es.md), de la [memoria](../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.es.md) y de los [operadores](../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.es.md) |
+| 📦 [`data-backup/`](../data-backup/README.es.md) | Snapshots verificados de PostgreSQL 18 y MongoDB Community, guías de restauración y [guía para migrar a Atlas](../data-backup/ATLAS-MIGRATION-GUIDE.es.md) |
+| 🧪 [`frontend-mockups/`](../frontend-mockups/README.es.md) | Catálogo estático versionado (`v1/`) exportado desde las plantillas Thymeleaf productivas |
 | 📚 [`knowledge-base/`](../knowledge-base/README.es.md) | [Hoja de hechos](../knowledge-base/hechos-wellmart.es.md), fichas de producto, textos fuente y los scripts que generan y verifican los PDF |
 | 🎨 [`branding/`](../branding/) | [BRANDING.md](../branding/BRANDING.es.md): colores, tipografía, componentes y variables CSS |
 | ☕ [`src/main/resources/`](../src/main/resources/) | Configuración común y perfiles `atlas` y `local`, 55 PDF en `policies/` y 5 PDF en `faqs/` |
@@ -245,19 +249,20 @@ Compose requiere `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD`, `MONGOT_PASSWORD`
    operadores (`MONGODB_ALTA_URI`). RF-47 comprueba también `ANTHROPIC_API_KEY`. Mantén
    el archivo en privado. Los turnos con el modelo externo pueden generar cargos.
 
-2. **Levanta los servicios.** Incluye Compass Web para la demostración.
+> [!TIP]
+> **Arranque local más rápido:** restaura los snapshots precargados de PostgreSQL 18 y MongoDB Community siguiendo [data-backup/README.es.md](../data-backup/README.es.md) en lugar de ejecutar todos los scripts de esquema y carga de PDF desde cero.
+
+2. **Levanta primero las bases y el servicio de embeddings.** **No** inicies `fechas` ni `app` todavía mientras PostgreSQL siga vacío (`app` usa el perfil `atlas` por omisión y `fechas` espera el esquema `retail`).
 
    ```powershell
-   docker compose up -d --wait
+   docker compose up -d --wait mongod mongot postgres embeddings compass
    ```
 
 3. **Prepara PostgreSQL.** Sigue [Datos de pedidos](#-datos-de-pedidos-en-postgresql)
    para crear el esquema, cargar ambos conjuntos de datos y configurar el rol de lectura.
-   Si `fechas` arrancó con la base vacía, reinícialo después de la carga para actualizar
-   las fechas sin esperar al siguiente ciclo horario.
+   Después inicia `fechas` para mantener al día las fechas de los pedidos recientes:
 
    ```powershell
-   docker compose restart fechas
    docker compose up -d --wait fechas
    ```
 
@@ -267,11 +272,14 @@ Compose requiere `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD`, `MONGOT_PASSWORD`
 5. **Prepara el acceso.** Ejecuta el alta de operadores con los perfiles `local,seed` según
    [Acceso](#-acceso). Después ejecuta [Comprobar el entorno](#-comprobar-el-entorno)
    y corrige cualquier fallo antes de continuar.
-6. **Verifica y arranca.** Ejecuta cada comando solo si el anterior terminó correctamente.
+6. **Verifica y arranca.** Ejecuta la app dockerizada en modo `local` o lánzala directo con Maven.
    Abre `http://127.0.0.1:8081/login` con un operador creado en el paso anterior.
 
    ```powershell
    .\mvnw.cmd verify
+   # Opción A — Dockerizada (imagen delgada Java 25 con jlink)
+   $env:SPRING_PROFILES_ACTIVE='local'; docker compose up -d --wait app
+   # Opción B — Arranque directo con Maven en el equipo
    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
    ```
 
@@ -1332,7 +1340,7 @@ Cada conversación de `/home` se guarda en MongoDB sobre las colecciones `sessio
 sobrevive a reinicios de la aplicación:
 
 - 🗄 **Almacén nativo sobre MongoDB (`MongoSessionRepository`).** Implementa `SessionRepository`
-  de Spring AI 2.1.0 cumpliendo los validadores cerrados del modelo: documentos BSON sin `_class`,
+  de Spring AI 2.1.1 cumpliendo los validadores cerrados del modelo: documentos BSON sin `_class`,
   `metadata.customer_id` siempre en 64 bits (`Long`), numeración `seq` consecutiva por
   conversación dentro de una transacción condicionada a `event_version`, búsqueda sobre
   `message_content` (`searchEvents`) y caducidad deslizante a **30 días** (`expires_at`) que se
