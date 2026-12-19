@@ -1,0 +1,55 @@
+name: Sincronizar Wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiki/**"
+      - "scripts/ci/sincronizar-wiki.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: false
+
+jobs:
+  publicar-wiki:
+    name: Publicar wiki/ en GitHub Wiki
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.23.0"
+
+      - name: Clonar, sincronizar y publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          WIKI_URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.wiki.git"
+          if ! git ls-remote "$WIKI_URL" >/dev/null 2>&1; then
+            echo "::error::GitHub Wiki todavía no está inicializada. Abre https://github.com/${REPO}/wiki, haz clic en 'Create the first page' y luego 'Save Page' una sola vez, y vuelve a ejecutar este workflow."
+            exit 1
+          fi
+          rm -rf /tmp/wiki-repo
+          git clone "$WIKI_URL" /tmp/wiki-repo
+          node scripts/ci/sincronizar-wiki.mjs wiki /tmp/wiki-repo
+          cd /tmp/wiki-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "La wiki de GitHub ya está al día."
+            exit 0
+          fi
+          git commit -m "docs(wiki): sync bilingual wiki from main (${GITHUB_SHA:0:7})"
+          git push origin HEAD
