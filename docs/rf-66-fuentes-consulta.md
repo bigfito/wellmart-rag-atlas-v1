@@ -4,7 +4,7 @@
 
 **Closed · Approved December 13, 2026 · Wave 7**
 
-[Base document, sections 6.2 and 7 (Spanish)](wellmart-mongodb-rag-v1.docx) · [Traceability matrix](matriz-trazabilidad.md) · [Approved mockup (Spanish)](../frontend-mockups/home.html)
+[Base document, sections 6.2 and 7 (Spanish)](wellmart-mongodb-rag-v1.docx) · [Traceability matrix](matriz-trazabilidad.md) · [Approved mockup (Spanish)](../frontend-mockups/v1/home.html)
 
 ## Objective
 

@@ -16,7 +16,7 @@ import static cloud.bigfito.rag.mockups.ExportadorMockups.*;
 
 /** Convierte las vistas ya renderizadas en una colección navegable mediante file://. */
 final class CatalogoEstatico {
-    private static final Path DESTINO = Path.of("frontend-mockups");
+    private static final Path DESTINO = Path.of("frontend-mockups", "v1");
     private static final Path ESTATICOS = Path.of("src/main/resources/static");
     private static final String ADAPTADOR = "js/mockups-estatico.js";
     private static final Set<String> DIRECTORIOS = Set.of("assets", "css", "js", "fragments", "capturas");

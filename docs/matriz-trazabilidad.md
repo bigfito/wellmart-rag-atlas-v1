@@ -244,7 +244,7 @@ activity events and the chat displays the complete result after the RF-08 check.
 The [RF-63 page](rf-63-actividad-agente.md) documents turn recovery
 and the distinction between the temporary channel and the saved RF-10 trace.
 
-[Working](../frontend-mockups/home-actividad-trabajando.html) · [Expanded view](../frontend-mockups/home-actividad-expandido.html) · [Activity failed](../frontend-mockups/home-actividad-fallida.html) · [Turn canceled](../frontend-mockups/home-actividad-cancelado.html) · [Reconnecting](../frontend-mockups/home-actividad-reconectando.html)
+[Working](../frontend-mockups/v1/home-actividad-trabajando.html) · [Expanded view](../frontend-mockups/v1/home-actividad-expandido.html) · [Activity failed](../frontend-mockups/v1/home-actividad-fallida.html) · [Turn canceled](../frontend-mockups/v1/home-actividad-cancelado.html) · [Reconnecting](../frontend-mockups/v1/home-actividad-reconectando.html)
 
 ## Wave 7 · Sources and identified customer
 

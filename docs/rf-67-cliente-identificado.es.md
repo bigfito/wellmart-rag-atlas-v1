@@ -4,7 +4,7 @@
 
 **Cerrado · Aprobado el 13 de diciembre de 2026 · Ola 7 · Propuesta B**
 
-[Documento base, secciones 6.2 y 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.es.md) · [Barra interactiva del cliente](../frontend-mockups/home.html)
+[Documento base, secciones 6.2 y 7](wellmart-mongodb-rag-v1.docx) · [Matriz de trazabilidad](matriz-trazabilidad.es.md) · [Barra interactiva del cliente](../frontend-mockups/v1/home.html)
 
 ## Objetivo
 

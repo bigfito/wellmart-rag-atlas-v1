@@ -244,7 +244,7 @@ eventos de actividad y el chat muestra el resultado completo tras la verificaci�
 La [ficha de RF-63](rf-63-actividad-agente.es.md) documenta la recuperación de un turno
 y la diferencia entre el canal temporal y el rastro guardado de RF-10.
 
-[Trabajando](../frontend-mockups/home-actividad-trabajando.html) · [Vista expandida](../frontend-mockups/home-actividad-expandido.html) · [Actividad fallida](../frontend-mockups/home-actividad-fallida.html) · [Turno cancelado](../frontend-mockups/home-actividad-cancelado.html) · [Reconectando](../frontend-mockups/home-actividad-reconectando.html)
+[Trabajando](../frontend-mockups/v1/home-actividad-trabajando.html) · [Vista expandida](../frontend-mockups/v1/home-actividad-expandido.html) · [Actividad fallida](../frontend-mockups/v1/home-actividad-fallida.html) · [Turno cancelado](../frontend-mockups/v1/home-actividad-cancelado.html) · [Reconectando](../frontend-mockups/v1/home-actividad-reconectando.html)
 
 ## Ola 7 · Fuentes y cliente identificado
 
