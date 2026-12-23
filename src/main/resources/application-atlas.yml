@@ -8,6 +8,7 @@ spring:
 
 wellmart:
   acceso:
+    coleccion: usuario
     alta:
       uri: ${MONGODB_ATLAS_ALTA_URI:}
   mongodb:

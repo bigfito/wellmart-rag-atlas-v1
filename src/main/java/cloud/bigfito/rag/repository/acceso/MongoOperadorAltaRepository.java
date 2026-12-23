@@ -36,13 +36,16 @@ public class MongoOperadorAltaRepository implements OperadorAltaRepository {
 
     private final AccesoProperties properties;
     private final String baseDatosPorOmision;
+    private final String coleccion;
 
     public MongoOperadorAltaRepository(
             AccesoProperties properties,
-            @Value("${spring.mongodb.database:wellmart}") String baseDatosPorOmision
+            @Value("${spring.mongodb.database:wellmart}") String baseDatosPorOmision,
+            @Value("${wellmart.acceso.coleccion:USUARIO}") String coleccion
     ) {
         this.properties = properties;
         this.baseDatosPorOmision = baseDatosPorOmision;
+        this.coleccion = coleccion;
     }
 
     @Override
@@ -56,7 +59,7 @@ public class MongoOperadorAltaRepository implements OperadorAltaRepository {
         try (MongoClient cliente = MongoClients.create(connectionString)) {
             MongoCollection<Document> coleccion = cliente
                     .getDatabase(nombreBase)
-                    .getCollection(MongoOperadorLecturaRepository.COLECCION_USUARIO);
+                    .getCollection(this.coleccion);
 
             for (OperadorRegistrado operador : operadores) {
                 Document camposCerrados = construirCamposDocumento(operador);
@@ -73,7 +76,7 @@ public class MongoOperadorAltaRepository implements OperadorAltaRepository {
                 }
             }
         } catch (MongoException ex) {
-            log.error("Fallo de MongoDB al registrar operadores en la colección USUARIO (código={}).", ex.getCode());
+            log.error("Fallo de MongoDB al registrar operadores en la colección configurada (código={}).", ex.getCode());
             throw new ExcepcionAltaOperadores(
                     Codigo.FALLO_PERSISTENCIA,
                     "No se pudieron registrar los operadores en MongoDB (código " + ex.getCode() + ").",

@@ -386,6 +386,18 @@ class OperadoresYAltaTests {
                 .isInstanceOf(UsernameNotFoundException.class);
     }
 
+    @Test
+    void lecturaUsaLaColeccionConfigurada() {
+        MongoTemplate mongoTemplate = mock(MongoTemplate.class);
+        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("usuario")))
+                .thenReturn(null);
+
+        MongoOperadorLecturaRepository repositorio = new MongoOperadorLecturaRepository(mongoTemplate, "usuario");
+
+        assertThat(repositorio.buscarPorUsername("maria.lopez")).isEmpty();
+        verify(mongoTemplate).findOne(any(Query.class), eq(Document.class), eq("usuario"));
+    }
+
     private AltaOperadoresService crearServicio(Path rutaArchivo) {
         AccesoProperties props = new AccesoProperties(
                 false,

@@ -93,6 +93,7 @@ wellmart:
     maximo-herramientas: 3
   # Acceso de operadores, sesión, alta (perfil seed) y límite de intentos fallidos (RF-29, RF-36, RF-38, RF-39).
   acceso:
+    coleccion: ${WELLMART_COLECCION_OPERADORES:USUARIO}
     cookie-segura: ${WELLMART_COOKIE_SEGURA:false}
     bcrypt-costo: 12
     intentos:
