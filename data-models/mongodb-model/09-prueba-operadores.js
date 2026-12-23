@@ -1,8 +1,13 @@
-// Prueba de humo de la colección USUARIO: validador e índice único.
+// Prueba de humo de la colección de operadores: validador e índice único.
 // Trabaja en una base desechable y la borra al terminar. No toca la base "wellmart".
 // La base desechable es "wellmart_prueba"; se cambia con WELLMART_PRUEBA_DB.
+// El nombre de la colección se toma de WELLMART_COLECCION_OPERADORES, igual que en
+// 08-operadores-coleccion-e-indices.js: por omisión "USUARIO" (base, seed y toolchain
+// de migración); el laboratorio local (Community) se prueba con
+// WELLMART_COLECCION_OPERADORES=usuario.
 //
 //   mongosh "<uri>" 09-prueba-operadores.js
+//   WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri>" 09-prueba-operadores.js
 //
 // Permisos: basta un usuario con readWrite y dbAdmin sobre la base desechable
 // (el rol wellmart_pruebas de 07-usuarios-y-roles.js).
@@ -11,6 +16,8 @@
 
 const BASE_DE_PRUEBA_O = process.env.WELLMART_PRUEBA_DB || "wellmart_prueba";
 if (BASE_DE_PRUEBA_O === "wellmart") throw new Error("La prueba no se ejecuta sobre la base wellmart.");
+// Mismo nombre que crea 08: las dos lecturas de la variable coinciden en este proceso.
+const COLECCION_O = process.env.WELLMART_COLECCION_OPERADORES || "USUARIO";
 process.env.WELLMART_DB = BASE_DE_PRUEBA_O;
 db.getSiblingDB(BASE_DE_PRUEBA_O).dropDatabase();
 load(__dirname + "/08-operadores-coleccion-e-indices.js");
@@ -40,7 +47,7 @@ function operador(cambios) {
   return o;
 }
 function insertar(cambios) {
-  return codigoO(() => po.USUARIO.insertOne(operador(cambios)));
+  return codigoO(() => po.getCollection(COLECCION_O).insertOne(operador(cambios)));
 }
 
 const RECHAZADO = 121;
@@ -49,7 +56,7 @@ const DUPLICADO = 11000;
 print("\nAlta");
 comprobarO("acepta un operador válido", insertar({ username: "ana.operadora", displayName: "Ana Operadora" }) === 0, "lo rechazó");
 comprobarO("rechaza un username repetido", insertar({ username: "ana.operadora" }) === DUPLICADO, "lo aceptó");
-comprobarO("encuentra al operador por su username", (po.USUARIO.findOne({ username: "ana.operadora" }) || {}).displayName === "Ana Operadora", "no lo encontró");
+comprobarO("encuentra al operador por su username", (po.getCollection(COLECCION_O).findOne({ username: "ana.operadora" }) || {}).displayName === "Ana Operadora", "no lo encontró");
 
 print("\nContraseña");
 comprobarO("rechaza una contraseña en texto plano", insertar({ passwordHash: "una-contraseña" }) === RECHAZADO, "la aceptó");
@@ -59,7 +66,7 @@ comprobarO("rechaza un hash incompleto", insertar({ passwordHash: HASH_O.slice(0
 comprobarO("rechaza un hash con un salto de línea al final", insertar({ passwordHash: HASH_O + "\n" }) === RECHAZADO, "lo aceptó");
 comprobarO("rechaza un operador sin passwordHash", insertar({ passwordHash: undefined }) === RECHAZADO, "lo aceptó");
 comprobarO("rechaza un campo password aparte", insertar({ password: "una-contraseña" }) === RECHAZADO, "lo aceptó");
-comprobarO("rechaza cambiar el hash por texto plano", codigoO(() => po.USUARIO.updateOne({ username: "ana.operadora" }, { $set: { passwordHash: "una-contraseña" } })) === RECHAZADO, "lo aceptó");
+comprobarO("rechaza cambiar el hash por texto plano", codigoO(() => po.getCollection(COLECCION_O).updateOne({ username: "ana.operadora" }, { $set: { passwordHash: "una-contraseña" } })) === RECHAZADO, "lo aceptó");
 
 print("\nNombre de usuario y nombre visible");
 comprobarO("rechaza un username con mayúsculas", insertar({ username: "Ana.Operadora" }) === RECHAZADO, "lo aceptó");
@@ -71,9 +78,9 @@ comprobarO("rechaza un nombre visible en blanco", insertar({ displayName: "   " 
 comprobarO("rechaza el campo _class que agrega Spring Data", insertar({ _class: "cloud.bigfito.rag.model.Usuario" }) === RECHAZADO, "lo aceptó");
 
 print("\nEstructura");
-comprobarO("el índice de username es único", po.USUARIO.getIndexes().some((i) => i.name === "usuario_username" && i.unique === true), "no existe o no es único");
+comprobarO("el índice de username es único", po.getCollection(COLECCION_O).getIndexes().some((i) => i.name === "usuario_username" && i.unique === true), "no existe o no es único");
 load(__dirname + "/08-operadores-coleccion-e-indices.js");
-comprobarO("repetir el script no borra operadores", po.USUARIO.countDocuments({}) === 1, "cambió el número de operadores");
+comprobarO("repetir el script no borra operadores", po.getCollection(COLECCION_O).countDocuments({}) === 1, "cambió el número de operadores");
 
 po.dropDatabase();
 print("\n" + (fallosO === 0 ? "Todas las comprobaciones pasaron (" + totalO + ")." : fallosO + " de " + totalO + " comprobaciones fallaron."));

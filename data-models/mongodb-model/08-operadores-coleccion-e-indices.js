@@ -6,8 +6,11 @@
 // La base se toma de la variable de entorno WELLMART_DB (por omisión, "wellmart").
 // El nombre de la colección se toma de WELLMART_COLECCION_OPERADORES, la misma
 // variable que lee la aplicación (wellmart.acceso.coleccion). Por omisión es
-// "USUARIO" (Community). El perfil atlas de la aplicación usa "usuario" en
-// minúscula: en Atlas ejecuta este script con WELLMART_COLECCION_OPERADORES=usuario.
+// "USUARIO", que se conserva para la base, el seed y la toolchain de migración.
+// El laboratorio local (Community) se construye con WELLMART_COLECCION_OPERADORES=usuario
+// (colección "usuario", la que fija application-local.yml). El perfil atlas también usa
+// "usuario" en minúscula: en Atlas ejecuta este script con
+// WELLMART_COLECCION_OPERADORES=usuario.
 // MongoDB distingue mayúsculas en los nombres de colección: el nombre creado aquí
 // debe coincidir con el que lee la aplicación y con los roles de 07-usuarios-y-roles.js.
 //
@@ -15,8 +18,9 @@
 //                      MongoDB: esos los crea 07-usuarios-y-roles.js.
 //
 // La prueba de humo 09-prueba-operadores.js carga este script sobre la base
-// desechable y espera el nombre por omisión: ejecútala sin definir
-// WELLMART_COLECCION_OPERADORES (o con el valor "USUARIO").
+// desechable y toma el nombre de la misma variable WELLMART_COLECCION_OPERADORES
+// (por omisión "USUARIO"): ejecútala con el mismo valor que este script
+// (WELLMART_COLECCION_OPERADORES=usuario en el laboratorio local).
 //
 // Este script no da de alta a nadie: MongoDB no calcula hashes BCrypt. De eso se
 // encarga la aplicación, con el perfil seed.

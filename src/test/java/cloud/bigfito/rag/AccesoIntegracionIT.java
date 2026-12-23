@@ -23,6 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -74,7 +75,8 @@ class AccesoIntegracionIT {
 
     private static final Logger log = LoggerFactory.getLogger(AccesoIntegracionIT.class);
 
-    private static final String COLECCION_USUARIO = "USUARIO";
+    @Value("${wellmart.acceso.coleccion}")
+    private String coleccionUsuario;
     private static final Pattern PATRON_BCRYPT_12 =
             Pattern.compile("^\\$2[ab]\\$12\\$[./A-Za-z0-9]{53}\\z");
     private static final String ALFABETO =
@@ -132,7 +134,7 @@ class AccesoIntegracionIT {
         // Consulta de solo lectura (wellmart_app) sobre los cuatro operadores de la demostración
         Map<String, String> hashesDemo = leerHashesOperadoresDemostracion();
         assertThat(hashesDemo.keySet())
-                .as("Los cuatro operadores de la demostración deben permanecer registrados en USUARIO")
+                .as("Los cuatro operadores de la demostración deben permanecer registrados en la colección de operadores")
                 .containsExactlyElementsOf(OPERADORES_DEMOSTRACION);
         for (Map.Entry<String, String> entrada : hashesDemo.entrySet()) {
             assertThat(entrada.getValue())
@@ -322,13 +324,13 @@ class AccesoIntegracionIT {
     private List<Document> leerDocumentosOperadoresPruebaOrdenados() {
         Query consulta = Query.query(Criteria.where("username").in(USERNAMES_PRUEBA))
                 .with(Sort.by(Sort.Direction.ASC, "username"));
-        return mongoTemplate.find(consulta, Document.class, COLECCION_USUARIO);
+        return mongoTemplate.find(consulta, Document.class, coleccionUsuario);
     }
 
     private Map<String, String> leerHashesOperadoresDemostracion() {
         Query consulta = Query.query(Criteria.where("username").in(OPERADORES_DEMOSTRACION))
                 .with(Sort.by(Sort.Direction.ASC, "username"));
-        List<Document> docs = mongoTemplate.find(consulta, Document.class, COLECCION_USUARIO);
+        List<Document> docs = mongoTemplate.find(consulta, Document.class, coleccionUsuario);
         Map<String, String> hashes = new LinkedHashMap<>();
         for (Document doc : docs) {
             hashes.put(doc.getString("username"), doc.getString("passwordHash"));

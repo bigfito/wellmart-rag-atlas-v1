@@ -14,6 +14,8 @@ En el laboratorio, los títulos y recuerdos usan el servicio local. En el perfil
 Este documento cubre solo la base de conocimiento. La memoria de corto y de largo plazo
 (RF-03 y RF-04) está en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.es.md) y los
 operadores que inician sesión, en [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.es.md).
+La colección de operadores es `usuario` (minúscula) en el laboratorio local y en Atlas; el
+valor por omisión de la base sigue siendo `USUARIO`.
 
 ## Decisiones tomadas
 
@@ -368,7 +370,7 @@ repetibilidad requiere una copia aislada. En Atlas la carga inicial de `wellmart
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Crea el usuario de la aplicación (`wellmart_app`), el de las pruebas (`wellmart_pruebas`) y el del alta de operadores (`wellmart_alta`), con privilegios mínimos |
 | [modelo-documental.html](modelo-documental.html) | Diagrama interactivo de las dos colecciones. [Fuente editable](../../docs/diagramas/modelo-documental.erd.json) |
 
-Los scripts de laboratorio se ejecutan con las identidades separadas del [procedimiento local](../../docs/guia-tecnica.es.md#-modelo-de-datos-en-mongodb). `01` usa `WELLMART_DB` con `wellmart` como valor predeterminado. `03` usa `wellmart_pruebas` en la base desechable. `07` requiere administración local. En Atlas usa los [roles del proyecto](../../migration/MIGRATION-TO-ATLAS.es.md#34-seguridad-roles-de-privilegios-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Evita poner credenciales en argumentos.
+Los scripts de laboratorio se ejecutan con las identidades separadas del [procedimiento local](../../docs/guia-tecnica.es.md#-modelo-de-datos-en-mongodb). `01` usa `WELLMART_DB` con `wellmart` como valor predeterminado. `03` usa `wellmart_pruebas` en la base desechable. `07` requiere administración local y toma el nombre de la colección de operadores de `WELLMART_COLECCION_OPERADORES` (por omisión `USUARIO`); el laboratorio local usa `usuario`. En Atlas usa los [roles del proyecto](../../migration/MIGRATION-TO-ATLAS.es.md#34-seguridad-roles-de-privilegios-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs). Evita poner credenciales en argumentos.
 
 ## Qué está comprobado y qué no
 

@@ -11,7 +11,7 @@ The `wellmart` database stores knowledge in `faq` and `policy`. Each collection 
 
 In the lab, titles and memories use the local service. In the `atlas` profile, starting with [RF-64 Subphase B](../../migration/SUBFASE-B-PLAN.md#activity-log), Atlas embeds them using `autoEmbed` through `session_autoembed_index` and `memory_autoembed_index`, as described in the [memory model](MODELO-MEMORIA-MONGODB.md).
 
-This document covers only the knowledge base. See [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) for short- and long-term memory (RF-03 and RF-04) and [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md) for operators who sign in.
+This document covers only the knowledge base. See [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) for short- and long-term memory (RF-03 and RF-04) and [MODELO-OPERADORES-MONGODB.md](MODELO-OPERADORES-MONGODB.md) for operators who sign in. The operator collection is `usuario` (lowercase) in the local lab and Atlas; the base default remains `USUARIO`.
 
 ## Design decisions
 
@@ -323,7 +323,7 @@ The local lab loader replaces documents in `faq` and `policy` and removes identi
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Creates least-privilege accounts for the application (`wellmart_app`), tests (`wellmart_pruebas`), and operator provisioning (`wellmart_alta`) |
 | [modelo-documental.html](modelo-documental.html) (Spanish) | Interactive diagram of both collections. [Editable source](../../docs/diagramas/modelo-documental.erd.json) |
 
-Run the lab scripts with the separate accounts described in the [local procedure](../../docs/guia-tecnica.md#-mongodb-data-model). Script `01` uses `WELLMART_DB`, which defaults to `wellmart`. Script `03` uses `wellmart_pruebas` in the disposable database. Script `07` requires local administrator privileges. On Atlas, use the [project roles](../../migration/MIGRATION-TO-ATLAS.md#34-security-least-privilege-roles-and-users-in-atlas-07-usuarios-y-rolesjs). Avoid passing credentials as arguments.
+Run the lab scripts with the separate accounts described in the [local procedure](../../docs/guia-tecnica.md#-mongodb-data-model). Script `01` uses `WELLMART_DB`, which defaults to `wellmart`. Script `03` uses `wellmart_pruebas` in the disposable database. Script `07` requires local administrator privileges and takes the operator collection name from `WELLMART_COLECCION_OPERADORES` (default `USUARIO`); the local lab uses `usuario`. On Atlas, use the [project roles](../../migration/MIGRATION-TO-ATLAS.md#34-security-least-privilege-roles-and-users-in-atlas-07-usuarios-y-rolesjs). Avoid passing credentials as arguments.
 
 ## Scope of verification
 

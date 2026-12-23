@@ -22,6 +22,12 @@ if (Test-Path $archivoEnv) {
     }
 }
 
+# La colección de operadores es configurable por WELLMART_COLECCION_OPERADORES, igual
+# que en 07/08/09. El laboratorio local (Community) se verifica con
+# WELLMART_COLECCION_OPERADORES=usuario; el valor por omisión USUARIO se conserva para
+# la base, el seed y la toolchain de migración. El índice usuario_username no cambia.
+$coleccionOperadores = if ([string]::IsNullOrWhiteSpace($env:WELLMART_COLECCION_OPERADORES)) { "USUARIO" } else { $env:WELLMART_COLECCION_OPERADORES.Trim() }
+
 function Valor([string]$nombre) {
     if ($VariableVacia -eq $nombre) { return "" }
     return $valores[$nombre]
@@ -112,14 +118,14 @@ print("FAQ=87 y policy=227.");
 } -correccion "Revisa la carga del corpus y repite únicamente el procedimiento autorizado."
 
 Etapa -nombre "3B. MongoDB: validadores" {
-    $resultado = Mongo @'
+    $resultado = Mongo @"
 const base = db.getSiblingDB("wellmart");
-for (const nombre of ["faq", "policy", "session", "session_event", "customer_memory", "USUARIO"]) {
+for (const nombre of ["faq", "policy", "session", "session_event", "customer_memory", "$coleccionOperadores"]) {
   const info = base.getCollectionInfos({ name: nombre })[0];
   if (!info || !info.options || !info.options.validator) throw new Error("Falta validador en " + nombre + ".");
 }
 print("Validadores presentes en seis colecciones.");
-'@
+"@
     if ($resultado -notmatch "Validadores presentes") { throw $resultado }
     "Validadores presentes en las seis colecciones."
 } -correccion "Revisa 01, 04 y 08 del modelo MongoDB y su ejecución según el README."
@@ -134,7 +140,7 @@ const normales = {
   session: ["session_caducidad", "session_cliente", "session_operador"],
   session_event: ["evento_orden", "evento_caducidad", "evento_compactacion"],
   customer_memory: ["memoria_caducidad", "memoria_dato_unico", "memoria_cliente"],
-  USUARIO: ["usuario_username"]
+  "$coleccionOperadores": ["usuario_username"]
 };
 const faltantesNormales = [];
 Object.keys(normales).forEach(function(coleccion) {
@@ -208,11 +214,12 @@ Etapa -nombre "3F. MongoDB: prueba de humo 06" {
 } -correccion "Revisa memoria e índices de la base desechable; no cambies la base wellmart."
 
 Etapa -nombre "3G. MongoDB: prueba de humo 09" {
-    $comando = 'cd ' + $tempMongo + ' && mongosh --quiet -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin 09-prueba-operadores.js'
+    # 09 toma el mismo nombre de colección que 08; se le pasa el valor configurado.
+    $comando = 'cd ' + $tempMongo + ' && WELLMART_COLECCION_OPERADORES="' + $coleccionOperadores + '" mongosh --quiet -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin 09-prueba-operadores.js'
     $resultado = Nativo "Prueba 09" @("compose", "exec", "-T", "mongod", "sh", "-c", $comando)
     if ($resultado -notmatch "Todas las comprobaciones pasaron") { throw "La prueba 09 no pasó." }
     "09-prueba-operadores pasó en wellmart_prueba."
-} -correccion "Revisa el validador de USUARIO en la base desechable; no cambies la base wellmart."
+} -correccion "Revisa el validador de $coleccionOperadores en la base desechable; no cambies la base wellmart."
 
 Etapa -nombre "4A. PostgreSQL: esquema retail y vistas" {
     $resultado = Psql "SELECT count(*) FROM pg_views WHERE schemaname = 'retail' AND viewname IN ('v_cliente','v_orden_resumen','v_detalle_orden','v_pago','v_devolucion','v_precio_producto');"

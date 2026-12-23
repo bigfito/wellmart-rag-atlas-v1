@@ -329,7 +329,7 @@ Este recorrido de 32 pasos describe cómo preparar la instalación de prueba sin
 12. Restaura el host. Exige destino confirmado, identidad autenticada igual a la de la URI y la cuenta autorizada, inventario vacío y salida 0. Un fallo de lectura no prueba que la base esté vacía.
 13. Con la identidad temporal y mongosh por TLS fija `WELLMART_DB=wellmart`, `WELLMART_VECTOR_MODE=atlas_autoembed` y modelo `voyage-4`. Aplica [01](../data-models/mongodb-model/01-colecciones-e-indices.js) a `faq` y `policy`. Exige salida 0 antes de cada avance.
 14. Aplica [04](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) a `session`, `session_event` y `customer_memory`. Excluye Search en eventos. No repitas cambios de validadores a ciegas.
-15. Aplica [08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) con `WELLMART_COLECCION_OPERADORES=usuario` y comprueba `usuario` sin operadores. El perfil `atlas` lee `usuario` (minúscula); el valor por omisión `USUARIO` corresponde a Community.
+15. Aplica [08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) con `WELLMART_COLECCION_OPERADORES=usuario` y comprueba `usuario` sin operadores. El perfil `atlas` lee `usuario` (minúscula) y el perfil `local` fija el mismo nombre en `application-local.yml`; el valor por omisión `USUARIO` se conserva para la configuración base, el seed y la toolchain de migración.
 16. Ejecuta `python knowledge-base\verificar_corpus.py`. Exige código 0. El rango de secciones por política no prueba el total cargado.
 17. Confirma las seis colecciones vacías y contrasta host, base, identidad y modo de carga. Configura `CARGA_MONGODB_URI` en el proceso y `CARGA_EMBEDDINGS=atlas_autoembed` independientemente de Spring. Ejecuta una sola vez `python knowledge-base\carga\cargar_base_conocimiento.py`. Detente si la salida externa no es 0.
 18. Renueva las comprobaciones de destino e identidad, ahora con 87 FAQ y 227 secciones. Ejecuta `python knowledge-base\carga\verificar_mongodb.py --skip-repeat`. Exige salida completa en 0, retirada de temporales, 85 FAQ activas y 2 no vigentes, 215 secciones activas y 12 no vigentes de 55 políticas.
@@ -391,7 +391,7 @@ Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
 
 ### 🗑 Eliminar los datos de un cliente
 
-**Procedimiento de borrado RF-33.** Comprueba primero la [guía de borrado](rf-33-borrado.es.md) y el [índice de evidencia](evidencia-cierre/rf33/README.es.md). Clientes y pedidos están en PostgreSQL (solo lectura mediante 6 vistas SQL); las cuentas de operadores están en la colección de operadores de MongoDB (`USUARIO` en Community, `usuario` en Atlas) y quedan fuera del alcance del borrado.
+**Procedimiento de borrado RF-33.** Comprueba primero la [guía de borrado](rf-33-borrado.es.md) y el [índice de evidencia](evidencia-cierre/rf33/README.es.md). Clientes y pedidos están en PostgreSQL (solo lectura mediante 6 vistas SQL); las cuentas de operadores están en la colección de operadores de MongoDB (`usuario` en el laboratorio local y en Atlas) y quedan fuera del alcance del borrado.
 
 Elige explícitamente `-Perfil local` o `-Perfil atlas`. El perfil de Spring no selecciona el destino del script. Revisa host, base, cliente y permisos antes de confirmar. En local, comprueba la instalación de Docker Desktop y su ejecutable en `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. El identificador del cliente debe ser un entero positivo. Verifica el recuento antes de cualquier cambio. En una copia que incorpore el procedimiento revisado, consulta los parámetros desde la raíz con `Get-Help .\scripts\eliminar-datos-cliente.ps1 -Full`. Si falta el perfil o la identidad, detente.
 
@@ -413,8 +413,8 @@ resultado en el comprobante** de la operación anterior. `-LiberarBloqueo` liber
 retenido una vez verificado.
 
 El alcance son las tres colecciones de memoria (`session`, `session_event` y `customer_memory`),
-con los límites de titularidad documentados. La colección de operadores (`USUARIO` en
-Community, `usuario` en Atlas), con las cuentas de
+con los límites de titularidad documentados. La colección de operadores (`usuario` en
+el laboratorio local y en Atlas), con las cuentas de
 operadores, queda excluida, y PostgreSQL tampoco se toca: el copiloto solo tiene acceso de
 lectura sobre 6 vistas SQL de datos comerciales. El borrado toma un cerrojo por cliente en `session_event` y
 excluye a los escritores de la aplicación mientras dure; el resultado se anota en un comprobante.
@@ -730,7 +730,7 @@ La base `wellmart` tiene seis colecciones. Dos guardan la **base de conocimiento
 | 💬 | `session` | Una conversación | Recordar la conversación en curso |
 | 🧾 | `session_event` | Un mensaje, respuesta o resultado de herramienta | La bitácora de la conversación |
 | 🧠 | `customer_memory` | Algo que se recuerda de un cliente | Conservar datos útiles entre conversaciones |
-| 🔐 | `USUARIO` (Community) · `usuario` (Atlas) | Un operador | Iniciar sesión |
+| 🔐 | `usuario` (laboratorio local y Atlas) | Un operador | Iniciar sesión |
 
 ### 📚 Base de conocimiento
 
@@ -779,15 +779,19 @@ contraseña y el nombre que se muestra en pantalla. La contraseña nunca se guar
 aplicación solo puede leer esta colección.
 
 Su nombre es configurable mediante `wellmart.acceso.coleccion` (variable de entorno
-`WELLMART_COLECCION_OPERADORES`): el valor por omisión es `USUARIO`, que usan Community y el
-laboratorio local; el perfil `atlas` lo fija en `usuario` (minúscula) en
-[application-atlas.yml](../src/main/resources/application-atlas.yml). MongoDB distingue
-mayúsculas en los nombres de colección: la colección, los roles y los datos deben usar el
-nombre que corresponde al perfil. Los scripts
-[08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) y
-[07](../data-models/mongodb-model/07-usuarios-y-roles.js) aceptan la misma variable (por omisión
-`USUARIO`): en Atlas, ejecuta `08` con `WELLMART_COLECCION_OPERADORES=usuario` y otorga los
-roles sobre `usuario` (ver
+`WELLMART_COLECCION_OPERADORES`): el valor por omisión `USUARIO` se conserva para la
+configuración base, el seed y la toolchain de migración. El perfil `local` (laboratorio
+Community) lo fija en `usuario` (minúscula) en
+[application-local.yml](../src/main/resources/application-local.yml), y el perfil `atlas` lo
+fija en `usuario` en [application-atlas.yml](../src/main/resources/application-atlas.yml).
+MongoDB distingue mayúsculas en los nombres de colección: la colección, los roles y los datos
+deben usar el nombre que corresponde al perfil. Los scripts
+[08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js),
+[07](../data-models/mongodb-model/07-usuarios-y-roles.js) y
+[09](../data-models/mongodb-model/09-prueba-operadores.js) aceptan la misma variable (por
+omisión `USUARIO`): el laboratorio local los ejecuta con
+`WELLMART_COLECCION_OPERADORES=usuario`; en Atlas, ejecuta `08` con
+`WELLMART_COLECCION_OPERADORES=usuario` y otorga los roles sobre `usuario` (ver
 [MIGRATION-TO-ATLAS.es.md, sección 3.4](../migration/MIGRATION-TO-ATLAS.es.md#34-seguridad-roles-de-privilegios-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs)).
 La prueba de perfil
 [ColeccionOperadoresPerfilTests](../src/test/java/cloud/bigfito/rag/config/acceso/ColeccionOperadoresPerfilTests.java)
@@ -801,7 +805,10 @@ Su relación con la memoria aparece en el diagrama de arriba. El detalle está e
 Estos pasos corresponden al **laboratorio local**. Para Atlas, consulta el [plan de migración](../migration/MIGRATION-TO-ATLAS.es.md).
 Con `mongod` y `mongot` levantados, reserva `wellmart_prueba` para los pasos 5 a 7.
 Cada script informa su propio total. Continúa solo si termina con el mensaje
-`Todas las comprobaciones pasaron`.
+`Todas las comprobaciones pasaron`. El laboratorio local usa la colección de operadores
+`usuario` (minúscula), fijada por el perfil `local`: los pasos 4, 7 y 8 pasan
+`WELLMART_COLECCION_OPERADORES=usuario`, mientras el valor por omisión de los scripts sigue
+siendo `USUARIO`.
 
 1. Copia los scripts al contenedor:
 
@@ -824,7 +831,7 @@ Cada script informa su propio total. Continúa solo si termina con el mensaje
 4. Crea la colección de los operadores:
 
    ```powershell
-   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 08-operadores-coleccion-e-indices.js'
+   docker compose exec -e WELLMART_COLECCION_OPERADORES=usuario mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 08-operadores-coleccion-e-indices.js'
    ```
 
 5. Prueba los índices y las búsquedas de la base de conocimiento.
@@ -842,7 +849,7 @@ Cada script informa su propio total. Continúa solo si termina con el mensaje
 7. Prueba la colección de operadores.
 
    ```powershell
-   docker compose exec mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 09-prueba-operadores.js'
+   docker compose exec -e WELLMART_COLECCION_OPERADORES=usuario mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 09-prueba-operadores.js'
    ```
 
 8. Crea los usuarios locales de MongoDB con contraseñas distintas. Usa la de `wellmart_app`
@@ -850,7 +857,7 @@ Cada script informa su propio total. Continúa solo si termina con el mensaje
    comando representan valores privados. Evita escribirlos en el historial de la terminal.
 
    ```powershell
-   docker compose exec -e WELLMART_APP_PASSWORD="<contraseña>" -e WELLMART_PRUEBAS_PASSWORD="<otra contraseña>" -e WELLMART_ALTA_PASSWORD="<otra más>" mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 07-usuarios-y-roles.js'
+   docker compose exec -e WELLMART_COLECCION_OPERADORES=usuario -e WELLMART_APP_PASSWORD="<contraseña>" -e WELLMART_PRUEBAS_PASSWORD="<otra contraseña>" -e WELLMART_ALTA_PASSWORD="<otra más>" mongod sh -c 'cd /tmp/modelo-mongo && mongosh --quiet -u $MONGO_ROOT_USERNAME -p $MONGO_ROOT_PASSWORD --authenticationDatabase admin 07-usuarios-y-roles.js'
    ```
 
 9. Confirma el destino antes de cargar. El [ejecutor de mongosh](../knowledge-base/carga/mongosh_runner.py)
@@ -1235,7 +1242,7 @@ Comprueba las variables del [perfil de Atlas](../src/main/resources/application-
 | `MONGODB_ATLAS_URI` | Plantilla de conexión SRV que combina las tres variables anteriores con la base `wellmart`, autenticación en `admin` y TLS |
 | `MONGODB_ATLAS_ALTA_URI` | Vacía en operación normal. Solo para el proceso independiente `atlas,seed` |
 
-El perfil `atlas` lee a los operadores de `usuario` (minúscula), fijado en `application-atlas.yml`; `WELLMART_COLECCION_OPERADORES` solo cambia el valor por omisión `USUARIO` de Community. La colección aprovisionada en el M10 y los roles concedidos a `wellmart_app` y `wellmart_alta` deben usar ese mismo nombre.
+El perfil `atlas` lee a los operadores de `usuario` (minúscula), fijado en `application-atlas.yml`; `WELLMART_COLECCION_OPERADORES` solo cambia el valor por omisión `USUARIO` de la configuración base, y el perfil `local` fija `usuario` en `application-local.yml`. La colección aprovisionada en el M10 y los roles concedidos a `wellmart_app` y `wellmart_alta` deben usar ese mismo nombre.
 
 Al iniciar directamente desde IntelliJ, la contraseña debe estar disponible en el archivo de entorno o en el entorno del proceso. Codifica los caracteres reservados una sola vez, por ejemplo `@` como `%40` y `%` como `%25`. Evita comillas alrededor de los valores. Si falta la contraseña, la aplicación detiene el arranque. Las variables locales `MONGODB_URI` y `MONGODB_ALTA_URI` pueden permanecer en el mismo archivo. Mantén el archivo de entorno fuera de Git.
 
@@ -1302,8 +1309,9 @@ Todas las pantallas y rutas de la aplicación, salvo `/login` y los recursos est
 
 - 👤 **Autenticación sobre la colección de operadores.** La pantalla `/login` valida credenciales con Spring
   Security (formulario y BCrypt con costo 12). El usuario `wellmart_app` tiene permiso
-  de lectura sobre la colección de operadores, llamada `USUARIO` en Community y `usuario`
-  en Atlas (`wellmart.acceso.coleccion`). El servidor quita espacios al inicio y al final
+  de lectura sobre la colección de operadores, llamada `usuario` en el laboratorio local
+  (Community) y en Atlas (`wellmart.acceso.coleccion`; el valor por omisión de la base
+  sigue siendo `USUARIO`). El servidor quita espacios al inicio y al final
   del nombre y lo convierte a minúsculas. La barra superior muestra el `displayName`
   del operador, la navegación de las cinco áreas y el cierre de sesión (`POST /logout` con CSRF).
 - 🍪 **Sesión y bloqueo temporal.** Al iniciar sesión rota el identificador `JSESSIONID`
@@ -1348,8 +1356,8 @@ Para dar de alta o actualizar operadores de ejemplo en el **laboratorio local**,
    ```
 
 > [!NOTE]
-> El perfil completo de integración corre en el laboratorio local y crea operadores propios en `USUARIO`
-> (la colección de operadores de Community), comprobando
+> El perfil completo de integración corre en el laboratorio local y crea operadores propios en `usuario`
+> (la colección de operadores del laboratorio local), comprobando
 > que se conserven las credenciales de los operadores de demostración. Los registros
 > de prueba permanecen en la base porque `wellmart_alta` carece de permisos de borrado.
 

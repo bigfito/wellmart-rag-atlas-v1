@@ -44,6 +44,9 @@ class SeguridadRf09IT {
     @Value("${wellmart.acceso.alta.uri}")
     private String mongoAltaUri;
 
+    @Value("${wellmart.acceso.coleccion}")
+    private String coleccionOperadores;
+
     @Value("${spring.datasource.url}")
     private String postgresUrl;
 
@@ -125,7 +128,7 @@ class SeguridadRf09IT {
 
     @Test
     void wellmartAppSoloRecibeUnauthorizedEnEscriturasYBorrados() {
-        for (String coleccion : List.of("faq", "policy", "USUARIO")) {
+        for (String coleccion : List.of("faq", "policy", coleccionOperadores)) {
             MongoCollection<Document> objetivo = base.getCollection(coleccion);
             Document filtro = new Document("_id", "PRUEBA-RF09-ID-INEXISTENTE");
             Document invalido = new Document("_id", "PRUEBA-RF09-ID-INEXISTENTE").append("sinPermiso", true);
@@ -145,7 +148,7 @@ class SeguridadRf09IT {
         try (MongoClient alta = MongoClients.create(mongoAltaUri)) {
             MongoDatabase baseAlta = alta.getDatabase("wellmart");
             Document filtro = new Document("_id", "PRUEBA-RF09-ID-INEXISTENTE");
-            assertThatCode(() -> baseAlta.getCollection("USUARIO")
+            assertThatCode(() -> baseAlta.getCollection(coleccionOperadores)
                     .updateOne(filtro, new Document("$set", new Document("displayName", "No se escribe"))))
                     .doesNotThrowAnyException();
         }
@@ -162,7 +165,7 @@ class SeguridadRf09IT {
 
     @Test
     void wellmartAppSoloLeeUsuarios() {
-        assertThatCode(() -> base.getCollection("USUARIO").find().limit(1).first()).doesNotThrowAnyException();
+        assertThatCode(() -> base.getCollection(coleccionOperadores).find().limit(1).first()).doesNotThrowAnyException();
     }
 
     @Test
