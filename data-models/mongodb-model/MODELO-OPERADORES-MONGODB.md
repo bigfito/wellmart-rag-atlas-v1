@@ -2,13 +2,13 @@
 
 **English** · [Español (México)](MODELO-OPERADORES-MONGODB.es.md)
 
-The `wellmart` database has one collection for operators who sign in (RF-29 and RF-38). Its name is configurable through `wellmart.acceso.coleccion` (environment variable `WELLMART_COLECCION_OPERADORES`): the default `USUARIO` is kept for the base configuration, the `seed` profile, and the migration toolchain. The `local` profile (Community lab) fixes it to `usuario` (lowercase) in `application-local.yml`, and the `atlas` profile fixes it to `usuario` in `application-atlas.yml`. MongoDB collection names are case-sensitive, so the collection, the roles, and the data must use the name that matches the profile. This document uses `USUARIO` as the reference name; the local lab and Atlas use `usuario`.
+The `wellmart` database has one collection for operators who sign in (RF-29 and RF-38). Its name is configurable through `wellmart.acceso.coleccion` (environment variable `WELLMART_COLECCION_OPERADORES`) and defaults to `usuario` (lowercase), unified across the base configuration, the `local` profile (Community lab, `application-local.yml`), the `atlas` profile (`application-atlas.yml`), the `seed` profile, and the migration toolchain (the historical name was `USUARIO`). MongoDB collection names are case-sensitive, so the collection, the roles, and the data must use the same name.
 
 See [MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.md) for the knowledge base and [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) for memory.
 
 These are **application users**. The `wellmart_app` account and other **MongoDB users** are created separately by [07-usuarios-y-roles.js](07-usuarios-y-roles.js).
 
-## The `USUARIO` collection
+## The `usuario` collection
 
 One document per operator.
 
@@ -47,7 +47,7 @@ Before looking up the operator, the application converts the input to lowercase 
 
 | Collection | Index | Purpose |
 |---|---|---|
-| `USUARIO` | `usuario_username` (unique) on `username` | Look up the operator at sign-in and prevent duplicate usernames |
+| `usuario` | `usuario_username` (unique) on `username` | Look up the operator at sign-in and prevent duplicate usernames |
 
 ## Who can do what
 
@@ -57,7 +57,7 @@ Before looking up the operator, the application converts the input to lowercase 
 | `wellmart_alta` | Read, insert, and update | Provision operators (`seed` profile) |
 | Administrator | Full access | Create the collection and delete operators |
 
-The application normally has read-only access to the operator collection (`usuario` on the local lab and Atlas; the base default remains `USUARIO`). Operator provisioning runs in a separate process as `wellmart_alta`. On Atlas, use `atlas,seed` with `MONGODB_ATLAS_ALTA_URI`. On Community, use `local,seed` with `MONGODB_ALTA_URI`. Never pass the Atlas provisioning credential to the regular application process. See [configuration by profile](../../migration/8G-CONFIGURACION.md#runtime-profiles).
+The application normally has read-only access to the operator collection (`usuario` by default across the base configuration, local lab, and Atlas). Operator provisioning runs in a separate process as `wellmart_alta`. On Atlas, use `atlas,seed` with `MONGODB_ATLAS_ALTA_URI`. On Community, use `local,seed` with `MONGODB_ALTA_URI`. Never pass the Atlas provisioning credential to the regular application process. See [configuration by profile](../../migration/8G-CONFIGURACION.md#runtime-profiles).
 
 ## Scripts
 
@@ -69,24 +69,21 @@ Script `09` drops and recreates the test database. Confirm that `WELLMART_PRUEBA
 | [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Grants `wellmart_app` read access to the operator collection and creates `wellmart_alta` |
 | [09-prueba-operadores.js](09-prueba-operadores.js) | Tests the collection in the disposable `wellmart_prueba` database, then drops the database |
 
-Scripts `07`, `08`, and `09` take the collection name from `WELLMART_COLECCION_OPERADORES` (default `USUARIO`, kept for the base configuration, seed, and migration toolchain). The local lab (Community) reads `usuario`, so build and test it with `WELLMART_COLECCION_OPERADORES=usuario`. On Atlas, where the application also reads `usuario`, run `08` with that name; Atlas roles are created in the console or with Atlas CLI, not with `07` (see [MIGRATION-TO-ATLAS.md, section 3.4](../../migration/MIGRATION-TO-ATLAS.md#34-security-least-privilege-roles-and-users-in-atlas-07-usuarios-y-rolesjs)). The index keeps the name `usuario_username` with either collection name. Smoke test `09` reads the same variable: run it with the same value as `08` (default `USUARIO`, or `usuario` for the local lab) in the disposable database.
+Scripts `07`, `08`, and `09` take the collection name from `WELLMART_COLECCION_OPERADORES` (default `usuario`, unified across Community, Atlas, `seed`, and the migration toolchain). On Atlas, run `08` directly (or with `WELLMART_COLECCION_OPERADORES=usuario`); Atlas roles are created in the console or with Atlas CLI, not with `07` (see [MIGRATION-TO-ATLAS.md, section 3.4](../../migration/MIGRATION-TO-ATLAS.md#34-security-least-privilege-roles-and-users-in-atlas-07-usuarios-y-rolesjs)). The index keeps the name `usuario_username` with any collection name. Smoke test `09` reads the same variable: run it with the same value as `08` (default `usuario`) in the disposable database.
 
 ```text
-# Local lab (Community): the application reads "usuario" (application-local.yml)
-WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
-WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri>" 09-prueba-operadores.js
-
-# Default USUARIO (base configuration, seed, migration toolchain)
+# Local lab (Community) and Atlas: default collection "usuario"
 mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
 mongosh "<uri>" 09-prueba-operadores.js
 
-# Atlas: la aplicación lee "usuario" (application-atlas.yml)
-WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
+# Optional override (e.g., historical name USUARIO)
+WELLMART_COLECCION_OPERADORES=USUARIO mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
+WELLMART_COLECCION_OPERADORES=USUARIO mongosh "<uri>" 09-prueba-operadores.js
 ```
 
 ## Scope of verification
 
-The following checks ran on MongoDB Community 9.0.8 in a separate, empty container, with the default collection name `USUARIO`. They do not describe an Atlas installation, where the collection is `usuario`.
+The initial checks below ran on MongoDB Community 9.0.8 in a separate, empty container when the historical collection name was `USUARIO`. They do not describe an Atlas installation, where the collection is `usuario`.
 
 - `08` runs twice without errors and preserves existing operators.
 - `09` passes all 20 checks as `wellmart_pruebas`.

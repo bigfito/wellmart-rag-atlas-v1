@@ -2,12 +2,10 @@
 // Trabaja en una base desechable y la borra al terminar. No toca la base "wellmart".
 // La base desechable es "wellmart_prueba"; se cambia con WELLMART_PRUEBA_DB.
 // El nombre de la colección se toma de WELLMART_COLECCION_OPERADORES, igual que en
-// 08-operadores-coleccion-e-indices.js: por omisión "USUARIO" (base, seed y toolchain
-// de migración); el laboratorio local (Community) se prueba con
-// WELLMART_COLECCION_OPERADORES=usuario.
+// 08-operadores-coleccion-e-indices.js: por omisión "usuario" (unificado en Community,
+// Atlas, seed y toolchain de migración; el nombre histórico fue "USUARIO").
 //
 //   mongosh "<uri>" 09-prueba-operadores.js
-//   WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri>" 09-prueba-operadores.js
 //
 // Permisos: basta un usuario con readWrite y dbAdmin sobre la base desechable
 // (el rol wellmart_pruebas de 07-usuarios-y-roles.js).
@@ -17,7 +15,7 @@
 const BASE_DE_PRUEBA_O = process.env.WELLMART_PRUEBA_DB || "wellmart_prueba";
 if (BASE_DE_PRUEBA_O === "wellmart") throw new Error("La prueba no se ejecuta sobre la base wellmart.");
 // Mismo nombre que crea 08: las dos lecturas de la variable coinciden en este proceso.
-const COLECCION_O = process.env.WELLMART_COLECCION_OPERADORES || "USUARIO";
+const COLECCION_O = process.env.WELLMART_COLECCION_OPERADORES || "usuario";
 process.env.WELLMART_DB = BASE_DE_PRUEBA_O;
 db.getSiblingDB(BASE_DE_PRUEBA_O).dropDatabase();
 load(__dirname + "/08-operadores-coleccion-e-indices.js");

@@ -177,7 +177,7 @@ class AccesoIntegracionIT {
 
         for (Document doc : documentosPruebaFinales) {
             assertThat(doc.keySet())
-                    .as("El documento de USUARIO debe ser cerrado y no contener _class ni campos extra")
+                    .as("El documento de usuario debe ser cerrado y no contener _class ni campos extra")
                     .containsExactlyInAnyOrder("_id", "username", "passwordHash", "displayName");
 
             String hash = doc.getString("passwordHash");

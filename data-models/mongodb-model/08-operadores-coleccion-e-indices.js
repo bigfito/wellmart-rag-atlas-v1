@@ -6,21 +6,17 @@
 // La base se toma de la variable de entorno WELLMART_DB (por omisión, "wellmart").
 // El nombre de la colección se toma de WELLMART_COLECCION_OPERADORES, la misma
 // variable que lee la aplicación (wellmart.acceso.coleccion). Por omisión es
-// "USUARIO", que se conserva para la base, el seed y la toolchain de migración.
-// El laboratorio local (Community) se construye con WELLMART_COLECCION_OPERADORES=usuario
-// (colección "usuario", la que fija application-local.yml). El perfil atlas también usa
-// "usuario" en minúscula: en Atlas ejecuta este script con
-// WELLMART_COLECCION_OPERADORES=usuario.
+// "usuario" (minúscula), unificado en el laboratorio local (Community), Atlas, el seed
+// y la toolchain de migración (el nombre histórico fue "USUARIO").
 // MongoDB distingue mayúsculas en los nombres de colección: el nombre creado aquí
 // debe coincidir con el que lee la aplicación y con los roles de 07-usuarios-y-roles.js.
 //
-//   USUARIO / usuario  Un operador. Son los usuarios de la aplicación, no los de
-//                      MongoDB: esos los crea 07-usuarios-y-roles.js.
+//   usuario  Un operador. Son los usuarios de la aplicación, no los de MongoDB:
+//            esos los crea 07-usuarios-y-roles.js.
 //
 // La prueba de humo 09-prueba-operadores.js carga este script sobre la base
 // desechable y toma el nombre de la misma variable WELLMART_COLECCION_OPERADORES
-// (por omisión "USUARIO"): ejecútala con el mismo valor que este script
-// (WELLMART_COLECCION_OPERADORES=usuario en el laboratorio local).
+// (por omisión "usuario"): si se sobrescribe, ejecútala con el mismo valor que este script.
 //
 // Este script no da de alta a nadie: MongoDB no calcula hashes BCrypt. De eso se
 // encarga la aplicación, con el perfil seed.
@@ -30,7 +26,7 @@
 // Los patrones terminan en \z y no en $, que admite un salto de línea al final.
 
 const NOMBRE_BASE_OPERADORES = process.env.WELLMART_DB || "wellmart";
-const NOMBRE_COLECCION_OPERADORES = process.env.WELLMART_COLECCION_OPERADORES || "USUARIO";
+const NOMBRE_COLECCION_OPERADORES = process.env.WELLMART_COLECCION_OPERADORES || "usuario";
 if (["faq", "policy", "session", "session_event", "customer_memory"].includes(NOMBRE_COLECCION_OPERADORES)) {
   throw new Error("WELLMART_COLECCION_OPERADORES no puede coincidir con otra colección de Wellmart.");
 }

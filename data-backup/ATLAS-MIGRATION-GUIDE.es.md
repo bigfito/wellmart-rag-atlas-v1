@@ -131,7 +131,7 @@ docker compose run --rm --no-deps --entrypoint sh `
   '
 ```
 
-*(Esto crea: 6 colecciones vacías con validadores de Atlas, 14 índices ordinarios/TTL y **7 índices de Atlas Search / Vector Search**: `faq_text_index`, `faq_vector_index`, `policy_text_index`, `policy_vector_index`, `session_text_index`, `session_autoembed_index` y `memory_autoembed_index`. La colección de operadores se crea como `usuario` (minúsculas) porque `08-operadores-coleccion-e-indices.js` recibe `WELLMART_COLECCION_OPERADORES=usuario`; sin esa variable, el script usaría el nombre histórico `USUARIO`.)*
+*(Esto crea: 6 colecciones vacías con validadores de Atlas, 14 índices ordinarios/TTL y **7 índices de Atlas Search / Vector Search**: `faq_text_index`, `faq_vector_index`, `policy_text_index`, `policy_vector_index`, `session_text_index`, `session_autoembed_index` y `memory_autoembed_index`. La colección de operadores se crea como `usuario` (minúsculas), que es el valor por omisión unificado de `08-operadores-coleccion-e-indices.js`; pasar `WELLMART_COLECCION_OPERADORES=usuario` lo hace explícito.)*
 
 ### Paso 2 — Restaurar los 366 documentos (sin sobrescribir opciones ni índices de Atlas)
 

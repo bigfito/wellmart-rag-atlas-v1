@@ -25,7 +25,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Repositorio del perfil {@code seed} que se conecta mediante {@code wellmart.acceso.alta.uri}
  * ({@code wellmart_alta}) y realiza operaciones {@code upsert} con documentos BSON puros para
- * respetar el esquema cerrado de {@code USUARIO} sin campo {@code _class} (RF-38).
+ * respetar el esquema cerrado de {@code usuario} sin campo {@code _class} (RF-38).
  */
 @Repository
 @Profile("seed")
@@ -41,7 +41,7 @@ public class MongoOperadorAltaRepository implements OperadorAltaRepository {
     public MongoOperadorAltaRepository(
             AccesoProperties properties,
             @Value("${spring.mongodb.database:wellmart}") String baseDatosPorOmision,
-            @Value("${wellmart.acceso.coleccion:USUARIO}") String coleccion
+            @Value("${wellmart.acceso.coleccion:usuario}") String coleccion
     ) {
         this.properties = properties;
         this.baseDatosPorOmision = baseDatosPorOmision;
@@ -89,7 +89,7 @@ public class MongoOperadorAltaRepository implements OperadorAltaRepository {
 
     /**
      * Construye el subdocumento exacto para {@code $set} conteniendo únicamente los tres campos
-     * permitidos por el validador de {@code USUARIO} (nunca {@code _class} ni {@code password}).
+     * permitidos por el validador de {@code usuario} (nunca {@code _class} ni {@code password}).
      */
     public static Document construirCamposDocumento(OperadorRegistrado operador) {
         Document doc = new Document();

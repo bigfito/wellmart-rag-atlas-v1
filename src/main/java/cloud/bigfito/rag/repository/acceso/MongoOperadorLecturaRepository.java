@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MongoOperadorLecturaRepository implements OperadorLecturaRepository {
 
-    public static final String COLECCION_USUARIO = "USUARIO";
+    public static final String COLECCION_USUARIO = "usuario";
 
     private final MongoTemplate mongoTemplate;
     private final String coleccion;
@@ -31,7 +31,7 @@ public class MongoOperadorLecturaRepository implements OperadorLecturaRepository
     @Autowired
     public MongoOperadorLecturaRepository(
             MongoTemplate mongoTemplate,
-            @Value("${wellmart.acceso.coleccion:USUARIO}") String coleccion
+            @Value("${wellmart.acceso.coleccion:usuario}") String coleccion
     ) {
         this.mongoTemplate = mongoTemplate;
         this.coleccion = coleccion;

@@ -89,7 +89,7 @@ This directory stores verified, portable snapshots of the local **PostgreSQL 18.
    Remove-Item Env:WELLMART_APP_PASSWORD, Env:WELLMART_ALTA_PASSWORD, Env:WELLMART_PRUEBAS_PASSWORD, Env:WELLMART_COLECCION_OPERADORES -ErrorAction SilentlyContinue
    ```
 
-   *(The local lab and Atlas use the lowercase operator collection `usuario`; pass `WELLMART_COLECCION_OPERADORES=usuario` explicitly, because `07-usuarios-y-roles.js` defaults to the historical name `USUARIO`.)*
+   *(The local lab, Atlas, and `07-usuarios-y-roles.js` all default to the lowercase operator collection `usuario`; passing `WELLMART_COLECCION_OPERADORES=usuario` makes the collection name explicit.)*
 
 4. Recreate the 7 MongoDB Search / Vector Search indexes in `mongot` over the restored documents (which already include their `voyage-4-nano` embeddings):
 

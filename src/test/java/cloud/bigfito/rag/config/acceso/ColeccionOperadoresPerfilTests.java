@@ -24,12 +24,12 @@ import static org.mockito.Mockito.verify;
  * DOC-03 (revisión del 2026-12-23): fija el nombre de la colección de operadores por perfil.
  * <p>
  * Desde el commit {@code 5e7329a} el nombre es configurable ({@code wellmart.acceso.coleccion},
- * variable {@code WELLMART_COLECCION_OPERADORES}). El valor por omisión {@code USUARIO} de la
- * configuración base se conserva para el seed y la toolchain de migración. El perfil
- * {@code local} (Community) lo fija en {@code usuario} minúscula en {@code application-local.yml}
- * y el perfil {@code atlas} —predeterminado— lo fija en {@code usuario} en
- * {@code application-atlas.yml}. MongoDB distingue mayúsculas: los scripts de instalación
- * (07, 08 y 09), los roles y los datos deben usar el nombre que corresponde al perfil.
+ * variable {@code WELLMART_COLECCION_OPERADORES}). El valor por omisión {@code usuario}
+ * (minúscula) está unificado en la configuración base, el perfil {@code local} (Community),
+ * el perfil {@code atlas} —predeterminado—, el {@code seed} y la toolchain de migración.
+ * MongoDB distingue mayúsculas: los scripts de instalación (07, 08 y 09), los roles y los
+ * datos usan {@code usuario} por omisión, admitiendo sobrescritura explícita vía variable de
+ * entorno en entornos históricos con otro nombre (como {@code USUARIO}).
  * <p>
  * Carga los YAML del classpath sin importar {@code .env}, crear clientes, resolver DNS ni
  * abrir conexiones: la plantilla de Mongo es un doble de Mockito. Sigue el patrón de
@@ -76,11 +76,11 @@ class ColeccionOperadoresPerfilTests {
     }
 
     @Test
-    void sinPerfilExplicitoElValorPorOmisionEsUsuarioEnMayuscula() {
+    void sinPerfilExplicitoElValorPorOmisionEsUsuarioEnMinuscula() {
         contexto("application.yml")
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
-                    assertThat(ctx.getEnvironment().getProperty("wellmart.acceso.coleccion")).isEqualTo("USUARIO");
+                    assertThat(ctx.getEnvironment().getProperty("wellmart.acceso.coleccion")).isEqualTo("usuario");
                 });
     }
 
@@ -158,7 +158,7 @@ class ColeccionOperadoresPerfilTests {
     }
 
     @Test
-    void elRepositorioDeLecturaConsultaUsuarioEnMayusculaSinPerfilAtlas() {
+    void elRepositorioDeLecturaConsultaUsuarioEnMinusculaSinPerfilExplicito() {
         contexto("application.yml")
                 .withUserConfiguration(PlantillaSimulada.class, MongoOperadorLecturaRepository.class)
                 .run(ctx -> {
@@ -166,7 +166,7 @@ class ColeccionOperadoresPerfilTests {
                     var repositorio = ctx.getBean(MongoOperadorLecturaRepository.class);
                     assertThat(repositorio.buscarPorUsername("ana.operadora")).isEmpty();
                     verify(ctx.getBean(MongoTemplate.class))
-                            .findOne(any(Query.class), eq(Document.class), eq("USUARIO"));
+                            .findOne(any(Query.class), eq(Document.class), eq("usuario"));
                 });
     }
 }

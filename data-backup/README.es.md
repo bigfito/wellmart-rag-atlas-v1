@@ -89,7 +89,7 @@ Este directorio guarda snapshots verificados y portables de **PostgreSQL 18.7** 
    Remove-Item Env:WELLMART_APP_PASSWORD, Env:WELLMART_ALTA_PASSWORD, Env:WELLMART_PRUEBAS_PASSWORD, Env:WELLMART_COLECCION_OPERADORES -ErrorAction SilentlyContinue
    ```
 
-   *(El laboratorio local y Atlas usan la colección de operadores `usuario` en minúsculas; pasa `WELLMART_COLECCION_OPERADORES=usuario` explícitamente, porque `07-usuarios-y-roles.js` usa por omisión el nombre histórico `USUARIO`.)*
+   *(El laboratorio local, Atlas y `07-usuarios-y-roles.js` usan por omisión la colección de operadores `usuario` en minúsculas; pasar `WELLMART_COLECCION_OPERADORES=usuario` hace explícito el nombre de la colección.)*
 
 4. Recrea los 7 índices de búsqueda textual y vectorial en `mongot` sobre los documentos restaurados (que ya incluyen sus vectores `voyage-4-nano`):
 

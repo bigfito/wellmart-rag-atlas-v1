@@ -4,13 +4,11 @@
 
 En la base `wellmart`, una colección contiene a los operadores que inician sesión (RF-29 y
 RF-38). Su nombre es configurable mediante `wellmart.acceso.coleccion` (variable de entorno
-`WELLMART_COLECCION_OPERADORES`): el valor por omisión `USUARIO` se conserva para la
-configuración base, el perfil `seed` y la toolchain de migración. El perfil `local`
-(laboratorio Community) lo fija en `usuario` (minúscula) en `application-local.yml`, y el
-perfil `atlas` lo fija en `usuario` en `application-atlas.yml`.
-MongoDB distingue mayúsculas en los nombres de colección: la colección, los roles y los datos
-deben usar el nombre que corresponde al perfil. Este documento usa `USUARIO` como nombre de
-referencia; el laboratorio local y Atlas usan `usuario`.
+`WELLMART_COLECCION_OPERADORES`) y usa `usuario` (minúscula) por omisión, unificado en la
+configuración base, el perfil `local` (laboratorio Community, `application-local.yml`), el
+perfil `atlas` (`application-atlas.yml`), el perfil `seed` y la toolchain de migración (el
+nombre histórico fue `USUARIO`). MongoDB distingue mayúsculas en los nombres de colección:
+la colección, los roles y los datos deben usar el mismo nombre.
 
 La base de conocimiento está en [MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.es.md) y la
 memoria, en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.es.md).
@@ -18,7 +16,7 @@ memoria, en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.es.md).
 Son los usuarios **de la aplicación**. Los usuarios **de MongoDB** (`wellmart_app` y los
 demás) no están aquí: los crea [07-usuarios-y-roles.js](07-usuarios-y-roles.js).
 
-## Colección `USUARIO`
+## Colección `usuario`
 
 Un documento por operador.
 
@@ -60,7 +58,7 @@ sus conversaciones siguen hasta que caducan.
 
 | Colección | Índice | Para qué |
 |---|---|---|
-| `USUARIO` | `usuario_username`: `username`, único | Buscar al operador al iniciar sesión y evitar nombres de usuario duplicados |
+| `usuario` | `usuario_username`: `username`, único | Buscar al operador al iniciar sesión y evitar nombres de usuario duplicados |
 
 ## Quién puede hacer qué
 
@@ -70,7 +68,7 @@ sus conversaciones siguen hasta que caducan.
 | `wellmart_alta` | Leer, agregar y modificar | El alta de operadores (perfil `seed`) |
 | Un administrador | Todo | Crear la colección y borrar operadores |
 
-La aplicación habitual solo lee la colección de operadores (`usuario` en el laboratorio local y en Atlas; el valor por omisión de la base sigue siendo `USUARIO`). El alta utiliza `wellmart_alta` en un proceso separado. En Atlas se combina `atlas,seed` con `MONGODB_ATLAS_ALTA_URI`. En Community se usa `local,seed` con `MONGODB_ALTA_URI`. Nunca suministres la credencial de alta de Atlas al proceso habitual. Consulta la [configuración por perfil](../../migration/8G-CONFIGURACION.es.md#perfiles-de-ejecución).
+La aplicación habitual solo lee la colección de operadores (`usuario` por omisión en la configuración base, el laboratorio local y Atlas). El alta utiliza `wellmart_alta` en un proceso separado. En Atlas se combina `atlas,seed` con `MONGODB_ATLAS_ALTA_URI`. En Community se usa `local,seed` con `MONGODB_ALTA_URI`. Nunca suministres la credencial de alta de Atlas al proceso habitual. Consulta la [configuración por perfil](../../migration/8G-CONFIGURACION.es.md#perfiles-de-ejecución).
 
 ## Scripts
 
@@ -84,33 +82,29 @@ designa una base desechable y exclusiva (`wellmart_prueba` de forma predetermina
 | [09-prueba-operadores.js](09-prueba-operadores.js) | Prueba la colección en la base desechable `wellmart_prueba` y la borra |
 
 Los scripts `07`, `08` y `09` toman el nombre de la colección de `WELLMART_COLECCION_OPERADORES`
-(por omisión `USUARIO`, que se conserva para la configuración base, el seed y la toolchain de
-migración). El laboratorio local (Community) lee `usuario`: constrúyelo y pruébalo con
-`WELLMART_COLECCION_OPERADORES=usuario`. En Atlas, donde la aplicación también lee `usuario`,
-ejecuta `08` con ese nombre; los roles de Atlas se crean en la consola o con Atlas CLI, no con
-`07` (ver [MIGRATION-TO-ATLAS.es.md, sección 3.4](../../migration/MIGRATION-TO-ATLAS.es.md#34-seguridad-roles-de-privilegios-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs)).
-El índice conserva el nombre `usuario_username` con cualquiera de los dos nombres de colección.
+(por omisión `usuario`, unificado en Community, Atlas, el `seed` y la toolchain de migración).
+En Atlas ejecuta `08` directamente (o con `WELLMART_COLECCION_OPERADORES=usuario`); los roles
+de Atlas se crean en la consola o con Atlas CLI, no con `07` (ver
+[MIGRATION-TO-ATLAS.es.md, sección 3.4](../../migration/MIGRATION-TO-ATLAS.es.md#34-seguridad-roles-de-privilegios-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs)).
+El índice conserva el nombre `usuario_username` con cualquier nombre de colección.
 La prueba de humo `09` lee la misma variable: ejecútala con el mismo valor que `08` (por
-omisión `USUARIO`, o `usuario` en el laboratorio local) en la base desechable.
+omisión `usuario`) en la base desechable.
 
 ```text
-# Laboratorio local (Community): la aplicación lee "usuario" (application-local.yml)
-WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
-WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri>" 09-prueba-operadores.js
-
-# USUARIO por omisión (configuración base, seed, toolchain de migración)
+# Laboratorio local (Community) y Atlas: colección por omisión "usuario"
 mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
 mongosh "<uri>" 09-prueba-operadores.js
 
-# Atlas: la aplicación lee "usuario" (application-atlas.yml)
-WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
+# Sobrescritura opcional (p. ej. nombre histórico USUARIO)
+WELLMART_COLECCION_OPERADORES=USUARIO mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
+WELLMART_COLECCION_OPERADORES=USUARIO mongosh "<uri>" 09-prueba-operadores.js
 ```
 
 ## Qué está comprobado y qué no
 
-Comprobado en MongoDB Community 9.0.8, en un contenedor aparte y vacío, con el nombre de
-colección por omisión `USUARIO`. No describe una instalación de Atlas, donde la colección es
-`usuario`:
+Comprobación inicial ejecutada en MongoDB Community 9.0.8, en un contenedor aparte y vacío,
+cuando el nombre histórico de la colección era `USUARIO`. No describe una instalación de Atlas,
+donde la colección es `usuario`:
 
 - `08` se ejecuta dos veces sin error y no borra operadores.
 - `09` pasa sus 20 comprobaciones con el usuario `wellmart_pruebas`.

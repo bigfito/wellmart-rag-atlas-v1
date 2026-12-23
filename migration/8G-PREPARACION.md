@@ -22,7 +22,7 @@ The [subsequent read-only plan](OLA-8-AVANCE.md#read-only-plan-for-december-14-2
 | `customer_memory` | 1 | 0 | 1 | 1 |
 | **Total** | **353** | **314** | **39** | **353** |
 
-> **Note on the operator collection name (December 23, 2026).** The December 14 rehearsal inventory above records the names used at that time; the counts are not rewritten. Since commit `5e7329a`, the operator collection name is configurable (`wellmart.acceso.coleccion` / `WELLMART_COLECCION_OPERADORES`, default `USUARIO`): the `atlas` profile reads `usuario` (lowercase) and Community keeps `USUARIO`. The local source of this rehearsal was Community (`USUARIO`). See the [8G runbook note](8G-OPERACION.md#identities-and-limits) for the alignment required before a future window.
+> **Note on the operator collection name (December 23, 2026).** The December 14 rehearsal inventory above records the historical name `USUARIO` used at that time; the counts are not rewritten. Since commit `5e7329a` and the subsequent unification, the operator collection name is configurable (`wellmart.acceso.coleccion` / `WELLMART_COLECCION_OPERADORES`) and defaults to `usuario` (lowercase) across `atlas`, `local`, scripts `07`/`08`/`09`, and the migration toolchain. See the [8G runbook note](8G-OPERACION.md#identities-and-limits) for the verification required before a future window.
 
 The corpora matched after excluding only the manually computed knowledge vectors from the local source. The projected 39 operational records reflect this read and may change with activity and expiration. Cutover preparation will recalculate the differences.
 

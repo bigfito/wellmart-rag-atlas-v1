@@ -336,7 +336,7 @@ class OperadoresYAltaTests {
                 .append("passwordHash", hashSimulado)
                 .append("displayName", "María López");
 
-        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("USUARIO")))
+        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("usuario")))
                 .thenReturn(docMongo);
 
         MongoOperadorLecturaRepository lecturaRepo = new MongoOperadorLecturaRepository(mongoTemplate);
@@ -347,7 +347,7 @@ class OperadoresYAltaTests {
         assertThat(principal.displayName()).isEqualTo("María López");
         assertThat(principal.iniciales()).isEqualTo("ML");
         assertThat(principal.toString()).doesNotContain(hashSimulado);
-        verify(mongoTemplate, times(1)).findOne(any(Query.class), eq(Document.class), eq("USUARIO"));
+        verify(mongoTemplate, times(1)).findOne(any(Query.class), eq(Document.class), eq("usuario"));
 
         // eraseCredentials limpia el hash en memoria tras autenticar
         principal.eraseCredentials();
@@ -380,7 +380,7 @@ class OperadoresYAltaTests {
         // Casos negativos: usuario vacío o inexistente lanzan UsernameNotFoundException
         assertThatThrownBy(() -> userDetailsService.loadUserByUsername("   "))
                 .isInstanceOf(UsernameNotFoundException.class);
-        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("USUARIO")))
+        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("usuario")))
                 .thenReturn(null);
         assertThatThrownBy(() -> userDetailsService.loadUserByUsername("no.existe"))
                 .isInstanceOf(UsernameNotFoundException.class);
@@ -389,13 +389,13 @@ class OperadoresYAltaTests {
     @Test
     void lecturaUsaLaColeccionConfigurada() {
         MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("usuario")))
+        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("operadores_custom")))
                 .thenReturn(null);
 
-        MongoOperadorLecturaRepository repositorio = new MongoOperadorLecturaRepository(mongoTemplate, "usuario");
+        MongoOperadorLecturaRepository repositorio = new MongoOperadorLecturaRepository(mongoTemplate, "operadores_custom");
 
         assertThat(repositorio.buscarPorUsername("maria.lopez")).isEmpty();
-        verify(mongoTemplate).findOne(any(Query.class), eq(Document.class), eq("usuario"));
+        verify(mongoTemplate).findOne(any(Query.class), eq(Document.class), eq("operadores_custom"));
     }
 
     private AltaOperadoresService crearServicio(Path rutaArchivo) {
@@ -425,7 +425,7 @@ class OperadoresYAltaTests {
     }
 
     /**
-     * Simula en memoria la colección cerrada {@code USUARIO} usando exactamente el mismo constructor
+     * Simula en memoria la colección cerrada {@code usuario} usando exactamente el mismo constructor
      * de campos BSON que {@link MongoOperadorAltaRepository#construirCamposDocumento(OperadorRegistrado)}.
      */
     private static final class RepositorioAltaEnMemoria implements OperadorAltaRepository {

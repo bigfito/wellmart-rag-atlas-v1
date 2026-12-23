@@ -9,10 +9,9 @@
 //
 // El nombre de la colección de operadores se toma de WELLMART_COLECCION_OPERADORES,
 // la misma variable que lee la aplicación (wellmart.acceso.coleccion). Por omisión es
-// "USUARIO", que se conserva para la base, el seed y la toolchain de migración. El
-// laboratorio local (Community) se construye con WELLMART_COLECCION_OPERADORES=usuario
-// (colección "usuario", la que fija application-local.yml). El perfil atlas también usa
-// "usuario" en minúscula, pero Atlas no admite crear usuarios ni roles por mongosh:
+// "usuario" (minúscula), unificado en el laboratorio local (Community), Atlas, el seed
+// y la toolchain de migración (el nombre histórico fue "USUARIO"). El perfil atlas
+// también usa "usuario", pero Atlas no admite crear usuarios ni roles por mongosh:
 // allí los roles equivalentes se crean en la consola o con Atlas CLI sobre la colección
 // "usuario" (ver MIGRATION-TO-ATLAS.md, sección 3.4). Este script sirve para Community;
 // si se usa otro nombre de colección, define la variable antes de ejecutarlo y crea la
@@ -34,7 +33,7 @@
 
 const BASE = process.env.WELLMART_DB || "wellmart";
 const BASE_PRUEBA = process.env.WELLMART_PRUEBA_DB || "wellmart_prueba";
-const COLECCION_OPERADORES = process.env.WELLMART_COLECCION_OPERADORES || "USUARIO";
+const COLECCION_OPERADORES = process.env.WELLMART_COLECCION_OPERADORES || "usuario";
 if (["faq", "policy", "session", "session_event", "customer_memory"].includes(COLECCION_OPERADORES)) {
   throw new Error("WELLMART_COLECCION_OPERADORES no puede coincidir con otra colección de Wellmart.");
 }

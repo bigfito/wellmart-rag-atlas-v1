@@ -23,10 +23,10 @@ if (Test-Path $archivoEnv) {
 }
 
 # La colección de operadores es configurable por WELLMART_COLECCION_OPERADORES, igual
-# que en 07/08/09. El laboratorio local (Community) se verifica con
-# WELLMART_COLECCION_OPERADORES=usuario; el valor por omisión USUARIO se conserva para
-# la base, el seed y la toolchain de migración. El índice usuario_username no cambia.
-$coleccionOperadores = if ([string]::IsNullOrWhiteSpace($env:WELLMART_COLECCION_OPERADORES)) { "USUARIO" } else { $env:WELLMART_COLECCION_OPERADORES.Trim() }
+# que en 07/08/09. Por omisión es "usuario" (minúscula), unificado en Community, Atlas,
+# el seed y la toolchain de migración (el nombre histórico fue "USUARIO"). El índice
+# usuario_username no cambia.
+$coleccionOperadores = if ([string]::IsNullOrWhiteSpace($env:WELLMART_COLECCION_OPERADORES)) { "usuario" } else { $env:WELLMART_COLECCION_OPERADORES.Trim() }
 
 function Valor([string]$nombre) {
     if ($VariableVacia -eq $nombre) { return "" }

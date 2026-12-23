@@ -5,10 +5,9 @@ spring:
     database: ${MONGODB_DATABASE:wellmart}
 
 wellmart:
-  # El laboratorio local (Community) usa la colección de operadores "usuario" en
-  # minúscula, igual que Atlas. El valor por omisión USUARIO de application.yml se
-  # conserva para la base, el seed y la toolchain de migración. Los scripts 07, 08 y 09
-  # del laboratorio local se ejecutan con WELLMART_COLECCION_OPERADORES=usuario.
+  # El laboratorio local (Community) fija la colección de operadores en "usuario"
+  # (minúscula), unificado con la configuración base, el perfil atlas, el seed y
+  # la toolchain de migración.
   acceso:
     coleccion: usuario
   busqueda:
