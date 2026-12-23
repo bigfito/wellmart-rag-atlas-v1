@@ -1,72 +1,73 @@
 # Registro de fase — Reparación de hallazgos de la revisión 2026-12-23
 
 Plan: reparar los hallazgos de `auditoria/revision-codigo-20261223.md` (1 Alta, 5 Media, 8 Baja).
-Skills: `java-developer` (JavaMentor) + `autonomous-implementation-loop`. Subagentes en worktrees con propiedad exclusiva de archivos; el orquestador integra y verifica.
-Base: `main` @ `5e7329a`. Registro autorizado: este archivo. Sin contacto con bases vivas salvo la verificación read-only de DOC-03 (bloqueada por DNS).
+Skills: `java-developer` (JavaMentor) + `autonomous-implementation-loop`. Subagentes con propiedad exclusiva de archivos; el orquestador integró y verificó centralmente.
+Base: `main` @ `5e7329a`. Revisión de salida: `357bf52` (4 commits locales, sin push). Registro autorizado: este archivo.
 
 Notas fuera del JSON:
-- DOC-03 (Alta) BLOCKED: la conexión MCP `preconfigured` a Atlas falló (`querySrv ENOTFOUND bigcluster-gcp.d7sxw4y.mongodb.net`); no se confirma el nombre real de la colección en el M10. Pregunta al usuario enviada (alinear a `usuario`, confirmar nombre, u omitir). No corregir a ciegas scripts/roles operativos.
-- SEC-02 se resuelve como documentación (la minimización cubre datos estructurados, no el texto libre del operador), sin cambiar el comportamiento de la consulta.
-- Paralelización: el aislamiento en worktree falló (árbol con cambios sin confirmar y closing-plan/ del usuario sin rastrear). Se cambió a subagentes en main con archivos disjoint, SIN builds ni git (el orquestador compila/prueba/confirma centralmente para evitar choques de builds concurrentes).
-- Progreso 2026-12-23: B1 (BLD-01/CFG-01/SEC-03) terminado y verificado por diff + `docker compose --env-file .env.example config --quiet` exit 0. Docs del orquestador aplicados en ES/EN: DOC-01 (guía «v1.3.0 publicada; desarrollo 1.3.1»), DOC-02 texto (case-study + JSON + HTML del diagrama; PNG en regeneración), DOC-04 (nota CI histórica), DOC-05 (documento-base rotulado v0.33 congelado), SEC-02 (nota de minimización en guía). En curso: J1 (ARQ-01/02), J2 (ARQ-03/PRU-01/SEC-01), DOC-03 (usuario decidió alinear Atlas a `usuario`), PNG del diagrama. Verificación central integrada pendiente de que terminen J1/J2/DOC-03.
+- DOC-03 (Alta): la verificación viva del M10 quedó bloqueada por DNS (`querySrv ENOTFOUND bigcluster-gcp...`). El usuario decidió **alinear Atlas a `usuario`** y mantener Community en `USUARIO`. Se aplicó y verificó (prueba de perfil 7/7). Follow-ups documentados: confirmar el nombre real en el M10 cuando Atlas sea alcanzable; drift residual en `data-backup/README*`, `data-backup/ATLAS-MIGRATION-GUIDE*`, `wiki/*` y la toolchain de migración (`inventario.py`, `traslado.py`, `sincronizacion_atlas.py`, `verificacion_posterior.py`) que siguen en `USUARIO`; imagen embebida del DOCX pendiente del paso de publicación.
+- SEC-02 se resolvió como documentación (la minimización cubre datos estructurados, no el texto libre del operador), sin cambiar el comportamiento de la consulta.
+- Paralelización: el aislamiento en worktree falló (árbol con cambios sin confirmar y `closing-plan/` del usuario sin rastrear). Se usaron subagentes en `main` con archivos disjoint, sin builds ni git; el orquestador compiló, probó y confirmó centralmente.
+- `auditoria/` está excluido de Git (`.git/info/exclude`): DOC-05 y el informe de revisión son artefactos locales, no confirmados.
+- Verificación central: Java dirigido 189/189 BUILD SUCCESS; Python migracion 107 OK (uv efímero, pymongo==4.20.3); enlaces exit 0 (182 docs/3898 enlaces/676 anclas/0 rotos); docker compose config exit 0; PNG regenerado y verificado píxel a píxel.
 
 ```json
 {
   "project": "wellmart-roc",
   "phase": "reparacion-hallazgos-20261223",
-  "revision": "r1",
+  "revision": "357bf52",
   "threshold": 3,
   "stop": null,
   "tasks": [
-    {"id": "T-ARQ01", "description": "Corregir canonica() para distinguir decimales de miles (VerificadorRespuesta y ResumenConversacionService) con pruebas", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "2.5/2,5/0.5 se canonizan preservando el decimal y no colisionan con 25/5; 1,250.00/1.250/1250 siguen dando 1250; WM-0016 da 16", "method": "Pruebas unitarias parametrizadas de cifras/canonica", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-ARQ02", "description": "Anclar el contenido de las frases DATO al resultado de la herramienta (no solo cifras) con pruebas", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "Una frase DATO sin cifras cuyo contenido no está respaldado por el resultado de la herramienta se descarta; las legítimas se aprueban", "method": "Pruebas unitarias del verificador de frases DATO", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-ARQ03", "description": "Inyectar ZoneId/Clock configurable en el catálogo de políticas en lugar de America/Mexico_City fijo", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "CatalogoPoliticaService y MongoCatalogoPoliticaRepository usan el bean wellmartZoneId/wellmartClock; sin zona fija en código de producción", "method": "Lectura de código + pruebas de vigencia con zona configurable", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-PRU01", "description": "Aislar WellmartRagApplicationTests del MongoDB local (doble de MongoDatabaseFactory o equivalente)", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "La prueba de contexto no abre conexiones al mongod local y sigue cargando el contexto en CI", "method": "Ejecución de WellmartRagApplicationTests sin mongod encendido", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-SEC01", "description": "Aviso visible al activar el perfil dev (logs con PII/trazas LLM, solo datos sintéticos)", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "Al arrancar con perfil dev se registra un WARN de advertencia de privacidad; el perfil por omisión no cambia", "method": "Lectura de código + prueba/log de arranque", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-SEC02", "description": "Documentar que la minimización de PII cubre datos estructurados, no el texto libre del operador", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "La guía/contratos documentan el residuo del texto libre del operador y la mitigación (prompt + filtro de memoria)", "method": "Lectura de docs", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-SEC03", "description": "Endurecer defaults de Compass Web (shell desactivado y credenciales de navegador recomendadas)", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "COMPASS_ENABLE_SHELL por omisión false y .env.example recomienda credenciales; sigue publicado solo en loopback", "method": "Lectura de docker-compose.yml/.env.example + docker compose config", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-BLD01", "description": "Corregir la verificación temprana del JRE jlink (comprobación real DNS/TLS o comentario honesto)", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "El Dockerfile ya no anuncia una verificación DNS/TLS que no realiza; comprobación real o comentario corregido", "method": "Lectura de Dockerfile + docker build (si disponible)", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-CFG01", "description": "Aclarar/condicionar el arranque de app en perfil local (depends_on mongod/mongot/embeddings o documentación)", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "Queda explícito que up --wait app es para atlas; el perfil local usa el stack completo o dependencias condicionales", "method": "Lectura de docker-compose.yml/README + docker compose config", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-DOC01", "description": "Resolver deriva de versión 1.3.1 vs v1.3.0 y 'en preparación' obsoleto (README, guía, wiki)", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "README y guía distinguen última release v1.3.0 de desarrollo 1.3.1; 'en preparación' corregido; ES/EN sincronizados", "method": "Lectura de docs + verificador de enlaces", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-DOC02", "description": "Actualizar stack obsoleto 4.2.0/2.1.0 a 4.2.1/2.1.1 en case-study y diagrama público", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "case-study ES/EN y fuente JSON/HTML del diagrama reflejan Spring Boot 4.2.1 / Spring AI 2.1.1; PNG regenerado o pendiente documentado", "method": "Lectura de docs/diagramas + comparación con pom.xml", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-DOC04", "description": "Marcar como histórica o eliminar la nota de CI que cita secciones inexistentes del README", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "integracion-continua ES/EN ya no afirma que los títulos del README se conservan; nota fechada o eliminada", "method": "Lectura de docs + verificador de enlaces", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-DOC05", "description": "Rotular auditoria/documento-base.md como copia congelada v0.33 no vigente", "depends": [], "status": "PENDING",
-      "criteria": [{"criterion": "El archivo declara que es v0.33 histórico y enlaza la v0.61 vigente; no se presenta como extracción actual", "method": "Lectura de auditoria/documento-base.md", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Identificado en el plan", "attempts": [], "issues": [], "commits": []},
-    {"id": "T-DOC03", "description": "Unificar nombre de colección de operadores (config/scripts/roles/docs/integridad.py) según el M10 real", "depends": [], "status": "BLOCKED",
-      "criteria": [{"criterion": "Nombre real confirmado en el M10 y config+scripts+roles+docs+integridad.py alineados; prueba de perfil que lo fije", "method": "Atlas MCP list-collections (read-only) + alineación + prueba", "result": null, "evidence": "", "revision": ""}],
-      "lastAction": "Verificación viva bloqueada por DNS Atlas; pregunta al usuario enviada", "attempts": [], "issues": ["Atlas preconfigured ENOTFOUND bigcluster-gcp.d7sxw4y.mongodb.net; nombre real sin confirmar"], "commits": []}
+    {"id": "T-ARQ01", "description": "Corregir canonica() para distinguir decimales de miles (VerificadorRespuesta y ResumenConversacionService) con pruebas", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "2.5/2,5/0.5 preservan decimal y no colisionan con 25/5; 1,250.00/1.250/1250 dan 1250; WM-0016 da 16", "method": "CanonNumerosTests parametrizado + VerificadorRespuestaTests + ResumenConversacionServiceTests", "result": "PASS", "evidence": "CanonNumerosTests 24/24; VerificadorRespuestaTests 112/112 (incl. unaCifraDecimalNoSeConfundeConMilesEnLaFuente); ResumenConversacionServiceTests 7/7. Helper compartido CanonNumeros.", "revision": "357bf52"}],
+      "lastAction": "Implementado por J1 y verificado centralmente", "attempts": [], "issues": [], "commits": ["eac6b57"]},
+    {"id": "T-ARQ02", "description": "Anclar el contenido de las frases DATO al resultado de la herramienta (no solo cifras) con pruebas", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "DATO sin cifras cuyo contenido no está respaldado se descarta; las legítimas se aprueban", "method": "VerificadorDatoTests", "result": "PASS", "evidence": "VerificadorDatoTests 17/17 (descartaDatoSinCifrasCuyoEstadoNoConstaEnElResultado, aceptaDatoLegitimoSinCifrasDeEstado, camelCase, acentos). Ancla léxica; negación queda al juez RF-41 (documentado).", "revision": "357bf52"}],
+      "lastAction": "Implementado por J1 y verificado centralmente", "attempts": [], "issues": [], "commits": ["eac6b57"]},
+    {"id": "T-ARQ03", "description": "Inyectar ZoneId/Clock configurable en el catálogo de políticas en lugar de America/Mexico_City fijo", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "CatalogoPoliticaService y MongoCatalogoPoliticaRepository usan wellmartClock; sin zona fija en producción", "method": "CatalogoPoliticaServiceVigenciaTests + MongoCatalogoPoliticaRepositoryTests + grep", "result": "PASS", "evidence": "CatalogoPoliticaServiceVigenciaTests 8/8; MongoCatalogoPoliticaRepositoryTests 6/6. Clock inyectado por constructor; cero America/Mexico_City hardcodeado en producción.", "revision": "357bf52"}],
+      "lastAction": "Implementado por J2 y verificado centralmente", "attempts": [], "issues": [], "commits": ["95d6585"]},
+    {"id": "T-PRU01", "description": "Aislar WellmartRagApplicationTests del MongoDB local", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "La prueba de contexto no abre conexiones al mongod local y carga el contexto con mongod apagado", "method": "mvnw -o -Dtest=WellmartRagApplicationTests test (mongod apagado)", "result": "PASS", "evidence": "Tests run: 1, BUILD SUCCESS. @MockitoBean MongoClient; Boot construye SimpleMongoClientDatabaseFactory real sobre el cliente simulado (traductor real, sin conexión). contextLoads afirma fábrica real + cluster simulado + traductor no nulo.", "revision": "357bf52"}],
+      "lastAction": "J2 corrigió el mock plano (getExceptionTranslator null) y verificó", "attempts": ["mock plano MongoDatabaseFactory falló: ExceptionTranslator must not be null", "fix: solo @MockitoBean MongoClient, fábrica real sobre cliente simulado"], "issues": [], "commits": ["95d6585"]},
+    {"id": "T-SEC01", "description": "Aviso visible al activar el perfil dev (logs con PII/trazas LLM, solo datos sintéticos)", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "WARN al arrancar con perfil dev; el perfil por omisión no cambia", "method": "StartupLoggerTests", "result": "PASS", "evidence": "StartupLoggerTests 7/7 (dev, local,dev, dev,seed avisan; atlas/local/seed no). env.matchesProfiles(\"dev\"); sin cambios en application.yml.", "revision": "357bf52"}],
+      "lastAction": "Implementado por J2 y verificado centralmente", "attempts": [], "issues": [], "commits": ["95d6585"]},
+    {"id": "T-SEC02", "description": "Documentar que la minimización de PII cubre datos estructurados, no el texto libre del operador", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "La guía documenta el residuo del texto libre del operador y la mitigación", "method": "Lectura de guia-tecnica ES/EN", "result": "PASS", "evidence": "Nota añadida al bullet de filtro de privacidad en guia-tecnica.md y .es.md (datos estructurados excluyen contacto; la consulta libre se envía tal cual; prompt + filtro + revisión mitigan).", "revision": "357bf52"}],
+      "lastAction": "Documentado por el orquestador", "attempts": [], "issues": [], "commits": ["357bf52"]},
+    {"id": "T-SEC03", "description": "Endurecer defaults de Compass Web (shell desactivado y credenciales recomendadas)", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "COMPASS_ENABLE_SHELL por omisión false y .env.example recomienda credenciales; solo loopback", "method": "Lectura compose/.env.example + docker compose config", "result": "PASS", "evidence": "CW_ENABLE_SHELL ${COMPASS_ENABLE_SHELL:-false}; .env.example COMPASS_USERNAME=compass/COMPASS_PASSWORD=cambiaEstaPassword6; publicación 127.0.0.1. compose config exit 0; interpolado CW_ENABLE_SHELL:\"false\".", "revision": "357bf52"}],
+      "lastAction": "Implementado por B1 y verificado centralmente", "attempts": [], "issues": [], "commits": ["2d3777d"]},
+    {"id": "T-BLD01", "description": "Corregir la verificación temprana del JRE jlink (comprobación real o comentario honesto)", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "El Dockerfile ya no anuncia una verificación DNS/TLS que no realiza", "method": "Lectura de Dockerfile", "result": "PASS", "evidence": "RUN añade java --list-modules + grep -q jdk.naming.dns@/jdk.crypto.ec@ (presencia de módulos, sin red); comentario corregido. Build no ejecutado (regla de concurrencia); verificado por lectura.", "revision": "357bf52"}],
+      "lastAction": "Implementado por B1; verificado por lectura", "attempts": [], "issues": ["docker build no ejecutado en esta fase; el RUN se validará en el próximo build de imagen"], "commits": ["2d3777d"]},
+    {"id": "T-CFG01", "description": "Aclarar el arranque de app en perfil local (depends_on o documentación)", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "Explícito que up --wait app es para atlas; el perfil local usa el stack completo", "method": "Lectura de docker-compose.yml + compose config", "result": "PASS", "evidence": "Cabecera de uso y comentario junto a depends_on distinguen atlas (up --wait app) de local (stack completo). depends_on sin cambios (no rompe atlas). compose config exit 0.", "revision": "357bf52"}],
+      "lastAction": "Implementado por B1 y verificado centralmente", "attempts": [], "issues": [], "commits": ["2d3777d"]},
+    {"id": "T-DOC01", "description": "Resolver deriva de versión 1.3.1 vs v1.3.0 y 'en preparación' obsoleto", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "README/guía distinguen release v1.3.0 de desarrollo 1.3.1; 'en preparación' corregido; ES/EN sincronizados", "method": "Lectura de docs + verificador de enlaces", "result": "PASS", "evidence": "guia-tecnica.md/.es.md: 'v1.3.0 released/publicada; development/desarrollo continúa en 1.3.1'; encabezado y TOC actualizados. enlaces exit 0.", "revision": "357bf52"}],
+      "lastAction": "Documentado por el orquestador; anclas del TOC corregidas", "attempts": ["renombrar encabezado rompió 2 anclas del TOC; corregidas"], "issues": [], "commits": ["357bf52"]},
+    {"id": "T-DOC02", "description": "Actualizar stack obsoleto 4.2.0/2.1.0 a 4.2.1/2.1.1 en case-study y diagrama público", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "case-study ES/EN y JSON/HTML/PNG del diagrama reflejan 4.2.1/2.1.1", "method": "Lectura + comparación con pom.xml + read_file del PNG", "result": "PASS", "evidence": "case-study.md/.es.md:124, JSON boundary, HTML (replace_all) y docs/img/arquitectura.png regenerado (sha256 056af47b..., 4848x2808). Diff píxel a píxel: solo 556 px de la caja de versiones; layout intacto. Imagen embebida del DOCX pendiente de publicación.", "revision": "357bf52"}],
+      "lastAction": "Texto+JSON+HTML por orquestador; PNG regenerado por subagente y confirmado", "attempts": [], "issues": ["imagen embebida del DOCX v0.61 pendiente del paso de publicación"], "commits": ["357bf52"]},
+    {"id": "T-DOC04", "description": "Marcar como histórica la nota de CI que cita secciones inexistentes del README", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "integracion-continua ES/EN ya no afirma que los títulos del README se conservan", "method": "Lectura de docs + enlaces", "result": "PASS", "evidence": "Nota reescrita como histórica (README anterior a la reescritura de dic 2026); aclara que el README actual no tiene esas secciones. ES/EN. enlaces exit 0.", "revision": "357bf52"}],
+      "lastAction": "Documentado por el orquestador", "attempts": [], "issues": [], "commits": ["357bf52"]},
+    {"id": "T-DOC05", "description": "Rotular auditoria/documento-base.md como copia congelada v0.33 no vigente", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "El archivo declara v0.33 histórico y enlaza la v0.61 vigente", "method": "Lectura de auditoria/documento-base.md", "result": "PASS", "evidence": "Encabezado y nota rotulados 'copia congelada histórica, no vigente'; enlaza docs/wellmart-mongodb-rag-v1.docx (v0.61); lista afirmaciones ya corregidas. auditoria/ excluido de Git: artefacto local.", "revision": "357bf52"}],
+      "lastAction": "Documentado por el orquestador", "attempts": [], "issues": [], "commits": []},
+    {"id": "T-DOC03", "description": "Unificar nombre de colección de operadores (config/scripts/roles/docs/integridad.py) según decisión del usuario", "depends": [], "status": "COMPLETED",
+      "criteria": [{"criterion": "Atlas alineado a usuario y Community a USUARIO en scripts/roles/docs/integridad.py; prueba de perfil que lo fije", "method": "ColeccionOperadoresPerfilTests + node --check 07/08 + ast.parse integridad.py + unittest migracion", "result": "PASS", "evidence": "Scripts 07/08 leen WELLMART_COLECCION_OPERADORES (default USUARIO, Atlas usuario) con guarda de colisión; integridad.py configurable fail-closed; roles Atlas FIND/INSERT/UPDATE@wellmart.usuario; docs ES/EN alineados con notas históricas fechadas 23 dic. ColeccionOperadoresPerfilTests 7/7; Python migracion 107 OK.", "revision": "357bf52"}],
+      "lastAction": "Alineado por subagente según decisión del usuario; verificado centralmente", "attempts": ["verificación viva M10 bloqueada por DNS Atlas"], "issues": ["nombre real del M10 sin confirmar (DNS; usuario aceptó alinear a usuario)", "drift residual: data-backup/README*, ATLAS-MIGRATION-GUIDE*, wiki/* y toolchain de migración (inventario/traslado/sincronizacion/verificacion_posterior) siguen en USUARIO; alinear antes de la próxima ventana"], "commits": ["357bf52"]}
   ],
   "gates": {
-    "tests": {"criterion": "Compilación y pruebas unitarias dirigidas en verde (sin contacto involuntario con bases)", "method": "mvnw -o test dirigido por clase", "result": null, "evidence": "", "revision": ""},
-    "integrations": {"criterion": "Verificador de enlaces exit 0 y docker compose config válido", "method": "node scripts/ci/verificar-enlaces.mjs + docker compose config", "result": null, "evidence": "", "revision": ""},
-    "documentation": {"criterion": "Docs coherentes con código/config; ES/EN sincronizados", "method": "Lectura cruzada", "result": null, "evidence": "", "revision": ""},
-    "regressions": {"criterion": "Sin regresiones conocidas en el flujo RAG ni la seguridad", "method": "Pruebas dirigidas + revisión de diff", "result": null, "evidence": "", "revision": ""},
-    "defects": {"criterion": "Sin defectos bloqueantes introducidos; DOC-03 pendiente de dirección", "method": "Revisión de diff y registro", "result": null, "evidence": "", "revision": ""}
+    "tests": {"criterion": "Compilación y pruebas dirigidas en verde sin contacto involuntario con bases", "method": "mvnw -o compile + mvnw -o test -Dtest=<9 clases>; uv run --with pymongo==4.20.3 unittest migration/tests", "result": "PASS", "evidence": "main BUILD SUCCESS (208 fuentes); Java Tests run: 189, Failures: 0, Errors: 0; WellmartRagApplicationTests pasa con mongod apagado; Python Ran 107 tests OK.", "revision": "357bf52"},
+    "integrations": {"criterion": "Verificador de enlaces exit 0 y docker compose config válido", "method": "node scripts/ci/verificar-enlaces.mjs; docker compose --env-file .env.example config --quiet", "result": "PASS", "evidence": "enlaces exit 0 (182 docs, 3898 enlaces, 24 imágenes, 676 anclas, 0 rotos); compose config exit 0.", "revision": "357bf52"},
+    "documentation": {"criterion": "Docs coherentes con código/config; ES/EN sincronizados", "method": "Lectura cruzada + enlaces + PNG", "result": "PASS", "evidence": "Versión/stack/notas ES/EN sincronizados; diagrama JSON/HTML/PNG coherente con pom; colección usuario/USUARIO documentada por perfil. Issue: drift residual en data-backup/wiki/toolchain (follow-up).", "revision": "357bf52"},
+    "regressions": {"criterion": "Sin regresiones conocidas en el flujo RAG ni la seguridad", "method": "VerificadorRespuestaTests + migration unittest + revisión de diff", "result": "PASS", "evidence": "VerificadorRespuestaTests 112/112 (RF-08 intacto); migration 107/107; scoping/seguridad sin cambios de comportamiento.", "revision": "357bf52"},
+    "defects": {"criterion": "Sin defectos bloqueantes introducidos; follow-ups documentados", "method": "Revisión de diff y registro", "result": "PASS", "evidence": "Sin defectos bloqueantes. Follow-ups no bloqueantes: verificación viva M10, drift residual data-backup/wiki/toolchain, imagen DOCX, docker build de la imagen.", "revision": "357bf52"}
   }
 }
 ```
