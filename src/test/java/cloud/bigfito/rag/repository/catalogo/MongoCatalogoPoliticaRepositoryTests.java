@@ -1,5 +1,8 @@
 package cloud.bigfito.rag.repository.catalogo;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 
 import cloud.bigfito.rag.model.catalogo.DireccionCatalogo;
@@ -8,6 +11,8 @@ import cloud.bigfito.rag.model.catalogo.OrdenPolitica;
 import org.bson.Document;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
@@ -18,9 +23,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class MongoCatalogoPoliticaRepositoryTests {
+
+    /** Reloj de prueba en la zona por omisión de la aplicación; el instante cae en el mismo día local. */
+    private static final Clock RELOJ = Clock.fixed(Instant.parse("2026-12-13T18:00:00Z"), ZoneId.of("America/Mexico_City"));
 
     @Test
     void reuneRelacionesDeTodasLasSeccionesSinRepetir() {
@@ -28,7 +37,7 @@ class MongoCatalogoPoliticaRepositoryTests {
         when(mongo.aggregate(any(Aggregation.class), eq("policy"), eq(Document.class)))
                 .thenReturn(new AggregationResults<>(List.of(seccion(1, List.of("POL-A"), List.of("FAQ-1", "FAQ-2")),
                         seccion(4, List.of("POL-A", "POL-B"), List.of("FAQ-2", "FAQ-3"))), new Document()));
-        DocumentoPolitica doc = new MongoCatalogoPoliticaRepository(mongo).buscarPorId("POL-DEVO-001").orElseThrow();
+        DocumentoPolitica doc = new MongoCatalogoPoliticaRepository(mongo, RELOJ).buscarPorId("POL-DEVO-001").orElseThrow();
         assertThat(doc.politicasRelacionadas()).containsExactly("POL-A", "POL-B");
         assertThat(doc.faqsRelacionadas()).containsExactly("FAQ-1", "FAQ-2", "FAQ-3");
         assertThat(doc.secciones()).extracting(s -> s.numero()).containsExactly(1, 4);
@@ -40,7 +49,7 @@ class MongoCatalogoPoliticaRepositoryTests {
         ArgumentCaptor<Aggregation> captor = ArgumentCaptor.forClass(Aggregation.class);
         when(mongo.aggregate(captor.capture(), eq("policy"), eq(Document.class)))
                 .thenReturn(new AggregationResults<>(List.of(new Document("n", 80)), new Document()));
-        MongoCatalogoPoliticaRepository repositorio = new MongoCatalogoPoliticaRepository(mongo);
+        MongoCatalogoPoliticaRepository repositorio = new MongoCatalogoPoliticaRepository(mongo, RELOJ);
         java.time.LocalDate hoy = java.time.LocalDate.of(2026, 12, 13);
         repositorio.listar(OrdenPolitica.ID, DireccionCatalogo.ASC, 2, 25, hoy);
         repositorio.listar(OrdenPolitica.ID, DireccionCatalogo.ASC, 3, 25, hoy);
@@ -53,7 +62,7 @@ class MongoCatalogoPoliticaRepositoryTests {
 
     @Test
     void elOrdenDeVigenciaEsInclusivoYAnteriorALaPagina() {
-        MongoCatalogoPoliticaRepository repositorio = new MongoCatalogoPoliticaRepository(mock(MongoTemplate.class));
+        MongoCatalogoPoliticaRepository repositorio = new MongoCatalogoPoliticaRepository(mock(MongoTemplate.class), RELOJ);
         java.time.LocalDate hoy = java.time.LocalDate.of(2026, 12, 13);
         List<Document> asc = repositorio.etapasListado(OrdenPolitica.ESTADO, DireccionCatalogo.ASC, 25, 25, hoy);
         List<Document> desc = repositorio.etapasListado(OrdenPolitica.ESTADO, DireccionCatalogo.DESC, 50, 25, hoy);
@@ -94,6 +103,43 @@ class MongoCatalogoPoliticaRepositoryTests {
         assertThat(((Document) etiquetas.get("ordenEstado")).getList("$cond", Object.class).get(1)).isEqualTo("Vigente");
         assertThat(((Document) ((Document) etiquetas.get("ordenEstado")).getList("$cond", Object.class).get(2))
                 .getList("$cond", Object.class).get(1)).isEqualTo("No vigente");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "UTC, 2026-12-15",
+            "America/Mexico_City, 2026-12-14"
+    })
+    void porIdsEvaluaLaVigenciaConLaFechaDelRelojInyectado(String zona, String fechaEsperada) {
+        // given: el mismo instante cae en días distintos según la zona del reloj
+        MongoTemplate mongo = mock(MongoTemplate.class);
+        ArgumentCaptor<Aggregation> captor = ArgumentCaptor.forClass(Aggregation.class);
+        when(mongo.aggregate(captor.capture(), eq("policy"), eq(Document.class)))
+                .thenReturn(new AggregationResults<>(List.of(), new Document()));
+        Clock reloj = Clock.fixed(Instant.parse("2026-12-15T05:00:00Z"), ZoneId.of(zona));
+        MongoCatalogoPoliticaRepository repositorio = new MongoCatalogoPoliticaRepository(mongo, reloj);
+
+        // when
+        repositorio.porIds(List.of("POL-DEVO-001"));
+
+        // then: las comparaciones de vigencia usan la fecha de la zona configurada
+        Document etiquetas = etapa(captor.getValue(), "$set").get("$set", Document.class);
+        List<?> vigencia = ((Document) etiquetas.get("ordenEstado", Document.class).getList("$cond", Object.class).get(0))
+                .getList("$and", Object.class);
+        assertThat(((Document) vigencia.get(1)).getList("$or", Object.class).get(1))
+                .isEqualTo(new Document("$lte", List.of("$desde", fechaEsperada)));
+        assertThat(((Document) vigencia.get(2)).getList("$or", Object.class).get(1))
+                .isEqualTo(new Document("$gte", List.of("$hasta", fechaEsperada)));
+    }
+
+    @Test
+    void porIdsSinIdentificadoresNoConsultaMongo() {
+        MongoTemplate mongo = mock(MongoTemplate.class);
+        MongoCatalogoPoliticaRepository repositorio = new MongoCatalogoPoliticaRepository(mongo, RELOJ);
+
+        assertThat(repositorio.porIds(List.of())).isEmpty();
+        assertThat(repositorio.porIds(null)).isEmpty();
+        verifyNoInteractions(mongo);
     }
 
     private static int salto(Aggregation agregacion) {

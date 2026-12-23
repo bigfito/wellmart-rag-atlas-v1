@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 /**
  * Registra en el log con qué configuración arrancó la aplicación.
  * Nunca escribe credenciales: de MongoDB solo toma servidores y base de datos, y de
- * PostgreSQL, la URL y el nombre del usuario.
+ * PostgreSQL, la URL y el nombre del usuario. Avisa cuando el perfil {@code dev} está
+ * activo, porque sus trazas de depuración incluyen PII y conversaciones con el LLM.
  */
 @Component
 class StartupLogger {
@@ -42,6 +43,10 @@ class StartupLogger {
         }
         if (new ConnectionString(env.getProperty("spring.mongodb.uri", "mongodb://localhost")).getCredential() == null) {
             log.warn("La URI de MongoDB no lleva usuario: MongoDB rechazará las consultas.");
+        }
+        if (env.matchesProfiles("dev")) {
+            log.warn("Perfil dev activo: los logs incluyen PII y trazas completas del LLM; "
+                    + "usar solo con datos sintéticos y no publicar estos logs");
         }
     }
 

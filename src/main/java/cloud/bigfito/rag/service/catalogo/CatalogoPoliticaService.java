@@ -1,8 +1,8 @@
 package cloud.bigfito.rag.service.catalogo;
 
 import java.text.Collator;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -30,6 +30,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
+/**
+ * Catálogo de políticas: listado, lectura y búsqueda. Las fechas de vigencia se evalúan
+ * con el reloj de la aplicación ({@code wellmart.zona-horaria}, RF-22), no con una zona fija.
+ */
 @Service
 public class CatalogoPoliticaService {
 
@@ -51,20 +55,21 @@ public class CatalogoPoliticaService {
     }
 
     private static final Logger log = LoggerFactory.getLogger(CatalogoPoliticaService.class);
-    private static final ZoneId MEXICO = ZoneId.of("America/Mexico_City");
     private final MongoCatalogoPoliticaRepository repositorio;
     private final BusquedaConocimientoService busqueda;
+    private final Clock clock;
 
-    public CatalogoPoliticaService(MongoCatalogoPoliticaRepository repositorio, BusquedaConocimientoService busqueda) {
+    public CatalogoPoliticaService(MongoCatalogoPoliticaRepository repositorio, BusquedaConocimientoService busqueda, Clock clock) {
         this.repositorio = repositorio;
         this.busqueda = busqueda;
+        this.clock = clock;
     }
 
     public Resultado consultar(CriteriosPolitica criterios) {
         if (!criterios.buscando()) {
             try {
                 OrdenPolitica orden = criterios.orden() == OrdenPolitica.RELEVANCIA ? OrdenPolitica.ID : criterios.orden();
-                return Resultado.catalogo(repositorio.listar(orden, criterios.direccion(), criterios.pagina(), criterios.tamano(), LocalDate.now(MEXICO)));
+                return Resultado.catalogo(repositorio.listar(orden, criterios.direccion(), criterios.pagina(), criterios.tamano(), LocalDate.now(clock)));
             } catch (DataAccessException ex) {
                 log.error("Fallo al listar políticas: {}", ex.getClass().getSimpleName());
                 return Resultado.fallo(Fallo.DATOS);
@@ -115,7 +120,7 @@ public class CatalogoPoliticaService {
                 1, 0, ficha.id(), cloud.bigfito.rag.model.busqueda.ColeccionConocimiento.POLICY, ficha.id(), null,
                 ficha.nombre(), null, "", null, "", "policy", ficha.categoria(), ficha.version(), null, null,
                 ficha.verificacion(), ficha.desde(), ficha.hasta(), ficha.estado(), 1, false, null
-        ), LocalDate.now(MEXICO));
+        ), LocalDate.now(clock));
     }
 
     private List<Hit> combinar(List<ResultadoFuente> hits, CriteriosPolitica criterios) {
@@ -145,7 +150,7 @@ public class CatalogoPoliticaService {
         return List.copyOf(copia);
     }
 
-    private static String clave(Hit hit, CriteriosPolitica criterios) {
+    private String clave(Hit hit, CriteriosPolitica criterios) {
         FilaPolitica ficha = hit.ficha();
         if (ficha == null) {
             return "";
@@ -160,7 +165,7 @@ public class CatalogoPoliticaService {
             case VERIFICACION -> ficha.verificacion() == null ? "" : ficha.verificacion();
             case SECCIONES -> String.valueOf(ficha.secciones());
             case TAMANO -> String.valueOf(ficha.tamano());
-            case ESTADO -> TextosPolitica.etiquetaVigencia(ficha.estado(), ficha.desde(), ficha.hasta(), LocalDate.now(MEXICO));
+            case ESTADO -> TextosPolitica.etiquetaVigencia(ficha.estado(), ficha.desde(), ficha.hasta(), LocalDate.now(clock));
             case ID, RELEVANCIA -> ficha.id();
         };
     }

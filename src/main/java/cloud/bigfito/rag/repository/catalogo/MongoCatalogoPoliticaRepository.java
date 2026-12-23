@@ -1,5 +1,7 @@
 package cloud.bigfito.rag.repository.catalogo;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -22,7 +24,10 @@ import org.springframework.data.mongodb.core.aggregation.AggregationOptions;
 import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.stereotype.Repository;
 
-/** Catálogo de políticas agrupadas por {@code metadata.policy_id}, sin vectores. */
+/**
+ * Catálogo de políticas agrupadas por {@code metadata.policy_id}, sin vectores.
+ * La vigencia se evalúa con el reloj de la aplicación ({@code wellmart.zona-horaria}, RF-22).
+ */
 @Repository
 public class MongoCatalogoPoliticaRepository {
 
@@ -31,12 +36,14 @@ public class MongoCatalogoPoliticaRepository {
             .collation(Collation.of("es").numericOrdering(true))
             .build();
     private final MongoTemplate mongoTemplate;
+    private final Clock clock;
 
-    public MongoCatalogoPoliticaRepository(MongoTemplate mongoTemplate) {
+    public MongoCatalogoPoliticaRepository(MongoTemplate mongoTemplate, Clock clock) {
         this.mongoTemplate = mongoTemplate;
+        this.clock = clock;
     }
 
-    public PaginaPoliticas listar(OrdenPolitica orden, DireccionCatalogo direccion, int pagina, int tamano, java.time.LocalDate hoy) {
+    public PaginaPoliticas listar(OrdenPolitica orden, DireccionCatalogo direccion, int pagina, int tamano, LocalDate hoy) {
         List<Document> conteo = agregar(List.of(new Document("$group", new Document("_id", "$metadata.policy_id")),
                 new Document("$count", "n")));
         long total = conteo.isEmpty() ? 0 : numero(conteo.getFirst(), "n");
@@ -67,13 +74,13 @@ public class MongoCatalogoPoliticaRepository {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        String hoy = java.time.LocalDate.now(java.time.ZoneId.of("America/Mexico_City")).toString();
+        String hoy = LocalDate.now(clock).toString();
         List<Document> etapas = new ArrayList<>(etapasGrupo(hoy));
         etapas.add(new Document("$match", new Document("_id", new Document("$in", List.copyOf(ids)))));
         return agregar(etapas).stream().map(MongoCatalogoPoliticaRepository::mapearFila).toList();
     }
 
-    List<Document> etapasListado(OrdenPolitica orden, DireccionCatalogo direccion, int salto, int limite, java.time.LocalDate hoy) {
+    List<Document> etapasListado(OrdenPolitica orden, DireccionCatalogo direccion, int salto, int limite, LocalDate hoy) {
         List<Document> etapas = new ArrayList<>(etapasGrupo(hoy.toString()));
         etapas.add(new Document("$sort", orden(orden, direccion)));
         etapas.add(new Document("$skip", salto));
