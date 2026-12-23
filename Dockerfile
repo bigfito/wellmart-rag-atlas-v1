@@ -45,8 +45,13 @@ ENV TZ=America/Mexico_City \
 WORKDIR /app
 
 COPY --from=jre-builder --chown=root:root /opt/jre /opt/jre
-# Verificación temprana en build: librerías nativas, Compact Object Headers, JNDI DNS y TLS
-RUN /opt/jre/bin/java -XX:+UseCompactObjectHeaders -version
+# Verificación temprana en build: librerías nativas + Compact Object Headers y
+# presencia de los módulos JNDI DNS y TLS en el JRE (sin tráfico de red).
+RUN /opt/jre/bin/java -XX:+UseCompactObjectHeaders -version && \
+    /opt/jre/bin/java --list-modules > /tmp/modulos.txt && \
+    grep -q '^jdk\.naming\.dns@' /tmp/modulos.txt && \
+    grep -q '^jdk\.crypto\.ec@' /tmp/modulos.txt && \
+    rm /tmp/modulos.txt
 
 # Capas separadas: dependencias cambian poco, app.jar cambia en cada desarrollo
 COPY --from=builder --chown=root:root /app/extracted/lib ./lib
