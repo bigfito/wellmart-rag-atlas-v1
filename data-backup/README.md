@@ -13,7 +13,9 @@ This directory stores verified, portable snapshots of the local **PostgreSQL 18.
 | File | Engine / Database | Bytes | SHA-256 | Restored contents (verified) |
 |---|---|---:|---|---|
 | `postgresql-snapshot-2022612.dump` | PostgreSQL 18.7 (`wellmart` / `retail`) | `129485` | `d42733ea8573745304bcca8527dbf77874d62530ccfa00eea8cc38c3a90a76f1` | `12` tables (`5,773` rows), `6` views, `9` sequences, `1` trigger function (`fn_devolucion_no_excede`) |
-| `mongodb-snapshot-2022612.archive.gz` | MongoDB Community 9.0.8 (`wellmart`) | `3529036` | `1e423cd3443dff09cbbd5377905a54db2f7b06070a0d0f1c92e38f6fbee89e23` | `6` collections (`366` docs: `faq` 87, `policy` 227, `session` 6, `session_event` 32, `customer_memory` 2, `USUARIO` 12), `20` ordinary/TTL indexes, `6/6` JSON Schema validators |
+| `mongodb-snapshot-2022612.archive.gz` | MongoDB Community 9.0.8 (`wellmart`) | `3529105` | `cda2b5c9f205b00fa5f199c29538266ac241c7f4bca30dfa05b89504da2a3929` | `6` collections (`366` docs: `faq` 87, `policy` 227, `session` 6, `session_event` 32, `customer_memory` 2, `usuario` 12), `20` ordinary/TTL indexes, `6/6` JSON Schema validators |
+
+> **Note (2026-12-23):** The MongoDB snapshot was regenerated with the operator collection renamed to `usuario` (lowercase), unified with MongoDB Atlas and the local lab. The historical name was `USUARIO`; restoring this snapshot no longer requires renaming the collection.
 
 ### Exact PostgreSQL row counts (`retail` schema)
 
@@ -76,14 +78,18 @@ This directory stores verified, portable snapshots of the local **PostgreSQL 18.
    $env:WELLMART_APP_PASSWORD = "<strong-password-app>"
    $env:WELLMART_ALTA_PASSWORD = "<strong-password-alta>"
    $env:WELLMART_PRUEBAS_PASSWORD = "<strong-password-pruebas>"
+   $env:WELLMART_COLECCION_OPERADORES = "usuario"
    docker compose cp data-models/mongodb-model/07-usuarios-y-roles.js mongod:/tmp/07-usuarios-y-roles.js
    docker compose exec -T `
      -e "WELLMART_APP_PASSWORD=$($env:WELLMART_APP_PASSWORD)" `
      -e "WELLMART_ALTA_PASSWORD=$($env:WELLMART_ALTA_PASSWORD)" `
      -e "WELLMART_PRUEBAS_PASSWORD=$($env:WELLMART_PRUEBAS_PASSWORD)" `
+     -e "WELLMART_COLECCION_OPERADORES=$($env:WELLMART_COLECCION_OPERADORES)" `
      mongod sh -c 'mongosh --quiet --norc -u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin /tmp/07-usuarios-y-roles.js && rm -f /tmp/07-usuarios-y-roles.js'
-   Remove-Item Env:WELLMART_APP_PASSWORD, Env:WELLMART_ALTA_PASSWORD, Env:WELLMART_PRUEBAS_PASSWORD -ErrorAction SilentlyContinue
+   Remove-Item Env:WELLMART_APP_PASSWORD, Env:WELLMART_ALTA_PASSWORD, Env:WELLMART_PRUEBAS_PASSWORD, Env:WELLMART_COLECCION_OPERADORES -ErrorAction SilentlyContinue
    ```
+
+   *(The local lab and Atlas use the lowercase operator collection `usuario`; pass `WELLMART_COLECCION_OPERADORES=usuario` explicitly, because `07-usuarios-y-roles.js` defaults to the historical name `USUARIO`.)*
 
 4. Recreate the 7 MongoDB Search / Vector Search indexes in `mongot` over the restored documents (which already include their `voyage-4-nano` embeddings):
 
@@ -101,7 +107,7 @@ This directory stores verified, portable snapshots of the local **PostgreSQL 18.
 
    *(Uses [01-colecciones-e-indices.js](../data-models/mongodb-model/01-colecciones-e-indices.js) for `faq`/`policy` and [04-memoria-colecciones-e-indices.js](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) for `session`/`customer_memory`, without needing local MongoDB tools.)*
 
-5. **Optional — reset operator login passwords:** The restored `USUARIO` collection contains 12 synthetic test/demo accounts (`maria.lopez`, `teresa.aguilar`, `raul.ceballos`, `ines.molinari`, and 8 `prueba.it.*` integration accounts) with BCrypt hashes only. To assign your own local password (for example, to `maria.lopez`), create a temporary JSON file **outside** the repository and run the one-shot `local,seed` profile:
+5. **Optional — reset operator login passwords:** The restored `usuario` collection contains 12 synthetic test/demo accounts (`maria.lopez`, `teresa.aguilar`, `raul.ceballos`, `ines.molinari`, and 8 `prueba.it.*` integration accounts) with BCrypt hashes only. To assign your own local password (for example, to `maria.lopez`), create a temporary JSON file **outside** the repository and run the one-shot `local,seed` profile:
 
    ```powershell
    $seedFile = Join-Path $env:TEMP "wellmart-operadores-seed.json"

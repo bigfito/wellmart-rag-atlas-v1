@@ -53,11 +53,11 @@ Before touching any script, configure your Atlas cluster carefully:
 
 | User | Lifetime | Exact Privileges (Database `wellmart`) | Used By |
 |---|---|---|---|
-| **`wellmart_app`** | Permanent | Custom role `wellmart_app`: `find` on `faq`, `policy`, `USUARIO`; `find`, `insert`, `update`, `remove` on `session`, `session_event`, `customer_memory`. | Spring Boot app (`MONGODB_ATLAS_URI`). Cannot alter policies, FAQs, operator passwords, schemas, or indexes. |
-| **`wellmart_alta`** | Permanent | Custom role `wellmart_alta`: `find`, `insert`, `update` **only** on `USUARIO` (no `remove`). | Only the one-shot operator-seeding profile `atlas,seed` (`MONGODB_ATLAS_ALTA_URI`). Keep empty in normal operation. |
+| **`wellmart_app`** | Permanent | Custom role `wellmart_app`: `find` on `faq`, `policy`, `usuario`; `find`, `insert`, `update`, `remove` on `session`, `session_event`, `customer_memory`. | Spring Boot app (`MONGODB_ATLAS_URI`). Cannot alter policies, FAQs, operator passwords, schemas, or indexes. |
+| **`wellmart_alta`** | Permanent | Custom role `wellmart_alta`: `find`, `insert`, `update` **only** on `usuario` (no `remove`). | Only the one-shot operator-seeding profile `atlas,seed` (`MONGODB_ATLAS_ALTA_URI`). Keep empty in normal operation. |
 | **`wellmart_setup`** *(temporary admin)* | **Temporary — delete after setup** | Built-in `readWrite` + `dbAdmin` on `wellmart` (or temporary `atlasAdmin` if needed to create Search indexes). | Running scripts `01`, `04`, `08`, `mongorestore`, and the `$unset` cleanup. **Never** put this in the app's `.env`. |
 | **`wellmart_pruebas`** *(optional)* | Temporary | Built-in `readWrite` + `dbAdmin` restricted **only** to disposable database `wellmart_prueba`. | Optional smoke tests (`03`, `06`, `09`). Never granted access to `wellmart`. |
-| **`wellmart_migracion`** *(only for `migration/traslado.py`)* | Temporary | `find`, `listIndexes`, `listSearchIndexes` on all 6 collections + `insert` only on `USUARIO`, `session`, `session_event`, `customer_memory`. | Not needed if you use the snapshot guide below. Delete immediately after cutover. |
+| **`wellmart_migracion`** *(only for `migration/traslado.py`)* | Temporary | `find`, `listIndexes`, `listSearchIndexes` on all 6 collections + `insert` only on `usuario`, `session`, `session_event`, `customer_memory`. | Not needed if you use the snapshot guide below. Delete immediately after cutover. |
 
 ### Password Hygiene
 
@@ -72,13 +72,13 @@ Before touching any script, configure your Atlas cluster carefully:
 atlas customDbRoles create wellmart_app `
   --privilege FIND@wellmart.faq `
   --privilege FIND@wellmart.policy `
-  --privilege FIND@wellmart.USUARIO `
+  --privilege FIND@wellmart.usuario `
   --privilege FIND@wellmart.session --privilege INSERT@wellmart.session --privilege UPDATE@wellmart.session --privilege REMOVE@wellmart.session `
   --privilege FIND@wellmart.session_event --privilege INSERT@wellmart.session_event --privilege UPDATE@wellmart.session_event --privilege REMOVE@wellmart.session_event `
   --privilege FIND@wellmart.customer_memory --privilege INSERT@wellmart.customer_memory --privilege UPDATE@wellmart.customer_memory --privilege REMOVE@wellmart.customer_memory
 
 atlas customDbRoles create wellmart_alta `
-  --privilege FIND@wellmart.USUARIO --privilege INSERT@wellmart.USUARIO --privilege UPDATE@wellmart.USUARIO
+  --privilege FIND@wellmart.usuario --privilege INSERT@wellmart.usuario --privilege UPDATE@wellmart.usuario
 
 # 2. Create the users (provide passwords interactively or from your secret manager)
 atlas dbusers create --username wellmart_app   --role wellmart_app@admin   --password "<strong-password-app>"
@@ -90,10 +90,10 @@ atlas dbusers create --username wellmart_setup --role readWrite@wellmart --role 
 
 1. Go to **Security → Database Access → Custom Roles → Add New Custom Role**:
    - Name: `wellmart_app`
-   - Under `wellmart` database: add `find` on `faq`, `policy`, `USUARIO`; add `find`, `insert`, `update`, `remove` on `session`, `session_event`, `customer_memory`.
+   - Under `wellmart` database: add `find` on `faq`, `policy`, `usuario`; add `find`, `insert`, `update`, `remove` on `session`, `session_event`, `customer_memory`.
 2. Repeat for `wellmart_alta`:
    - Name: `wellmart_alta`
-   - Under `wellmart` database: add `find`, `insert`, `update` on `USUARIO` only.
+   - Under `wellmart` database: add `find`, `insert`, `update` on `usuario` only.
 3. Go to **Database Access → Database Users → Add New Database User** (Password authentication):
    - Create `wellmart_app` assigned to Custom Role `wellmart_app`.
    - Create `wellmart_alta` assigned to Custom Role `wellmart_alta`.
@@ -121,6 +121,7 @@ docker compose run --rm --no-deps --entrypoint sh `
   -e "WELLMART_DB=wellmart" `
   -e "WELLMART_VECTOR_MODE=atlas_autoembed" `
   -e "WELLMART_AUTOEMBED_MODEL=voyage-4" `
+  -e "WELLMART_COLECCION_OPERADORES=usuario" `
   -e "SETUP_URI=$SETUP_URI" `
   mongod -c '
     set -eu
@@ -130,7 +131,7 @@ docker compose run --rm --no-deps --entrypoint sh `
   '
 ```
 
-*(What this creates: 6 empty collections with Atlas validators, 14 ordinary/TTL indexes, and **7 Atlas Search / Vector Search indexes**: `faq_text_index`, `faq_vector_index`, `policy_text_index`, `policy_vector_index`, `session_text_index`, `session_autoembed_index`, and `memory_autoembed_index`.)*
+*(What this creates: 6 empty collections with Atlas validators, 14 ordinary/TTL indexes, and **7 Atlas Search / Vector Search indexes**: `faq_text_index`, `faq_vector_index`, `policy_text_index`, `policy_vector_index`, `session_text_index`, `session_autoembed_index`, and `memory_autoembed_index`. The operator collection is created as `usuario` (lowercase) because `08-operadores-coleccion-e-indices.js` receives `WELLMART_COLECCION_OPERADORES=usuario`; without it, the script would use the historical name `USUARIO`.)*
 
 ### Step 2 — Restore the 366 Documents (Without Overwriting Atlas Options or Indexes)
 
@@ -150,6 +151,8 @@ docker compose run --rm --no-deps --entrypoint sh `
       --noIndexRestore
   '
 ```
+
+*(The snapshot regenerated on 2026-12-23 already contains the operator collection as `usuario` (lowercase), matching the Atlas schema and roles above, so no renaming step is needed. The historical name was `USUARIO`.)*
 
 ### Step 3 — Remove Obsolete Local `voyage-4-nano` Vector Fields
 
@@ -177,14 +180,14 @@ docker compose run --rm --no-deps --entrypoint sh `
   mongod -c '
     mongosh --quiet "$SETUP_URI" --eval "
       const w = db.getSiblingDB(\"wellmart\");
-      [\"faq\",\"policy\",\"session\",\"session_event\",\"customer_memory\",\"USUARIO\"].forEach(c => {
+      [\"faq\",\"policy\",\"session\",\"session_event\",\"customer_memory\",\"usuario\"].forEach(c => {
         print(c + \": \" + w.getCollection(c).countDocuments());
       });
     "
   '
 ```
 
-Expected counts: **`faq: 87`**, **`policy: 227`**, **`session: 6`**, **`session_event: 32`**, **`customer_memory: 2`**, **`USUARIO: 12`** (**`366` total**).
+Expected counts: **`faq: 87`**, **`policy: 227`**, **`session: 6`**, **`session_event: 32`**, **`customer_memory: 2`**, **`usuario: 12`** (**`366` total**).
 
 Now open **Atlas Console → Clusters → Search & Vector Search** and wait until all **7 indexes** show status **`ACTIVE` / `READY` (`queryable: true`)** (usually a couple of minutes while Atlas generates `voyage-4` embeddings for `content` and `metadata.title`).
 
@@ -198,9 +201,9 @@ Remove-Item Env:SETUP_USER, Env:SETUP_PASS, Env:ATLAS_HOST -ErrorAction Silently
 Remove-Variable SETUP_URI -ErrorAction SilentlyContinue
 ```
 
-### Step 6 — (Recommended) Set Your Own Operator Passwords in `USUARIO`
+### Step 6 — (Recommended) Set Your Own Operator Passwords in `usuario`
 
-The restored `USUARIO` collection has 12 synthetic demo/test accounts (`maria.lopez`, `teresa.aguilar`, `raul.ceballos`, `ines.molinari`, and 8 `prueba.it.*` accounts) with BCrypt hashes only. To log in with passwords you know:
+The restored `usuario` collection has 12 synthetic demo/test accounts (`maria.lopez`, `teresa.aguilar`, `raul.ceballos`, `ines.molinari`, and 8 `prueba.it.*` accounts) with BCrypt hashes only. To log in with passwords you know:
 - Follow the `atlas,seed` instructions in the [technical guide](../docs/guia-tecnica.md#setting-up-atlas-m10-from-scratch) using **`wellmart_alta`** (`MONGODB_ATLAS_ALTA_URI`) and a temporary JSON file stored **outside** the repository.
 - Delete the temporary JSON file and leave `MONGODB_ATLAS_ALTA_URI=` **empty** in `.env` afterwards (`ValidacionAtlas` refuses to start the normal app if it is populated!).
 
@@ -234,7 +237,7 @@ Open `http://127.0.0.1:8081/login` and sign in with your operator account.
 - **Underscore vs. hyphen gotcha:** `mongosh` scripts (`01`, `04`) expect `WELLMART_VECTOR_MODE=atlas_autoembed` (**underscore**). Spring Boot (`application-atlas.yml`) expects `atlas-auto-embed` (**hyphens**). Do not mix them.
 - **Pre-calibrated Atlas thresholds:** `application-atlas.yml` already sets Atlas-specific `voyage-4` thresholds (`0.667` knowledge, `0.70` history, `0.68` memory). Do not copy Community thresholds (`0.66` / `0.69` / `0.66`) into Atlas.
 - **Automatic TTL expiration on restored sample chats:** `session` and `session_event` carry a 30-day TTL index on `expires_at`, and `customer_memory` expires after 12 months. Because the restored sample sessions keep their original timestamps, Atlas's TTL monitor will naturally remove them once they pass 30 days—this is expected, not data loss.
-- **No Search index on `session_event` or `USUARIO`:** Keep it that way by design. Messages and operator records are excluded from Atlas Search for privacy and schema hygiene.
+- **No Search index on `session_event` or `usuario`:** Keep it that way by design. Messages and operator records are excluded from Atlas Search for privacy and schema hygiene.
 - **Backups & snapshot hygiene:** Continuous Cloud Backups are optional for an academic sandbox. If you delete or pause the cluster, keep your local `data-backup/` snapshots so you can rebuild quickly anytime.
 
 ## 6. Quick Troubleshooting
