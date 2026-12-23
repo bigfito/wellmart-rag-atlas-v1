@@ -37,6 +37,9 @@ import org.springframework.ai.session.SessionEvent;
  *       oración de la memoria que la respalda, toda cifra suya está en esa
  *       memoria y no afirma reglas, permisos, obligaciones, costos, plazos ni derechos.
  *       Si no, se quita.</li>
+ *   <li>Una frase de dato ({@code DATO}) cita un resultado de herramienta de este turno;
+ *       toda cifra suya está en ese resultado y sus palabras significativas también
+ *       (salvo cópulas, verbos de reporte y nombres del registro). Si no, se quita.</li>
  *   <li>Una frase de enlace no puede llevar cifras. Si las lleva, se quita.</li>
  *   <li>Una frase de recuerdo ({@code CONVERSACION}, RF-56) se comprueba contra los eventos
  *       originales de turnos anteriores de la conversación activa: frase, autor, orden, negación
@@ -51,8 +54,6 @@ import org.springframework.ai.session.SessionEvent;
  */
 public class VerificadorRespuesta {
 
-    /** Números escritos con dígitos, con separadores de miles o decimales: 30, 1,250.00, 2.5. */
-    private static final Pattern NUMERO = Pattern.compile("\\d+(?:[.,]\\d+)*");
     private static final Pattern DIGITO = Pattern.compile("\\d");
     /**
      * Fórmulas con las que una frase ENLACE corrige o rectifica una respuesta anterior. Una
@@ -244,6 +245,32 @@ public class VerificadorRespuesta {
             "indicó", "indico", "informó", "informo",
             "mencionó", "menciono", "comentó", "comento", "consultó", "consulto"
     );
+    /**
+     * Andamiaje de una frase DATO: funcionales de MEMORIA más cópulas, verbos de reporte
+     * («cuesta», «totaliza»), nombres del tipo de registro («pedido», «guía») y unidades.
+     * Estas palabras no afirman el dato: el estado o valor que sí afirma la frase
+     * («enviado», «entregado», la cifra…) exige respaldo en el resultado de la herramienta.
+     */
+    private static final Set<String> FUNCIONALES_DATO;
+    static {
+        Set<String> andamiaje = new HashSet<>(FUNCIONALES_MEMORIA);
+        andamiaje.addAll(Set.of(
+                "esta", "está", "estan", "están", "estaba", "estaban", "fueron", "sera", "será",
+                "ha", "han", "sido", "figura", "aparece", "consta", "tiene", "tienen", "tenia", "tenía",
+                "ya", "aun", "aún", "todavia", "todavía", "no", "si", "sí", "solo", "sólo",
+                "cuesta", "cuestan", "costo", "costó", "costaba", "vale", "valen", "valia", "valía",
+                "totaliza", "totalizan", "suma", "suman", "incluye", "incluyen",
+                "envio", "envió", "enviaron", "entrego", "entregó", "entregaron",
+                "llego", "llegó", "llegaron", "recoger", "recibe", "reciben", "pago", "pagó", "pagaron",
+                "pedido", "pedidos", "producto", "productos", "orden", "ordenes", "órdenes",
+                "folio", "folios", "guia", "guía", "guias", "guías", "precio", "precios",
+                "total", "totales", "envío", "envios", "envíos", "entrega", "entregas",
+                "pagos", "paqueteria", "paquetería",
+                "mxn", "usd", "eur", "peso", "pesos", "dolar", "dólar", "dolares", "dólares",
+                "euro", "euros", "mexico", "méxico", "mx"
+        ));
+        FUNCIONALES_DATO = Set.copyOf(andamiaje);
+    }
 
     private static final Logger log = LoggerFactory.getLogger(VerificadorRespuesta.class);
 
@@ -550,6 +577,10 @@ public class VerificadorRespuesta {
                 Set<String> cifrasHerramienta = cifras(resultado);
                 if (!cifrasHerramienta.containsAll(cifras(texto))) {
                     descartes.add(donde + ": cifra ausente en el resultado de " + fuenteId);
+                    continue;
+                }
+                if (!palabrasRespaldadasEnResultado(texto, resultado)) {
+                    descartes.add(donde + ": palabras sin respaldo en el resultado de " + fuenteId);
                     continue;
                 }
                 datosCitados.put(fuenteId, resultado);
@@ -949,7 +980,7 @@ public class VerificadorRespuesta {
             "^(?:(?:lo primero que|al inicio|al comienzo|al principio) )?"
             + ATRIBUCION + "(?: (?:y )?" + ATRIBUCION + ")?"
             + "(?: fue)?(?: que| si| sobre| por)?\\b", Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern TERMINO = Pattern.compile("\\p{L}+|" + NUMERO.pattern());
+    private static final Pattern TERMINO = Pattern.compile("\\p{L}+|" + CanonNumeros.NUMERO.pattern());
     private static final Set<String> ARTICULOS = Set.of("el", "la", "los", "las", "un", "una", "unos", "unas");
 
     private static List<String> contenidoDelRecuerdo(String texto) {
@@ -1131,6 +1162,41 @@ public class VerificadorRespuesta {
         return tieneContenidoDeMemoria;
     }
 
+    /**
+     * Ancla de contenido de una frase DATO (análoga a {@link #palabrasRespaldadasEnMemoria}):
+     * cada palabra significativa debe estar respaldada por el resultado de la herramienta y
+     * al menos una debe aportar contenido (una palabra o una cifra ya comprobada). Así una
+     * frase sin cifras cuyo estado no consta («ya fue entregado» con {@code en_transito}) se
+     * descarta, sin rechazar DATO legítimas como «El producto SKU-001 cuesta 1,250.00 MXN».
+     */
+    private static boolean palabrasRespaldadasEnResultado(String textoFrase, String resultado) {
+        Set<String> enResultado = new HashSet<>();
+        for (String palabra : palabrasDeResultado(resultado)) {
+            enResultado.add(quitarAcentos(palabra));
+        }
+        boolean tieneContenido = !cifras(textoFrase).isEmpty();
+        for (String palabra : palabras(textoFrase)) {
+            String sinAcentos = quitarAcentos(palabra);
+            if (FUNCIONALES_DATO.contains(palabra) || FUNCIONALES_DATO.contains(sinAcentos)) {
+                continue;
+            }
+            if (!estaEnMemoria(sinAcentos, enResultado)) {
+                return false;
+            }
+            tieneContenido = true;
+        }
+        return tieneContenido;
+    }
+
+    /**
+     * Palabras del resultado de una herramienta. Los nombres de campo en camelCase
+     * («numeroGuia», «precioLista») se separan en palabras («numero», «guia») para que
+     * respalden el lenguaje natural de la frase.
+     */
+    private static Set<String> palabrasDeResultado(String resultado) {
+        return palabras(resultado.replaceAll("(?<=[\\p{Ll}])(?=\\p{Lu})", " "));
+    }
+
     private static boolean estaEnMemoria(String palabra, Set<String> enMemoria) {
         return enMemoria.stream().anyMatch(candidate -> compartenRaiz(palabra, candidate));
     }
@@ -1156,25 +1222,15 @@ public class VerificadorRespuesta {
     }
 
     /**
-     * Cifras de un texto en forma canónica: sin decimales en cero, sin separadores y sin
-     * ceros a la izquierda. «1,250.00», «1.250» y «1250» dan «1250»; «WM-0016» da «16».
+     * Cifras de un texto en forma canónica: un solo decimal, sin miles ni ceros a la
+     * izquierda. «1,250.00», «1.250» y «1250» dan «1250»; «2.5» y «2,5» dan «2.5»;
+     * «WM-0016» da «16». Ver {@link CanonNumeros}.
      */
     static Set<String> cifras(String texto) {
-        Set<String> resultado = new HashSet<>();
-        if (texto == null) {
-            return resultado;
-        }
-        Matcher m = NUMERO.matcher(texto);
-        while (m.find()) {
-            resultado.add(canonica(m.group()));
-        }
-        return resultado;
+        return CanonNumeros.cifras(texto);
     }
 
     static String canonica(String numero) {
-        String sinDecimalesCero = numero.replaceAll("[.,]0{1,2}$", "");
-        String soloDigitos = sinDecimalesCero.replaceAll("[.,]", "");
-        String sinCeros = soloDigitos.replaceFirst("^0+(?=\\d)", "");
-        return sinCeros;
+        return CanonNumeros.canonica(numero);
     }
 }

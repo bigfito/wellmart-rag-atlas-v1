@@ -82,6 +82,24 @@ class VerificadorRespuestaTests {
     }
 
     @Test
+    void unaCifraDecimalNoSeConfundeConMilesEnLaFuente() {
+        String texto = "El plazo de entrega es 25 días.";
+        ResultadoFuente fuentePlazo = new ResultadoFuente(
+                1, 0.8d, "POL-ENVI-001#1", ColeccionConocimiento.POLICY, "POL-ENVI-001", 1,
+                "Envíos", "Plazos", texto, null, texto,
+                "policy", "shipping", 1, "global", "es", "2026-12-10", null, null, "active", 1, false, null);
+        SalidaModelo salida = new SalidaModelo(true, List.of(
+                new SalidaModelo.FraseModelo("El plazo de entrega es 2.5 días.", TipoFrase.FUENTE,
+                        "POL-ENVI-001#1", "el plazo de entrega es 25 días")),
+                List.of(), List.of(), null);
+
+        VerificadorRespuesta.Resultado r = verificador.verificar(salida, "plazo", List.of(fuentePlazo), f -> true);
+
+        assertThat(r.cifraSinRespaldo()).isEqualTo("2.5");
+        assertThat(r.tieneRespaldo()).isFalse();
+    }
+
+    @Test
     void unaFraseDeEnlaceSinCifrasPasaYConCifrasSeQuita() {
         VerificadorRespuesta.Resultado r = verificar("reembolso",
                 deFuente("Tarda hasta 10 días hábiles.", "se emiten en un máximo de 10 días hábiles"),

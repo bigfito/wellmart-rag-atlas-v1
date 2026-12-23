@@ -110,10 +110,37 @@ class ResumenConversacionServiceTests {
                 });
     }
 
+    // ARQ-01: el resumen usa la misma forma canónica que el verificador; «2.5» no es «25».
+
+    @Test
+    void unResumenConUnDecimalDistorsionadoComoMilesSeRechaza() {
+        ResumenConversacionService servicio = servicioConTurnos(
+                prompt -> respuestaTexto("El cliente preguntó por el plazo de entrega y se le explicó que es 2.5 días."),
+                List.of(new TurnoVerificado("¿Cuál es el plazo de entrega?", "El plazo de entrega es 25 días.")));
+
+        assertThatThrownBy(() -> servicio.redactar("mem2-conv-decimal", CLIENTE))
+                .isInstanceOf(ExcepcionMemoriaCliente.class)
+                .extracting(e -> ((ExcepcionMemoriaCliente) e).codigo())
+                .isEqualTo(ExcepcionMemoriaCliente.Codigo.RESUMEN_NO_DISPONIBLE);
+    }
+
+    @Test
+    void unResumenConElMismoDecimalEnOtroFormatoSeAcepta() {
+        ResumenConversacionService servicio = servicioConTurnos(
+                prompt -> respuestaTexto("El cliente preguntó por el plazo y se le explicó que es 2,5 días."),
+                List.of(new TurnoVerificado("¿Cuál es el plazo?", "El plazo es 2.5 días.")));
+
+        assertThat(servicio.redactar("mem2-conv-decimal-ok", CLIENTE)).contains("2,5");
+    }
+
     private static ResumenConversacionService servicioConModelo(ChatModel modelo) {
-        ConversacionMemoriaService conversaciones = mock(ConversacionMemoriaService.class);
-        when(conversaciones.turnosVerificados(org.mockito.ArgumentMatchers.anyString())).thenReturn(List.of(
+        return servicioConTurnos(modelo, List.of(
                 new TurnoVerificado("¿Puedo devolver en tienda?", "Sí, en la tienda física del país.")));
+    }
+
+    private static ResumenConversacionService servicioConTurnos(ChatModel modelo, List<TurnoVerificado> turnos) {
+        ConversacionMemoriaService conversaciones = mock(ConversacionMemoriaService.class);
+        when(conversaciones.turnosVerificados(org.mockito.ArgumentMatchers.anyString())).thenReturn(turnos);
         ClienteService clientes = mock(ClienteService.class);
         when(clientes.revalidar(anyLong())).thenReturn(Optional.of(
                 new ClientePerfil(CLIENTE, "Bruno", "Keller", "no-se-usa@example.test", "0000000", 1L)));

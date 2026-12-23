@@ -1,6 +1,5 @@
 package cloud.bigfito.rag.service.memoriacliente;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -8,6 +7,7 @@ import java.util.regex.Pattern;
 
 import cloud.bigfito.rag.config.memoriacliente.MemoriaClienteProperties;
 import cloud.bigfito.rag.model.memoriacliente.ExcepcionMemoriaCliente;
+import cloud.bigfito.rag.service.copiloto.CanonNumeros;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService;
 import cloud.bigfito.rag.service.memoria.ConversacionMemoriaService.TurnoVerificado;
 import org.slf4j.Logger;
@@ -40,7 +40,6 @@ public class ResumenConversacionService {
             - Responde solo con el texto del resumen: sin comillas, sin títulos, sin listas y sin JSON.
             """;
 
-    private static final Pattern NUMERO = Pattern.compile("\\d+(?:[.,]\\d+)*");
     private static final Pattern FIN_DE_FRASE = Pattern.compile("[.!?…](?=\\s|$)");
     private static final Logger log = LoggerFactory.getLogger(ResumenConversacionService.class);
 
@@ -154,14 +153,9 @@ public class ResumenConversacionService {
         return null;
     }
 
+    /** Cifras en forma canónica compartida con el verificador (ARQ-01): «2.5» no es «25». */
     private static Set<String> cifras(String texto) {
-        Set<String> resultado = new HashSet<>();
-        Matcher m = NUMERO.matcher(texto);
-        while (m.find()) {
-            String sinDecimalesCero = m.group().replaceAll("[.,]0{1,2}$", "");
-            resultado.add(sinDecimalesCero.replaceAll("[.,]", "").replaceFirst("^0+(?=\\d)", ""));
-        }
-        return resultado;
+        return CanonNumeros.cifras(texto);
     }
 
     private static ExcepcionMemoriaCliente rechazo(String motivo) {
