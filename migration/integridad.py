@@ -6,8 +6,8 @@ entre documentos, estado de la bitácora y compatibilidad de búsqueda local.
 El nombre de la colección de operadores es configurable, igual que en la aplicación
 (``wellmart.acceso.coleccion``): se toma del argumento ``coleccion_operadores`` de
 ``validar``, de la variable de entorno ``WELLMART_COLECCION_OPERADORES`` o del valor
-por omisión ``USUARIO`` (Community). El perfil atlas de la aplicación usa ``usuario``
-en minúscula; MongoDB distingue mayúsculas en los nombres de colección.
+por omisión ``usuario``, unificado en Atlas y Community (``USUARIO`` fue el nombre
+histórico en Community); MongoDB distingue mayúsculas en los nombres de colección.
 """
 
 import logging
@@ -20,8 +20,8 @@ from bson import Int64, ObjectId
 from migration.rehidratar_locales import vector_valido
 
 _LOG = logging.getLogger(__name__)
-_COLECCIONES = ("faq", "policy", "USUARIO", "session", "session_event", "customer_memory")
-_OPERADORES_POR_DEFECTO = "USUARIO"
+_COLECCIONES = ("faq", "policy", "usuario", "session", "session_event", "customer_memory")
+_OPERADORES_POR_DEFECTO = "usuario"
 _VARIABLE_OPERADORES = "WELLMART_COLECCION_OPERADORES"
 
 
@@ -31,7 +31,7 @@ def _exigir(condicion: bool, motivo: str) -> None:
 
 
 def _coleccion_operadores(nombre: str | None) -> str:
-    """Resuelve el nombre de operadores: argumento > variable de entorno > USUARIO."""
+    """Resuelve el nombre de operadores: argumento > variable de entorno > usuario."""
     if nombre is None:
         nombre = os.environ.get(_VARIABLE_OPERADORES) or _OPERADORES_POR_DEFECTO
     _exigir(isinstance(nombre, str) and bool(nombre.strip()), "Nombre de colección de operadores inválido.")
@@ -172,9 +172,10 @@ def validar(datos: dict[str, list[dict]], ahora: datetime, *,
     """Valida la copia con fechas UTC conscientes y devuelve conteos por colección.
 
     El nombre de la colección de operadores se resuelve con ``coleccion_operadores``,
-    la variable ``WELLMART_COLECCION_OPERADORES`` o ``USUARIO`` por omisión (Community);
-    el perfil atlas de la aplicación usa ``usuario``. El inventario debe traer
-    exactamente ese nombre: si no coincide, se rechaza el lote sin adivinarlo.
+    la variable ``WELLMART_COLECCION_OPERADORES`` o ``usuario`` por omisión, unificado
+    en Atlas y Community (``USUARIO`` fue el nombre histórico en Community). El
+    inventario debe traer exactamente ese nombre: si no coincide, se rechaza el lote
+    sin adivinarlo.
 
     Se incluyen los documentos de conocimiento no vigentes para conservar el
     catálogo. Las sesiones y memorias caducadas deben conciliarse antes del retorno.
