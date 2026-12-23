@@ -75,6 +75,9 @@ services:
       - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     volumes:
       - ./data/mongo:/data/db
+      # La imagen declara VOLUME /data/configdb; montarlo evita un volumen anónimo.
+      # Este replica set no es config server: la carpeta queda vacía.
+      - ./data/mongo-configdb:/data/configdb
       - mongo-secrets:/secrets:ro
       - ./config/mongod.conf:/etc/mongod.conf:ro
       - ./scripts/mongod-init.js:/scripts/mongod-init.js:ro
@@ -262,8 +265,8 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
-# Datos: carpetas ./data/mongo, ./data/mongot, ./data/postgres y ./data/embeddings del
-# proyecto (bind mounts).
+# Datos: carpetas ./data/mongo, ./data/mongo-configdb, ./data/mongot, ./data/postgres y
+# ./data/embeddings del proyecto (bind mounts).
 # Los secretos siguen en un volumen con nombre porque el keyfile necesita
 # permisos 400, que una carpeta de Windows no conserva.
 volumes:
