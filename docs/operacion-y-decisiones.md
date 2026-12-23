@@ -55,7 +55,7 @@ The launcher defaults to `wellmart_prueba`. `wellmart` requires explicit confirm
 ## Before a demo
 
 1. Identify the checkout with `git rev-parse --short HEAD`. Check that `docker context show` points to the intended engine. From the root, inspect `docker compose ps -a` and `docker compose config --services`. Never publish the expanded configuration because it may contain credentials.
-2. Determine whether this is a fresh installation or a restart. On restart, preserve local data, users, and secrets. The [Compose file](../docker-compose.yml) defines project `mongodb-search`. A different branch or worktree does not isolate its ports, databases, or volumes.
+2. Determine whether this is a fresh installation or a restart. On restart, preserve local data, users, and secrets. The [Compose file](../docker-compose.yml) defines project `wellmart-rag-atlas-v1`. A different branch or worktree does not isolate its ports, databases, or volumes.
 3. Check the write target in the table below. Reserve an isolated environment with no concurrent activity for integration tests. If you cannot confirm the target, stop before running the command.
 4. For an existing installation, start services as described in the [technical guide](guia-tecnica.md#-starting-the-application). Bind the application to the local machine only. Check sign-in and both catalogs before connecting the agent. The greeting and provider requests consume quota. For a demo without new calls, use [historical results](cierre-rf41.md).
 

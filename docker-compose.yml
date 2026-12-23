@@ -25,7 +25,7 @@
 #     (PowerShell; en bash: `SPRING_PROFILES_ACTIVE=local docker compose up -d --wait`).
 #     Requiere el stack completo: app, mongod, mongot, postgres, fechas y embeddings.
 
-name: mongodb-search
+name: wellmart-rag-atlas-v1
 
 x-mongod-image: &mongod-image mongodb/mongodb-community-server:${MONGODB_VERSION:-9.0.8}-ubi9
 

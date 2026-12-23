@@ -31,7 +31,7 @@ Subphase B adds two `autoEmbed` indexes in Atlas using `voyage-4` for these text
 - Each assignment uses a `subfase-b/eN-...` branch created from `atlas-embeddings` and merged back into it. Git disallows a branch named `atlas-embeddings/eN` while `atlas-embeddings` exists.
 - `main` receives a single merge in B8.
 - The branch does not isolate data. Both versions of the application use the `wellmart` database on the M10. Until B8, tests of the application on the branch therefore target only `wellmart_prueba`. Writing to `wellmart` would create titles and memories without local vectors, so `main` would miss them in semantic searches.
-- Compose uses one project, `mongodb-search`. The branch directory shares local ports, databases, and volumes with `main`. Never run local integration tests from both directories at the same time.
+- Compose uses one project, `wellmart-rag-atlas-v1`. The branch directory shares local ports, databases, and volumes with `main`. Never run local integration tests from both directories at the same time.
 
 ## Phases
 

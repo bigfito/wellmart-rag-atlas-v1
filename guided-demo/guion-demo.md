@@ -91,7 +91,7 @@ Prepare a local copy using the [technical guide](../docs/guia-tecnica.md#-gettin
 verifier, and count command query the lab containers. Keep the operational M10 cluster
 out of the rehearsal.
 
-- [ ] Confirm that the application, Compose project, ports, volumes, and data directories belong to the disposable copy. The Compose file sets the name to `mongodb-search`. Changing directories alone may leave you in the same project.
+- [ ] Confirm that the application, Compose project, ports, volumes, and data directories belong to the disposable copy. The Compose file sets the name to `wellmart-rag-atlas-v1`. Changing directories alone may leave you in the same project.
 - [ ] Privately verify services, indexes, the corpus, and order dates. Use the following instructions only on the copy you identified. Stop if a check fails.
 - [ ] Verify that the initial counts for synthetic customer 1 show zero memory records, conversations, and events. If data already exists, use another clean copy. Preserve existing data.
 - [ ] Check whether you have authorization to use the external model for this session. Without authorization, present the diagram, policies, and historical 7B results. Skip live turns.

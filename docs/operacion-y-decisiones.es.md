@@ -55,7 +55,7 @@ La base por omisión del lanzador es `wellmart_prueba`. `wellmart` pide una conf
 ## Antes de una demostración
 
 1. Identifica la copia con `git rev-parse --short HEAD`. Comprueba que `docker context show` apunta al motor previsto. Desde la raíz revisa `docker compose ps -a` y `docker compose config --services`. Evita publicar la configuración expandida porque puede contener credenciales.
-2. Distingue una primera instalación de una reanudación. En la segunda conserva los datos, usuarios y secretos locales. El [archivo de Compose](../docker-compose.yml) define el proyecto `mongodb-search`. Una rama o un worktree distinto no aísla sus puertos, bases ni volúmenes.
+2. Distingue una primera instalación de una reanudación. En la segunda conserva los datos, usuarios y secretos locales. El [archivo de Compose](../docker-compose.yml) define el proyecto `wellmart-rag-atlas-v1`. Una rama o un worktree distinto no aísla sus puertos, bases ni volúmenes.
 3. Comprueba el destino de las escrituras en la tabla siguiente. Reserva un entorno independiente y sin actividad concurrente para las pruebas de integración. Si no puedes confirmar el destino, detente antes de ejecutar el comando.
 4. Para una instalación ya configurada, levanta los servicios según la [guía técnica](guia-tecnica.es.md#-cómo-arrancar-la-aplicación). Abre la aplicación con la dirección de escucha limitada al equipo local. Comprueba el acceso y los dos catálogos antes de conectar al agente. El saludo y las consultas al proveedor consumen cuota. Para una demostración sin llamadas nuevas utiliza los [resultados históricos](cierre-rf41.es.md).
 

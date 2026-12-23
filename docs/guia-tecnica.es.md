@@ -229,7 +229,7 @@ El primer uso requiere conexión para las descargas.
 > [!WARNING]
 > Si ya tienes datos, conserva tu archivo de entorno y tus carpetas de datos. Para reanudar una
 > instalación preparada ve a [Cómo arrancar la aplicación](#-cómo-arrancar-la-aplicación).
-> Compose fija el proyecto `mongodb-search`. Antes de cargar o verificar, comprueba el
+> Compose fija el proyecto `wellmart-rag-atlas-v1`. Antes de cargar o verificar, comprueba el
 > proyecto, los puertos y las carpetas montadas. La carga sincroniza el corpus y elimina
 > las FAQ y políticas ausentes del origen. Las pruebas de humo eliminan y vuelven a
 > crear `wellmart_prueba`. Reserva esa base para pruebas desechables y evita ejecuciones

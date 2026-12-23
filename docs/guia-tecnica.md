@@ -182,7 +182,7 @@ If the M10 cluster already contains Wellmart data, go to [Starting with Atlas](#
 The following steps set up a **new local lab installation** on Windows. Run them from the repository root. You need Docker Desktop with Compose, Java 25 (JDK), Python 3.13 to load the corpus, and PowerShell. The wrapper downloads Maven. Use Node.js for JavaScript tests. The initial downloads require an internet connection.
 
 > [!WARNING]
-> If you already have data, keep your environment file and data directories. To resume work with an existing installation, see [Starting the application](#-starting-the-application). Compose sets the project name to `mongodb-search`. Before loading or verifying data, check the project, ports, and mounted directories. Loading synchronizes the corpus and deletes FAQs and policies missing from the source. Smoke tests drop and recreate `wellmart_prueba`. Reserve this database for disposable tests and avoid concurrent runs.
+> If you already have data, keep your environment file and data directories. To resume work with an existing installation, see [Starting the application](#-starting-the-application). Compose sets the project name to `wellmart-rag-atlas-v1`. Before loading or verifying data, check the project, ports, and mounted directories. Loading synchronizes the corpus and deletes FAQs and policies missing from the source. Smoke tests drop and recreate `wellmart_prueba`. Reserve this database for disposable tests and avoid concurrent runs.
 
 Compose requires `MONGO_ROOT_USERNAME`, `MONGO_ROOT_PASSWORD`, `MONGOT_PASSWORD`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` to resolve the configuration.
 

@@ -91,7 +91,7 @@ Prepara una copia local con la [guía técnica](../docs/guia-tecnica.es.md#-pues
 el verificador y el comando de conteo consultan los contenedores del laboratorio. No uses el M10
 operativo para el ensayo.
 
-- [ ] Confirma que la aplicación, el proyecto de Compose, los puertos, los volúmenes y las carpetas de datos pertenecen a la copia desechable. El archivo de Compose fija el nombre `mongodb-search`. Cambiar de carpeta por sí solo puede dejarte en el mismo proyecto.
+- [ ] Confirma que la aplicación, el proyecto de Compose, los puertos, los volúmenes y las carpetas de datos pertenecen a la copia desechable. El archivo de Compose fija el nombre `wellmart-rag-atlas-v1`. Cambiar de carpeta por sí solo puede dejarte en el mismo proyecto.
 - [ ] Verifica en privado los servicios, los índices, el corpus y las fechas de los pedidos. Usa las instrucciones siguientes solo en la copia identificada. Detente si falla una comprobación.
 - [ ] Comprueba que el conteo inicial del cliente sintético 1 devuelva cero memorias, conversaciones y eventos. Si hay datos previos, usa otra copia limpia. Conserva los datos existentes.
 - [ ] Comprueba si está autorizado el uso del modelo externo para la sesión. Sin esa autorización, presenta el diagrama, las políticas y los resultados históricos de 7B. Omite los turnos en vivo.

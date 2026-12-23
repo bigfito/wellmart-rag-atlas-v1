@@ -31,7 +31,7 @@ La Subfase B añade en Atlas dos índices `autoEmbed` con `voyage-4` para esos t
 - Cada encargo usa una rama `subfase-b/eN-...` que se crea a partir de `atlas-embeddings` y se integra en ella. Git no admite una rama `atlas-embeddings/eN` mientras exista `atlas-embeddings`.
 - `main` recibe una sola fusión, en B8.
 - La rama no protege los datos: las dos versiones de la aplicación usan la base `wellmart` del M10. Por eso, hasta B8, la aplicación de la rama solo se prueba contra `wellmart_prueba`. Si escribiera en `wellmart`, crearía títulos y memorias sin vector local, y `main` no los encontraría mediante la búsqueda semántica.
-- Compose usa un solo proyecto, `mongodb-search`. La carpeta de la rama comparte puertos, bases y volúmenes locales con `main`. No se ejecutan a la vez las pruebas de integración local de ambas carpetas.
+- Compose usa un solo proyecto, `wellmart-rag-atlas-v1`. La carpeta de la rama comparte puertos, bases y volúmenes locales con `main`. No se ejecutan a la vez las pruebas de integración local de ambas carpetas.
 
 ## Fases
 
