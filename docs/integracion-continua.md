@@ -67,7 +67,7 @@ On Ubuntu, the virtual environment’s Python interpreter is `target/venv-ci/bin
 | `Arnes excluido` | The reported reason may be a service, another script’s path, a dynamic name, dynamic execution, or an indeterminate interpreter call | Do not disguise the command to evade analysis. Write the inner command as a literal string |
 | The summary job does not pass | Which result differs from `success` or which total was blank or zero | Do not rerun Actions without authorization |
 
-The initial rejection of the two `Memoria` sections on README lines 579 and 1154 was a false positive. GitHub assigns `#-memoria` to the first and `#-memoria-1` to the second. Both headings remain.
+Historical note (README before the December 2026 rewrite): the initial rejection of the two `Memoria` sections on README lines 579 and 1154 was a false positive. GitHub assigned `#-memoria` to the first and `#-memoria-1` to the second, and both headings remained at that time. The current README no longer contains those sections.
 
 ## Preparing a P07 contract
 

@@ -11,7 +11,7 @@
 - [rf-64-mongodb-atlas.md](../docs/rf-64-mongodb-atlas.es.md) y [wellmart-mongodb-rag-v1.docx](../docs/wellmart-mongodb-rag-v1.docx) — definición, criterios de aceptación y dependencias de `RF-64`.
 - [MODELO-DATOS-MONGODB.md](../data-models/mongodb-model/MODELO-DATOS-MONGODB.es.md) · [modelo-documental.html](../data-models/mongodb-model/modelo-documental.html) — base de conocimiento (`faq`, `policy`).
 - [MODELO-MEMORIA-MONGODB.md](../data-models/mongodb-model/MODELO-MEMORIA-MONGODB.es.md) · [modelo-memoria.html](../data-models/mongodb-model/modelo-memoria.html) — memoria conversacional, memoria de cliente e historial (`session`, `session_event`, `customer_memory`).
-- [MODELO-OPERADORES-MONGODB.md](../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.es.md) — operadores de la aplicación (`USUARIO`).
+- [MODELO-OPERADORES-MONGODB.md](../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.es.md) — operadores de la aplicación (colección `USUARIO` en Community, `usuario` en Atlas).
 
 ---
 
@@ -27,7 +27,7 @@ Principios rectores de la propuesta:
 2. **Piloto en dos subfases sobre datos exclusivamente sintéticos:**
    - **Subfase A (Base de conocimiento — `faq` y `policy`):** Habilitar **Automated Embedding (`autoEmbed`, `modality: "text"`)** de Atlas sobre `content` en `faq` y `policy`. Resolver en el motor de Atlas la búsqueda de texto completo (`$search` con analizador `lucene.spanish`), la búsqueda semántica (`$vectorSearch` con `query.text`) y la búsqueda híbrida (`$rankFusion`), desacoplando este flujo de la generación local de vectores (`RF-34`, `VoyageLocalEmbeddingsService`).
    - **Subfase B (Historial y memoria — `session` y `customer_memory`):** Evaluar por separado `session.metadata.title` (`RF-30`) y `customer_memory.content` (`RF-04`) —auditando primero implicaciones de privacidad/tratamiento de texto y recalibrando sus umbrales de similitud— antes de activar `autoEmbed` en esas dos colecciones.
-3. **Exclusiones explícitas (`RF-64` y `RF-50`):** El alcance es **solo texto** (`modality: "text"`). Quedan fuera imágenes, audio y video. Se excluye cualquier índice de búsqueda o vectorización sobre los mensajes del chat (`session_event`) y sobre credenciales o campos de `USUARIO`.
+3. **Exclusiones explícitas (`RF-64` y `RF-50`):** El alcance es **solo texto** (`modality: "text"`). Quedan fuera imágenes, audio y video. Se excluye cualquier índice de búsqueda o vectorización sobre los mensajes del chat (`session_event`) y sobre credenciales o campos de la colección de operadores (`USUARIO` en Community, `usuario` en Atlas).
 4. **Reversión que debe ensayarse antes del corte.** Dado que `autoEmbed` almacena los vectores en una colección interna administrada por Atlas (`__mdb_internal_search`) y no en los documentos BSON de la aplicación, el plan define un procedimiento explícito de **rehidratación vectorial local** para devolver cualquier cambio creado en Atlas al entorno Community Server respetando los validadores estrictos `$jsonSchema` (`1024` dimensiones `double`).
 
 ---
@@ -56,6 +56,8 @@ La ola 8 toma como referencia técnica la [estabilización local v1.0.2](../docs
 ### 1.2 Inventario actual del modelo MongoDB (`wellmart`)
 
 > Este inventario describe el punto de partida en Community, antes de RF-64. En Atlas, tras la [Subfase B](SUBFASE-B-PLAN.es.md#registro), no existen `title_embedding` ni `memory_embedding`, y `session_autoembed_index` y `memory_autoembed_index` sustituyen a `session_vector_index` y `memory_vector_index`.
+>
+> **Nombre de la colección de operadores (nota agregada el 23 de diciembre de 2026).** El nombre es configurable mediante `wellmart.acceso.coleccion` (variable de entorno `WELLMART_COLECCION_OPERADORES`, valor por omisión `USUARIO`). El perfil `atlas` lo fija en `usuario` (minúscula) en `application-atlas.yml`; Community conserva `USUARIO`. La tabla siguiente registra el punto de partida en Community. En Atlas, los scripts, los roles y los datos deben usar `usuario` para que la aplicación lea la colección que existe y está autorizada. MongoDB distingue mayúsculas en los nombres de colección.
 
 El modelo documental actual en [data-models/mongodb-model/](../data-models/mongodb-model) consta de **6 colecciones**, **14 índices regulares** (4 en `01`, 9 en `04` y 1 en `08`, sin contar los índices automáticos de `_id`) y **7 índices de búsqueda / vectoriales**, todos gobernados por validadores `$jsonSchema` en modo `strict` / `error` con `additionalProperties: false` en la raíz:
 
@@ -146,7 +148,7 @@ Todo el piloto se ejecutará **exclusivamente con datos sintéticos** (`RF-64`, 
 |---|---|---|---|
 | **1. Conocimiento corporativo** | `faq.content`, `policy.content` | **Incluir en la subfase A (`autoEmbed`)** | Sin datos personales ni información de clientes. Corpus público/operativo de Wellmart. |
 | **2. Operativo acotado** | `customer_memory.content`, `session.metadata.title` | **Evaluar por separado en la subfase B** | `customer_memory` ya pasa por `FiltroPrivacidadMemoria`, aprobación explícita del operador y validador cerrado sin campos de contacto ni salud/pago (`RF-28`). `session.metadata.title` toma los primeros 120 caracteres de la primera pregunta del operador (`RF-03`): antes de habilitar `autoEmbed` en `session`, validar el DPA de Atlas/Voyage y evaluar si conviene enmascarar folios/posibles nombres antes de guardar el título. |
-| **3. Excluido de vectorización** | `session_event.*`, `USUARIO.*` | **Nunca indexar ni vectorizar** | `USUARIO` almacena `passwordHash` BCrypt; `session_event` almacena turnos y resultados `cop_*` (`RF-28`). No se crean índices `search` ni `vectorSearch` sobre ninguna de las dos colecciones. |
+| **3. Excluido de vectorización** | `session_event.*`, colección de operadores (`USUARIO` en Community, `usuario` en Atlas) | **Nunca indexar ni vectorizar** | La colección de operadores almacena `passwordHash` BCrypt; `session_event` almacena turnos y resultados `cop_*` (`RF-28`). No se crean índices `search` ni `vectorSearch` sobre ninguna de las dos colecciones. |
 
 ### 2.5 Estructura de estimación de costos
 
@@ -268,34 +270,40 @@ Las tres modalidades de `RF-23` (y `RF-30` en la subfase B) se resuelven íntegr
 
 En MongoDB Community Server, [07-usuarios-y-roles.js](../data-models/mongodb-model/07-usuarios-y-roles.js) crea los roles y usuarios mediante `adminDb.createRole()` y `adminDb.createUser()` en `mongosh`. **MongoDB Atlas prohíbe crear usuarios o roles por el protocolo de `mongosh`**: deben gestionarse desde el plano de control de Atlas mediante la integración seleccionada **MongoDB Atlas MCP** (`atlas-create-db-user`), complementada con la consola web de Atlas o Atlas CLI (vía instalación local o contenedor Docker) para definir *Custom Database Roles*. La aplicación debe usar una identidad propia con permisos mínimos.
 
+**Nombre de la colección de operadores (nota agregada el 23 de diciembre de 2026).** La aplicación lee `wellmart.acceso.coleccion` (variable de entorno `WELLMART_COLECCION_OPERADORES`, valor por omisión `USUARIO`). El perfil `atlas` lo fija en `usuario` (minúscula) en `application-atlas.yml`; Community conserva `USUARIO`. Los scripts `07` y `08` aceptan la misma variable (por omisión `USUARIO`): en Atlas, ejecuta `08` con `WELLMART_COLECCION_OPERADORES=usuario` y otorga los roles siguientes sobre `wellmart.usuario`. MongoDB distingue mayúsculas en los nombres de colección: un rol o una colección creados como `USUARIO` en Atlas dejan a la aplicación leyendo una colección inexistente o no autorizada.
+
 **Matiz verificado en `atlas-create-db-user` (MCP administrado):**
 - **`wellmart_pruebas`** (`readWrite` + `dbAdmin` en `wellmart_prueba`) se crea de forma íntegra y directa mediante `atlas-create-db-user`.
-- Para **`wellmart_app`** y **`wellmart_alta`**, `atlas-create-db-user` permite asignar roles integrados por colección (`read` en `faq`, `policy`, `USUARIO`; `readWrite` en `session`, `session_event`, `customer_memory`) o vincular nombres de **Custom Database Roles** ya existentes; sin embargo, el servidor MCP administrado no expone una herramienta para crear *custom roles*. Para mantener la paridad estricta con `RF-09` (impedir `createIndex`/`dropCollection` a `wellmart_app` e impedir `remove` sobre `USUARIO` a `wellmart_alta`), los dos *Custom Database Roles* se crean una sola vez en la consola web de Atlas (o con Atlas CLI) y los tres usuarios se aprovisionan y vinculan mediante `atlas-create-db-user`.
+- Para **`wellmart_app`** y **`wellmart_alta`**, `atlas-create-db-user` permite asignar roles integrados por colección (`read` en `faq`, `policy` y la colección de operadores `usuario`; `readWrite` en `session`, `session_event`, `customer_memory`) o vincular nombres de **Custom Database Roles** ya existentes; sin embargo, el servidor MCP administrado no expone una herramienta para crear *custom roles*. Para mantener la paridad estricta con `RF-09` (impedir `createIndex`/`dropCollection` a `wellmart_app` e impedir `remove` sobre la colección de operadores a `wellmart_alta`), los dos *Custom Database Roles* se crean una sola vez en la consola web de Atlas (o con Atlas CLI) y los tres usuarios se aprovisionan y vinculan mediante `atlas-create-db-user`.
 
 La equivalencia exacta de privilegios mínimos (`RF-09`, `RF-27`, `RF-38`) queda definida así:
 
 | Usuario / Rol Atlas | Privilegios exactos | Uso autorizado |
 |---|---|---|
-| `wellmart_app` | `find` en `wellmart.faq`, `wellmart.policy`, `wellmart.USUARIO`; `find`, `insert`, `update`, `remove` en `wellmart.session`, `wellmart.session_event`, `wellmart.customer_memory`. | Cadena `MONGODB_ATLAS_URI` de la aplicación Spring Boot. No puede escribir en `faq`/`policy`, ni modificar `USUARIO`, ni alterar colecciones, validadores o índices. |
-| `wellmart_alta` | `find`, `insert`, `update` únicamente en `wellmart.USUARIO`. | Cadena `MONGODB_ATLAS_ALTA_URI` usada solo en el perfil `seed` (`AltaOperadoresSeedConfig`, `RF-38`). |
+| `wellmart_app` | `find` en `wellmart.faq`, `wellmart.policy`, `wellmart.usuario`; `find`, `insert`, `update`, `remove` en `wellmart.session`, `wellmart.session_event`, `wellmart.customer_memory`. | Cadena `MONGODB_ATLAS_URI` de la aplicación Spring Boot. No puede escribir en `faq`/`policy`, ni modificar la colección de operadores, ni alterar colecciones, validadores o índices. |
+| `wellmart_alta` | `find`, `insert`, `update` únicamente en `wellmart.usuario`. | Cadena `MONGODB_ATLAS_ALTA_URI` usada solo en el perfil `seed` (`AltaOperadoresSeedConfig`, `RF-38`). |
 | `wellmart_pruebas` | Roles integrados `readWrite` y `dbAdmin` restringidos únicamente a la base `wellmart_prueba`. | Scripts de humo `03`, `06` y `09` sobre base desechable (sin acceso a `wellmart`). |
-| `wellmart_migracion` temporal | `find`, `listIndexes` y `listSearchIndexes` en las seis colecciones de `wellmart`. Añadir `insert` exclusivamente a `USUARIO`, `session`, `session_event` y `customer_memory`. | Usuario y rol eliminados al finalizar la verificación. La [guía de 8G](8G-OPERACION.es.md#identidades-y-límites) conserva sus permisos de referencia. Spring Boot no los utiliza. |
-| Usuario administrador de aprovisionamiento | `dbAdminAnyDatabase` / `atlasAdmin` temporal (credenciales gestionadas en un gestor de secretos fuera del repositorio). | Solo para ejecutar `01`, `04`, `08` y `cargar_base_conocimiento.py` vía `CARGA_MONGODB_URI`. Nunca usado por la aplicación. |
+| `wellmart_migracion` temporal | `find`, `listIndexes` y `listSearchIndexes` en las seis colecciones de `wellmart`. Añadir `insert` exclusivamente a `usuario`, `session`, `session_event` y `customer_memory`. | Usuario y rol eliminados al finalizar la verificación. La [guía de 8G](8G-OPERACION.es.md#identidades-y-límites) conserva sus permisos de referencia. Spring Boot no los utiliza. |
+| Usuario administrador de aprovisionamiento | `dbAdminAnyDatabase` / `atlasAdmin` temporal (credenciales gestionadas en un gestor de secretos fuera del repositorio). | Solo para ejecutar `01`, `04`, `08` (con `WELLMART_COLECCION_OPERADORES=usuario`) y `cargar_base_conocimiento.py` vía `CARGA_MONGODB_URI`. Nunca usado por la aplicación. |
 
 Los roles `wellmart_app` y `wellmart_alta` ya se crearon en el M10 del piloto. El ejemplo de Atlas CLI sirve para reproducir la configuración en otro proyecto.
 
+> **Nota histórica (23 de diciembre de 2026).** Los registros del 14 de diciembre ([8G](8G-OPERACION.es.md#identidades-y-límites), [8H](8H-VERIFICACION.es.md#resultado-del-corte)) documentan los permisos del piloto con el nombre de colección `USUARIO`. Desde el commit `5e7329a`, el perfil `atlas` lee `usuario` (minúscula). La tabla y el ejemplo anteriores siguen la configuración vigente para instalaciones nuevas. Esta revisión no volvió a verificar el M10 en vivo: antes de reutilizar o recrear roles, confirma en el clúster el nombre efectivo de la colección de operadores y los privilegios otorgados, y concílalos si difieren.
+
 ```powershell
-# Crear roles personalizados equivalentes a 07-usuarios-y-roles.js
+# Crear roles personalizados equivalentes a 07-usuarios-y-roles.js.
+# En Atlas la colección de operadores es "usuario" (application-atlas.yml).
+# En Community, 07-usuarios-y-roles.js usa "USUARIO" por omisión.
 atlas customDbRoles create wellmart_app `
   --privilege FIND@wellmart.faq `
   --privilege FIND@wellmart.policy `
-  --privilege FIND@wellmart.USUARIO `
+  --privilege FIND@wellmart.usuario `
   --privilege FIND@wellmart.session --privilege INSERT@wellmart.session --privilege UPDATE@wellmart.session --privilege REMOVE@wellmart.session `
   --privilege FIND@wellmart.session_event --privilege INSERT@wellmart.session_event --privilege UPDATE@wellmart.session_event --privilege REMOVE@wellmart.session_event `
   --privilege FIND@wellmart.customer_memory --privilege INSERT@wellmart.customer_memory --privilege UPDATE@wellmart.customer_memory --privilege REMOVE@wellmart.customer_memory
 
 atlas customDbRoles create wellmart_alta `
-  --privilege FIND@wellmart.USUARIO --privilege INSERT@wellmart.USUARIO --privilege UPDATE@wellmart.USUARIO
+  --privilege FIND@wellmart.usuario --privilege INSERT@wellmart.usuario --privilege UPDATE@wellmart.usuario
 ```
 
 En operación permanecen `wellmart_app` y `wellmart_alta`. Las identidades de prueba y migración son temporales y solo se aprovisionan para el procedimiento correspondiente. Gestionar las credenciales en un gestor de secretos y evitar pasarlas como argumentos o registrarlas en el historial.
@@ -309,6 +317,7 @@ El corte de 8H utilizó la opción B. Desde la [Subfase B](SUBFASE-B-PLAN.es.md#
 | Propiedad | `atlas` de forma predeterminada | `local` explícito |
 |---|---|---|
 | Conexión de aplicación | `MONGODB_ATLAS_URI` | `MONGODB_URI` |
+| `wellmart.acceso.coleccion` (colección de operadores) | `usuario`, fijado en `application-atlas.yml` | `USUARIO` por omisión; se cambia con `WELLMART_COLECCION_OPERADORES` |
 | `wellmart.busqueda.modo-vector` | `atlas-auto-embed` | `local` |
 | `wellmart.memoria.modo-vector` | `atlas-auto-embed` | `local` |
 | Selección de servidor, conexión y lectura | 10 s, 5 s y 20 s | 3 s, 3 s y 15 s |
@@ -355,7 +364,7 @@ Secuencia histórica del piloto y del traslado completado. No repitas la carga e
 - **Actividades:**
   1. Verificar el M10 de GCP (`CENTRAL_US`), la lista de acceso por IP y el autoescalado de almacenamiento. Comprobar el destino de cada conexión antes de escribir.
   2. Verificar los roles existentes y asignarlos a usuarios separados de aplicación, alta y pruebas según la sección 3.4.
-  3. Ejecutar `01-colecciones-e-indices.js` (con `WELLMART_VECTOR_MODE=atlas_autoembed`), `04-memoria-colecciones-e-indices.js` y `08-operadores-coleccion-e-indices.js` contra la base `wellmart` en Atlas.
+  3. Ejecutar `01-colecciones-e-indices.js` (con `WELLMART_VECTOR_MODE=atlas_autoembed`), `04-memoria-colecciones-e-indices.js` y `08-operadores-coleccion-e-indices.js` (con `WELLMART_COLECCION_OPERADORES=usuario`, la colección que lee el perfil `atlas`) contra la base `wellmart` en Atlas.
   4. Ejecutar `03-prueba-indices.js`, `06-prueba-memoria.js` y `09-prueba-operadores.js` en serie con el usuario `wellmart_pruebas` en `wellmart_prueba`. Confirmar que el usuario de pruebas carece de permisos de escritura sobre `wellmart`.
 
 ### Fase 2 — Piloto Subfase A: conocimiento (`faq` y `policy` con `autoEmbed`)
@@ -419,7 +428,7 @@ El [ensayo de 8F](8F-REVERSION.es.md) comprobó la vuelta a Community con las do
 1. **Detener las escrituras y comparar.** Conservar el origen local. Comparar los [inventarios en memoria](inventario.py) de las seis colecciones. Identificar también bajas y vencimientos para evitar reintroducir datos eliminados.
 2. **Sin cambios pendientes.** Si se confirma la equivalencia de ambos estados, validar el entorno local antes de reabrirlo. Desde la Subfase B, los títulos y las memorias creados en Atlas no tienen vector local: regenéralos en el laboratorio antes de validar la búsqueda por significado.
 3. **Con cambios posteriores.** Mantener la aplicación detenida y conciliar contra los datos vigentes de Atlas antes de volver. El [ensayo de retorno](ensayo_reversion.py) solo admite una réplica local vacía en un puerto alternativo. No sobrescribir la base original. Usar la [rehidratación local](rehidratar_locales.py) para regenerar los vectores de FAQ y políticas a partir de los textos vigentes. Comprobar los vectores de títulos y memoria y reconstruir los ausentes o inválidos. Confirmar que las ediciones de texto se reflejan en los vectores. Si falta información para conciliar, detener el regreso.
-4. **Validar y reconectar.** Comprobar [integridad](integridad.py), identificadores, tipos BSON, fechas UTC, versiones, orden de eventos, pertenencia al operador y cliente, permisos y memoria. Esperar a que los siete índices locales de `mongot` estén en estado `READY` y `queryable: true`. Verificar con `--skip-repeat` sin recargar los PDF. Retirar las variables de Atlas, configurar el perfil local y comprobar la aplicación antes de reanudar escrituras.
+4. **Validar y reconectar.** Comprobar [integridad](integridad.py), identificadores, tipos BSON, fechas UTC, versiones, orden de eventos, pertenencia al operador y cliente, permisos y memoria. La comprobación de integridad toma el nombre de la colección de operadores de su argumento `coleccion_operadores` o de `WELLMART_COLECCION_OPERADORES` (por omisión `USUARIO`, el nombre de Community; el perfil `atlas` lee `usuario`). El inventario que valida debe usar ese mismo nombre. Esperar a que los siete índices locales de `mongot` estén en estado `READY` y `queryable: true`. Verificar con `--skip-repeat` sin recargar los PDF. Retirar las variables de Atlas, configurar el perfil local y comprobar la aplicación antes de reanudar escrituras.
 
 ---
 
@@ -435,7 +444,7 @@ El [ensayo de 8F](8F-REVERSION.es.md) comprobó la vuelta a Community con las do
 | Incompatibilidad de `07-usuarios-y-roles.js` con el plano de seguridad administrado de Atlas | Falla al aprovisionar usuarios con privilegios mínimos mediante `mongosh` | Segura | Traducir `07-usuarios-y-roles.js` a comandos declarativos de Atlas CLI (`customDbRoles` + `dbusers`, sección 3.4). |
 | Errores de `autoEmbed` en `$vectorSearch` tratados como caída total de MongoDB en lugar de `RF-49` vectorial | La UI no ofrece búsqueda de texto completo cuando falla el vectorizador | Media | Mapear excepciones de etapa `$vectorSearch`/`autoEmbed` a `ExcepcionEmbeddings` manteniendo operativo `$search` (`RF-49`). |
 | Desfase asíncrono de `mongot` tras editar un texto en `faq`/`policy` | Consulta inmediata devuelve versión previa durante unos segundos | Alta (naturaleza eventual) | Medir explícitamente el SLA de propagación en la prueba de mutación de Fase 2 y conservar el bucle de espera `esperarIndicesSincronizados` en la carga. |
-| Exposición de datos personales en textos indexados por `autoEmbed` (`session.metadata.title`) | Incumplimiento de `RF-28` o políticas de privacidad | Media | Separar Subfase B detrás de revisión DPA, mantener exclusión total de `session_event` y `USUARIO`, y validar `FiltroPrivacidadMemoria`. |
+| Exposición de datos personales en textos indexados por `autoEmbed` (`session.metadata.title`) | Incumplimiento de `RF-28` o políticas de privacidad | Media | Separar Subfase B detrás de revisión DPA, mantener exclusión total de `session_event` y de la colección de operadores (`USUARIO`/`usuario`), y validar `FiltroPrivacidadMemoria`. |
 
 ---
 

@@ -567,7 +567,7 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "Aplicación local · Java 25 · Spring Boot 4.2.0 · Spring AI 2.1.0",
+      "label": "Aplicación local · Java 25 · Spring Boot 4.2.1 · Spring AI 2.1.1",
       "wraps": [
         "cargar",
         "memoria",

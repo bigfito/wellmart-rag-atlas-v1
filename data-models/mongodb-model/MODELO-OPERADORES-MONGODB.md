@@ -2,7 +2,7 @@
 
 **English** · [Español (México)](MODELO-OPERADORES-MONGODB.es.md)
 
-The `wellmart` database has one collection for operators who sign in, `USUARIO` (RF-29 and RF-38).
+The `wellmart` database has one collection for operators who sign in (RF-29 and RF-38). Its name is configurable through `wellmart.acceso.coleccion` (environment variable `WELLMART_COLECCION_OPERADORES`): the default is `USUARIO`, used by Community and the local lab; the `atlas` profile fixes it to `usuario` (lowercase) in `application-atlas.yml`. MongoDB collection names are case-sensitive, so the collection, the roles, and the data must use the name that matches the profile. This document uses `USUARIO` as the reference name.
 
 See [MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.md) for the knowledge base and [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.md) for memory.
 
@@ -51,13 +51,13 @@ Before looking up the operator, the application converts the input to lowercase 
 
 ## Who can do what
 
-| MongoDB user | Permissions on `USUARIO` | Purpose |
+| MongoDB user | Permissions on the operator collection | Purpose |
 |---|---|---|
 | `wellmart_app` | Read | Verify the password at sign-in |
 | `wellmart_alta` | Read, insert, and update | Provision operators (`seed` profile) |
 | Administrator | Full access | Create the collection and delete operators |
 
-The application normally has read-only access to `USUARIO`. Operator provisioning runs in a separate process as `wellmart_alta`. On Atlas, use `atlas,seed` with `MONGODB_ATLAS_ALTA_URI`. On Community, use `local,seed` with `MONGODB_ALTA_URI`. Never pass the Atlas provisioning credential to the regular application process. See [configuration by profile](../../migration/8G-CONFIGURACION.md#runtime-profiles).
+The application normally has read-only access to the operator collection (`USUARIO` on Community, `usuario` on Atlas). Operator provisioning runs in a separate process as `wellmart_alta`. On Atlas, use `atlas,seed` with `MONGODB_ATLAS_ALTA_URI`. On Community, use `local,seed` with `MONGODB_ALTA_URI`. Never pass the Atlas provisioning credential to the regular application process. See [configuration by profile](../../migration/8G-CONFIGURACION.md#runtime-profiles).
 
 ## Scripts
 
@@ -66,17 +66,23 @@ Script `09` drops and recreates the test database. Confirm that `WELLMART_PRUEBA
 | File | Description |
 |---|---|
 | [08-operadores-coleccion-e-indices.js](08-operadores-coleccion-e-indices.js) | Creates the collection, validator, and index. You can rerun it without deleting documents. It does not provision any operators |
-| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Grants `wellmart_app` read access to `USUARIO` and creates `wellmart_alta` |
+| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Grants `wellmart_app` read access to the operator collection and creates `wellmart_alta` |
 | [09-prueba-operadores.js](09-prueba-operadores.js) | Tests the collection in the disposable `wellmart_prueba` database, then drops the database |
 
+Scripts `07` and `08` take the collection name from `WELLMART_COLECCION_OPERADORES` (default `USUARIO`, the Community name). On Atlas, where the application reads `usuario`, run `08` with that name; Atlas roles are created in the console or with Atlas CLI, not with `07` (see [MIGRATION-TO-ATLAS.md, section 3.4](../../migration/MIGRATION-TO-ATLAS.md#34-security-least-privilege-roles-and-users-in-atlas-07-usuarios-y-rolesjs)). The index keeps the name `usuario_username` with either collection name. Run smoke test `09` without `WELLMART_COLECCION_OPERADORES` set (or with `USUARIO`): it expects the default name in the disposable database.
+
 ```text
+# Community (default USUARIO)
 mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
 mongosh "<uri>" 09-prueba-operadores.js
+
+# Atlas: la aplicación lee "usuario" (application-atlas.yml)
+WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
 ```
 
 ## Scope of verification
 
-The following checks ran on MongoDB Community 9.0.8 in a separate, empty container.
+The following checks ran on MongoDB Community 9.0.8 in a separate, empty container, with the default collection name `USUARIO`. They do not describe an Atlas installation, where the collection is `usuario`.
 
 - `08` runs twice without errors and preserves existing operators.
 - `09` passes all 20 checks as `wellmart_pruebas`.

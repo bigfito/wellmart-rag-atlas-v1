@@ -62,7 +62,7 @@ cada cliente. Cuando explica una política o una FAQ, cita la fuente vigente.
   - [Memoria del cliente](#-memoria-del-cliente)
 - [Probar MongoDB Search](#-probar-mongodb-search)
 - [Resultados de pruebas](#-resultados-de-pruebas)
-  - [Evidencia y límites de la versión propuesta](#evidencia-y-límites-de-la-versión-propuesta)
+  - [Evidencia y límites de la versión v1.3.0](#evidencia-y-límites-de-la-versión-v130)
   - [Recuperación por perfil](#recuperación-por-perfil)
   - [Evaluación vigente](#evaluación-vigente)
   - [Cómo leer las series históricas](#cómo-leer-las-series-históricas)
@@ -329,11 +329,11 @@ Este recorrido de 32 pasos describe cómo preparar la instalación de prueba sin
 12. Restaura el host. Exige destino confirmado, identidad autenticada igual a la de la URI y la cuenta autorizada, inventario vacío y salida 0. Un fallo de lectura no prueba que la base esté vacía.
 13. Con la identidad temporal y mongosh por TLS fija `WELLMART_DB=wellmart`, `WELLMART_VECTOR_MODE=atlas_autoembed` y modelo `voyage-4`. Aplica [01](../data-models/mongodb-model/01-colecciones-e-indices.js) a `faq` y `policy`. Exige salida 0 antes de cada avance.
 14. Aplica [04](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) a `session`, `session_event` y `customer_memory`. Excluye Search en eventos. No repitas cambios de validadores a ciegas.
-15. Aplica [08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) y comprueba `USUARIO` sin operadores.
+15. Aplica [08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) con `WELLMART_COLECCION_OPERADORES=usuario` y comprueba `usuario` sin operadores. El perfil `atlas` lee `usuario` (minúscula); el valor por omisión `USUARIO` corresponde a Community.
 16. Ejecuta `python knowledge-base\verificar_corpus.py`. Exige código 0. El rango de secciones por política no prueba el total cargado.
 17. Confirma las seis colecciones vacías y contrasta host, base, identidad y modo de carga. Configura `CARGA_MONGODB_URI` en el proceso y `CARGA_EMBEDDINGS=atlas_autoembed` independientemente de Spring. Ejecuta una sola vez `python knowledge-base\carga\cargar_base_conocimiento.py`. Detente si la salida externa no es 0.
 18. Renueva las comprobaciones de destino e identidad, ahora con 87 FAQ y 227 secciones. Ejecuta `python knowledge-base\carga\verificar_mongodb.py --skip-repeat`. Exige salida completa en 0, retirada de temporales, 85 FAQ activas y 2 no vigentes, 215 secciones activas y 12 no vigentes de 55 políticas.
-19. Cierra el inventario con seis colecciones y validadores, 14 índices regulares, tres TTL y siete Search o Vector Search en estado `READY` y `queryable`. Verifica origen y modelo, texto y vector en FAQ, políticas y títulos, vector en memoria y ninguno de búsqueda en eventos ni en `USUARIO`. Retira el acceso de preparación del proceso.
+19. Cierra el inventario con seis colecciones y validadores, 14 índices regulares, tres TTL y siete Search o Vector Search en estado `READY` y `queryable`. Verifica origen y modelo, texto y vector en FAQ, políticas y títulos, vector en memoria y ninguno de búsqueda en eventos ni en la colección de operadores (`usuario` en Atlas). Retira el acceso de preparación del proceso.
 
 #### Alta, sesión y retirada
 
@@ -391,7 +391,7 @@ Las pruebas complementarias de seguridad y coherencia son `SeguridadRf09IT`,
 
 ### 🗑 Eliminar los datos de un cliente
 
-**Procedimiento de borrado RF-33.** Comprueba primero la [guía de borrado](rf-33-borrado.es.md) y el [índice de evidencia](evidencia-cierre/rf33/README.es.md). Clientes y pedidos están en PostgreSQL (solo lectura mediante 6 vistas SQL); las cuentas de operadores están en la colección `USUARIO` de MongoDB y quedan fuera del alcance del borrado.
+**Procedimiento de borrado RF-33.** Comprueba primero la [guía de borrado](rf-33-borrado.es.md) y el [índice de evidencia](evidencia-cierre/rf33/README.es.md). Clientes y pedidos están en PostgreSQL (solo lectura mediante 6 vistas SQL); las cuentas de operadores están en la colección de operadores de MongoDB (`USUARIO` en Community, `usuario` en Atlas) y quedan fuera del alcance del borrado.
 
 Elige explícitamente `-Perfil local` o `-Perfil atlas`. El perfil de Spring no selecciona el destino del script. Revisa host, base, cliente y permisos antes de confirmar. En local, comprueba la instalación de Docker Desktop y su ejecutable en `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. El identificador del cliente debe ser un entero positivo. Verifica el recuento antes de cualquier cambio. En una copia que incorpore el procedimiento revisado, consulta los parámetros desde la raíz con `Get-Help .\scripts\eliminar-datos-cliente.ps1 -Full`. Si falta el perfil o la identidad, detente.
 
@@ -413,7 +413,8 @@ resultado en el comprobante** de la operación anterior. `-LiberarBloqueo` liber
 retenido una vez verificado.
 
 El alcance son las tres colecciones de memoria (`session`, `session_event` y `customer_memory`),
-con los límites de titularidad documentados. La colección `USUARIO`, con las cuentas de
+con los límites de titularidad documentados. La colección de operadores (`USUARIO` en
+Community, `usuario` en Atlas), con las cuentas de
 operadores, queda excluida, y PostgreSQL tampoco se toca: el copiloto solo tiene acceso de
 lectura sobre 6 vistas SQL de datos comerciales. El borrado toma un cerrojo por cliente en `session_event` y
 excluye a los escritores de la aplicación mientras dure; el resultado se anota en un comprobante.
@@ -729,7 +730,7 @@ La base `wellmart` tiene seis colecciones. Dos guardan la **base de conocimiento
 | 💬 | `session` | Una conversación | Recordar la conversación en curso |
 | 🧾 | `session_event` | Un mensaje, respuesta o resultado de herramienta | La bitácora de la conversación |
 | 🧠 | `customer_memory` | Algo que se recuerda de un cliente | Conservar datos útiles entre conversaciones |
-| 🔐 | `USUARIO` | Un operador | Iniciar sesión |
+| 🔐 | `USUARIO` (Community) · `usuario` (Atlas) | Un operador | Iniciar sesión |
 
 ### 📚 Base de conocimiento
 
@@ -773,9 +774,24 @@ El detalle está en
 
 ### 🔐 Operadores
 
-La colección `USUARIO` guarda el nombre de usuario de cada operador, el hash BCrypt de su
+La colección de operadores guarda el nombre de usuario de cada operador, el hash BCrypt de su
 contraseña y el nombre que se muestra en pantalla. La contraseña nunca se guarda, y la
 aplicación solo puede leer esta colección.
+
+Su nombre es configurable mediante `wellmart.acceso.coleccion` (variable de entorno
+`WELLMART_COLECCION_OPERADORES`): el valor por omisión es `USUARIO`, que usan Community y el
+laboratorio local; el perfil `atlas` lo fija en `usuario` (minúscula) en
+[application-atlas.yml](../src/main/resources/application-atlas.yml). MongoDB distingue
+mayúsculas en los nombres de colección: la colección, los roles y los datos deben usar el
+nombre que corresponde al perfil. Los scripts
+[08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) y
+[07](../data-models/mongodb-model/07-usuarios-y-roles.js) aceptan la misma variable (por omisión
+`USUARIO`): en Atlas, ejecuta `08` con `WELLMART_COLECCION_OPERADORES=usuario` y otorga los
+roles sobre `usuario` (ver
+[MIGRATION-TO-ATLAS.es.md, sección 3.4](../migration/MIGRATION-TO-ATLAS.es.md#34-seguridad-roles-de-privilegios-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs)).
+La prueba de perfil
+[ColeccionOperadoresPerfilTests](../src/test/java/cloud/bigfito/rag/config/acceso/ColeccionOperadoresPerfilTests.java)
+fija el nombre por perfil.
 
 Su relación con la memoria aparece en el diagrama de arriba. El detalle está en
 [MODELO-OPERADORES-MONGODB.md](../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.es.md).
@@ -1219,6 +1235,8 @@ Comprueba las variables del [perfil de Atlas](../src/main/resources/application-
 | `MONGODB_ATLAS_URI` | Plantilla de conexión SRV que combina las tres variables anteriores con la base `wellmart`, autenticación en `admin` y TLS |
 | `MONGODB_ATLAS_ALTA_URI` | Vacía en operación normal. Solo para el proceso independiente `atlas,seed` |
 
+El perfil `atlas` lee a los operadores de `usuario` (minúscula), fijado en `application-atlas.yml`; `WELLMART_COLECCION_OPERADORES` solo cambia el valor por omisión `USUARIO` de Community. La colección aprovisionada en el M10 y los roles concedidos a `wellmart_app` y `wellmart_alta` deben usar ese mismo nombre.
+
 Al iniciar directamente desde IntelliJ, la contraseña debe estar disponible en el archivo de entorno o en el entorno del proceso. Codifica los caracteres reservados una sola vez, por ejemplo `@` como `%40` y `%` como `%25`. Evita comillas alrededor de los valores. Si falta la contraseña, la aplicación detiene el arranque. Las variables locales `MONGODB_URI` y `MONGODB_ALTA_URI` pueden permanecer en el mismo archivo. Mantén el archivo de entorno fuera de Git.
 
 Para el arranque directo con dependencias preparadas y configuración privada ya disponible en el proceso, puedes usar el wrapper desde la raíz.
@@ -1282,9 +1300,10 @@ de datos.
 Todas las pantallas y rutas de la aplicación, salvo `/login` y los recursos estáticos
 (`/css/**`, `/js/**` y `/assets/**`), exigen una sesión activa de operador:
 
-- 👤 **Autenticación sobre `USUARIO`.** La pantalla `/login` valida credenciales con Spring
+- 👤 **Autenticación sobre la colección de operadores.** La pantalla `/login` valida credenciales con Spring
   Security (formulario y BCrypt con costo 12). El usuario `wellmart_app` tiene permiso
-  de lectura sobre la colección `USUARIO`. El servidor quita espacios al inicio y al final
+  de lectura sobre la colección de operadores, llamada `USUARIO` en Community y `usuario`
+  en Atlas (`wellmart.acceso.coleccion`). El servidor quita espacios al inicio y al final
   del nombre y lo convierte a minúsculas. La barra superior muestra el `displayName`
   del operador, la navegación de las cinco áreas y el cierre de sesión (`POST /logout` con CSRF).
 - 🍪 **Sesión y bloqueo temporal.** Al iniciar sesión rota el identificador `JSESSIONID`
@@ -1329,7 +1348,8 @@ Para dar de alta o actualizar operadores de ejemplo en el **laboratorio local**,
    ```
 
 > [!NOTE]
-> El perfil completo de integración crea operadores propios en `USUARIO` y comprueba
+> El perfil completo de integración corre en el laboratorio local y crea operadores propios en `USUARIO`
+> (la colección de operadores de Community), comprobando
 > que se conserven las credenciales de los operadores de demostración. Los registros
 > de prueba permanecen en la base porque `wellmart_alta` carece de permisos de borrado.
 
@@ -1477,6 +1497,11 @@ Una consulta general nunca lee ni escribe esa colección.
   exactamente en `@wellmart.example`, la línea `+00-800-000-0100` y tiendas Wellmart con su ciudad.
   **Ningún filtro de palabras o expresiones es
   completo: la revisión del operador antes de aprobar o guardar es siempre la última protección.**
+  Esta minimización cubre los datos estructurados del cliente que devuelven las herramientas (que
+  excluyen nombre, correo, teléfono y dirección) y los textos de memoria. La pregunta de texto libre
+  del operador se envía al modelo tal cual se escribe: el prompt del sistema prohíbe pedir o repetir
+  datos personales, y el filtro de privacidad más la revisión del operador protegen lo que se guarda,
+  pero un valor que el operador teclee voluntariamente en la consulta puede llegar al modelo.
 - 👀 **Ver.** El fragmento `memorias-cliente` de `src/main/resources/templates/fragments/customer-memory.html` muestra, solo
   para lectura, el tipo, el contenido, la fecha, el operador que aprobó y la vigencia de cada
   memoria. Funciona por sí solo: trae su hoja `memoria-cliente.css` y solo necesita
@@ -1507,9 +1532,9 @@ Consulta el [origen del umbral semántico de 0,667](../migration/OLA-8-AVANCE.es
 
 Las pruebas y evaluaciones con las [propiedades de prueba](../src/test/resources/config/application.properties) usan el laboratorio local de forma predeterminada. Esa configuración queda fuera del JAR de la aplicación.
 
-### Evidencia y límites de la versión propuesta
+### Evidencia y límites de la versión v1.3.0
 
-**v1.3.0 en preparación.** Las observaciones siguientes identifican el entorno y la revisión que se probaron. Un cambio de código, suites o datos exige volver a comprobar las mediciones afectadas.
+**v1.3.0 publicada; el desarrollo continúa en 1.3.1.** Las observaciones siguientes identifican el entorno y la revisión que se probaron. Un cambio de código, suites o datos exige volver a comprobar las mediciones afectadas.
 
 | Evidencia | Qué se comprobó | Límite |
 |---|---|---|

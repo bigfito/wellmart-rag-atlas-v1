@@ -4,9 +4,19 @@
 //   mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
 //
 // La base se toma de la variable de entorno WELLMART_DB (por omisión, "wellmart").
+// El nombre de la colección se toma de WELLMART_COLECCION_OPERADORES, la misma
+// variable que lee la aplicación (wellmart.acceso.coleccion). Por omisión es
+// "USUARIO" (Community). El perfil atlas de la aplicación usa "usuario" en
+// minúscula: en Atlas ejecuta este script con WELLMART_COLECCION_OPERADORES=usuario.
+// MongoDB distingue mayúsculas en los nombres de colección: el nombre creado aquí
+// debe coincidir con el que lee la aplicación y con los roles de 07-usuarios-y-roles.js.
 //
-//   USUARIO  Un operador. Son los usuarios de la aplicación, no los de MongoDB:
-//            esos los crea 07-usuarios-y-roles.js.
+//   USUARIO / usuario  Un operador. Son los usuarios de la aplicación, no los de
+//                      MongoDB: esos los crea 07-usuarios-y-roles.js.
+//
+// La prueba de humo 09-prueba-operadores.js carga este script sobre la base
+// desechable y espera el nombre por omisión: ejecútala sin definir
+// WELLMART_COLECCION_OPERADORES (o con el valor "USUARIO").
 //
 // Este script no da de alta a nadie: MongoDB no calcula hashes BCrypt. De eso se
 // encarga la aplicación, con el perfil seed.
@@ -16,6 +26,10 @@
 // Los patrones terminan en \z y no en $, que admite un salto de línea al final.
 
 const NOMBRE_BASE_OPERADORES = process.env.WELLMART_DB || "wellmart";
+const NOMBRE_COLECCION_OPERADORES = process.env.WELLMART_COLECCION_OPERADORES || "USUARIO";
+if (["faq", "policy", "session", "session_event", "customer_memory"].includes(NOMBRE_COLECCION_OPERADORES)) {
+  throw new Error("WELLMART_COLECCION_OPERADORES no puede coincidir con otra colección de Wellmart.");
+}
 const baseOperadores = db.getSiblingDB(NOMBRE_BASE_OPERADORES);
 
 const validadorUsuario = {
@@ -44,13 +58,14 @@ const validadorUsuario = {
   },
 };
 
-if (baseOperadores.getCollectionNames().includes("USUARIO")) {
-  baseOperadores.runCommand({ collMod: "USUARIO", validator: validadorUsuario, validationLevel: "strict", validationAction: "error" });
+if (baseOperadores.getCollectionNames().includes(NOMBRE_COLECCION_OPERADORES)) {
+  baseOperadores.runCommand({ collMod: NOMBRE_COLECCION_OPERADORES, validator: validadorUsuario, validationLevel: "strict", validationAction: "error" });
 } else {
-  baseOperadores.createCollection("USUARIO", { validator: validadorUsuario, validationLevel: "strict", validationAction: "error" });
+  baseOperadores.createCollection(NOMBRE_COLECCION_OPERADORES, { validator: validadorUsuario, validationLevel: "strict", validationAction: "error" });
 }
 
-baseOperadores.USUARIO.createIndex({ username: 1 }, { name: "usuario_username", unique: true });
+// El índice conserva el nombre usuario_username con cualquier nombre de colección.
+baseOperadores.getCollection(NOMBRE_COLECCION_OPERADORES).createIndex({ username: 1 }, { name: "usuario_username", unique: true });
 
 print("Base: " + NOMBRE_BASE_OPERADORES);
-print("Colección USUARIO lista, con " + baseOperadores.USUARIO.countDocuments({}) + " operadores.");
+print("Colección " + NOMBRE_COLECCION_OPERADORES + " lista, con " + baseOperadores.getCollection(NOMBRE_COLECCION_OPERADORES).countDocuments({}) + " operadores.");

@@ -2,9 +2,16 @@
 
 Los validadores de MongoDB cubren el esquema. Aquí se comprueban relaciones
 entre documentos, estado de la bitácora y compatibilidad de búsqueda local.
+
+El nombre de la colección de operadores es configurable, igual que en la aplicación
+(``wellmart.acceso.coleccion``): se toma del argumento ``coleccion_operadores`` de
+``validar``, de la variable de entorno ``WELLMART_COLECCION_OPERADORES`` o del valor
+por omisión ``USUARIO`` (Community). El perfil atlas de la aplicación usa ``usuario``
+en minúscula; MongoDB distingue mayúsculas en los nombres de colección.
 """
 
 import logging
+import os
 import re
 from datetime import datetime, timedelta
 
@@ -14,11 +21,23 @@ from migration.rehidratar_locales import vector_valido
 
 _LOG = logging.getLogger(__name__)
 _COLECCIONES = ("faq", "policy", "USUARIO", "session", "session_event", "customer_memory")
+_OPERADORES_POR_DEFECTO = "USUARIO"
+_VARIABLE_OPERADORES = "WELLMART_COLECCION_OPERADORES"
 
 
 def _exigir(condicion: bool, motivo: str) -> None:
     if not condicion:
         raise ValueError(motivo)
+
+
+def _coleccion_operadores(nombre: str | None) -> str:
+    """Resuelve el nombre de operadores: argumento > variable de entorno > USUARIO."""
+    if nombre is None:
+        nombre = os.environ.get(_VARIABLE_OPERADORES) or _OPERADORES_POR_DEFECTO
+    _exigir(isinstance(nombre, str) and bool(nombre.strip()), "Nombre de colección de operadores inválido.")
+    _exigir(nombre == _OPERADORES_POR_DEFECTO or nombre not in _COLECCIONES,
+            "La colección de operadores no puede coincidir con otra colección de Wellmart.")
+    return nombre
 
 
 def _utc(fecha: datetime) -> datetime:
@@ -36,25 +55,26 @@ def _texto(valor: str) -> str:
     return valor
 
 
-def _identidades(datos: dict[str, list[dict]]) -> set[str]:
-    _exigir(isinstance(datos, dict) and set(datos) == set(_COLECCIONES), "Inventario de colecciones incorrecto.")
+def _identidades(datos: dict[str, list[dict]], coleccion_operadores: str) -> set[str]:
+    esperadas = set(_COLECCIONES) - {_OPERADORES_POR_DEFECTO} | {coleccion_operadores}
+    _exigir(isinstance(datos, dict) and set(datos) == esperadas, "Inventario de colecciones incorrecto.")
     for nombre, documentos in datos.items():
         _exigir(isinstance(documentos, list), "Se requiere una lista de documentos.")
         vistos = set()
         for doc in documentos:
             _exigir(isinstance(doc, dict), "Documento inválido.")
             clave = doc["_id"]
-            if nombre == "USUARIO":
+            if nombre == coleccion_operadores:
                 _exigir(isinstance(clave, ObjectId), "Operador sin ObjectId.")
             else:
                 _texto(clave)
             _exigir(clave not in vistos, "Identificador duplicado.")
             vistos.add(clave)
-            if nombre != "USUARIO":
+            if nombre != coleccion_operadores:
                 _exigir(isinstance(doc["metadata"], dict), "Metadatos inválidos.")
 
-    operadores = {_texto(doc["username"]) for doc in datos["USUARIO"]}
-    _exigir(len(operadores) == len(datos["USUARIO"]), "Operador duplicado.")
+    operadores = {_texto(doc["username"]) for doc in datos[coleccion_operadores]}
+    _exigir(len(operadores) == len(datos[coleccion_operadores]), "Operador duplicado.")
     return operadores
 
 
@@ -147,22 +167,30 @@ def _memorias(memorias: list[dict], ahora: datetime, sesiones: dict[str, dict], 
         _exigir(vector_valido(memoria["memory_embedding"]), "Vector de memoria inválido.")
 
 
-def validar(datos: dict[str, list[dict]], ahora: datetime) -> dict[str, int]:
+def validar(datos: dict[str, list[dict]], ahora: datetime, *,
+            coleccion_operadores: str | None = None) -> dict[str, int]:
     """Valida la copia con fechas UTC conscientes y devuelve conteos por colección.
+
+    El nombre de la colección de operadores se resuelve con ``coleccion_operadores``,
+    la variable ``WELLMART_COLECCION_OPERADORES`` o ``USUARIO`` por omisión (Community);
+    el perfil atlas de la aplicación usa ``usuario``. El inventario debe traer
+    exactamente ese nombre: si no coincide, se rechaza el lote sin adivinarlo.
 
     Se incluyen los documentos de conocimiento no vigentes para conservar el
     catálogo. Las sesiones y memorias caducadas deben conciliarse antes del retorno.
     Los errores no exponen textos, identificadores ni datos de autenticación.
     """
     _utc(ahora)
+    nombre_operadores = _coleccion_operadores(coleccion_operadores)
     try:
-        operadores = _identidades(datos)
+        operadores = _identidades(datos, nombre_operadores)
         _conocimiento(datos)
         sesiones = _bitacora(datos, ahora, operadores)
         _memorias(datos["customer_memory"], ahora, sesiones, operadores)
     except (KeyError, TypeError):
         raise ValueError("Documento incompleto o de tipo incompatible.") from None
 
-    conteos = {nombre: len(datos[nombre]) for nombre in _COLECCIONES}
+    colecciones = tuple(nombre_operadores if n == _OPERADORES_POR_DEFECTO else n for n in _COLECCIONES)
+    conteos = {nombre: len(datos[nombre]) for nombre in colecciones}
     _LOG.info("Integridad local verificada en %d documentos.", sum(conteos.values()))
     return conteos

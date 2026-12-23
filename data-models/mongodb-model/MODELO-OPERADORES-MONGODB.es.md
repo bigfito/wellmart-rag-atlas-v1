@@ -2,8 +2,13 @@
 
 [English](MODELO-OPERADORES-MONGODB.md) · **Español (México)**
 
-En la base `wellmart`, la colección `USUARIO` contiene a los operadores que inician sesión (RF-29 y
-RF-38).
+En la base `wellmart`, una colección contiene a los operadores que inician sesión (RF-29 y
+RF-38). Su nombre es configurable mediante `wellmart.acceso.coleccion` (variable de entorno
+`WELLMART_COLECCION_OPERADORES`): el valor por omisión es `USUARIO`, que usan Community y el
+laboratorio local; el perfil `atlas` lo fija en `usuario` (minúscula) en `application-atlas.yml`.
+MongoDB distingue mayúsculas en los nombres de colección: la colección, los roles y los datos
+deben usar el nombre que corresponde al perfil. Este documento usa `USUARIO` como nombre de
+referencia.
 
 La base de conocimiento está en [MODELO-DATOS-MONGODB.md](MODELO-DATOS-MONGODB.es.md) y la
 memoria, en [MODELO-MEMORIA-MONGODB.md](MODELO-MEMORIA-MONGODB.es.md).
@@ -57,13 +62,13 @@ sus conversaciones siguen hasta que caducan.
 
 ## Quién puede hacer qué
 
-| Usuario de MongoDB | En `USUARIO` puede | Para qué |
+| Usuario de MongoDB | En la colección de operadores puede | Para qué |
 |---|---|---|
 | `wellmart_app` | Leer | Verificar la contraseña al iniciar sesión |
 | `wellmart_alta` | Leer, agregar y modificar | El alta de operadores (perfil `seed`) |
 | Un administrador | Todo | Crear la colección y borrar operadores |
 
-La aplicación habitual solo lee `USUARIO`. El alta utiliza `wellmart_alta` en un proceso separado. En Atlas se combina `atlas,seed` con `MONGODB_ATLAS_ALTA_URI`. En Community se usa `local,seed` con `MONGODB_ALTA_URI`. Nunca suministres la credencial de alta de Atlas al proceso habitual. Consulta la [configuración por perfil](../../migration/8G-CONFIGURACION.es.md#perfiles-de-ejecución).
+La aplicación habitual solo lee la colección de operadores (`USUARIO` en Community, `usuario` en Atlas). El alta utiliza `wellmart_alta` en un proceso separado. En Atlas se combina `atlas,seed` con `MONGODB_ATLAS_ALTA_URI`. En Community se usa `local,seed` con `MONGODB_ALTA_URI`. Nunca suministres la credencial de alta de Atlas al proceso habitual. Consulta la [configuración por perfil](../../migration/8G-CONFIGURACION.es.md#perfiles-de-ejecución).
 
 ## Scripts
 
@@ -73,17 +78,31 @@ designa una base desechable y exclusiva (`wellmart_prueba` de forma predetermina
 | Archivo | Qué hace |
 |---|---|
 | [08-operadores-coleccion-e-indices.js](08-operadores-coleccion-e-indices.js) | Crea la colección con su validador y su índice. Se puede repetir: no borra documentos. No registra operadores |
-| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Da a `wellmart_app` la lectura de `USUARIO` y crea `wellmart_alta` |
+| [07-usuarios-y-roles.js](07-usuarios-y-roles.js) | Da a `wellmart_app` la lectura de la colección de operadores y crea `wellmart_alta` |
 | [09-prueba-operadores.js](09-prueba-operadores.js) | Prueba la colección en la base desechable `wellmart_prueba` y la borra |
 
+Los scripts `07` y `08` toman el nombre de la colección de `WELLMART_COLECCION_OPERADORES`
+(por omisión `USUARIO`, el nombre de Community). En Atlas, donde la aplicación lee `usuario`,
+ejecuta `08` con ese nombre; los roles de Atlas se crean en la consola o con Atlas CLI, no con
+`07` (ver [MIGRATION-TO-ATLAS.es.md, sección 3.4](../../migration/MIGRATION-TO-ATLAS.es.md#34-seguridad-roles-de-privilegios-mínimos-y-usuarios-en-atlas-07-usuarios-y-rolesjs)).
+El índice conserva el nombre `usuario_username` con cualquiera de los dos nombres de colección.
+Ejecuta la prueba de humo `09` sin definir `WELLMART_COLECCION_OPERADORES` (o con `USUARIO`):
+espera el nombre por omisión en la base desechable.
+
 ```text
+# Community (USUARIO por omisión)
 mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
 mongosh "<uri>" 09-prueba-operadores.js
+
+# Atlas: la aplicación lee "usuario" (application-atlas.yml)
+WELLMART_COLECCION_OPERADORES=usuario mongosh "<uri de administrador>" 08-operadores-coleccion-e-indices.js
 ```
 
 ## Qué está comprobado y qué no
 
-Comprobado en MongoDB Community 9.0.8, en un contenedor aparte y vacío:
+Comprobado en MongoDB Community 9.0.8, en un contenedor aparte y vacío, con el nombre de
+colección por omisión `USUARIO`. No describe una instalación de Atlas, donde la colección es
+`usuario`:
 
 - `08` se ejecuta dos veces sin error y no borra operadores.
 - `09` pasa sus 20 comprobaciones con el usuario `wellmart_pruebas`.

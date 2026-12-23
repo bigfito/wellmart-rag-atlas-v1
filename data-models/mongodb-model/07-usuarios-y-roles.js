@@ -7,20 +7,34 @@
 // Las contraseñas llegan por variables de entorno: no se escriben en este archivo ni
 // en la línea de comandos. Usa contraseñas sin los caracteres @ : / ? # %.
 //
-//   wellmart_app      La aplicación. Lee faq, policy y USUARIO. Lee y escribe session,
-//                     session_event y customer_memory. No crea ni borra colecciones
-//                     ni índices, y no puede escribir en la base de conocimiento ni
-//                     cambiar la contraseña de un operador.
+// El nombre de la colección de operadores se toma de WELLMART_COLECCION_OPERADORES,
+// la misma variable que lee la aplicación (wellmart.acceso.coleccion). Por omisión es
+// "USUARIO" (Community). El perfil atlas usa "usuario" en minúscula, pero Atlas no
+// admite crear usuarios ni roles por mongosh: allí los roles equivalentes se crean en
+// la consola o con Atlas CLI sobre la colección "usuario" (ver MIGRATION-TO-ATLAS.md,
+// sección 3.4). Este script sirve para Community; si se usa otro nombre de colección,
+// define la variable antes de ejecutarlo y crea la colección con el mismo nombre en
+// 08-operadores-coleccion-e-indices.js. MongoDB distingue mayúsculas.
+//
+//   wellmart_app      La aplicación. Lee faq, policy y la colección de operadores.
+//                     Lee y escribe session, session_event y customer_memory. No crea
+//                     ni borra colecciones ni índices, y no puede escribir en la base
+//                     de conocimiento ni cambiar la contraseña de un operador.
 //   wellmart_pruebas  Las pruebas de humo 03, 06 y 09. Todo, pero solo en la base
 //                     desechable (wellmart_prueba). No ve la base wellmart.
 //   wellmart_alta     El alta de operadores (perfil seed). Solo lee, agrega y modifica
-//                     documentos de USUARIO. La aplicación nunca corre con él.
+//                     documentos de la colección de operadores. La aplicación nunca
+//                     corre con él.
 //
 // La carga de la base de conocimiento y los scripts 01, 04 y 08 crean colecciones,
 // validadores e índices: se ejecutan con un administrador, no con estos usuarios.
 
 const BASE = process.env.WELLMART_DB || "wellmart";
 const BASE_PRUEBA = process.env.WELLMART_PRUEBA_DB || "wellmart_prueba";
+const COLECCION_OPERADORES = process.env.WELLMART_COLECCION_OPERADORES || "USUARIO";
+if (["faq", "policy", "session", "session_event", "customer_memory"].includes(COLECCION_OPERADORES)) {
+  throw new Error("WELLMART_COLECCION_OPERADORES no puede coincidir con otra colección de Wellmart.");
+}
 const adminDb = db.getSiblingDB("admin");
 
 const lectura = ["find"];
@@ -29,14 +43,14 @@ const lecturaYEscritura = ["find", "insert", "update", "remove"];
 const privilegiosApp = [
   { resource: { db: BASE, collection: "faq" }, actions: lectura },
   { resource: { db: BASE, collection: "policy" }, actions: lectura },
-  { resource: { db: BASE, collection: "USUARIO" }, actions: lectura },
+  { resource: { db: BASE, collection: COLECCION_OPERADORES }, actions: lectura },
   { resource: { db: BASE, collection: "session" }, actions: lecturaYEscritura },
   { resource: { db: BASE, collection: "session_event" }, actions: lecturaYEscritura },
   { resource: { db: BASE, collection: "customer_memory" }, actions: lecturaYEscritura },
 ];
 
 const privilegiosAlta = [
-  { resource: { db: BASE, collection: "USUARIO" }, actions: ["find", "insert", "update"] },
+  { resource: { db: BASE, collection: COLECCION_OPERADORES }, actions: ["find", "insert", "update"] },
 ];
 
 function asegurarRol(nombre, privilegios, roles) {
@@ -67,8 +81,8 @@ asegurarRol("wellmart_pruebas", [], [
   { role: "dbAdmin", db: BASE_PRUEBA },
 ]);
 
-print("Rol wellmart_app: lectura de faq, policy y USUARIO; lectura y escritura de la memoria en " + BASE + ".");
-print("Rol wellmart_alta: alta de operadores en USUARIO de " + BASE + ".");
+print("Rol wellmart_app: lectura de faq, policy y " + COLECCION_OPERADORES + "; lectura y escritura de la memoria en " + BASE + ".");
+print("Rol wellmart_alta: alta de operadores en " + COLECCION_OPERADORES + " de " + BASE + ".");
 print("Rol wellmart_pruebas: readWrite y dbAdmin solo en " + BASE_PRUEBA + ".");
 print("Usuario wellmart_app: " + asegurarUsuario("wellmart_app", process.env.WELLMART_APP_PASSWORD, "wellmart_app"));
 print("Usuario wellmart_pruebas: " + asegurarUsuario("wellmart_pruebas", process.env.WELLMART_PRUEBAS_PASSWORD, "wellmart_pruebas"));

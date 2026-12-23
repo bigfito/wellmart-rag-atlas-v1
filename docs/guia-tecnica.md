@@ -56,7 +56,7 @@ All command paths are relative to the repository root. In PowerShell, use `power
   - [Customer memory](#-customer-memory)
 - [Testing MongoDB Search](#-testing-mongodb-search)
 - [Test results](#-test-results)
-  - [Evidence and limitations of the proposed release](#evidence-and-limitations-of-the-proposed-release)
+  - [Evidence and limitations of release v1.3.0](#evidence-and-limitations-of-release-v130)
   - [Retrieval by profile](#retrieval-by-profile)
   - [Current evaluation](#current-evaluation)
   - [Interpreting historical results](#interpreting-historical-results)
@@ -258,11 +258,11 @@ This 32-step walkthrough organizes the repository procedures for a trial install
 12. Restore the host. Require a confirmed target, an authenticated identity matching both the URI and the authorized account, an empty inventory, and exit code 0. A failed read cannot establish that the database is empty.
 13. Using the temporary identity and mongosh over TLS, set `WELLMART_DB=wellmart`, `WELLMART_VECTOR_MODE=atlas_autoembed`, and the `voyage-4` model. Apply [01](../data-models/mongodb-model/01-colecciones-e-indices.js) to `faq` and `policy`. Require exit code 0 before each subsequent step.
 14. Apply [04](../data-models/mongodb-model/04-memoria-colecciones-e-indices.js) to `session`, `session_event`, and `customer_memory`. Exclude Search from events. Check the current validators before reapplying any changes.
-15. Apply [08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) and verify that `USUARIO` contains no operators.
+15. Apply [08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) with `WELLMART_COLECCION_OPERADORES=usuario` and verify that `usuario` contains no operators. The `atlas` profile reads `usuario` (lowercase); the default `USUARIO` applies to Community.
 16. Run `python knowledge-base\verificar_corpus.py`. Require exit code 0. The range of section counts per policy cannot establish the total loaded.
 17. Confirm that all six collections are empty and cross-check the host, database, identity, and loading mode. Set `CARGA_MONGODB_URI` in the process and configure `CARGA_EMBEDDINGS=atlas_autoembed` independently of Spring. Run `python knowledge-base\carga\cargar_base_conocimiento.py` exactly once. Stop if the external process returns an exit code other than 0.
 18. Repeat the target and identity checks, now with 87 FAQs and 227 sections. Run `python knowledge-base\carga\verificar_mongodb.py --skip-repeat`. Require complete output and exit code 0, removal of temporary resources, 85 active FAQs and 2 no longer in effect, and 215 active sections and 12 no longer in effect across 55 policies.
-19. Complete the inventory with six collections and their validators, 14 regular indexes, three TTL indexes, and seven Search or Vector Search indexes marked `READY` and `queryable`. Verify the source and model, text and vector indexes for FAQs, policies, and titles, a vector index for memory, and no search indexes for events or `USUARIO`. Remove provisioning access from the process.
+19. Complete the inventory with six collections and their validators, 14 regular indexes, three TTL indexes, and seven Search or Vector Search indexes marked `READY` and `queryable`. Verify the source and model, text and vector indexes for FAQs, policies, and titles, a vector index for memory, and no search indexes for events or the operator collection (`usuario` on Atlas). Remove provisioning access from the process.
 
 #### Operator registration, sign-in, and teardown
 
@@ -306,7 +306,7 @@ The additional security and consistency tests are `SeguridadRf09IT`, `CatalogoRf
 
 ### 🗑 Deleting a customer's data
 
-**RF-33 deletion procedure.** First check the [deletion guide](rf-33-borrado.md) and [evidence index](evidencia-cierre/rf33/README.md). Customers and orders reside in PostgreSQL (read-only through 6 SQL views); operator accounts reside in MongoDB's `USUARIO` collection and stay outside deletion scope.
+**RF-33 deletion procedure.** First check the [deletion guide](rf-33-borrado.md) and [evidence index](evidencia-cierre/rf33/README.md). Customers and orders reside in PostgreSQL (read-only through 6 SQL views); operator accounts reside in MongoDB's operator collection (`USUARIO` on Community, `usuario` on Atlas) and stay outside deletion scope.
 
 Explicitly choose `-Perfil local` or `-Perfil atlas`. The Spring profile does not select the script's target. Review the host, database, customer, and permissions before confirming. For local use, check the Docker Desktop installation and its executable in `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. The customer ID must be a positive integer. Verify the count before making any changes. In a copy containing the revised procedure, inspect the parameters from the root with `Get-Help .\scripts\eliminar-datos-cliente.ps1 -Full`. Stop if the profile or identity is missing.
 
@@ -322,7 +322,7 @@ Deletion is transactional. For an authorized deletion, `-Confirmar` must match t
 
 Distinguish counting, confirmation, and verification only. Verification-only mode (`-SoloVerificar`) deletes nothing. It checks indexes and counts and **records the result in the receipt** for the previous operation. `-LiberarBloqueo` releases a retained lock after verification.
 
-Deletion covers the three memory collections (`session`, `session_event`, and `customer_memory`), subject to the documented ownership limits. It excludes the `USUARIO` collection of operator accounts and leaves PostgreSQL untouched. The copilot has read-only access to 6 SQL views of business data. Deletion acquires a per-customer lock in `session_event` and blocks application writers for its duration. A receipt records the result. The number of documents deleted can be **zero** even if the protocol wrote a lock.
+Deletion covers the three memory collections (`session`, `session_event`, and `customer_memory`), subject to the documented ownership limits. It excludes the operator collection of operator accounts (`USUARIO` on Community, `usuario` on Atlas) and leaves PostgreSQL untouched. The copilot has read-only access to 6 SQL views of business data. Deletion acquires a per-customer lock in `session_event` and blocks application writers for its duration. A receipt records the result. The number of documents deleted can be **zero** even if the protocol wrote a lock.
 
 The five exit codes describe the **outcome**. A code alone cannot establish lock status. **0** means a count, a verified deletion with the lock released, successful verification, or successful release. A count only **reports** lock status and leaves it unchanged. **1** means rejection of the request, target, identity, or receipt without any writes. **2** means unconfirmed (`no_confirmado`, `concurrencia`, `propiedad_ajena`, `propiedad_incierta`, `bloqueado_por_otra`, or `colision_coordinacion`), with nothing deleted and the operation's own lock released. **3** means confirmed deletion with verification or release pending. **4** means an uncertain outcome because the response was missing, unrelated, or contradictory after deletion began.
 
@@ -543,7 +543,7 @@ The `wellmart` database has six collections. Two store the **knowledge base**, t
 | 💬 | `session` | A conversation | Remember the current conversation |
 | 🧾 | `session_event` | A message, response, or tool result | Maintain the conversation log |
 | 🧠 | `customer_memory` | A remembered detail about a customer | Retain useful information across conversations |
-| 🔐 | `USUARIO` | An operator | Support sign-in |
+| 🔐 | `USUARIO` (Community) · `usuario` (Atlas) | An operator | Support sign-in |
 
 ### 📚 Knowledge base
 
@@ -575,7 +575,9 @@ See [MODELO-MEMORIA-MONGODB.md](../data-models/mongodb-model/MODELO-MEMORIA-MONG
 
 ### 🔐 Operators
 
-The `USUARIO` collection stores each operator's username, BCrypt password hash, and display name. It never stores the password itself. The application has read-only access to this collection.
+The operator collection stores each operator's username, BCrypt password hash, and display name. It never stores the password itself. The application has read-only access to this collection.
+
+Its name is configurable through `wellmart.acceso.coleccion` (environment variable `WELLMART_COLECCION_OPERADORES`): the default is `USUARIO`, used by Community and the local lab; the `atlas` profile fixes it to `usuario` (lowercase) in [application-atlas.yml](../src/main/resources/application-atlas.yml). MongoDB collection names are case-sensitive, so the collection, the roles, and the data must use the name that matches the profile. Scripts [08](../data-models/mongodb-model/08-operadores-coleccion-e-indices.js) and [07](../data-models/mongodb-model/07-usuarios-y-roles.js) accept the same variable (default `USUARIO`): on Atlas, run `08` with `WELLMART_COLECCION_OPERADORES=usuario` and grant the roles on `usuario` (see [MIGRATION-TO-ATLAS.md, section 3.4](../migration/MIGRATION-TO-ATLAS.md#34-security-least-privilege-roles-and-users-in-atlas-07-usuarios-y-rolesjs)). The profile test [ColeccionOperadoresPerfilTests](../src/test/java/cloud/bigfito/rag/config/acceso/ColeccionOperadoresPerfilTests.java) pins the name per profile.
 
 The diagram above shows how this collection relates to memory. See [MODELO-OPERADORES-MONGODB.md](../data-models/mongodb-model/MODELO-OPERADORES-MONGODB.md) for details.
 
@@ -838,6 +840,8 @@ Check the [Atlas profile](../src/main/resources/application-atlas.yml) variables
 | `MONGODB_ATLAS_URI` | SRV connection template combining the three preceding variables with the `wellmart` database, authentication against `admin`, and TLS |
 | `MONGODB_ATLAS_ALTA_URI` | Empty during normal operation. Reserved for the separate `atlas,seed` process |
 
+The `atlas` profile reads operators from `usuario` (lowercase), fixed in `application-atlas.yml`; `WELLMART_COLECCION_OPERADORES` only changes the Community default `USUARIO`. The collection provisioned on the M10 and the roles granted to `wellmart_app` and `wellmart_alta` must use that same name.
+
 When starting directly from IntelliJ, provide the password in the environment file or process environment. Encode reserved characters exactly once, for example `@` as `%40` and `%` as `%25`. Avoid quoting values. If the password is missing, the application aborts startup. The local variables `MONGODB_URI` and `MONGODB_ALTA_URI` may remain in the same file. Keep the environment file out of Git.
 
 To start directly with dependencies ready and private settings already in the process environment, you can use the wrapper from the root.
@@ -884,7 +888,7 @@ Open `http://127.0.0.1:8081/home`. Press **Ctrl+C** in that terminal to stop the
 
 All application screens and routes require an active operator session except `/login` and static resources (`/css/**`, `/js/**`, and `/assets/**`).
 
-- 👤 **Authentication against `USUARIO`.** The `/login` screen validates credentials using Spring Security (form login and BCrypt with cost 12). The `wellmart_app` user has read access to the `USUARIO` collection. The server trims leading and trailing spaces from the username and converts it to lowercase. The top bar displays the operator's `displayName`, navigation for the five areas, and sign-out (`POST /logout` with CSRF).
+- 👤 **Authentication against the operator collection.** The `/login` screen validates credentials using Spring Security (form login and BCrypt with cost 12). The `wellmart_app` user has read access to the operator collection, named `USUARIO` on Community and `usuario` on Atlas (`wellmart.acceso.coleccion`). The server trims leading and trailing spaces from the username and converts it to lowercase. The top bar displays the operator's `displayName`, navigation for the five areas, and sign-out (`POST /logout` with CSRF).
 - 🍪 **Sessions and temporary lockouts.** Signing in rotates the `JSESSIONID` identifier (`HttpOnly`, `SameSite=Lax`, and `Secure` with `wellmart.acceso.cookie-segura=true`). The session expires after **8 hours** of inactivity (`server.servlet.session.timeout: 8h`). Failed attempt tracking (`wellmart.acceso.intentos.*`) works at two levels. **5** consecutive failures for a `usuario normalizado + IP` pair lock that pair for **15 minutes**. A successful sign-in resets that pair. Nonexistent users count the same way. **20** failures from one IP within **15 minutes** block the entire IP for **15 minutes** (`/login?locked`). A successful sign-in does not reset this limit.
 - 🌱 **Operator registration.** Combine `seed` with a MongoDB profile. The process runs separately without starting the web server. It reads a JSON file **outside the repository** and uses `wellmart_alta` with `MONGODB_ALTA_URI` in `local,seed` or with `MONGODB_ATLAS_ALTA_URI` in `atlas,seed`. The latter URI is reserved for registration. The server validates each password (at least 12 characters and at most 72 UTF-8 bytes), stores `passwordHash` using BCrypt with cost 12 without `_class`, inserts or updates records without duplicates, and exits.
 
@@ -914,7 +918,7 @@ Follow these steps to register or update sample operators in the **local lab**.
    ```
 
 > [!NOTE]
-> The full integration profile creates its own operators in `USUARIO` and checks that the demo operators' credentials remain intact. Test records stay in the database because `wellmart_alta` lacks delete permissions.
+> The full integration profile runs on the local lab and creates its own operators in `USUARIO` (the Community operator collection), checking that the demo operators' credentials remain intact. Test records stay in the database because `wellmart_alta` lacks delete permissions.
 
 ### 🧠 Memory
 
@@ -948,7 +952,7 @@ With an identified customer, the copilot remembers approved facts and preference
 - ✅ **Approval or dismissal.** The browser sends only `turnId` and `decision` via `POST
   /memoria-cliente/decision` with CSRF protection. The server reads the content from MongoDB, verifies that it matches a fixed sentence for that key, and gets the customer from the server session. Only the operator who owns the unexpired conversation can decide. The decision is a `MEMORY_REVIEWED` event without a message, with the same `turn_id` and a `payload.decision` value of `approved` or `discarded`. The model never receives this event. Repeating the request creates no duplicates. A value with an existing key replaces the previous one in a single `findOneAndUpdate` operation, with one retry on error 11000. If the vector service fails, nothing is saved and the proposal stays pending. In the `atlas` profile, the application saves the memory without `memory_embedding` and deletes the replaced entry's local vector. The memory appears in searches only after Atlas indexes it.
 - 🏁 **Desconectar agente (RF-53).** Clicking the button triggers `POST /home/desconectar`, which records the farewell and leaves the messages visible. If the model fails, the application uses a fixed farewell. If a turn is in progress, the request returns **HTTP 409**. If recording the farewell fails, the screen displays a warning and lets the operator retry closing the conversation. With a customer and verified queries, chat may offer a summary of up to 400 characters after applying the privacy filter. The server retains the proposal and accepts only one decision for that conversation and version. **Guardar resumen** sends approval to `/home/desconectar/guardar` and **No guardar** dismisses the proposal at `/home/desconectar/sin-guardar`. General inquiries close without a summary. The `/home/terminar` routes remain available for compatibility.
-- 🛡 **Privacy filter and human review.** `FiltroPrivacidadMemoria` checks each text in code before proposing or saving it. The filter looks for actual values. Mentioning a delivery, card, address, phone, or password is allowed. Only the value triggers rejection. Examples include four consecutive digits near `tarjeta`/`Visa`/`Mastercard`/`Amex`, a key introduced by `es` or `:` or an alphanumeric value after `contraseña` once order numbers are masked, or a street name and number after `domicilio`/`dirección` followed by `es`/`está en`/`:` or after `entregar en`/`entrega en`. Health is the exception. Discussing a person's condition suffices, including a body part alongside an active symptom unless preceded by `sin`. The filter distinguishes a person turning, remaining, or being `rojo` from a product of that color. It disregards body parts in product names only for `manch-` and `pic-`. Before checking digits, it masks only genuine reference numbers (`WM-`, `WM-CC-`, `WM-FR-`, `WM-HG-`, `CE-`, `AE-`, `RG-`) and tracking numbers, dates (without confusing them with addresses such as `5 de mayo 20`), time frames, and standalone amounts (including integers of up to 7 digits followed by a currency). It allows email addresses ending exactly in `@wellmart.example`, the `+00-800-000-0100` phone line, and Wellmart stores with their city. **No word or pattern filter catches everything. Operator review before approval or storage is always the final safeguard.**
+- 🛡 **Privacy filter and human review.** `FiltroPrivacidadMemoria` checks each text in code before proposing or saving it. The filter looks for actual values. Mentioning a delivery, card, address, phone, or password is allowed. Only the value triggers rejection. Examples include four consecutive digits near `tarjeta`/`Visa`/`Mastercard`/`Amex`, a key introduced by `es` or `:` or an alphanumeric value after `contraseña` once order numbers are masked, or a street name and number after `domicilio`/`dirección` followed by `es`/`está en`/`:` or after `entregar en`/`entrega en`. Health is the exception. Discussing a person's condition suffices, including a body part alongside an active symptom unless preceded by `sin`. The filter distinguishes a person turning, remaining, or being `rojo` from a product of that color. It disregards body parts in product names only for `manch-` and `pic-`. Before checking digits, it masks only genuine reference numbers (`WM-`, `WM-CC-`, `WM-FR-`, `WM-HG-`, `CE-`, `AE-`, `RG-`) and tracking numbers, dates (without confusing them with addresses such as `5 de mayo 20`), time frames, and standalone amounts (including integers of up to 7 digits followed by a currency). It allows email addresses ending exactly in `@wellmart.example`, the `+00-800-000-0100` phone line, and Wellmart stores with their city. **No word or pattern filter catches everything. Operator review before approval or storage is always the final safeguard.** This minimization covers the structured customer data returned by the tools (which exclude name, email, phone, and address) and the memory texts. The operator's free-text question is sent to the model as typed: the system prompt forbids requesting or repeating personal data, and the privacy filter plus operator review guard what is stored, but a value the operator voluntarily types into the query can reach the model.
 - 👀 **Display.** The `memorias-cliente` fragment in `src/main/resources/templates/fragments/customer-memory.html` provides a read-only view of each memory's type, content, date, approving operator, and validity. It works independently, includes its own `memoria-cliente.css` stylesheet, and requires only `memoriasCliente` in the model.
 - ⬇ **Latest turn.** After the operator submits a question, the screen moves to the latest response and gives it focus. It skips animation if the system requests `prefers-reduced-motion`.
 - 🧪 **Tests.** Integration tests use customers `910001` through `910099`, operator `prueba.it.mem`, and sessions and memories with the `mem2-` prefix (`wellmart.memoria-cliente.prefijo-identificador`). They delete the sessions and memories on completion.
@@ -971,9 +975,9 @@ See [how the 0.667 semantic threshold was determined](../migration/OLA-8-AVANCE.
 
 Tests and evaluations that use the [test properties](../src/test/resources/config/application.properties) default to the local lab. The application JAR excludes these settings.
 
-### Evidence and limitations of the proposed release
+### Evidence and limitations of release v1.3.0
 
-**v1.3.0 in preparation.** The following observations identify the environment and revision tested. Changes to code, test suites, or data require repeating the affected measurements.
+**v1.3.0 released; development continues at 1.3.1.** The following observations identify the environment and revision tested. Changes to code, test suites, or data require repeating the affected measurements.
 
 | Evidence | What was verified | Limitation |
 |---|---|---|

@@ -22,6 +22,8 @@ El [plan posterior de solo lectura](OLA-8-AVANCE.es.md#plan-de-solo-lectura-del-
 | `customer_memory` | 1 | 0 | 1 | 1 |
 | **Total** | **353** | **314** | **39** | **353** |
 
+> **Nota sobre el nombre de la colección de operadores (23 de diciembre de 2026).** El inventario del ensayo del 14 de diciembre conserva los nombres usados entonces; los conteos no se reescriben. Desde el commit `5e7329a`, el nombre de la colección de operadores es configurable (`wellmart.acceso.coleccion` / `WELLMART_COLECCION_OPERADORES`, por omisión `USUARIO`): el perfil `atlas` lee `usuario` (minúscula) y Community conserva `USUARIO`. El origen local de este ensayo era Community (`USUARIO`). Consulta la [nota de la guía de 8G](8G-OPERACION.es.md#identidades-y-límites) para la alineación necesaria antes de una futura ventana.
+
 El corpus coincidió después de excluir únicamente los vectores manuales de conocimiento del origen local. Los 39 registros operativos son una previsión de esta lectura, sujeta a actividad y caducidad. Al preparar el corte se volverán a calcular las diferencias.
 
 Se mantiene la opción B. Atlas usa `voyage-4` y `autoEmbed` para el contenido de FAQ y políticas. El cálculo de vectores de títulos y memoria, PostgreSQL y la aplicación permanecen en local.

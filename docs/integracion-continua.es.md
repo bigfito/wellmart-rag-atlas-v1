@@ -67,7 +67,7 @@ En Ubuntu el intérprete de Python del venv es `target/venv-ci/bin/python`. El v
 | `Arnes excluido` | El motivo impreso: servicio, ruta a otro script, nombre dinámico, ejecución dinámica o invocación indeterminada a otro intérprete | No disfrazar la orden para que el análisis no la vea; escribir la orden interna como cadena fija |
 | El job Resumen no cierra | Qué resultado no es `success` o qué total llegó vacío o en cero | No relanzar Actions sin autorización |
 
-El rechazo inicial de las dos secciones `Memoria` del README, líneas 579 y 1154, era un falso positivo: GitHub asigna `#-memoria` a la primera y `#-memoria-1` a la segunda. Los títulos se conservan.
+Nota histórica (README anterior a la reescritura de diciembre de 2026): el rechazo inicial de las dos secciones `Memoria` del README, líneas 579 y 1154, era un falso positivo: GitHub asignaba `#-memoria` a la primera y `#-memoria-1` a la segunda, y ambos títulos se conservaban entonces. El README actual ya no contiene esas secciones.
 
 ## Preparar un contrato de P07
 
